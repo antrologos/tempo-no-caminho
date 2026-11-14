@@ -104,7 +104,8 @@ async function fetchModels(models, vars, samples, startDate, endDate, base){
         return h[`${v}_${m.id}`] || (models.length === 1 ? h[v] : null) || null;
       });
     }
-    const pr = data.precipitation;
+    /* o modelo respondeu se trouxe chuva; numa consulta sem chuva (só a da neblina), se trouxe a primeira variável pedida */
+    const pr = data.precipitation || data[vars[0].replace(/_previous_day\d+$/, '')];
     out[m.id] = (pr && pr.some(a => a && a.some(x => x != null))) ? {t0: times[0] * 1000, n: times.length, data} : null;
   }
   out.elev = arr.map(loc => (typeof loc.elevation === 'number' ? loc.elevation : null));
@@ -195,6 +196,31 @@ async function loadWeather(samples, dep, routeDur){
   }
   return wx;
 }
+/* Neblina quando a previsão vem toda do Google. Fora do Japão e da Coreia o Google não dá aviso de neblina, só a
+   visibilidade prevista, que raramente cai o bastante. Então a neblina vem também dos modelos do Open-Meteo, como era
+   antes de o Google virar a fonte principal: só o código do tempo e a visibilidade dos 4 modelos, nos mesmos pontos
+   dos modelos detalhados. Consulta leve: vale 1 por ponto no limite gratuito (até 48 por consulta). */
+const FOG_VARS = ['weather_code', 'visibility'];
+async function loadFog(samples, dep, routeDur){
+  const day0 = startOfDay(dep), now = new Date();
+  const lastDay = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) + 15 * DAY;
+  if(day0 > lastDay) return null;
+  const startDate = isoUTC(day0), endDate = isoUTC(Math.min(day0 + 2 * DAY + routeDur * 1000 * 1.3 + HOUR, lastDay));
+  const sub = detSubset(samples), Q = sub.pts;
+  if(Budget.wait(Q.length)) return null;
+  let r, list = MODELS;
+  try{ r = await fetchModels(MODELS, FOG_VARS, Q, startDate, endDate); }
+  catch(e){
+    if(e.status === 429) throw e;
+    /* a consulta conjunta foi recusada (um modelo fora do ar, por exemplo): fica a combinação automática do Open-Meteo */
+    list = [FALLBACK_MODEL];
+    r = await fetchModels(list, FOG_VARS, Q, startDate, endDate);
+  }
+  const fog = {models: {}, list: [], pts: Q.length, span: [Date.parse(startDate + 'T00:00:00Z'), Date.parse(endDate + 'T23:00:00Z')]};
+  list.forEach(m => { const d = r[m.id]; if(d){ fog.models[m.id] = expandDet(d, sub.map); fog.list.push(m); } });
+  return fog.list.length ? fog : null;
+}
+
 /* a previsão carregada cobre uma viagem que sai em dep? */
 const wxCovers = (wx, dep, dur) => !!(wx && wx.span && dep >= wx.span[0] && dep + dur * 1000 * 1.3 <= wx.span[1]);
 
@@ -335,7 +361,14 @@ function computeTrip(dep){
   const pts = S.samples.map((s, i) => {
     const t = dep + s.t * 1000 * k;
     const per = {}, ps = [], temps = [], capes = [], wetHR = [];
-    let gust = null, vis = null, night = null, thunder = 0, fog = 0, sky = null, sumP = 0, sumS = 0;
+    let gust = null, vis = null, night = null, thunder = 0, sky = null, sumP = 0, sumS = 0;
+    /* neblina: quantos modelos a preveem (código de neblina ou visibilidade abaixo de 1 km), de quantos com dado */
+    let fogM = 0, fogOf = 0, fogG = false;
+    const fogVote = (code, v) => {
+      if(code == null && v == null) return;
+      fogOf++;
+      if(code === 45 || code === 48 || (v != null && v < 1000)) fogM++;
+    };
     for(const m of models){
       const d = S.wx.models[m.id];
       const p = valueAt(d, 'precipitation', i, t, 'bucket');
@@ -356,10 +389,16 @@ function computeTrip(dep){
       if(dn != null && night == null) night = dn === 0;
       if(code != null){
         if(code >= 95) thunder++;
-        if(code === 45 || code === 48) fog++;
         if(sky == null && code <= 3) sky = code;
       }
-      if(v != null && v < 1000 && !(code === 45 || code === 48)) fog++;
+      fogVote(code, v);
+    }
+    /* só o Google em uso: a neblina dos modelos vem da consulta leve (loadFog), que chega logo depois da tela */
+    if(!models.length && S.wx.fog) for(const m of S.wx.fog.list){
+      const d = S.wx.fog.models[m.id];
+      const code = valueAt(d, 'weather_code', i, t, 'bucket'), v = valueAt(d, 'visibility', i, t, 'near');
+      if(v != null) vis = vis == null ? v : Math.min(vis, v);
+      fogVote(code, v);
     }
     const n = ps.length;
     const med = n ? median(ps) : null, max = n ? Math.max(...ps) : null, min = n ? Math.min(...ps) : null;
@@ -375,15 +414,13 @@ function computeTrip(dep){
     if(gq){
       if(temp == null && gq.temp != null) temp = gq.temp;
       if(gust == null && gq.gust != null) gust = gq.gust;
-      if(vis == null && gq.vis != null) vis = gq.vis;
+      if(gq.vis != null) vis = vis == null ? gq.vis : Math.min(vis, gq.vis);     /* a visibilidade mais baixa entre as fontes */
       if(night == null && gq.day != null) night = gq.day === false;
-      if(!n){
-        if((gq.th != null && gq.th >= 40) || /THUNDER/.test(gq.type || '')) thunder++;
-        /* neblina pelo Google: ele não tem um aviso próprio de neblina fora do Japão e da Coreia, só a visibilidade prevista.
-           Conta como neblina possível a visibilidade de até 1 km, ou de até 2 km com o ar quase saturado e sem chuva forte
-           (previsões de visibilidade costumam ficar acima do que se vê na estrada). */
-        if(gq.vis != null && (gq.vis <= 1000 || (gq.vis <= 2000 && gq.rh != null && gq.rh >= 95 && !(gq.qpf >= 2)))) fog++;
-      }
+      if(!n && ((gq.th != null && gq.th >= 40) || /THUNDER/.test(gq.type || ''))) thunder++;
+      /* neblina pelo Google: ele não tem um aviso próprio de neblina fora do Japão e da Coreia, só a visibilidade prevista.
+         Conta como neblina possível a visibilidade de até 1 km, ou de até 2 km com o ar quase saturado e sem chuva forte
+         (previsões de visibilidade costumam ficar acima do que se vê na estrada). Soma-se à dos modelos: basta uma fonte. */
+      if(gq.vis != null && (gq.vis <= 1000 || (gq.vis <= 2000 && gq.rh != null && gq.rh >= 95 && !(gq.qpf >= 2)))) fogG = true;
     }
     let klass = klassOf(pop);
     let amt = ens ? ens.wetMed : (wetHR.length ? median(wetHR) : null);
@@ -407,7 +444,9 @@ function computeTrip(dep){
     return {
       i, t, km: s.dist / 1000, w: s.w * k, per, n, med, max, min, wetN: wetHR.length, cat: catOf(med), prob: null,
       temp, gust, vis, night: !!night, sky, cape,
-      thunder: thunder > 0, fog: fog > 0,
+      thunder: thunder > 0, fog: fogM > 0 || fogG,
+      /* de onde veio o aviso de neblina, e se alguma fonte disse algo sobre ela neste trecho */
+      fogBy: {g: fogG, m: fogM, of: fogOf}, fogKnown: fogOf > 0 || !!(gq && gq.vis != null),
       wind: gust != null && gust >= md.gust,
       heat: md.heat != null && temp != null && temp >= md.heat,
       ens, pop, popApp, src: gq ? 'g' : 'app', gqpf: gq ? gq.qpf : null, klass, amt, catIf: klass ? Math.max(1, catOf(amt)) : 0, hi, hrMore,

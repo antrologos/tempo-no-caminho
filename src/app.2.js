@@ -259,7 +259,7 @@ function factsText(trip){
   /* de onde vieram os dados desta consulta */
   const G = S.goog && S.goog.routeId === S.routeId ? S.goog : null;
   const stops = S.demo ? '' : viaText(S.vias);
-  const src = S.demo ? '' : S.gOnly ? `${stops} Rota: ${r.google ? 'Google Maps' : 'OpenStreetMap'}. Previsão: inclui dados meteorológicos do Google.` : `${stops} Rota: ${r.google ? 'Google Maps' : 'OpenStreetMap'}. Previsão: Open-Meteo` + (G && G.pop ? '; inclui dados meteorológicos do Google.' : !Goog.getKey() ? '. Google desligado: não há chave guardada neste navegador.' : G && G.skip ? '. Google fora desta consulta.' : G && G.error ? '. Google sem resposta.' : '; aguardando o Google.');
+  const src = S.demo ? '' : S.gOnly ? `${stops} Rota: ${r.google ? 'Google Maps' : 'OpenStreetMap'}. Previsão: inclui dados meteorológicos do Google${S.wx.fog ? '; neblina também pelos modelos do Open-Meteo' : ''}.` : `${stops} Rota: ${r.google ? 'Google Maps' : 'OpenStreetMap'}. Previsão: Open-Meteo` + (G && G.pop ? '; inclui dados meteorológicos do Google.' : !Goog.getKey() ? '. Google desligado: não há chave guardada neste navegador.' : G && G.skip ? '. Google fora desta consulta.' : G && G.error ? '. Google sem resposta.' : '; aguardando o Google.');
   return `${kmText(r.dist)} em ${durText(r.dur * trip.k)}${slack}. Saída ${dayLabel(trip.dep)} às ${hhmm(trip.dep)}, ${arr}.${src}`;
 }
 
@@ -351,7 +351,8 @@ function renderReadout(){
   let cond = c < 0 ? 'Sem dado' : c === 0 ? (p.fog ? 'Neblina possível' : 'Sem chuva') : cap(rainPhrase(c, v));
   if(c > 0 && all) cond += ' ' + KLASS[k];
   let side = '';
-  if(all && p.pop != null) side = `${pct(p.pop)} de chance`;
+  /* com "Neblina possível" no título, a chance precisa dizer que é de chuva */
+  if(all && p.pop != null) side = `${pct(p.pop)} de chance${c === 0 && p.fog ? ' de chuva' : ''}`;
   else if(!all && c > 0) side = `${nf(v, 1)} mm/h`;
   /* a leitura do ponto, em linhas curtas com rótulo: nada de parágrafo corrido nem de texto cortado */
   const facts = [];
@@ -371,9 +372,15 @@ function renderReadout(){
   if(hi) facts.push(['Histórico', `com chance nessa faixa, choveu em ${hi.share} dos casos nos últimos ${hi.days} dias`]);
   if(p.ens && p.ens.cal && Math.abs(p.ens.popRaw - p.pop) >= 0.1) facts.push(['Sem ajuste', `a chance seria de ${pct(p.ens.popRaw)}`]);
   if(p.hrMore) facts.push(['Modelos', `os principais chegam a ${nf(p.max, 1)} mm/h`]);
+  /* neblina: de qual fonte veio o aviso (o Google, pela visibilidade; os modelos, pelo código do tempo ou pela visibilidade) */
+  if(p.fog){
+    const by = p.fogBy || {}, from = [];
+    if(by.g) from.push('pela visibilidade prevista pelo Google');
+    if(by.m) from.push(by.of > 1 ? `em ${by.m} de ${by.of} modelos` : 'pelo Open-Meteo');
+    facts.push(['Neblina', 'possível' + (from.length ? ', ' + from.join(' e ') : '')]);
+  }
   const warn = [];
   if(p.thunder) warn.push('trovoadas possíveis');
-  if(p.fog && c !== 0) warn.push('neblina possível');
   if(p.night) warn.push('noite');
   if(warn.length) facts.push(['Atenção', warn.join('; ')]);
   const air = [];
@@ -433,7 +440,8 @@ function renderRuler(){
   const compact = isMobile() && S.sheet === 'half';      /* na aba Gráfico do celular, as faixas por modelo ficam para a aba Detalhes */
   let y = bot + 10;
 
-  const CONDS = [['shower', 'isolada'], ['night', 'noite'], ['fog', 'neblina'], ['thunder', 'trovoada']].filter(c => pts.some(p => p[c[0]]));
+  /* a faixa da neblina fica sempre à vista quando alguma fonte disse algo sobre ela: vazia, quer dizer "sem neblina prevista" */
+  const CONDS = [['shower', 'isolada'], ['night', 'noite'], ['fog', 'neblina'], ['thunder', 'trovoada']].filter(c => pts.some(p => p[c[0]] || (c[0] === 'fog' && p.fogKnown)));
   if(rows.length) y += 5;
   for(const c of CONDS){ rows.push({k: 'cond', flag: c[0], label: c[1], y}); y += rowH + rowGap; }
   const windy = pts.some(p => p.gust != null && p.gust >= 35);
@@ -794,7 +802,7 @@ function renderList(){
 function layerList(){
   const pts = S.trip ? S.trip.pts : [], out = [['chuva', 'Chuva'], ['vento', 'Vento']];
   if(pts.some(p => p.night)) out.push(['noite', 'Noite']);
-  if(pts.some(p => p.fog)) out.push(['neblina', 'Neblina']);
+  if(pts.some(p => p.fog || p.fogKnown)) out.push(['neblina', 'Neblina']);
   if(pts.some(p => p.thunder)) out.push(['trovoada', 'Trovoada']);
   if(S.extra.relief) out.push(['relevo', 'Relevo']);
   if(S.extra.road) out.push(['pista', 'Pista']);

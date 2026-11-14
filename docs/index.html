@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-  <meta name="app-version" content="4.3">
+  <meta name="app-version" content="4.4">
 <title>Tempo no caminho</title>
 <meta name="description" content="Previsão do tempo ao longo de um trajeto: a chance e a força da chuva em cada trecho, na hora em que você passa por ele.">
 <meta name="theme-color" content="#F1F3F4" media="(prefers-color-scheme: light)">
@@ -993,7 +993,7 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
           <p><strong>Incerteza.</strong> As faixas mostradas, na força da chuva e nos minutos de chuva, vão do valor que 10% das previsões não alcançam ao que só 10% ultrapassam. São intervalos de previsão, não garantias, e costumam sair mais estreitos do que deveriam.</p>
           <p><strong>Conferência.</strong> No fim desta tela, o app compara as previsões guardadas com a chuva observada por satélite (o produto IMERG, da NASA, com um ponto a cada 11 km, de meia em meia hora). A nota de erro vai de 0, perfeito, a 1. O satélite também erra, sobretudo em chuva fraca, então a nota é um guia e não uma sentença.</p>
           <p><strong>Teste e ajuste.</strong> O teste compara as previsões que os modelos fizeram na véspera com a chuva observada nos últimos 10 dias, no próprio trajeto. Com dados reais, ele mostrou que os modelos avisam chuva mais vezes do que chove. O teste também calcula um ajuste que desconta esse excesso, medido em dias que ficaram de fora do cálculo. O ajuste é um experimento feito para este app, com poucos dias de dados: fica desligado, e as chances mostradas são as dos modelos, a menos que você o ligue.</p>
-          <p><strong>Google.</strong> Com uma chave pessoal, o app também busca a previsão horária do Google, que combina modelos de inteligência artificial, previsão de curtíssimo prazo e modelos tradicionais. Ela não se mistura com a previsão do app: aparece como uma linha nos dois gráficos e uma frase na leitura, para comparar, e entra na verificação. <strong>Qual previsão o app mostra.</strong> Com a chave, e para viagens nos próximos 7 dias, a previsão vem toda do Google: chance de chuva, volume esperado, trovoada, temperatura, vento, visibilidade e dia ou noite. O Google não tem um aviso próprio de neblina no Brasil: o app avisa de neblina possível quando a visibilidade prevista por ele é de até 1 km, ou de até 2 km com o ar quase saturado. Nesse caso os modelos não são consultados nem aparecem na tela, e o limite gratuito do Open-Meteo só é usado para a altitude do caminho. Os modelos entram quando o Google não cobre a viagem: sem chave, além de 7 dias ou se ele não responder. No menu dá para voltar à chance do conjunto de modelos. Nos números da viagem inteira, com o Google, o app mostra a maior chance num trecho, os quilômetros com 30% ou mais e os minutos de chuva esperados (a soma, trecho a trecho, da chance pela duração). <strong>Por que os números diferem.</strong> A chance do app é a parte das previsões do conjunto em que chove naquele trecho e hora; ela ainda não é ajustada pelas chuvas observadas e costuma sair alta. A do Google é a chance que o Google publica para aquele ponto e hora, já ajustada por ele. Nenhuma das duas é garantia, e só a verificação, depois da viagem, mostra qual chegou mais perto neste caminho. No volume, o app mostra quanto os modelos preveem quando chove; o Google informa o volume esperado na hora, que já desconta a chance de não chover, e por isso costuma ser menor. Vale para viagens nos próximos 7 dias. No uso econômico, consulta de 7 a 17 pontos do trajeto; no completo, todos os trechos. O Google entrega 24 horas por chamada e por ponto, e não cobra até 10.000 chamadas por mês.</p>
+          <p><strong>Google.</strong> Com uma chave pessoal, o app também busca a previsão horária do Google, que combina modelos de inteligência artificial, previsão de curtíssimo prazo e modelos tradicionais. Ela não se mistura com a previsão do app: aparece como uma linha nos dois gráficos e uma frase na leitura, para comparar, e entra na verificação. <strong>Qual previsão o app mostra.</strong> Com a chave, e para viagens nos próximos 7 dias, a previsão vem toda do Google: chance de chuva, volume esperado, trovoada, temperatura, vento, visibilidade e dia ou noite. O Google não tem um aviso próprio de neblina no Brasil, e a visibilidade prevista por ele raramente cai o bastante. Por isso a neblina vem de duas fontes, e basta uma delas: a visibilidade do Google (até 1 km, ou até 2 km com o ar quase saturado) e os modelos do Open-Meteo (código de neblina ou visibilidade abaixo de 1 km), numa consulta leve, só disso. A leitura de cada ponto diz de onde veio o aviso. Fora a neblina, os modelos não são consultados nem aparecem na tela, e o limite gratuito do Open-Meteo só é usado para a neblina e a altitude do caminho. Os modelos entram quando o Google não cobre a viagem: sem chave, além de 7 dias ou se ele não responder. No menu dá para voltar à chance do conjunto de modelos. Nos números da viagem inteira, com o Google, o app mostra a maior chance num trecho, os quilômetros com 30% ou mais e os minutos de chuva esperados (a soma, trecho a trecho, da chance pela duração). <strong>Por que os números diferem.</strong> A chance do app é a parte das previsões do conjunto em que chove naquele trecho e hora; ela ainda não é ajustada pelas chuvas observadas e costuma sair alta. A do Google é a chance que o Google publica para aquele ponto e hora, já ajustada por ele. Nenhuma das duas é garantia, e só a verificação, depois da viagem, mostra qual chegou mais perto neste caminho. No volume, o app mostra quanto os modelos preveem quando chove; o Google informa o volume esperado na hora, que já desconta a chance de não chover, e por isso costuma ser menor. Vale para viagens nos próximos 7 dias. No uso econômico, consulta de 7 a 17 pontos do trajeto; no completo, todos os trechos. O Google entrega 24 horas por chamada e por ponto, e não cobra até 10.000 chamadas por mês.</p>
           <p><strong>Modelos principais.</strong> Os quatro modelos de malha mais fina (ECMWF, GFS, ICON e UKMO) aparecem num quadro recolhido, para quem quiser comparar. Quando indicam algo mais forte do que o conjunto, o app avisa.</p>
           <p><strong>De onde vêm os dados.</strong> As medições (estações, balões, aviões, navios, radares e, principalmente, satélites) são trocadas entre os países. Cada centro meteorológico usa essas medições para montar o retrato da atmosfera e rodar o seu modelo. Este app recebe as previsões de até nove centros (europeu, americano, alemão, britânico, coreano, canadense, australiano, chinês e francês) por um único distribuidor, o Open-Meteo. Onde há menos medições e mais chuva isolada, como em boa parte do Brasil, a hora e o lugar exatos da chuva são menos confiáveis.</p>
           <p><strong>No mapa.</strong> A linha segue a estrada de verdade. A cor é a força da chuva: quanto mais forte, mais funda e mais viva (do azul pálido da chuva fraca ao violeta da muito forte). Quanto menor a chance, mais apagada a cor, até o cinza de trecho seco. As etiquetas amarelas marcam trovoada, neblina ou vento forte possíveis: toque para ver a hora e o lugar.</p>
@@ -1594,7 +1594,8 @@ async function fetchModels(models, vars, samples, startDate, endDate, base){
         return h[`${v}_${m.id}`] || (models.length === 1 ? h[v] : null) || null;
       });
     }
-    const pr = data.precipitation;
+    /* o modelo respondeu se trouxe chuva; numa consulta sem chuva (só a da neblina), se trouxe a primeira variável pedida */
+    const pr = data.precipitation || data[vars[0].replace(/_previous_day\d+$/, '')];
     out[m.id] = (pr && pr.some(a => a && a.some(x => x != null))) ? {t0: times[0] * 1000, n: times.length, data} : null;
   }
   out.elev = arr.map(loc => (typeof loc.elevation === 'number' ? loc.elevation : null));
@@ -1685,6 +1686,31 @@ async function loadWeather(samples, dep, routeDur){
   }
   return wx;
 }
+/* Neblina quando a previsão vem toda do Google. Fora do Japão e da Coreia o Google não dá aviso de neblina, só a
+   visibilidade prevista, que raramente cai o bastante. Então a neblina vem também dos modelos do Open-Meteo, como era
+   antes de o Google virar a fonte principal: só o código do tempo e a visibilidade dos 4 modelos, nos mesmos pontos
+   dos modelos detalhados. Consulta leve: vale 1 por ponto no limite gratuito (até 48 por consulta). */
+const FOG_VARS = ['weather_code', 'visibility'];
+async function loadFog(samples, dep, routeDur){
+  const day0 = startOfDay(dep), now = new Date();
+  const lastDay = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) + 15 * DAY;
+  if(day0 > lastDay) return null;
+  const startDate = isoUTC(day0), endDate = isoUTC(Math.min(day0 + 2 * DAY + routeDur * 1000 * 1.3 + HOUR, lastDay));
+  const sub = detSubset(samples), Q = sub.pts;
+  if(Budget.wait(Q.length)) return null;
+  let r, list = MODELS;
+  try{ r = await fetchModels(MODELS, FOG_VARS, Q, startDate, endDate); }
+  catch(e){
+    if(e.status === 429) throw e;
+    /* a consulta conjunta foi recusada (um modelo fora do ar, por exemplo): fica a combinação automática do Open-Meteo */
+    list = [FALLBACK_MODEL];
+    r = await fetchModels(list, FOG_VARS, Q, startDate, endDate);
+  }
+  const fog = {models: {}, list: [], pts: Q.length, span: [Date.parse(startDate + 'T00:00:00Z'), Date.parse(endDate + 'T23:00:00Z')]};
+  list.forEach(m => { const d = r[m.id]; if(d){ fog.models[m.id] = expandDet(d, sub.map); fog.list.push(m); } });
+  return fog.list.length ? fog : null;
+}
+
 /* a previsão carregada cobre uma viagem que sai em dep? */
 const wxCovers = (wx, dep, dur) => !!(wx && wx.span && dep >= wx.span[0] && dep + dur * 1000 * 1.3 <= wx.span[1]);
 
@@ -1825,7 +1851,14 @@ function computeTrip(dep){
   const pts = S.samples.map((s, i) => {
     const t = dep + s.t * 1000 * k;
     const per = {}, ps = [], temps = [], capes = [], wetHR = [];
-    let gust = null, vis = null, night = null, thunder = 0, fog = 0, sky = null, sumP = 0, sumS = 0;
+    let gust = null, vis = null, night = null, thunder = 0, sky = null, sumP = 0, sumS = 0;
+    /* neblina: quantos modelos a preveem (código de neblina ou visibilidade abaixo de 1 km), de quantos com dado */
+    let fogM = 0, fogOf = 0, fogG = false;
+    const fogVote = (code, v) => {
+      if(code == null && v == null) return;
+      fogOf++;
+      if(code === 45 || code === 48 || (v != null && v < 1000)) fogM++;
+    };
     for(const m of models){
       const d = S.wx.models[m.id];
       const p = valueAt(d, 'precipitation', i, t, 'bucket');
@@ -1846,10 +1879,16 @@ function computeTrip(dep){
       if(dn != null && night == null) night = dn === 0;
       if(code != null){
         if(code >= 95) thunder++;
-        if(code === 45 || code === 48) fog++;
         if(sky == null && code <= 3) sky = code;
       }
-      if(v != null && v < 1000 && !(code === 45 || code === 48)) fog++;
+      fogVote(code, v);
+    }
+    /* só o Google em uso: a neblina dos modelos vem da consulta leve (loadFog), que chega logo depois da tela */
+    if(!models.length && S.wx.fog) for(const m of S.wx.fog.list){
+      const d = S.wx.fog.models[m.id];
+      const code = valueAt(d, 'weather_code', i, t, 'bucket'), v = valueAt(d, 'visibility', i, t, 'near');
+      if(v != null) vis = vis == null ? v : Math.min(vis, v);
+      fogVote(code, v);
     }
     const n = ps.length;
     const med = n ? median(ps) : null, max = n ? Math.max(...ps) : null, min = n ? Math.min(...ps) : null;
@@ -1865,15 +1904,13 @@ function computeTrip(dep){
     if(gq){
       if(temp == null && gq.temp != null) temp = gq.temp;
       if(gust == null && gq.gust != null) gust = gq.gust;
-      if(vis == null && gq.vis != null) vis = gq.vis;
+      if(gq.vis != null) vis = vis == null ? gq.vis : Math.min(vis, gq.vis);     /* a visibilidade mais baixa entre as fontes */
       if(night == null && gq.day != null) night = gq.day === false;
-      if(!n){
-        if((gq.th != null && gq.th >= 40) || /THUNDER/.test(gq.type || '')) thunder++;
-        /* neblina pelo Google: ele não tem um aviso próprio de neblina fora do Japão e da Coreia, só a visibilidade prevista.
-           Conta como neblina possível a visibilidade de até 1 km, ou de até 2 km com o ar quase saturado e sem chuva forte
-           (previsões de visibilidade costumam ficar acima do que se vê na estrada). */
-        if(gq.vis != null && (gq.vis <= 1000 || (gq.vis <= 2000 && gq.rh != null && gq.rh >= 95 && !(gq.qpf >= 2)))) fog++;
-      }
+      if(!n && ((gq.th != null && gq.th >= 40) || /THUNDER/.test(gq.type || ''))) thunder++;
+      /* neblina pelo Google: ele não tem um aviso próprio de neblina fora do Japão e da Coreia, só a visibilidade prevista.
+         Conta como neblina possível a visibilidade de até 1 km, ou de até 2 km com o ar quase saturado e sem chuva forte
+         (previsões de visibilidade costumam ficar acima do que se vê na estrada). Soma-se à dos modelos: basta uma fonte. */
+      if(gq.vis != null && (gq.vis <= 1000 || (gq.vis <= 2000 && gq.rh != null && gq.rh >= 95 && !(gq.qpf >= 2)))) fogG = true;
     }
     let klass = klassOf(pop);
     let amt = ens ? ens.wetMed : (wetHR.length ? median(wetHR) : null);
@@ -1897,7 +1934,9 @@ function computeTrip(dep){
     return {
       i, t, km: s.dist / 1000, w: s.w * k, per, n, med, max, min, wetN: wetHR.length, cat: catOf(med), prob: null,
       temp, gust, vis, night: !!night, sky, cape,
-      thunder: thunder > 0, fog: fog > 0,
+      thunder: thunder > 0, fog: fogM > 0 || fogG,
+      /* de onde veio o aviso de neblina, e se alguma fonte disse algo sobre ela neste trecho */
+      fogBy: {g: fogG, m: fogM, of: fogOf}, fogKnown: fogOf > 0 || !!(gq && gq.vis != null),
       wind: gust != null && gust >= md.gust,
       heat: md.heat != null && temp != null && temp >= md.heat,
       ens, pop, popApp, src: gq ? 'g' : 'app', gqpf: gq ? gq.qpf : null, klass, amt, catIf: klass ? Math.max(1, catOf(amt)) : 0, hi, hrMore,
@@ -3338,7 +3377,7 @@ function factsText(trip){
   /* de onde vieram os dados desta consulta */
   const G = S.goog && S.goog.routeId === S.routeId ? S.goog : null;
   const stops = S.demo ? '' : viaText(S.vias);
-  const src = S.demo ? '' : S.gOnly ? `${stops} Rota: ${r.google ? 'Google Maps' : 'OpenStreetMap'}. Previsão: inclui dados meteorológicos do Google.` : `${stops} Rota: ${r.google ? 'Google Maps' : 'OpenStreetMap'}. Previsão: Open-Meteo` + (G && G.pop ? '; inclui dados meteorológicos do Google.' : !Goog.getKey() ? '. Google desligado: não há chave guardada neste navegador.' : G && G.skip ? '. Google fora desta consulta.' : G && G.error ? '. Google sem resposta.' : '; aguardando o Google.');
+  const src = S.demo ? '' : S.gOnly ? `${stops} Rota: ${r.google ? 'Google Maps' : 'OpenStreetMap'}. Previsão: inclui dados meteorológicos do Google${S.wx.fog ? '; neblina também pelos modelos do Open-Meteo' : ''}.` : `${stops} Rota: ${r.google ? 'Google Maps' : 'OpenStreetMap'}. Previsão: Open-Meteo` + (G && G.pop ? '; inclui dados meteorológicos do Google.' : !Goog.getKey() ? '. Google desligado: não há chave guardada neste navegador.' : G && G.skip ? '. Google fora desta consulta.' : G && G.error ? '. Google sem resposta.' : '; aguardando o Google.');
   return `${kmText(r.dist)} em ${durText(r.dur * trip.k)}${slack}. Saída ${dayLabel(trip.dep)} às ${hhmm(trip.dep)}, ${arr}.${src}`;
 }
 
@@ -3430,7 +3469,8 @@ function renderReadout(){
   let cond = c < 0 ? 'Sem dado' : c === 0 ? (p.fog ? 'Neblina possível' : 'Sem chuva') : cap(rainPhrase(c, v));
   if(c > 0 && all) cond += ' ' + KLASS[k];
   let side = '';
-  if(all && p.pop != null) side = `${pct(p.pop)} de chance`;
+  /* com "Neblina possível" no título, a chance precisa dizer que é de chuva */
+  if(all && p.pop != null) side = `${pct(p.pop)} de chance${c === 0 && p.fog ? ' de chuva' : ''}`;
   else if(!all && c > 0) side = `${nf(v, 1)} mm/h`;
   /* a leitura do ponto, em linhas curtas com rótulo: nada de parágrafo corrido nem de texto cortado */
   const facts = [];
@@ -3450,9 +3490,15 @@ function renderReadout(){
   if(hi) facts.push(['Histórico', `com chance nessa faixa, choveu em ${hi.share} dos casos nos últimos ${hi.days} dias`]);
   if(p.ens && p.ens.cal && Math.abs(p.ens.popRaw - p.pop) >= 0.1) facts.push(['Sem ajuste', `a chance seria de ${pct(p.ens.popRaw)}`]);
   if(p.hrMore) facts.push(['Modelos', `os principais chegam a ${nf(p.max, 1)} mm/h`]);
+  /* neblina: de qual fonte veio o aviso (o Google, pela visibilidade; os modelos, pelo código do tempo ou pela visibilidade) */
+  if(p.fog){
+    const by = p.fogBy || {}, from = [];
+    if(by.g) from.push('pela visibilidade prevista pelo Google');
+    if(by.m) from.push(by.of > 1 ? `em ${by.m} de ${by.of} modelos` : 'pelo Open-Meteo');
+    facts.push(['Neblina', 'possível' + (from.length ? ', ' + from.join(' e ') : '')]);
+  }
   const warn = [];
   if(p.thunder) warn.push('trovoadas possíveis');
-  if(p.fog && c !== 0) warn.push('neblina possível');
   if(p.night) warn.push('noite');
   if(warn.length) facts.push(['Atenção', warn.join('; ')]);
   const air = [];
@@ -3512,7 +3558,8 @@ function renderRuler(){
   const compact = isMobile() && S.sheet === 'half';      /* na aba Gráfico do celular, as faixas por modelo ficam para a aba Detalhes */
   let y = bot + 10;
 
-  const CONDS = [['shower', 'isolada'], ['night', 'noite'], ['fog', 'neblina'], ['thunder', 'trovoada']].filter(c => pts.some(p => p[c[0]]));
+  /* a faixa da neblina fica sempre à vista quando alguma fonte disse algo sobre ela: vazia, quer dizer "sem neblina prevista" */
+  const CONDS = [['shower', 'isolada'], ['night', 'noite'], ['fog', 'neblina'], ['thunder', 'trovoada']].filter(c => pts.some(p => p[c[0]] || (c[0] === 'fog' && p.fogKnown)));
   if(rows.length) y += 5;
   for(const c of CONDS){ rows.push({k: 'cond', flag: c[0], label: c[1], y}); y += rowH + rowGap; }
   const windy = pts.some(p => p.gust != null && p.gust >= 35);
@@ -3873,7 +3920,7 @@ function renderList(){
 function layerList(){
   const pts = S.trip ? S.trip.pts : [], out = [['chuva', 'Chuva'], ['vento', 'Vento']];
   if(pts.some(p => p.night)) out.push(['noite', 'Noite']);
-  if(pts.some(p => p.fog)) out.push(['neblina', 'Neblina']);
+  if(pts.some(p => p.fog || p.fogKnown)) out.push(['neblina', 'Neblina']);
   if(pts.some(p => p.thunder)) out.push(['trovoada', 'Trovoada']);
   if(S.extra.relief) out.push(['relevo', 'Relevo']);
   if(S.extra.road) out.push(['pista', 'Pista']);
@@ -5089,6 +5136,7 @@ async function adopt(alts, i, ctx){
   if(ctx.live) Live.rebase();
   namePlaces(id);
   loadExtras(id);
+  if(gOnly) fogRefresh();
   Conf.record(S.trip);
   googRefresh();
 }
@@ -5285,6 +5333,24 @@ async function googRefresh(){
   Conf.record(S.trip);
 }
 
+/* Só o Google em uso: a neblina dos modelos (consulta leve ao Open-Meteo) chega depois da tela, como o relevo e a pista.
+   Busca de novo quando o horário escolhido sai do período consultado ou, no acompanhamento, a cada 3 horas (force). */
+let fogBusy = false;
+async function fogRefresh(force){
+  if(!S.gOnly || S.demo || !S.route || !S.wx || fogBusy) return false;
+  const id = S.routeId, dep = readDepart(), f = S.wx.fog;
+  if(!force && f && wxCovers(f, dep, S.route.dur)) return false;
+  fogBusy = true;
+  try{
+    const fog = await loadFog(S.samples, dep, S.route.dur);
+    if(id !== S.routeId || !S.gOnly || !fog) return false;
+    S.wx.fog = fog; S.fogAt = Date.now();
+    if(S.trip) recompute();
+    return true;
+  }catch(_){ return false; /* sem a neblina dos modelos desta vez: fica a do Google */ }
+  finally{ fogBusy = false; }
+}
+
 /* a previsão carregada serve para o horário escolhido? (a consulta traz o dia da saída e mais dois) */
 const wxOk = () => !!S.wx && (S.gOnly || startOfDay(readDepart()) === S.wxDay || (!S.demo && wxCovers(S.wx, readDepart(), S.route.dur)));
 
@@ -5297,7 +5363,7 @@ async function applyWhen(){
     recompute(); return;
   }
   if(!Live.on() && await retimeGoogle(dep)) return;      /* no acompanhamento, o trânsito é refeito a partir da posição, não da partida */
-  if(wxOk()){ recompute(); Conf.record(S.trip); googRefresh(); return; }
+  if(wxOk()){ recompute(); Conf.record(S.trip); googRefresh(); fogRefresh(); return; }
   if(S.busy) return;
   const id = S.routeId;
   let ok = false;
@@ -5529,7 +5595,7 @@ function initUI(){
     if(!S.trip || S.demo || !S.wx){ el.textContent = ''; return; }
     const g = S.goog && S.goog.calls != null && S.goog.routeId === S.routeId ? ` Google: ${nf(S.goog.calls)} chamadas em ${S.goog.idx.length} pontos.` : '';
     const relief = S.extra && S.extra.relief ? S.extra.relief.pts.length : 0;
-    if(S.gOnly){ el.textContent = `Esta consulta tem ${S.samples.length} trechos. A previsão veio toda do Google${S.goog && S.goog.calls != null && S.goog.routeId === S.routeId ? `: ${nf(S.goog.calls)} chamadas em ${S.goog.idx.length} pontos` : ''}. Do Open-Meteo, só a altitude do caminho (cerca de ${nf(relief)} no limite gratuito de 10.000 por dia).`; return; }
+    if(S.gOnly){ const fp = S.wx.fog ? S.wx.fog.pts : 0; el.textContent = `Esta consulta tem ${S.samples.length} trechos. A previsão veio toda do Google${S.goog && S.goog.calls != null && S.goog.routeId === S.routeId ? `: ${nf(S.goog.calls)} chamadas em ${S.goog.idx.length} pontos` : ''}. Do Open-Meteo, só ${fp ? `a neblina dos modelos em ${nf(fp)} pontos e ` : ''}a altitude do caminho (cerca de ${nf(relief + fp)} no limite gratuito de 10.000 por dia).`; return; }
     el.textContent = `Esta consulta tem ${S.samples.length} trechos. Open-Meteo: 7 pedidos, que valem cerca de ${nf((S.wx.cost || 0) + relief)} no limite gratuito de 10.000 por dia (os modelos detalhados em ${S.wx.detPts || S.samples.length} pontos, as simulações em ${S.wx.cells} células).${g}`;
   };
   $('#pref-step').value = String(Prefs.get().step);
@@ -5865,6 +5931,7 @@ const Live = (() => {
     if(S.route.google && S.route.drive) ups.push(`trânsito às ${hhmm(S.route.liveAt || S.route.dep)}`);
     if(S.goog && S.goog.pop && S.goog.routeId === S.routeId) ups.push(`chuva pelo Google às ${hhmm(S.goog.when)}`);
     if(S.wxAt && !S.gOnly) ups.push(`modelos às ${hhmm(S.wxAt)}`);
+    if(S.gOnly && S.wx && S.wx.fog && S.fogAt) ups.push(`neblina pelos modelos às ${hhmm(S.fogAt)}`);
     setMini(`<button type="button" class="lm-stop" id="lm-stop">Parar</button><b>Agora:</b> ${esc(perto(pts, i))}, km ${nf(Math.round(last.sp.d / 1000))} de ${nf(Math.round(S.route.dist / 1000))}. Chegada prevista às ${hhmm(trip.arr)}.` +
       (off ? `<span class="lm-off">${esc(off)}</span>` : /^Rota refeita/.test(note) && due.replan && now - due.replan < 3 * MIN ? `<span class="lm-off">${esc(note)}</span>` : '') +
       (alert ? `<span class="lm-alert">${esc(alert)}</span>` : ''));
@@ -5937,6 +6004,10 @@ const Live = (() => {
         due.goog = now;
         try{ const g = await Goog.load({from: here(), force: true}); if(g && g.pop && S.trip){ if(primGoogle()) recompute(); else { renderVerdict(); renderReadout(); renderRuler(); renderList(); } } }
         catch(e){ note = `Não deu para atualizar a chuva pelo Google agora (${(e && e.message) || 'sem resposta'}).`; }
+      }
+      if(S.gOnly && now - Math.max(due.fog || 0, S.fogAt || 0) > EVERY.wx){
+        due.fog = now;           /* se falhar, tenta de novo no próximo prazo, sem insistir a cada passo */
+        await fogRefresh(true);
       }
       if(!S.gOnly && now - (S.wxAt || 0) > EVERY.wx){
         try{ await refreshWeather(); }

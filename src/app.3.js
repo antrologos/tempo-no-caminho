@@ -1160,6 +1160,7 @@ async function adopt(alts, i, ctx){
   if(ctx.live) Live.rebase();
   namePlaces(id);
   loadExtras(id);
+  if(gOnly) fogRefresh();
   Conf.record(S.trip);
   googRefresh();
 }
@@ -1356,6 +1357,24 @@ async function googRefresh(){
   Conf.record(S.trip);
 }
 
+/* Só o Google em uso: a neblina dos modelos (consulta leve ao Open-Meteo) chega depois da tela, como o relevo e a pista.
+   Busca de novo quando o horário escolhido sai do período consultado ou, no acompanhamento, a cada 3 horas (force). */
+let fogBusy = false;
+async function fogRefresh(force){
+  if(!S.gOnly || S.demo || !S.route || !S.wx || fogBusy) return false;
+  const id = S.routeId, dep = readDepart(), f = S.wx.fog;
+  if(!force && f && wxCovers(f, dep, S.route.dur)) return false;
+  fogBusy = true;
+  try{
+    const fog = await loadFog(S.samples, dep, S.route.dur);
+    if(id !== S.routeId || !S.gOnly || !fog) return false;
+    S.wx.fog = fog; S.fogAt = Date.now();
+    if(S.trip) recompute();
+    return true;
+  }catch(_){ return false; /* sem a neblina dos modelos desta vez: fica a do Google */ }
+  finally{ fogBusy = false; }
+}
+
 /* a previsão carregada serve para o horário escolhido? (a consulta traz o dia da saída e mais dois) */
 const wxOk = () => !!S.wx && (S.gOnly || startOfDay(readDepart()) === S.wxDay || (!S.demo && wxCovers(S.wx, readDepart(), S.route.dur)));
 
@@ -1368,7 +1387,7 @@ async function applyWhen(){
     recompute(); return;
   }
   if(!Live.on() && await retimeGoogle(dep)) return;      /* no acompanhamento, o trânsito é refeito a partir da posição, não da partida */
-  if(wxOk()){ recompute(); Conf.record(S.trip); googRefresh(); return; }
+  if(wxOk()){ recompute(); Conf.record(S.trip); googRefresh(); fogRefresh(); return; }
   if(S.busy) return;
   const id = S.routeId;
   let ok = false;
@@ -1600,7 +1619,7 @@ function initUI(){
     if(!S.trip || S.demo || !S.wx){ el.textContent = ''; return; }
     const g = S.goog && S.goog.calls != null && S.goog.routeId === S.routeId ? ` Google: ${nf(S.goog.calls)} chamadas em ${S.goog.idx.length} pontos.` : '';
     const relief = S.extra && S.extra.relief ? S.extra.relief.pts.length : 0;
-    if(S.gOnly){ el.textContent = `Esta consulta tem ${S.samples.length} trechos. A previsão veio toda do Google${S.goog && S.goog.calls != null && S.goog.routeId === S.routeId ? `: ${nf(S.goog.calls)} chamadas em ${S.goog.idx.length} pontos` : ''}. Do Open-Meteo, só a altitude do caminho (cerca de ${nf(relief)} no limite gratuito de 10.000 por dia).`; return; }
+    if(S.gOnly){ const fp = S.wx.fog ? S.wx.fog.pts : 0; el.textContent = `Esta consulta tem ${S.samples.length} trechos. A previsão veio toda do Google${S.goog && S.goog.calls != null && S.goog.routeId === S.routeId ? `: ${nf(S.goog.calls)} chamadas em ${S.goog.idx.length} pontos` : ''}. Do Open-Meteo, só ${fp ? `a neblina dos modelos em ${nf(fp)} pontos e ` : ''}a altitude do caminho (cerca de ${nf(relief + fp)} no limite gratuito de 10.000 por dia).`; return; }
     el.textContent = `Esta consulta tem ${S.samples.length} trechos. Open-Meteo: 7 pedidos, que valem cerca de ${nf((S.wx.cost || 0) + relief)} no limite gratuito de 10.000 por dia (os modelos detalhados em ${S.wx.detPts || S.samples.length} pontos, as simulações em ${S.wx.cells} células).${g}`;
   };
   $('#pref-step').value = String(Prefs.get().step);
@@ -1936,6 +1955,7 @@ const Live = (() => {
     if(S.route.google && S.route.drive) ups.push(`trânsito às ${hhmm(S.route.liveAt || S.route.dep)}`);
     if(S.goog && S.goog.pop && S.goog.routeId === S.routeId) ups.push(`chuva pelo Google às ${hhmm(S.goog.when)}`);
     if(S.wxAt && !S.gOnly) ups.push(`modelos às ${hhmm(S.wxAt)}`);
+    if(S.gOnly && S.wx && S.wx.fog && S.fogAt) ups.push(`neblina pelos modelos às ${hhmm(S.fogAt)}`);
     setMini(`<button type="button" class="lm-stop" id="lm-stop">Parar</button><b>Agora:</b> ${esc(perto(pts, i))}, km ${nf(Math.round(last.sp.d / 1000))} de ${nf(Math.round(S.route.dist / 1000))}. Chegada prevista às ${hhmm(trip.arr)}.` +
       (off ? `<span class="lm-off">${esc(off)}</span>` : /^Rota refeita/.test(note) && due.replan && now - due.replan < 3 * MIN ? `<span class="lm-off">${esc(note)}</span>` : '') +
       (alert ? `<span class="lm-alert">${esc(alert)}</span>` : ''));
@@ -2008,6 +2028,10 @@ const Live = (() => {
         due.goog = now;
         try{ const g = await Goog.load({from: here(), force: true}); if(g && g.pop && S.trip){ if(primGoogle()) recompute(); else { renderVerdict(); renderReadout(); renderRuler(); renderList(); } } }
         catch(e){ note = `Não deu para atualizar a chuva pelo Google agora (${(e && e.message) || 'sem resposta'}).`; }
+      }
+      if(S.gOnly && now - Math.max(due.fog || 0, S.fogAt || 0) > EVERY.wx){
+        due.fog = now;           /* se falhar, tenta de novo no próximo prazo, sem insistir a cada passo */
+        await fogRefresh(true);
       }
       if(!S.gOnly && now - (S.wxAt || 0) > EVERY.wx){
         try{ await refreshWeather(); }
