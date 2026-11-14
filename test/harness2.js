@@ -121,15 +121,61 @@ function photon(u, opt) {
   return { type: 'FeatureCollection', features: feats };
 }
 
+/* ---------- relevo da bancada ---------- */
+/* perfil parecido com o da Dutra, em função da longitude: baixada, Serra das Araras, vale do Paraíba, subida final para São Paulo */
+const PROF = [[0, 12], [0.14, 40], [0.185, 70], [0.205, 470], [0.26, 400], [0.33, 410], [0.38, 520], [0.45, 530], [0.6, 560], [0.8, 610], [0.9, 640], [0.95, 780], [1, 760]];
+function profAlt(lon) {
+  const lon0 = WP[0][0], lon1 = WP[WP.length - 1][0], uu = Math.min(1, Math.max(0, (lon - lon0) / (lon1 - lon0)));
+  let k = 0; while (k < PROF.length - 2 && PROF[k + 1][0] < uu) k++;
+  const a = PROF[k], b = PROF[k + 1]; return a[1] + (b[1] - a[1]) * (uu - a[0]) / (b[0] - a[0]);
+}
+/* O terreno dos mapas de altitude: o mesmo perfil, com ruído de alguns metros e duas coisas que a pista não faz:
+   um morro de 90 m e uns 400 m de base (sobre um "túnel", a 30% do caminho) e um vale de 70 m e uns 300 m de largura
+   (sob um "viaduto", a 52%). */
+const TERR = { tunnel: 0.30, viaduct: 0.52, lonAt: f => WP[0][0] + f * (WP[WP.length - 1][0] - WP[0][0]) };
+function terrainAlt(lon, lat) {
+  return profAlt(lon) + 3 * Math.sin(lon * 9000 + 2 * Math.sin(lat * 7000)) + 2 * Math.sin(lat * 13000 + lon * 5000)
+    + 90 * Math.max(0, 1 - Math.abs(lon - TERR.lonAt(TERR.tunnel)) / 0.002) - 70 * Math.max(0, 1 - Math.abs(lon - TERR.lonAt(TERR.viaduct)) / 0.0015);
+}
+/* PNG de 8 bits RGB, com os cinco filtros de linha do formato (um por linha, em rodízio) e o dado em dois blocos */
+const zlib = require('zlib');
+const crc32 = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return buf => { let c = 0xFFFFFFFF; for (let i = 0; i < buf.length; i++) c = t[(c ^ buf[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }; })();
+function pngRGB(w, h, rgb) {
+  const stride = w * 3, raw = Buffer.alloc((stride + 1) * h);
+  for (let y = 0; y < h; y++) {
+    const f = y % 5; raw[y * (stride + 1)] = f;
+    for (let x = 0; x < stride; x++) {
+      const v = rgb[y * stride + x], a = x >= 3 ? rgb[y * stride + x - 3] : 0, b = y ? rgb[(y - 1) * stride + x] : 0, c = x >= 3 && y ? rgb[(y - 1) * stride + x - 3] : 0;
+      let pr = 0;
+      if (f === 1) pr = a; else if (f === 2) pr = b; else if (f === 3) pr = (a + b) >> 1;
+      else if (f === 4) { const q = a + b - c, pa = Math.abs(q - a), pb = Math.abs(q - b), pc = Math.abs(q - c); pr = pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+      raw[y * (stride + 1) + 1 + x] = (v - pr) & 255;
+    }
+  }
+  const chunk = (type, data) => { const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type, 'ascii'), data]); const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(td)); return Buffer.concat([len, td, crc]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+  const z = zlib.deflateSync(raw), half = z.length >> 1;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', z.subarray(0, half)), chunk('IDAT', z.subarray(half)), chunk('IEND', Buffer.alloc(0))]);
+}
+/* altitude no centro de cada ponto da imagem, como o serviço real: vermelho x 256 + verde + azul / 256 - 32768 */
+const tileLonLat = (z, x, y, px, py) => { const n = 2 ** z; return [(x + (px + 0.5) / 256) / n * 360 - 180, Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + (py + 0.5) / 256) / n))) * 180 / Math.PI]; };
+const tileMemo = new Map();
+function terrainTile(z, x, y) {
+  const key = z + '/' + x + '/' + y; let png = tileMemo.get(key);
+  if (png) return png;
+  const rgb = new Uint8Array(256 * 256 * 3);
+  for (let py = 0; py < 256; py++) for (let px = 0; px < 256; px++) {
+    const [lon, lat] = tileLonLat(z, x, y, px, py), v = terrainAlt(lon, lat) + 32768, o = (py * 256 + px) * 3;
+    rgb[o] = Math.floor(v / 256); rgb[o + 1] = Math.floor(v) % 256; rgb[o + 2] = Math.floor((v - Math.floor(v)) * 256);
+  }
+  png = pngRGB(256, 256, rgb); tileMemo.set(key, png); return png;
+}
+
 /* ---------- Open-Meteo ---------- */
 function elevationMock(u, opt) {
   const lons = (u.searchParams.get('longitude') || '').split(',').map(Number);
   if (opt.noElev || lons.length > 100) return { status: 400, body: { error: true, reason: 'Parameter latitude and longitude must not exceed 100 coordinates.' } };
-  const lon0 = WP[0][0], lon1 = WP[WP.length - 1][0];
-  /* perfil parecido com o da Dutra: baixada, Serra das Araras, vale do Paraíba, subida final para São Paulo */
-  const prof = [[0, 12], [0.14, 40], [0.185, 70], [0.205, 470], [0.26, 400], [0.33, 410], [0.38, 520], [0.45, 530], [0.6, 560], [0.8, 610], [0.9, 640], [0.95, 780], [1, 760]];
-  const elev = lons.map(lon => { const uu = Math.min(1, Math.max(0, (lon - lon0) / (lon1 - lon0))); let k = 0; while (k < prof.length - 2 && prof[k + 1][0] < uu) k++; const a = prof[k], b = prof[k + 1]; return Math.round(a[1] + (b[1] - a[1]) * (uu - a[0]) / (b[0] - a[0])); });
-  return { status: 200, body: { elevation: elev } };
+  return { status: 200, body: { elevation: lons.map(lon => Math.round(profAlt(lon))) } };
 }
 function openMeteo(u, opt) {
   if (u.pathname.endsWith('/elevation')) return elevationMock(u, opt);
@@ -381,6 +427,17 @@ async function open(opt = {}) {
         if (/steps=false/.test(url)) { if (opt.noReverse || opt.kind === 'urban') return json({ code: 'NoRoute', message: 'x' }, 400); return json(osrmRoute(url, opt.kind)); }
         return json(asRequested(osrmRoute(url, opt.kind), url));
       }
+      if ((u.hostname === 's3.amazonaws.com' && u.pathname.startsWith('/elevation-tiles-prod/terrarium/')) || (u.hostname === 'elevation-tiles-prod.s3.amazonaws.com' && u.pathname.startsWith('/terrarium/'))) {
+        /* mapas de terreno: respondem por padrão; noTerrain = sem resposta (rede ou bloqueio); terrain403 = recusa do servidor;
+           terrainAltOnly = só o segundo endereço responde */
+        log.requests.push(url);
+        if (opt.noTerrain || (opt.terrainAltOnly && u.hostname === 's3.amazonaws.com')) return route.abort('failed');
+        if (opt.terrain403) return route.fulfill({ status: 403, contentType: 'application/xml', headers: { 'access-control-allow-origin': '*' }, body: '<Error><Code>AccessDenied</Code></Error>' });
+        const m = /terrarium\/(\d+)\/(\d+)\/(\d+)\.png$/.exec(u.pathname);
+        if (!m) return route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' }, body: 'x' });
+        if (opt.terrainDelay) await new Promise(r => setTimeout(r, opt.terrainDelay));
+        return route.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: terrainTile(+m[1], +m[2], +m[3]) });
+      }
       if (u.hostname === 'tiles.openfreemap.org') {
         if (opt.noStyle) return route.abort('failed');
         if (u.pathname.startsWith('/styles/')) return json(styleJson(u.pathname.split('/')[2]));
@@ -412,4 +469,4 @@ async function planTrip(page, { from = 'Rio de Jan', to = 'São Paulo', time = '
   await page.waitForSelector('#layout.has-trip', { timeout: 20000, state: 'attached' });
 }
 
-module.exports = { open, planTrip };
+module.exports = { open, planTrip, WP, profAlt, terrainAlt, TERR, tileLonLat, terrainTile };

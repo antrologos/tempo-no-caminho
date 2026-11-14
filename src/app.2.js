@@ -189,12 +189,13 @@ function buildVerdict(trip){
   const RLF = S.extra.relief;
   if(RLF && RLF.serras.length){
     const sampleAt = t => { let b = 0; S.samples.forEach((sm, i) => { if(Math.abs(sm.t - t) < Math.abs(S.samples[b].t - t)) b = i; }); return b; };
+    const r10 = v => nf(Math.round(v / 10) * 10);
     RLF.serras.slice().sort((a, b) => b.gross - a.gross).slice(0, 3).sort((a, b) => a.t0 - b.t0).forEach(q => {
       const i = sampleAt((q.t0 + q.t1) / 2), t0 = trip.dep + q.t0 * 1000 * trip.k, t1 = trip.dep + q.t1 * 1000 * trip.k;
       const near = pts.filter(p => p.t >= t0 - p.w * 500 && p.t <= t1 + p.w * 500);
       const rainy = near.some(p => p.klass >= 2), foggy = near.some(p => p.fog);
       const extra = rainy && foggy ? ', com chuva e neblina possíveis' : rainy ? ', com chuva possível' : foggy ? ', com neblina possível' : '';
-      notes.push({ic: 'relief', sign: rainy || foggy, html: `Serra ${esc(perto(pts, i))}: ${q.up == null ? `sobe e desce por ${kmText(q.len)}` : `${q.up ? 'subida' : 'descida'} de ${Math.round(Math.abs(q.dh) / 10) * 10} m em ${kmText(q.len)}`}, ${porVolta(t0)}${extra}.`});
+      notes.push({ic: 'relief', sign: rainy || foggy, html: `Serra ${esc(perto(pts, i))}: ${q.up != null ? `${q.up ? 'subida' : 'descida'} de ${r10(Math.abs(q.dh))} m em ${kmText(q.len)}` : q.gain != null ? `sobe ${r10(q.gain)} m e desce ${r10(q.loss)} m em ${kmText(q.len)}` : `sobe e desce por ${kmText(q.len)}`}, ${porVolta(t0)}${extra}.`});
       alerts.push({ic: 'relief', sign: rainy || foggy, i, text: `Serra, ${clock(t0)}`});
     });
   }
@@ -561,7 +562,8 @@ function renderRuler(){
       const px = q => f1(clamp(X(trip.dep + q.t * 1000 * trip.k), L, L + pw)), py = q => f1(r.y + hh - 2 - (q.h - lo) / (hi - lo) * (hh - 4));
       const area = (i0, i1) => { let d = `M${px(P[i0])} ${r.y + hh}`; for(let i = i0; i <= i1; i++) d += `L${px(P[i])} ${py(P[i])}`; return d + `L${px(P[i1])} ${r.y + hh}Z`; };
       g += `<path d="${area(0, P.length - 1)}" fill="${muted}" opacity=".45"/>`;
-      for(let q = 0; q < P.length - 1; q++){ const c = RL.cls ? RL.cls[q] : 0; if(c) g += `<path d="${area(q, q + 1)}" fill="${A[c]}"/>`; }
+      const C = q => (RL.cls ? RL.cls[q] || 0 : 0);
+      for(let q = 0; q < P.length - 1;){ const c = C(q); let e = q + 1; while(e < P.length - 1 && C(e) === c) e++; if(c) g += `<path d="${area(q, e)}" fill="${A[c]}"/>`; q = e; }
       return;
     }
     for(let i = 0; i < n; i++){
@@ -633,7 +635,7 @@ function renderRuler(){
     (Traf.has() ? `<br><span>Trânsito:</span><span>${sw('--muted', 0.5)}livre</span><span>${sw('--a1')}lento</span><span>${sw('--a3')}congestionado</span>` : Traf.row() ? '<br><span>Trânsito: o Google não informou a intensidade por trecho nesta consulta; o tempo de viagem já considera o trânsito.</span>' : '') +
     (windy ? `<br><span>Vento (rajadas):</span><span>${sw('--a1')}35 km/h ou mais</span><span>${sw('--a2')}50</span><span>${sw('--a3')}70</span>` : '') +
     (S.extra.road ? `<br><span>Pista:</span><span>${sw('--a2')}simples</span><span>${sw('--muted', 0.5)}dupla ou sentido único</span><span>${sw('--soft')}sem informação</span>` : '') +
-    (RL ? `<br><span>Relevo: de ${nf(Math.round(RL.min / 10) * 10)} a ${nf(Math.round(RL.max / 10) * 10)} m.</span><span>${sw('--a1')}ondulado</span><span>${sw('--a2')}serra</span>` : '') +
+    (RL ? `<br><span>Relevo: de ${nf(Math.round(RL.min / 10) * 10)} a ${nf(Math.round(RL.max / 10) * 10)} m${RL.src === 'terreno' ? `, com altitude lida a cada ${nf(RL.fine.step)} m` : RL.src === 'om' ? `, com altitude em ${nf(RL.pts.length)} pontos` : ''}.</span><span>${sw('--a1')}ondulado</span><span>${sw('--a2')}serra</span>` : '') +
     (pts.some(p => p.shower) ? '<br><span>Isolada: chuva que atinge alguns pontos, por pouco tempo; a hora e o lugar são menos certos.</span>' : '')
   ).replace(/^(<br>)+/, '');
 }

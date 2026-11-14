@@ -11,7 +11,11 @@ const errs = o => JSON.stringify(o.log.errors.filter(e => !/Failed to load resou
       await p.locator('#draft-go').click(); await p.waitForSelector('#layout.has-trip', { state: 'attached', timeout: 25000 }); await p.waitForTimeout(4500);
       console.log(nome, 'RESULTADO etiquetas:', JSON.stringify(await p.evaluate(() => [...document.querySelectorAll('.mk-alt')].map(e => e.textContent))));
       await p.screenshot({ path: `shots/v45-${nome}-resultado.png` });
-      await p.locator('.mk-alt').first().click(); await p.waitForTimeout(6000);
+      /* um aviso do mapa (trovoada, neblina) pode ficar por cima de uma etiqueta: o toque vai na primeira que está livre */
+      const livre = await p.evaluate(() => [...document.querySelectorAll('.mk-alt')].findIndex(e => { const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && (t === e || e.contains(t)); }));
+      if (livre < 0) throw new Error('todas as etiquetas de rota estão cobertas por avisos do mapa');
+      if (livre > 0) console.log(nome, `(etiqueta 1 coberta por um aviso do mapa; toque na etiqueta ${livre + 1})`);
+      await p.locator('.mk-alt').nth(livre).click(); await p.waitForTimeout(6000);
       console.log(nome, 'TOQUE NA ETIQUETA => rota', await p.evaluate(() => window.__tempoNoCaminho.S.alt), '| etiquetas agora:', JSON.stringify(await p.evaluate(() => [...document.querySelectorAll('.mk-alt')].map(e => e.textContent))));
     } catch (e) { console.log(nome, 'FALHA', e.message.slice(0, 300)); await p.screenshot({ path: `shots/v45-${nome}-fail.png` }); }
     console.log('erros:', errs(o)); await o.browser.close();

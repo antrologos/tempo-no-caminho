@@ -22,7 +22,7 @@ const info = p => p.evaluate(() => ({
   console.log('erros:', JSON.stringify(o.log.errors.filter(e => !/Failed to load resource/.test(e)).slice(0, 6)));
   await o.browser.close();
   // extras fora do ar: o app segue sem eles
-  o = await open(Object.assign({ noElev: true, noReverse: true }, M));
+  o = await open(Object.assign({ noElev: true, noTerrain: true, noReverse: true }, M));   /* nem mapas de terreno nem Open-Meteo: sem relevo */
   await planTrip(o.page); await o.page.waitForTimeout(3500);
   console.log('SEM EXTRAS', JSON.stringify((await info(o.page)).chips), 'erros:', JSON.stringify(o.log.errors.filter(e => !/Failed to load resource/.test(e)).slice(0, 4)));
   await o.browser.close();

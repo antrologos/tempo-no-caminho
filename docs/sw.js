@@ -1,18 +1,21 @@
 /* Tempo no caminho: service worker.
    Guarda o app para abrir sem conexão e a última resposta de cada consulta,
    para que a mesma viagem reabra com a última previsão baixada. */
-const V = 'tnc-v15';
+const V = 'tnc-v16';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 const API_HOSTS = ['api.open-meteo.com', 'ensemble-api.open-meteo.com', 'previous-runs-api.open-meteo.com', 'routing.openstreetmap.de', 'router.project-osrm.org'];
 const PLACE_HOSTS = ['photon.komoot.io'];
 const LIB_HOSTS = ['cdn.jsdelivr.net', 'unpkg.com'];
 const MAP_HOSTS = ['tiles.openfreemap.org'];
+/* imagens de altitude: não mudam, então ficam guardadas de uma versão do app para a outra */
+const TERRAIN = 'tnc-terreno';
+const isTerrain = u => (u.hostname === 's3.amazonaws.com' && u.pathname.startsWith('/elevation-tiles-prod/')) || u.hostname === 'elevation-tiles-prod.s3.amazonaws.com';
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V + '-app').then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => !k.startsWith(V)).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => !k.startsWith(V) && k !== TERRAIN).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 async function trim(name, max){
@@ -33,11 +36,11 @@ async function netFirst(req, name, max, waitMs){
   const res = await Promise.race([net.catch(() => null), new Promise(r => setTimeout(() => r(null), waitMs || 12000))]);
   return res || cached;
 }
-async function cacheFirst(req, name){
+async function cacheFirst(req, name, max){
   const cached = await caches.match(req);
   if(cached) return cached;
   const res = await fetch(req);
-  put(name, req, res.clone());
+  put(name, req, res.clone(), max);
   return res;
 }
 /* mapa: entrega o que tem e atualiza por trás */
@@ -57,4 +60,5 @@ self.addEventListener('fetch', e => {
   if(PLACE_HOSTS.includes(u.hostname)){ e.respondWith(netFirst(req, V + '-lugares', 150, 8000)); return; }
   if(LIB_HOSTS.includes(u.hostname)){ e.respondWith(cacheFirst(req, V + '-lib')); return; }
   if(MAP_HOSTS.includes(u.hostname)){ e.respondWith(staleWhile(req, V + '-mapa', 700)); return; }
+  if(isTerrain(u)){ e.respondWith(cacheFirst(req, TERRAIN, 150)); return; }
 });

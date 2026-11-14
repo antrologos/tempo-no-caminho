@@ -1618,9 +1618,17 @@ function initUI(){
     const el = $('#pref-cost');
     if(!S.trip || S.demo || !S.wx){ el.textContent = ''; return; }
     const g = S.goog && S.goog.calls != null && S.goog.routeId === S.routeId ? ` Google: ${nf(S.goog.calls)} chamadas em ${S.goog.idx.length} pontos.` : '';
-    const relief = S.extra && S.extra.relief ? S.extra.relief.pts.length : 0;
-    if(S.gOnly){ const fp = S.wx.fog ? S.wx.fog.pts : 0; el.textContent = `Esta consulta tem ${S.samples.length} trechos. A previsão veio toda do Google${S.goog && S.goog.calls != null && S.goog.routeId === S.routeId ? `: ${nf(S.goog.calls)} chamadas em ${S.goog.idx.length} pontos` : ''}. Do Open-Meteo, só ${fp ? `a neblina dos modelos em ${nf(fp)} pontos e ` : ''}a altitude do caminho (cerca de ${nf(relief + fp)} no limite gratuito de 10.000 por dia).`; return; }
-    el.textContent = `Esta consulta tem ${S.samples.length} trechos. Open-Meteo: 7 pedidos, que valem cerca de ${nf((S.wx.cost || 0) + relief)} no limite gratuito de 10.000 por dia (os modelos detalhados em ${S.wx.detPts || S.samples.length} pontos, as simulações em ${S.wx.cells} células).${g}`;
+    /* a altitude só pesa no limite do Open-Meteo quando os mapas de terreno falham */
+    const RL = S.extra && S.extra.relief, relief = RL && RL.src === 'om' ? RL.pts.length : 0;
+    const alt = !RL ? '' : RL.src === 'terreno' ? ` Altitude: mapas de terreno abertos (${nf(RL.fine.tiles)} imagens, um ponto a cada ${nf(RL.fine.step)} m), sem limite de uso.`
+      : RL.src === 'om' && S.extra.reliefErr ? ` Mapas de terreno fora desta consulta (${S.extra.reliefErr}); a altitude veio do Open-Meteo, em ${nf(relief)} pontos.` : '';
+    if(S.gOnly){
+      const fp = S.wx.fog ? S.wx.fog.pts : 0, om = [fp ? `a neblina dos modelos em ${nf(fp)} pontos` : '', relief ? 'a altitude do caminho' : ''].filter(Boolean);
+      el.textContent = `Esta consulta tem ${S.samples.length} trechos. A previsão veio toda do Google${S.goog && S.goog.calls != null && S.goog.routeId === S.routeId ? `: ${nf(S.goog.calls)} chamadas em ${S.goog.idx.length} pontos` : ''}. ` +
+        (om.length ? `Do Open-Meteo, só ${om.join(' e ')} (cerca de ${nf(relief + fp)} no limite gratuito de 10.000 por dia).` : 'Nada do Open-Meteo nesta consulta.') + alt;
+      return;
+    }
+    el.textContent = `Esta consulta tem ${S.samples.length} trechos. Open-Meteo: 7 pedidos, que valem cerca de ${nf((S.wx.cost || 0) + relief)} no limite gratuito de 10.000 por dia (os modelos detalhados em ${S.wx.detPts || S.samples.length} pontos, as simulações em ${S.wx.cells} células${relief ? `, a altitude em ${nf(relief)} pontos` : ''}).${g}${alt}`;
   };
   $('#pref-step').value = String(Prefs.get().step);
   $('#pref-guse').value = Prefs.get().guse;
@@ -2077,7 +2085,7 @@ const Live = (() => {
 })();
 
 /* acesso para testes e diagnóstico */
-window.__tempoNoCaminho = {get S(){ return S; }, Conf, Calib, Goog, Traf, Live, Budget, detMembers, MapCtl, Pins, Updater, GMap};
+window.__tempoNoCaminho = {get S(){ return S; }, Conf, Calib, Goog, Traf, Live, Budget, detMembers, MapCtl, Pins, Updater, GMap, Relevo, Terrain};
 
 if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 

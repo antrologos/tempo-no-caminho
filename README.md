@@ -29,7 +29,7 @@ Com o site aberto em https ou instalado, o botão "Acompanhar a viagem" usa o GP
 | Neblina, com chave | Google Weather API e Open-Meteo | o Google não dá aviso de neblina no Brasil: conta a visibilidade dele (até 1 km, ou até 2 km com o ar quase saturado) e, numa consulta leve ao Open-Meteo, o código do tempo e a visibilidade dos modelos ECMWF, GFS, ICON e UKMO (neblina ou visibilidade abaixo de 1 km). Basta uma fonte |
 | Previsão do tempo, sem chave ou além de 7 dias | Open-Meteo: simulações (ensembles) do ECMWF, GFS e ICON e modelos detalhados de até nove centros | uso gratuito não comercial, 10.000 chamadas por dia por rede |
 | Tipo de pista, faixas e piso | Overpass API (dados do OpenStreetMap) | lidos em dois pontos por trecho do caminho |
-| Relevo | Open-Meteo Elevation (modelo de terreno Copernicus, malha de 90 m) | até 200 pontos por viagem |
+| Relevo | Terrain Tiles (Mapzen, no programa de dados abertos da Amazon): dados SRTM, com malha de 30 m. Reserva: Open-Meteo Elevation (Copernicus, malha de 90 m) | altitude lida a cada 50 a 300 m do caminho, em até 32 imagens por viagem, sem chave e sem limite de uso; se as imagens não vierem, até 200 pontos no Open-Meteo |
 | Nomes de lugares | Photon (Komoot) | |
 | Mapa de fundo | Google Map Tiles API quando a rota é do Google; OpenFreeMap nos outros casos. Desenhado com MapLibre GL JS | os termos do Google exigem que a rota dele apareça sobre um mapa dele; se a Map Tiles API não estiver liberada na chave, o app usa mapa e rota do OpenStreetMap e avisa |
 | Chuva observada | NASA GIBS, produto IMERG | só na verificação; chega umas 5 horas depois |
@@ -65,7 +65,7 @@ Lê `src/` e escreve o site em `docs/`: um `index.html` com o CSS, o JavaScript 
 
 ## Testar
 
-Os testes abrem o app num navegador controlado (Playwright) com todos os serviços simulados. Eles imprimem o que encontraram; não substituem um teste com os serviços reais.
+Os testes abrem o app num navegador controlado (Playwright) com todos os serviços simulados. Eles imprimem o que encontraram; não substituem um teste com os serviços reais. Dois deles rodam sem navegador: `test/relevo.js` (o cálculo de relevo em perfis montados) e `test/sw.js` (o que o service worker guarda).
 
 ```
 npm install
@@ -94,7 +94,8 @@ Não é preciso instalar de novo a cada versão: o app instalado é a própria p
 
 - A chance de chuva sem ajuste costuma ser alta demais; a verificação mostra o quanto.
 - O tipo de pista depende de como a estrada foi cadastrada no OpenStreetMap.
-- Pontes e túneis podem enganar o relevo.
+- O relevo vem do terreno, e não da pista. O app tira do perfil o morro por cima de um túnel e o vale por baixo de um viaduto quando o terreno sobe ou desce mais do que uma estrada conseguiria (rampa acima de 12%); um túnel longo sob morro de encosta suave ainda pode aparecer como subida, e uma ponte longa sobre um vale largo, como descida.
+- A leitura da altitude nos mapas de terreno e as regras novas de serra (versão 4.5) foram testadas com terreno simulado e com um perfil real reconstruído (a Fernão Dias entre São Paulo e Varginha), não com as imagens reais do serviço.
 - Com a previsão do Google, o aviso de neblina depende da visibilidade prevista por ele (até 1 km, ou até 2 km com o ar quase saturado). Fora do Japão e da Coreia do Sul, a Weather API não tem um aviso próprio de neblina, e não foi medido com que frequência ela indica visibilidade baixa no Brasil.
 - A altitude e o tipo de pista não vêm do Google: o serviço de altitude dele é feito para servidores (ou exige carregar a biblioteca Maps JavaScript), e a Routes API não informa pista simples ou dupla, número de faixas nem pavimento.
 - Vários caminhos de dados só foram testados com serviços simulados antes de chegar ao uso real.
@@ -109,3 +110,4 @@ Código sob a licença MIT (arquivo `LICENSE`).
 - Fonte Overpass: SIL Open Font License 1.1 (`src/fonts/LICENSE-Overpass.txt`).
 - Google Weather API, Routes API e Map Tiles API: uso sujeito aos termos do Google Maps Platform, com a chave de cada pessoa. Onde aparecem dados do Google, o app mostra o crédito "inclui dados meteorológicos do Google" e o logotipo no mapa.
 - Chuva observada: NASA GIBS, produto IMERG.
+- Altitude: Terrain Tiles (Mapzen), no registro de dados abertos da Amazon; dados globais GMTED2010 e SRTM, cortesia do U.S. Geological Survey, e ETOPO1, da NOAA. Reserva: Open-Meteo Elevation, com o modelo de terreno Copernicus.
