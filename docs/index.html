@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-  <meta name="app-version" content="4.6">
+  <meta name="app-version" content="4.7">
 <title>Tempo no caminho</title>
 <meta name="description" content="Previsão do tempo ao longo de um trajeto: a chance e a força da chuva em cada trecho, na hora em que você passa por ele.">
 <meta name="theme-color" content="#F1F3F4" media="(prefers-color-scheme: light)">
@@ -1031,16 +1031,21 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
       </section>
       <section class="menu-sec" id="stats-sec">
         <h3>Privacidade e estatísticas de uso</h3>
-        <p>Para saber se o app está servindo e onde ele falha, o autor recebe contagens anônimas: quantas vezes o app é aberto, quantas buscas são feitas e de que tipo, quais funções são usadas e quais falhas aparecem. Sem cookies e sem nada que identifique você.</p>
-        <label class="pref">Contagens anônimas
-          <select id="stats-pref"><option value="1">Enviar</option><option value="0">Não enviar</option></select>
+        <p>Para saber se o app está servindo, para quais viagens e onde ele falha, o autor recebe contagens: quantas vezes o app é aberto, quantas buscas são feitas e de que tipo, entre quais cidades, quais funções são usadas e quais falhas aparecem. Sem cookies, sem o seu endereço de internet e sem nenhum identificador seu ou do aparelho.</p>
+        <label class="pref">Estatísticas de uso
+          <select id="stats-pref">
+            <option value="all">Enviar, com as cidades de origem e destino</option>
+            <option value="counts">Enviar só as contagens, sem as cidades</option>
+            <option value="off">Não enviar</option>
+          </select>
         </label>
         <p class="conf-status" id="stats-status" role="status"></p>
         <details>
           <summary>O que é enviado e o que não é</summary>
-          <p><strong>Enviado.</strong> Se o app foi aberto no navegador ou instalado, a versão, o tamanho da tela e o nome do site que trouxe você até aqui (só o nome do site, sem o endereço da página). A cada busca, só faixas: o modo (carro, moto, bicicleta ou a pé), a distância (por exemplo, “150 a 400 km”), para quando é a viagem (“hoje”, “amanhã”, “2 a 7 dias”), de onde vieram a previsão e a rota e se há paradas. E o nome das funções usadas e das falhas que aparecerem.</p>
+          <p><strong>Enviado.</strong> Se o app foi aberto no navegador ou instalado, a versão, o tamanho da tela e o nome do site que trouxe você até aqui (só o nome do site, sem o endereço da página). A cada busca, faixas: o modo (carro, moto, bicicleta ou a pé), a distância (por exemplo, “150 a 400 km”), para quando é a viagem (“hoje”, “amanhã”, “2 a 7 dias”), de onde vieram a previsão e a rota e se há paradas. Na primeira opção, também a cidade de origem, a de destino e as estradas principais do caminho, por exemplo “Rio de Janeiro (RJ) → São Paulo (SP), pela Rodovia Presidente Dutra”. E o nome das funções usadas e das falhas que aparecerem.</p>
+          <p><strong>Como a cidade é achada.</strong> O app pergunta ao serviço de lugares (Photon, o mesmo da busca de endereços) qual é a cidade de um ponto arredondado para cerca de 1 km. Só o nome da cidade e o estado vão para as estatísticas. Quando a rota é refeita durante o acompanhamento, nenhuma cidade é enviada.</p>
           <p><strong>Deduzido e descartado.</strong> Como em qualquer acesso a um site, o serviço de estatísticas recebe o endereço de internet e a identificação do navegador. Deles, tira o navegador, o sistema, o país e o estado. O endereço e a identificação não ficam gravados.</p>
-          <p><strong>Nunca enviado.</strong> Lugares, endereços, coordenadas, rotas, o horário marcado para a viagem, o que você digita, a chave do Google ou qualquer identificador seu ou do aparelho.</p>
+          <p><strong>Nunca enviado.</strong> Endereços, coordenadas, o ponto exato de partida e de chegada, as paradas, o horário marcado para a viagem, o que você digita, a chave do Google ou qualquer identificador seu ou do aparelho.</p>
           <p><strong>Guardado neste aparelho.</strong> A sua escolha acima e a semana e o mês da última contagem, para contar aparelhos sem identificá-los.</p>
           <p><strong>Para onde vai.</strong> <a href="https://www.goatcounter.com/" target="_blank" rel="noopener">GoatCounter</a>, serviço de estatísticas de código aberto, operado na Irlanda. Ele guarda só totais por hora e por dia; não dá para saber o que uma pessoa fez. Ninguém mais recebe esses dados.</p>
           <p><strong>Responsável.</strong> O autor do app. Dúvidas e pedidos, pelo <a href="https://github.com/antrologos/tempo-no-caminho/issues" target="_blank" rel="noopener">repositório do projeto no GitHub</a>.</p>
@@ -1312,7 +1317,9 @@ async function reversePlace(lat, lon){
     city: p.city || p.town || p.village || '',
     district: p.district || p.locality || '',
     street: (p.osm_key === 'highway' && p.name) || p.street || '',
-    county: reg ? reg[1] : ''
+    county: reg ? reg[1] : '',
+    uf: p.countrycode === 'BR' ? (UF[p.state] || p.state || '') : (p.state || ''),
+    country: p.countrycode && p.countrycode !== 'BR' ? (p.country || p.countrycode) : ''
   } : null;
   reverseCache.set(key, out);
   return out;
@@ -3584,16 +3591,19 @@ const Traf = (() => {
    Contagens anônimas no GoatCounter (serviço de código aberto, operado na Irlanda), para saber quantas pessoas usam o
    app, de que jeito e onde ele falha. O que sai daqui:
    - a abertura do app (no navegador ou instalado), com o domínio do site que mandou para cá e o tamanho da tela;
-   - eventos com nomes fixos, montados aqui mesmo: "busca: carro, 150 a 400 km, para amanhã, ...", "falha: ...".
+   - eventos com nomes fixos, montados aqui mesmo: "busca: carro, 150 a 400 km, para amanhã, ...", "falha: ...";
+   - a cidade de origem, a de destino e as estradas principais do caminho, se a pessoa não desligar essa parte. A cidade
+     sai de uma consulta ao serviço de lugares com o ponto arredondado para uns 1 km; o ponto exato nunca sai.
+   O painel é o mesmo de outros sites do autor, então tudo daqui leva "tempo-no-caminho" no nome.
    Com o pedido, o GoatCounter recebe o endereço de internet e a identificação do navegador. Deles, tira o navegador, o
    sistema, o país e o estado, e não guarda nem o endereço nem a identificação.
-   Nunca sai: lugar, endereço, coordenada, rota, horário da viagem, texto digitado, chave do Google ou identificador do
-   aparelho. Para contar aparelhos sem identificá-los, o app guarda só neste aparelho a semana e o mês da última contagem.
+   Nunca sai: endereço, coordenada, ponto exato de partida ou chegada, horário marcado para a viagem, texto digitado, chave
+   do Google ou identificador do aparelho. Para contar aparelhos sem identificá-los, o app guarda só neste aparelho a semana e o mês da última contagem.
    Só conta no site publicado. A pessoa desliga no menu; quem pede ao navegador para não ser rastreado já começa desligado.
    O servidor aceita uns 4 envios por segundo de cada pessoa, então os envios saem em fila, um a cada 0,3 s. */
 const Stats = (() => {
-  const SITE = '';                                   /* código do painel no GoatCounter; vazio = não envia nada */
-  const HOST = 'antrologos.github.io', KEY = 'tnc-stats', GAP = 300;
+  const SITE = 'antrologos';                         /* código do painel no GoatCounter; vazio = não envia nada */
+  const HOST = 'antrologos.github.io', KEY = 'tnc-stats', GAP = 300, PFX = 'tempo-no-caminho · ', PAGE = '/tempo-no-caminho/';
   const done = new Set(), queue = [];
   let timer = null;
   const test = () => window.TNC_STATS_TEST || null;  /* só a bancada de testes define */
@@ -3604,8 +3614,10 @@ const Stats = (() => {
   const asked = () => navigator.globalPrivacyControl === true || navigator.doNotTrack === '1' || window.doNotTrack === '1';
   const ready = () => !!site() && (location.hostname === HOST || !!test()) && (!navigator.webdriver || !!test());
   const on = () => { const p = read().on; return p == null ? !asked() : !!p; };
-  /* o estado, para o menu: 'off-site' (não é o site publicado), 'none' (sem painel), 'asked', 'on' ou 'off' */
-  const state = () => !site() ? 'none' : !ready() ? 'off-site' : read().on == null && asked() ? 'asked' : on() ? 'on' : 'off';
+  const places = () => read().places !== false;
+  /* o estado, para o menu: 'off-site' (não é o site publicado), 'none' (sem painel), 'asked', 'on', 'counts' (sem as
+     cidades) ou 'off' */
+  const state = () => !site() ? 'none' : !ready() ? 'off-site' : read().on == null && asked() ? 'asked' : !on() ? 'off' : places() ? 'on' : 'counts';
 
   function pump(){
     const url = queue.shift();
@@ -3616,7 +3628,7 @@ const Stats = (() => {
   /* path: nome da página (começa com "/") ou do evento; each: conta todo envio, e não uma vez por visita de 8 horas */
   function send(path, o = {}){
     if(!ready() || !on() || queue.length > 30) return false;
-    const q = {p: path};
+    const q = {p: path[0] === '/' ? path : PFX + path};
     if(path[0] !== '/') q.e = 'true';
     if(o.each) q.ns = '1';
     if(o.title) q.t = o.title;
@@ -3644,7 +3656,7 @@ const Stats = (() => {
     const inst = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
     let ref = '';
     try{ const r = document.referrer ? new URL(document.referrer).hostname : ''; if(r && r !== location.hostname) ref = r; }catch(_){ /* sem origem */ }
-    send(inst ? '/app-instalado' : '/navegador', {title: 'Tempo no caminho', ref, screen: true});
+    send(inst ? PAGE + 'instalado' : PAGE, {title: inst ? 'Tempo no caminho (app instalado)' : 'Tempo no caminho', ref, screen: true});
     if(APP_VERSION) send('versão ' + APP_VERSION);
     const st = read(), now = new Date(), wk = week(now), mo = now.getFullYear() + '-' + pad(now.getMonth() + 1), upd = {};
     if(!st.seen && send('aparelhos: novo', {each: true})) upd.seen = 1;
@@ -3653,8 +3665,19 @@ const Stats = (() => {
     write(upd);
   }
 
-  /* uma busca de previsão, descrita só por faixas: nenhum lugar, nenhum horário */
-  function search(i){
+  /* a cidade de um ponto, com o estado (ou o país, fora do Brasil): "Varginha (MG)". O ponto vai arredondado ao
+     serviço de lugares (uns 1 km), e só o nome da cidade entra na contagem. */
+  async function city(p){
+    if(!p || !isFinite(p.lat) || !isFinite(p.lon)) return 'lugar não identificado';
+    try{
+      const n = await reversePlace(Math.round(p.lat * 100) / 100, Math.round(p.lon * 100) / 100), c = n && (n.city || n.county), w = n && (n.country || n.uf);
+      return c ? (w ? `${c} (${w})` : c) : w ? `lugar não identificado (${w})` : 'lugar não identificado';
+    }catch(_){ return 'lugar não identificado'; }
+  }
+
+  /* uma busca de previsão, descrita por faixas, e (se a pessoa não desligou) as cidades e as estradas principais */
+  async function search(i){
+    if(!ready() || !on()) return;
     const km = i.dist / 1000, days = Math.round((startOfDay(i.dep) - startOfDay(Date.now())) / DAY);
     const parts = [
       (MODES[i.mode] || MODES.car).label.toLowerCase(),
@@ -3666,10 +3689,17 @@ const Stats = (() => {
     if(i.stops) parts.push('com paradas');
     if(i.why) parts.push(i.why);
     send('busca: ' + parts.join(', '), {each: true});
+    /* a rota refeita no acompanhamento parte de onde a pessoa está na estrada, e a refeita para outro horário repete a
+       mesma viagem: nenhuma das duas manda cidades */
+    if(!places() || !i.from || !i.to || /acompanhamento|outro horário/.test(i.why || '')) return;
+    const [a, b] = await Promise.all([city(i.from), city(i.to)]);
+    if(i.why !== 'rota alternativa'){ send('origem: ' + a, {each: true}); send('destino: ' + b, {each: true}); }
+    const via = i.desc ? (/^pela /.test(i.desc) ? i.desc : 'pela ' + i.desc) : '';
+    send(`rota: ${a} → ${b}${via ? ', ' + via : ''}${i.stops ? ' (com paradas)' : ''}`, {each: true});
   }
 
-  /* o menu: liga ou desliga; desligar não apaga nada daqui porque nada daqui identifica a pessoa */
-  const set = v => { write({on: !!v}); if(v) open(); };
+  /* o menu: 'all' (com as cidades), 'counts' (sem as cidades) ou 'off'. Ao ligar, conta a abertura desta vez. */
+  const set = v => { const was = on(); write({on: v !== 'off', places: v === 'all'}); if(v !== 'off' && !was) open(); };
 
   return {open, search, once, each: name => send(name, {each: true}), set, on, state, _week: week, _queue: () => queue.length};
 })();
@@ -5702,7 +5732,8 @@ async function adopt(alts, i, ctx){
   if(gOnly) fogRefresh();
   Conf.record(S.trip);
   googRefresh();
-  Stats.search({mode: S.mode, dist: route.dist, dep, gOnly, gSide: !gOnly && !!G, routeGoogle: !!route.google, stops: S.vias.length + S.pins.length, why: ctx.why});
+  Stats.search({mode: S.mode, dist: route.dist, dep, gOnly, gSide: !gOnly && !!G, routeGoogle: !!route.google, stops: S.vias.length + S.pins.length, why: ctx.why,
+    from: S.from, to: S.to, desc: route.desc || ''});
 }
 
 /* ---------- caminho traçado, à espera da confirmação ---------- */
@@ -6214,16 +6245,17 @@ function initUI(){
   const stRefresh = () => {
     const st = Stats.state(), sel = $('#stats-pref');
     sel.disabled = st === 'none' || st === 'off-site';
-    sel.value = st === 'on' ? '1' : '0';
+    sel.value = st === 'on' ? 'all' : st === 'counts' ? 'counts' : 'off';
     $('#stats-status').textContent = {
       none: 'Nesta versão, o app ainda não envia contagens.',
       'off-site': 'Esta cópia do app não envia contagens: só o site publicado envia.',
-      asked: 'O seu navegador pede para não ser rastreado, então nada é enviado deste aparelho. Se quiser ajudar mesmo assim, escolha Enviar.',
-      on: 'Este aparelho envia contagens anônimas.',
+      asked: 'O seu navegador pede para não ser rastreado, então nada é enviado deste aparelho. Se quiser ajudar mesmo assim, escolha uma das opções de envio.',
+      on: 'Este aparelho envia as contagens e as cidades de origem e destino das buscas.',
+      counts: 'Este aparelho envia só as contagens, sem as cidades.',
       off: 'Nada é enviado deste aparelho.'
     }[st];
   };
-  $('#stats-pref').addEventListener('change', e => { Stats.set(e.target.value === '1'); stRefresh(); });
+  $('#stats-pref').addEventListener('change', e => { Stats.set(e.target.value); stRefresh(); });
   stRefresh();
   $('#gkey-clear').addEventListener('click', () => {
     Goog.setKey(''); S.goog = null; gkRefresh();

@@ -240,7 +240,9 @@ async function reversePlace(lat, lon){
     city: p.city || p.town || p.village || '',
     district: p.district || p.locality || '',
     street: (p.osm_key === 'highway' && p.name) || p.street || '',
-    county: reg ? reg[1] : ''
+    county: reg ? reg[1] : '',
+    uf: p.countrycode === 'BR' ? (UF[p.state] || p.state || '') : (p.state || ''),
+    country: p.countrycode && p.countrycode !== 'BR' ? (p.country || p.countrycode) : ''
   } : null;
   reverseCache.set(key, out);
   return out;

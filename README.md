@@ -86,17 +86,18 @@ O site publicado é o conteúdo da pasta `docs`. Para atualizar, basta substitui
 
 ## Estatísticas de uso
 
-O app envia contagens anônimas ao [GoatCounter](https://www.goatcounter.com/), serviço de estatísticas de código aberto, sem cookies, operado na Irlanda. O painel fica no endereço do código escolhido na conta (a constante `SITE`, em `src/app.1f.js`); com ela vazia, nada é enviado.
+O app envia contagens anônimas ao [GoatCounter](https://www.goatcounter.com/), serviço de estatísticas de código aberto, sem cookies, operado na Irlanda. O painel é o da conta `antrologos` (a constante `SITE`, em `src/app.1f.js`; com ela vazia, nada é enviado), compartilhado com outros sites do autor: por isso a página do app é `/tempo-no-caminho/` (ou `/tempo-no-caminho/instalado`) e todo evento começa com `tempo-no-caminho · `. No painel, o filtro `tempo-no-caminho` mostra só o app.
 
-- **Abertura:** página `/navegador` ou `/app-instalado`, com o tamanho da tela e o nome do site de origem (só o domínio).
+- **Abertura:** a página, com o tamanho da tela e o nome do site de origem (só o domínio).
 - **Aparelhos:** `aparelhos: novo`, `aparelhos: ativo na semana` e `aparelhos: ativo no mês`. O aparelho guarda só a semana e o mês da última contagem; nenhum identificador é enviado.
 - **Buscas:** um evento por busca, descrito só por faixas, por exemplo `busca: carro, 150 a 400 km, para amanhã, previsão do Google, rota do Google`. No painel, o filtro (por exemplo, "Google" ou "a pé") soma as buscas que têm aquele pedaço.
+- **Cidades e estradas:** `origem: Rio de Janeiro (RJ)`, `destino: São Paulo (SP)` e `rota: Rio de Janeiro (RJ) → São Paulo (SP), pela BR-116`. A cidade vem do serviço de lugares (Photon), consultado com o ponto arredondado para uns 1 km. A rota refeita no acompanhamento não manda cidades (ela parte de onde a pessoa está na estrada). A pessoa pode escolher, no menu, enviar só as contagens, sem as cidades.
 - **Funções e falhas:** `função: ...` e `falha: ...`, uma vez por abertura; `relevo: ...` diz se a altitude veio dos mapas de terreno ou da reserva.
-- **Nunca sai:** lugar, endereço, coordenada, rota, horário marcado, texto digitado, chave do Google.
+- **Nunca sai:** endereço, coordenada, ponto exato de partida ou chegada, paradas, horário marcado, texto digitado, chave do Google.
 
 O serviço deduz do endereço de internet o país e o estado e não guarda o endereço. Só o site publicado envia; quem pede ao navegador para não ser rastreado (Global Privacy Control ou Do Not Track) começa com o envio desligado, e qualquer pessoa desliga no menu, em "Privacidade e estatísticas de uso". O servidor aceita uns 4 envios por segundo de cada pessoa, então o app manda um a cada 0,3 s.
 
-No GoatCounter, em Settings → Data collection, vale deixar "Region" ligado só para o Brasil (código `BR`), para ver o estado, e não ligar a coleta de visitas individuais.
+No GoatCounter, em Settings → Data collection, vale deixar "Region" ligado para o Brasil (código `BR`), para ver o estado de quem usa, e manter desligada a coleta de visitas individuais: com ela ligada, o serviço guardaria cada envio com a hora, o navegador, o lugar e um código de sessão, e daria para ligar a rota de uma busca às demais informações da mesma pessoa.
 
 ## Instalar no celular
 

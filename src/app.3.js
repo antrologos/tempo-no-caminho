@@ -1167,7 +1167,8 @@ async function adopt(alts, i, ctx){
   if(gOnly) fogRefresh();
   Conf.record(S.trip);
   googRefresh();
-  Stats.search({mode: S.mode, dist: route.dist, dep, gOnly, gSide: !gOnly && !!G, routeGoogle: !!route.google, stops: S.vias.length + S.pins.length, why: ctx.why});
+  Stats.search({mode: S.mode, dist: route.dist, dep, gOnly, gSide: !gOnly && !!G, routeGoogle: !!route.google, stops: S.vias.length + S.pins.length, why: ctx.why,
+    from: S.from, to: S.to, desc: route.desc || ''});
 }
 
 /* ---------- caminho traçado, à espera da confirmação ---------- */
@@ -1679,16 +1680,17 @@ function initUI(){
   const stRefresh = () => {
     const st = Stats.state(), sel = $('#stats-pref');
     sel.disabled = st === 'none' || st === 'off-site';
-    sel.value = st === 'on' ? '1' : '0';
+    sel.value = st === 'on' ? 'all' : st === 'counts' ? 'counts' : 'off';
     $('#stats-status').textContent = {
       none: 'Nesta versão, o app ainda não envia contagens.',
       'off-site': 'Esta cópia do app não envia contagens: só o site publicado envia.',
-      asked: 'O seu navegador pede para não ser rastreado, então nada é enviado deste aparelho. Se quiser ajudar mesmo assim, escolha Enviar.',
-      on: 'Este aparelho envia contagens anônimas.',
+      asked: 'O seu navegador pede para não ser rastreado, então nada é enviado deste aparelho. Se quiser ajudar mesmo assim, escolha uma das opções de envio.',
+      on: 'Este aparelho envia as contagens e as cidades de origem e destino das buscas.',
+      counts: 'Este aparelho envia só as contagens, sem as cidades.',
       off: 'Nada é enviado deste aparelho.'
     }[st];
   };
-  $('#stats-pref').addEventListener('change', e => { Stats.set(e.target.value === '1'); stRefresh(); });
+  $('#stats-pref').addEventListener('change', e => { Stats.set(e.target.value); stRefresh(); });
   stRefresh();
   $('#gkey-clear').addEventListener('click', () => {
     Goog.setKey(''); S.goog = null; gkRefresh();
