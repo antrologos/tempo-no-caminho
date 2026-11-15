@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-  <meta name="app-version" content="4.5">
+  <meta name="app-version" content="4.6">
 <title>Tempo no caminho</title>
 <meta name="description" content="Previsão do tempo ao longo de um trajeto: a chance e a força da chuva em cada trecho, na hora em que você passa por ele.">
 <meta name="theme-color" content="#F1F3F4" media="(prefers-color-scheme: light)">
@@ -343,6 +343,23 @@
         <h3>Instalar como aplicativo</h3>
         <p id="install-text"></p>
         <button type="button" class="savebtn install" id="install" hidden><span>Instalar agora</span></button>
+      </section>
+      <section class="menu-sec" id="stats-sec">
+        <h3>Privacidade e estatísticas de uso</h3>
+        <p>Para saber se o app está servindo e onde ele falha, o autor recebe contagens anônimas: quantas vezes o app é aberto, quantas buscas são feitas e de que tipo, quais funções são usadas e quais falhas aparecem. Sem cookies e sem nada que identifique você.</p>
+        <label class="pref">Contagens anônimas
+          <select id="stats-pref"><option value="1">Enviar</option><option value="0">Não enviar</option></select>
+        </label>
+        <p class="conf-status" id="stats-status" role="status"></p>
+        <details>
+          <summary>O que é enviado e o que não é</summary>
+          <p><strong>Enviado.</strong> Se o app foi aberto no navegador ou instalado, a versão, o tamanho da tela e o nome do site que trouxe você até aqui (só o nome do site, sem o endereço da página). A cada busca, só faixas: o modo (carro, moto, bicicleta ou a pé), a distância (por exemplo, “150 a 400 km”), para quando é a viagem (“hoje”, “amanhã”, “2 a 7 dias”), de onde vieram a previsão e a rota e se há paradas. E o nome das funções usadas e das falhas que aparecerem.</p>
+          <p><strong>Deduzido e descartado.</strong> Como em qualquer acesso a um site, o serviço de estatísticas recebe o endereço de internet e a identificação do navegador. Deles, tira o navegador, o sistema, o país e o estado. O endereço e a identificação não ficam gravados.</p>
+          <p><strong>Nunca enviado.</strong> Lugares, endereços, coordenadas, rotas, o horário marcado para a viagem, o que você digita, a chave do Google ou qualquer identificador seu ou do aparelho.</p>
+          <p><strong>Guardado neste aparelho.</strong> A sua escolha acima e a semana e o mês da última contagem, para contar aparelhos sem identificá-los.</p>
+          <p><strong>Para onde vai.</strong> <a href="https://www.goatcounter.com/" target="_blank" rel="noopener">GoatCounter</a>, serviço de estatísticas de código aberto, operado na Irlanda. Ele guarda só totais por hora e por dia; não dá para saber o que uma pessoa fez. Ninguém mais recebe esses dados.</p>
+          <p><strong>Responsável.</strong> O autor do app. Dúvidas e pedidos, pelo <a href="https://github.com/antrologos/tempo-no-caminho/issues" target="_blank" rel="noopener">repositório do projeto no GitHub</a>.</p>
+        </details>
       </section>
       <section class="menu-sec">
         <h3>Google: para que serve e como ativar</h3>

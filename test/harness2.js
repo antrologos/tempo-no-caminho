@@ -427,6 +427,11 @@ async function open(opt = {}) {
         if (/steps=false/.test(url)) { if (opt.noReverse || opt.kind === 'urban') return json({ code: 'NoRoute', message: 'x' }, 400); return json(osrmRoute(url, opt.kind)); }
         return json(asRequested(osrmRoute(url, opt.kind), url));
       }
+      if (/\.goatcounter\.com$/.test(u.hostname)) {
+        /* estatísticas: guarda o pedido inteiro (método e endereço) para os testes conferirem o que sairia do aparelho */
+        log.stats = log.stats || []; log.stats.push({ method: route.request().method(), url, type: route.request().resourceType(), at: Date.now(), headers: route.request().headers() });
+        return route.fulfill({ status: 200, contentType: 'image/gif', headers: { 'access-control-allow-origin': '*' }, body: Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64') });
+      }
       if ((u.hostname === 's3.amazonaws.com' && u.pathname.startsWith('/elevation-tiles-prod/terrarium/')) || (u.hostname === 'elevation-tiles-prod.s3.amazonaws.com' && u.pathname.startsWith('/terrarium/'))) {
         /* mapas de terreno: respondem por padrão; noTerrain = sem resposta (rede ou bloqueio); terrain403 = recusa do servidor;
            terrainAltOnly = só o segundo endereço responde */

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-  <meta name="app-version" content="4.5">
+  <meta name="app-version" content="4.6">
 <title>Tempo no caminho</title>
 <meta name="description" content="Previsão do tempo ao longo de um trajeto: a chance e a força da chuva em cada trecho, na hora em que você passa por ele.">
 <meta name="theme-color" content="#F1F3F4" media="(prefers-color-scheme: light)">
@@ -1028,6 +1028,23 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
         <h3>Instalar como aplicativo</h3>
         <p id="install-text"></p>
         <button type="button" class="savebtn install" id="install" hidden><span>Instalar agora</span></button>
+      </section>
+      <section class="menu-sec" id="stats-sec">
+        <h3>Privacidade e estatísticas de uso</h3>
+        <p>Para saber se o app está servindo e onde ele falha, o autor recebe contagens anônimas: quantas vezes o app é aberto, quantas buscas são feitas e de que tipo, quais funções são usadas e quais falhas aparecem. Sem cookies e sem nada que identifique você.</p>
+        <label class="pref">Contagens anônimas
+          <select id="stats-pref"><option value="1">Enviar</option><option value="0">Não enviar</option></select>
+        </label>
+        <p class="conf-status" id="stats-status" role="status"></p>
+        <details>
+          <summary>O que é enviado e o que não é</summary>
+          <p><strong>Enviado.</strong> Se o app foi aberto no navegador ou instalado, a versão, o tamanho da tela e o nome do site que trouxe você até aqui (só o nome do site, sem o endereço da página). A cada busca, só faixas: o modo (carro, moto, bicicleta ou a pé), a distância (por exemplo, “150 a 400 km”), para quando é a viagem (“hoje”, “amanhã”, “2 a 7 dias”), de onde vieram a previsão e a rota e se há paradas. E o nome das funções usadas e das falhas que aparecerem.</p>
+          <p><strong>Deduzido e descartado.</strong> Como em qualquer acesso a um site, o serviço de estatísticas recebe o endereço de internet e a identificação do navegador. Deles, tira o navegador, o sistema, o país e o estado. O endereço e a identificação não ficam gravados.</p>
+          <p><strong>Nunca enviado.</strong> Lugares, endereços, coordenadas, rotas, o horário marcado para a viagem, o que você digita, a chave do Google ou qualquer identificador seu ou do aparelho.</p>
+          <p><strong>Guardado neste aparelho.</strong> A sua escolha acima e a semana e o mês da última contagem, para contar aparelhos sem identificá-los.</p>
+          <p><strong>Para onde vai.</strong> <a href="https://www.goatcounter.com/" target="_blank" rel="noopener">GoatCounter</a>, serviço de estatísticas de código aberto, operado na Irlanda. Ele guarda só totais por hora e por dia; não dá para saber o que uma pessoa fez. Ninguém mais recebe esses dados.</p>
+          <p><strong>Responsável.</strong> O autor do app. Dúvidas e pedidos, pelo <a href="https://github.com/antrologos/tempo-no-caminho/issues" target="_blank" rel="noopener">repositório do projeto no GitHub</a>.</p>
+        </details>
       </section>
       <section class="menu-sec">
         <h3>Google: para que serve e como ativar</h3>
@@ -2683,6 +2700,7 @@ async function loadExtras(routeId){
     if(!r) r = await fetchElevation(route);
     if(routeId !== S.routeId) return;
     S.extra.reliefErr = why;
+    Stats.once(r.src === 'terreno' ? `relevo: mapas de terreno${r.fine && r.fine.how === 'canvas' ? ', lidos pelo canvas' : ''}` : `relevo: Open-Meteo, porque os mapas de terreno falharam (${why || 'sem motivo'})`);
     applyRelief(r); refreshExtras(); window.dispatchEvent(new Event('tnc-goog'));
   }catch(_){ /* sem relevo desta vez */ }
   if(profile !== 'car') return;
@@ -3560,6 +3578,100 @@ const Traf = (() => {
   const has = () => { const R = S.route; return !!(R && R.google && R.scat && R.scat.some(c => c != null)); };
   const row = () => { const R = S.route; return !!(R && R.google && R.drive); };      /* a faixa de trânsito aparece sempre que a rota de carro é do Google */
   return {mode, route, routes, retime, live, sampleCats, usage, at, has, row, STOP};
+})();
+
+/* ================= estatísticas de uso =================
+   Contagens anônimas no GoatCounter (serviço de código aberto, operado na Irlanda), para saber quantas pessoas usam o
+   app, de que jeito e onde ele falha. O que sai daqui:
+   - a abertura do app (no navegador ou instalado), com o domínio do site que mandou para cá e o tamanho da tela;
+   - eventos com nomes fixos, montados aqui mesmo: "busca: carro, 150 a 400 km, para amanhã, ...", "falha: ...".
+   Com o pedido, o GoatCounter recebe o endereço de internet e a identificação do navegador. Deles, tira o navegador, o
+   sistema, o país e o estado, e não guarda nem o endereço nem a identificação.
+   Nunca sai: lugar, endereço, coordenada, rota, horário da viagem, texto digitado, chave do Google ou identificador do
+   aparelho. Para contar aparelhos sem identificá-los, o app guarda só neste aparelho a semana e o mês da última contagem.
+   Só conta no site publicado. A pessoa desliga no menu; quem pede ao navegador para não ser rastreado já começa desligado.
+   O servidor aceita uns 4 envios por segundo de cada pessoa, então os envios saem em fila, um a cada 0,3 s. */
+const Stats = (() => {
+  const SITE = '';                                   /* código do painel no GoatCounter; vazio = não envia nada */
+  const HOST = 'antrologos.github.io', KEY = 'tnc-stats', GAP = 300;
+  const done = new Set(), queue = [];
+  let timer = null;
+  const test = () => window.TNC_STATS_TEST || null;  /* só a bancada de testes define */
+  const site = () => (test() && test().site) || SITE;
+  const read = () => { try{ return JSON.parse(localStorage.getItem(KEY)) || {}; }catch(_){ return {}; } };
+  const write = o => { try{ localStorage.setItem(KEY, JSON.stringify(Object.assign(read(), o))); }catch(_){ /* sem armazenamento */ } };
+  /* "não me rastreie": o sinal novo (Global Privacy Control) e o antigo (Do Not Track) */
+  const asked = () => navigator.globalPrivacyControl === true || navigator.doNotTrack === '1' || window.doNotTrack === '1';
+  const ready = () => !!site() && (location.hostname === HOST || !!test()) && (!navigator.webdriver || !!test());
+  const on = () => { const p = read().on; return p == null ? !asked() : !!p; };
+  /* o estado, para o menu: 'off-site' (não é o site publicado), 'none' (sem painel), 'asked', 'on' ou 'off' */
+  const state = () => !site() ? 'none' : !ready() ? 'off-site' : read().on == null && asked() ? 'asked' : on() ? 'on' : 'off';
+
+  function pump(){
+    const url = queue.shift();
+    if(!url){ timer = null; return; }
+    try{ if(!(navigator.sendBeacon && navigator.sendBeacon(url))){ const img = new Image(); img.src = url; } }catch(_){ /* fica sem essa contagem */ }
+    timer = setTimeout(pump, GAP);
+  }
+  /* path: nome da página (começa com "/") ou do evento; each: conta todo envio, e não uma vez por visita de 8 horas */
+  function send(path, o = {}){
+    if(!ready() || !on() || queue.length > 30) return false;
+    const q = {p: path};
+    if(path[0] !== '/') q.e = 'true';
+    if(o.each) q.ns = '1';
+    if(o.title) q.t = o.title;
+    if(o.ref) q.r = o.ref;
+    if(o.screen) q.s = [screen.width, screen.height, window.devicePixelRatio || 1].join(',');
+    q.rnd = Math.random().toString(36).slice(2, 7);
+    queue.push(`https://${site()}.goatcounter.com/count?` + Object.keys(q).map(k => k + '=' + encodeURIComponent(q[k])).join('&'));
+    if(!timer) pump();
+    return true;
+  }
+  /* uma vez por abertura do app */
+  const once = name => { if(done.has(name)) return; if(send(name, {each: true})) done.add(name); };
+
+  const pad = n => String(n).padStart(2, '0');
+  const week = d => {                                 /* semana do ano, como na norma ISO: começa na segunda-feira */
+    const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())), day = t.getUTCDay() || 7;
+    t.setUTCDate(t.getUTCDate() + 4 - day);
+    const y = t.getUTCFullYear(), w = Math.ceil(((t - Date.UTC(y, 0, 1)) / DAY + 1) / 7);
+    return y + '-S' + pad(w);
+  };
+
+  /* abertura: a página, a versão e, quando é a primeira vez no período, o aparelho */
+  function open(){
+    if(!ready() || !on()) return;
+    const inst = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+    let ref = '';
+    try{ const r = document.referrer ? new URL(document.referrer).hostname : ''; if(r && r !== location.hostname) ref = r; }catch(_){ /* sem origem */ }
+    send(inst ? '/app-instalado' : '/navegador', {title: 'Tempo no caminho', ref, screen: true});
+    if(APP_VERSION) send('versão ' + APP_VERSION);
+    const st = read(), now = new Date(), wk = week(now), mo = now.getFullYear() + '-' + pad(now.getMonth() + 1), upd = {};
+    if(!st.seen && send('aparelhos: novo', {each: true})) upd.seen = 1;
+    if(st.week !== wk && send('aparelhos: ativo na semana', {each: true})) upd.week = wk;
+    if(st.month !== mo && send('aparelhos: ativo no mês', {each: true})) upd.month = mo;
+    write(upd);
+  }
+
+  /* uma busca de previsão, descrita só por faixas: nenhum lugar, nenhum horário */
+  function search(i){
+    const km = i.dist / 1000, days = Math.round((startOfDay(i.dep) - startOfDay(Date.now())) / DAY);
+    const parts = [
+      (MODES[i.mode] || MODES.car).label.toLowerCase(),
+      km < 50 ? 'até 50 km' : km < 150 ? '50 a 150 km' : km < 400 ? '150 a 400 km' : 'mais de 400 km',
+      i.dep - Date.now() < HOUR ? 'para agora' : days <= 0 ? 'para hoje' : days === 1 ? 'para amanhã' : days <= 7 ? 'para 2 a 7 dias' : 'para mais de 7 dias',
+      i.gOnly ? 'previsão do Google' : i.gSide ? 'previsão dos modelos, com o Google ao lado' : 'previsão dos modelos',
+      i.routeGoogle ? 'rota do Google' : 'rota do OpenStreetMap'
+    ];
+    if(i.stops) parts.push('com paradas');
+    if(i.why) parts.push(i.why);
+    send('busca: ' + parts.join(', '), {each: true});
+  }
+
+  /* o menu: liga ou desliga; desligar não apaga nada daqui porque nada daqui identifica a pessoa */
+  const set = v => { write({on: !!v}); if(v) open(); };
+
+  return {open, search, once, each: name => send(name, {each: true}), set, on, state, _week: week, _queue: () => queue.length};
 })();
 
 /* ================= nomes e frases ================= */
@@ -5054,6 +5166,9 @@ function showError(e){
   els.error.hidden = false;
   els.plan.classList.remove('is-min');          /* no celular, o erro aparece junto do formulário */
   if(!(e && e.user) && window.console) console.error(e);
+  /* só a categoria: a mensagem pode trazer o que a pessoa digitou */
+  if(!(e && e.user)) Stats.once('falha: erro inesperado');
+  else if(/limite gratuito/.test(e.message)) Stats.once('falha: limite gratuito do Open-Meteo');
 }
 
 function readDepart(){
@@ -5083,6 +5198,7 @@ function clampWhen(){
   return true;
 }
 function setDeparture(ms){
+  Stats.once('função: outro horário de saída');
   if(!S.demo && !Live.on()){
     S.nowMode = ms <= Date.now() + 60 * 1000;
     if(S.nowMode) ms = Date.now();
@@ -5526,7 +5642,7 @@ async function plan(opts = {}){
     let list = null, gErr = '';
     if(Traf.mode()){
       try{ list = await Traf.routes(from, to, profile, readDepart(), {inter, alts: true}); }
-      catch(e){ gErr = (e && e.message) || 'sem resposta'; }
+      catch(e){ gErr = (e && e.message) || 'sem resposta'; Stats.once('falha: rota do Google'); }
     }
     if(!list){ list = await fetchRoute(from, to, profile, inter, true); if(gErr) list[0].gErr = gErr; }
     list.forEach(r => { if(!r.desc) r.desc = routeDesc(r); });
@@ -5535,7 +5651,7 @@ async function plan(opts = {}){
     /* viagem salva, link, rota refeita no acompanhamento ou pelo horário: o caminho já está decidido, e a previsão vem direto.
        Nos outros casos o app mostra o caminho e espera a confirmação antes de gastar uma consulta de previsão. */
     if(opts.auto || opts.live || opts.preferDist != null){
-      await adopt(alts, i0, {from, to, vias, pins, profile, keep: opts.keep, live: opts.live});
+      await adopt(alts, i0, {from, to, vias, pins, profile, keep: opts.keep, live: opts.live, why: opts.live ? 'refeita no acompanhamento' : opts.auto ? 'aberta por link ou viagem salva' : 'refeita para outro horário'});
       writeHash();
     } else showDraft({from, to, vias, pins, profile, alts, i: i0}, opts.keep);
     ok = true;
@@ -5558,7 +5674,7 @@ async function adopt(alts, i, ctx){
   if(primGoogle()){
     setBusy(true, 'Buscando a previsão do Google…');
     try{ G = await Goog.build({samples, dep, arr: dep + route.dur * 1000 * kk, rid: 0}); }
-    catch(e){ gErr = (e && e.message) || 'sem resposta'; }
+    catch(e){ gErr = (e && e.message) || 'sem resposta'; Stats.once('falha: previsão do Google'); }
     gOnly = Goog.covers(G, samples, dep, kk);
   }
   if(gOnly) wx = emptyWx();
@@ -5586,6 +5702,7 @@ async function adopt(alts, i, ctx){
   if(gOnly) fogRefresh();
   Conf.record(S.trip);
   googRefresh();
+  Stats.search({mode: S.mode, dist: route.dist, dep, gOnly, gSide: !gOnly && !!G, routeGoogle: !!route.google, stops: S.vias.length + S.pins.length, why: ctx.why});
 }
 
 /* ---------- caminho traçado, à espera da confirmação ---------- */
@@ -5673,7 +5790,7 @@ async function useAlt(i){
   }
   let ok = false;
   setBusy(true, 'Buscando a previsão desta rota…');
-  try{ await adopt(S.alts, i, {from: S.from, to: S.to, vias: S.vias, pins: [], profile: S.routeMode, keep: true}); ok = true; }
+  try{ await adopt(S.alts, i, {from: S.from, to: S.to, vias: S.vias, pins: [], profile: S.routeMode, keep: true, why: 'rota alternativa'}); ok = true; }
   catch(e){ showError(e); }
   finally{ setBusy(false); settle(ok); }
 }
@@ -5982,6 +6099,7 @@ function initUI(){
   $('#layer-chips').addEventListener('click', e => {
     const b = e.target.closest('button[data-layer]'); if(!b || !S.trip) return;
     S.layer = b.dataset.layer;
+    Stats.once('função: camada ' + b.textContent.trim().toLowerCase());
     renderLayers(); MapCtl.paint();
     requestAnimationFrame(() => MapCtl.refit(false));
   });
@@ -6027,7 +6145,7 @@ function initUI(){
   $('#draft-cancel').addEventListener('click', cancelDraft);
   $('#draft-alts').addEventListener('click', e => { const b = e.target.closest('.alt'); if(b) selectDraft(+b.dataset.i); });
   $('#swap-btn').addEventListener('click', () => els.swap.click());
-  $('#dtabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if(b) setTab(b.dataset.tab); });
+  $('#dtabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if(b){ setTab(b.dataset.tab); Stats.once('função: aba ' + b.textContent.trim().toLowerCase()); } });
   setTab('resumo');
   /* chave pessoal do Google */
   const gkRefresh = () => {
@@ -6085,12 +6203,28 @@ function initUI(){
     st.textContent = 'Testando a chave…';
     try{
       await Goog.test();
+      Stats.each('função: chave do Google aceita');
       st.textContent = `Chave aceita: o Google respondeu. A chave não tem prazo. A linha dele aparece no gráfico de chance quando a viagem acontece nos próximos ${Goog.DAYS} dias.`;
       S.goog = null;
       await MapCtl.restyle();
       if(S.route && !S.demo && Traf.mode() && !S.route.google) plan({keep: true}); else await googRefresh();
     }catch(e){ st.textContent = `O Google recusou ou não respondeu (${(e && e.message) || 'sem resposta'}). Confira se a chave foi copiada inteira.`; }
   });
+  /* estatísticas de uso: a escolha da pessoa, e o que está valendo neste aparelho */
+  const stRefresh = () => {
+    const st = Stats.state(), sel = $('#stats-pref');
+    sel.disabled = st === 'none' || st === 'off-site';
+    sel.value = st === 'on' ? '1' : '0';
+    $('#stats-status').textContent = {
+      none: 'Nesta versão, o app ainda não envia contagens.',
+      'off-site': 'Esta cópia do app não envia contagens: só o site publicado envia.',
+      asked: 'O seu navegador pede para não ser rastreado, então nada é enviado deste aparelho. Se quiser ajudar mesmo assim, escolha Enviar.',
+      on: 'Este aparelho envia contagens anônimas.',
+      off: 'Nada é enviado deste aparelho.'
+    }[st];
+  };
+  $('#stats-pref').addEventListener('change', e => { Stats.set(e.target.value === '1'); stRefresh(); });
+  stRefresh();
   $('#gkey-clear').addEventListener('click', () => {
     Goog.setKey(''); S.goog = null; gkRefresh();
     $('#gkey-status').textContent = 'Chave removida deste aparelho.';
@@ -6222,7 +6356,7 @@ function initUI(){
   $('#install-hint').addEventListener('click', openMenu);
   installInfo();
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; installInfo(); });
-  window.addEventListener('appinstalled', () => { installEvt = null; installInfo(); });
+  window.addEventListener('appinstalled', () => { installEvt = null; installInfo(); Stats.each('função: app instalado'); });
   $('#install').addEventListener('click', async () => {
     if(!installEvt) return;
     installEvt.prompt();
@@ -6236,6 +6370,8 @@ function initUI(){
 
 async function boot(){
   initUI();
+  Stats.open();
+  window.addEventListener('error', () => Stats.once('falha: erro de programa'));
   const live = await probe();
   if(live){
     S.live = true; await MapCtl.init(true);        /* espera o mapa: é ele que diz se o fundo do Google abriu */
@@ -6483,6 +6619,7 @@ const Live = (() => {
     if(on() || !S.trip) return;
     if(!('geolocation' in navigator) || window.isSecureContext === false){ msg = 'A localização só funciona com o app aberto num endereço seguro (https) ou instalado.'; render(); return; }
     msg = ''; note = ''; last = null; vi = 0; lastShift = 0; offSince = 0; replans = 0;
+    Stats.each('função: acompanhamento');
     /* o trânsito é refeito logo na primeira posição; a chuva do Google, quando a guardada tiver mais de 15 minutos */
     due = {traf: 0, goog: (S.goog && S.goog.when) || 0, replan: 0};
     watch = navigator.geolocation.watchPosition(fix, fail, {enableHighAccuracy: true, maximumAge: 5000, timeout: 30000});
@@ -6508,7 +6645,7 @@ const Live = (() => {
 })();
 
 /* acesso para testes e diagnóstico */
-window.__tempoNoCaminho = {get S(){ return S; }, Conf, Calib, Goog, Traf, Live, Budget, detMembers, MapCtl, Pins, Updater, GMap, Relevo, Terrain};
+window.__tempoNoCaminho = {get S(){ return S; }, Conf, Calib, Goog, Traf, Live, Budget, detMembers, MapCtl, Pins, Updater, GMap, Relevo, Terrain, Stats};
 
 if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 

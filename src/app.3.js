@@ -631,6 +631,9 @@ function showError(e){
   els.error.hidden = false;
   els.plan.classList.remove('is-min');          /* no celular, o erro aparece junto do formulário */
   if(!(e && e.user) && window.console) console.error(e);
+  /* só a categoria: a mensagem pode trazer o que a pessoa digitou */
+  if(!(e && e.user)) Stats.once('falha: erro inesperado');
+  else if(/limite gratuito/.test(e.message)) Stats.once('falha: limite gratuito do Open-Meteo');
 }
 
 function readDepart(){
@@ -660,6 +663,7 @@ function clampWhen(){
   return true;
 }
 function setDeparture(ms){
+  Stats.once('função: outro horário de saída');
   if(!S.demo && !Live.on()){
     S.nowMode = ms <= Date.now() + 60 * 1000;
     if(S.nowMode) ms = Date.now();
@@ -1103,7 +1107,7 @@ async function plan(opts = {}){
     let list = null, gErr = '';
     if(Traf.mode()){
       try{ list = await Traf.routes(from, to, profile, readDepart(), {inter, alts: true}); }
-      catch(e){ gErr = (e && e.message) || 'sem resposta'; }
+      catch(e){ gErr = (e && e.message) || 'sem resposta'; Stats.once('falha: rota do Google'); }
     }
     if(!list){ list = await fetchRoute(from, to, profile, inter, true); if(gErr) list[0].gErr = gErr; }
     list.forEach(r => { if(!r.desc) r.desc = routeDesc(r); });
@@ -1112,7 +1116,7 @@ async function plan(opts = {}){
     /* viagem salva, link, rota refeita no acompanhamento ou pelo horário: o caminho já está decidido, e a previsão vem direto.
        Nos outros casos o app mostra o caminho e espera a confirmação antes de gastar uma consulta de previsão. */
     if(opts.auto || opts.live || opts.preferDist != null){
-      await adopt(alts, i0, {from, to, vias, pins, profile, keep: opts.keep, live: opts.live});
+      await adopt(alts, i0, {from, to, vias, pins, profile, keep: opts.keep, live: opts.live, why: opts.live ? 'refeita no acompanhamento' : opts.auto ? 'aberta por link ou viagem salva' : 'refeita para outro horário'});
       writeHash();
     } else showDraft({from, to, vias, pins, profile, alts, i: i0}, opts.keep);
     ok = true;
@@ -1135,7 +1139,7 @@ async function adopt(alts, i, ctx){
   if(primGoogle()){
     setBusy(true, 'Buscando a previsão do Google…');
     try{ G = await Goog.build({samples, dep, arr: dep + route.dur * 1000 * kk, rid: 0}); }
-    catch(e){ gErr = (e && e.message) || 'sem resposta'; }
+    catch(e){ gErr = (e && e.message) || 'sem resposta'; Stats.once('falha: previsão do Google'); }
     gOnly = Goog.covers(G, samples, dep, kk);
   }
   if(gOnly) wx = emptyWx();
@@ -1163,6 +1167,7 @@ async function adopt(alts, i, ctx){
   if(gOnly) fogRefresh();
   Conf.record(S.trip);
   googRefresh();
+  Stats.search({mode: S.mode, dist: route.dist, dep, gOnly, gSide: !gOnly && !!G, routeGoogle: !!route.google, stops: S.vias.length + S.pins.length, why: ctx.why});
 }
 
 /* ---------- caminho traçado, à espera da confirmação ---------- */
@@ -1250,7 +1255,7 @@ async function useAlt(i){
   }
   let ok = false;
   setBusy(true, 'Buscando a previsão desta rota…');
-  try{ await adopt(S.alts, i, {from: S.from, to: S.to, vias: S.vias, pins: [], profile: S.routeMode, keep: true}); ok = true; }
+  try{ await adopt(S.alts, i, {from: S.from, to: S.to, vias: S.vias, pins: [], profile: S.routeMode, keep: true, why: 'rota alternativa'}); ok = true; }
   catch(e){ showError(e); }
   finally{ setBusy(false); settle(ok); }
 }
@@ -1559,6 +1564,7 @@ function initUI(){
   $('#layer-chips').addEventListener('click', e => {
     const b = e.target.closest('button[data-layer]'); if(!b || !S.trip) return;
     S.layer = b.dataset.layer;
+    Stats.once('função: camada ' + b.textContent.trim().toLowerCase());
     renderLayers(); MapCtl.paint();
     requestAnimationFrame(() => MapCtl.refit(false));
   });
@@ -1604,7 +1610,7 @@ function initUI(){
   $('#draft-cancel').addEventListener('click', cancelDraft);
   $('#draft-alts').addEventListener('click', e => { const b = e.target.closest('.alt'); if(b) selectDraft(+b.dataset.i); });
   $('#swap-btn').addEventListener('click', () => els.swap.click());
-  $('#dtabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if(b) setTab(b.dataset.tab); });
+  $('#dtabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if(b){ setTab(b.dataset.tab); Stats.once('função: aba ' + b.textContent.trim().toLowerCase()); } });
   setTab('resumo');
   /* chave pessoal do Google */
   const gkRefresh = () => {
@@ -1662,12 +1668,28 @@ function initUI(){
     st.textContent = 'Testando a chave…';
     try{
       await Goog.test();
+      Stats.each('função: chave do Google aceita');
       st.textContent = `Chave aceita: o Google respondeu. A chave não tem prazo. A linha dele aparece no gráfico de chance quando a viagem acontece nos próximos ${Goog.DAYS} dias.`;
       S.goog = null;
       await MapCtl.restyle();
       if(S.route && !S.demo && Traf.mode() && !S.route.google) plan({keep: true}); else await googRefresh();
     }catch(e){ st.textContent = `O Google recusou ou não respondeu (${(e && e.message) || 'sem resposta'}). Confira se a chave foi copiada inteira.`; }
   });
+  /* estatísticas de uso: a escolha da pessoa, e o que está valendo neste aparelho */
+  const stRefresh = () => {
+    const st = Stats.state(), sel = $('#stats-pref');
+    sel.disabled = st === 'none' || st === 'off-site';
+    sel.value = st === 'on' ? '1' : '0';
+    $('#stats-status').textContent = {
+      none: 'Nesta versão, o app ainda não envia contagens.',
+      'off-site': 'Esta cópia do app não envia contagens: só o site publicado envia.',
+      asked: 'O seu navegador pede para não ser rastreado, então nada é enviado deste aparelho. Se quiser ajudar mesmo assim, escolha Enviar.',
+      on: 'Este aparelho envia contagens anônimas.',
+      off: 'Nada é enviado deste aparelho.'
+    }[st];
+  };
+  $('#stats-pref').addEventListener('change', e => { Stats.set(e.target.value === '1'); stRefresh(); });
+  stRefresh();
   $('#gkey-clear').addEventListener('click', () => {
     Goog.setKey(''); S.goog = null; gkRefresh();
     $('#gkey-status').textContent = 'Chave removida deste aparelho.';
@@ -1799,7 +1821,7 @@ function initUI(){
   $('#install-hint').addEventListener('click', openMenu);
   installInfo();
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; installInfo(); });
-  window.addEventListener('appinstalled', () => { installEvt = null; installInfo(); });
+  window.addEventListener('appinstalled', () => { installEvt = null; installInfo(); Stats.each('função: app instalado'); });
   $('#install').addEventListener('click', async () => {
     if(!installEvt) return;
     installEvt.prompt();
@@ -1813,6 +1835,8 @@ function initUI(){
 
 async function boot(){
   initUI();
+  Stats.open();
+  window.addEventListener('error', () => Stats.once('falha: erro de programa'));
   const live = await probe();
   if(live){
     S.live = true; await MapCtl.init(true);        /* espera o mapa: é ele que diz se o fundo do Google abriu */
@@ -2060,6 +2084,7 @@ const Live = (() => {
     if(on() || !S.trip) return;
     if(!('geolocation' in navigator) || window.isSecureContext === false){ msg = 'A localização só funciona com o app aberto num endereço seguro (https) ou instalado.'; render(); return; }
     msg = ''; note = ''; last = null; vi = 0; lastShift = 0; offSince = 0; replans = 0;
+    Stats.each('função: acompanhamento');
     /* o trânsito é refeito logo na primeira posição; a chuva do Google, quando a guardada tiver mais de 15 minutos */
     due = {traf: 0, goog: (S.goog && S.goog.when) || 0, replan: 0};
     watch = navigator.geolocation.watchPosition(fix, fail, {enableHighAccuracy: true, maximumAge: 5000, timeout: 30000});
@@ -2085,7 +2110,7 @@ const Live = (() => {
 })();
 
 /* acesso para testes e diagnóstico */
-window.__tempoNoCaminho = {get S(){ return S; }, Conf, Calib, Goog, Traf, Live, Budget, detMembers, MapCtl, Pins, Updater, GMap, Relevo, Terrain};
+window.__tempoNoCaminho = {get S(){ return S; }, Conf, Calib, Goog, Traf, Live, Budget, detMembers, MapCtl, Pins, Updater, GMap, Relevo, Terrain, Stats};
 
 if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 

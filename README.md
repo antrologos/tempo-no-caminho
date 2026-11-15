@@ -65,7 +65,7 @@ Lê `src/` e escreve o site em `docs/`: um `index.html` com o CSS, o JavaScript 
 
 ## Testar
 
-Os testes abrem o app num navegador controlado (Playwright) com todos os serviços simulados. Eles imprimem o que encontraram; não substituem um teste com os serviços reais. Dois deles rodam sem navegador: `test/relevo.js` (o cálculo de relevo em perfis montados) e `test/sw.js` (o que o service worker guarda).
+Os testes abrem o app num navegador controlado (Playwright) com todos os serviços simulados. Eles imprimem o que encontraram; não substituem um teste com os serviços reais. Dois deles rodam sem navegador: `test/relevo.js` (o cálculo de relevo em perfis montados) e `test/sw.js` (o que o service worker guarda). O `test/v31.js` confere o que as estatísticas de uso mandariam para fora do aparelho.
 
 ```
 npm install
@@ -83,6 +83,20 @@ O site publicado é o conteúdo da pasta `docs`. Para atualizar, basta substitui
 1. Envie o conteúdo desta pasta para um repositório público.
 2. Em Settings, Pages, escolha "Deploy from a branch", ramo `main`, pasta `/docs`.
 3. O site fica em `https://SEU-USUARIO.github.io/NOME-DO-REPOSITORIO/`.
+
+## Estatísticas de uso
+
+O app envia contagens anônimas ao [GoatCounter](https://www.goatcounter.com/), serviço de estatísticas de código aberto, sem cookies, operado na Irlanda. O painel fica no endereço do código escolhido na conta (a constante `SITE`, em `src/app.1f.js`); com ela vazia, nada é enviado.
+
+- **Abertura:** página `/navegador` ou `/app-instalado`, com o tamanho da tela e o nome do site de origem (só o domínio).
+- **Aparelhos:** `aparelhos: novo`, `aparelhos: ativo na semana` e `aparelhos: ativo no mês`. O aparelho guarda só a semana e o mês da última contagem; nenhum identificador é enviado.
+- **Buscas:** um evento por busca, descrito só por faixas, por exemplo `busca: carro, 150 a 400 km, para amanhã, previsão do Google, rota do Google`. No painel, o filtro (por exemplo, "Google" ou "a pé") soma as buscas que têm aquele pedaço.
+- **Funções e falhas:** `função: ...` e `falha: ...`, uma vez por abertura; `relevo: ...` diz se a altitude veio dos mapas de terreno ou da reserva.
+- **Nunca sai:** lugar, endereço, coordenada, rota, horário marcado, texto digitado, chave do Google.
+
+O serviço deduz do endereço de internet o país e o estado e não guarda o endereço. Só o site publicado envia; quem pede ao navegador para não ser rastreado (Global Privacy Control ou Do Not Track) começa com o envio desligado, e qualquer pessoa desliga no menu, em "Privacidade e estatísticas de uso". O servidor aceita uns 4 envios por segundo de cada pessoa, então o app manda um a cada 0,3 s.
+
+No GoatCounter, em Settings → Data collection, vale deixar "Region" ligado só para o Brasil (código `BR`), para ver o estado, e não ligar a coleta de visitas individuais.
 
 ## Instalar no celular
 

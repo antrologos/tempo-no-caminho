@@ -647,6 +647,7 @@ async function loadExtras(routeId){
     if(!r) r = await fetchElevation(route);
     if(routeId !== S.routeId) return;
     S.extra.reliefErr = why;
+    Stats.once(r.src === 'terreno' ? `relevo: mapas de terreno${r.fine && r.fine.how === 'canvas' ? ', lidos pelo canvas' : ''}` : `relevo: Open-Meteo, porque os mapas de terreno falharam (${why || 'sem motivo'})`);
     applyRelief(r); refreshExtras(); window.dispatchEvent(new Event('tnc-goog'));
   }catch(_){ /* sem relevo desta vez */ }
   if(profile !== 'car') return;
