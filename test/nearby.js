@@ -103,6 +103,35 @@ async function run(){
   assert.ok(alt.state.calls.every(url=>!url.includes(String(point.lat))));
   assert.match(alt.output.textContent,/IEM.*pelo menos 10 km/);
   assert.doesNotMatch(alt.output.textContent,/nevoeiro observado/);
+
+  const stamp = Date.parse(record.observed_at)/1000;
+  const us = ['K1AB','US',37.6254,-120.9549,25,stamp,'SPECI',403,'below','FG',false];
+  const mixed = {...snapshot,international:[us]};
+  assert.deepEqual(Nearby.decode(mixed,now).map(o=>o.country),['BR','US']);
+  for(const [index, invalid] of [[0,'1234'],[1,'BR'],[1,'USA'],[2,91],[3,-181],[4,9999],[5,now],
+                                 [5,stamp-3600],[6,'TAF'],[7,null],[8,'min'],[9,'VCFG'],[10,1]]){
+    const invalidRow = us.slice(); invalidRow[index]=invalid;
+    assert.equal(Nearby.decode({...snapshot,international:[invalidRow]},now).length,1);
+  }
+  const routeUS = app(()=>mixed);
+  routeUS.S.extra.relief.pts=[{...point,lat:us[2],lon:us[3],h:30}];
+  assert.deepEqual(routeUS.Visibility.matches(),[]);
+  routeUS.enable(true); await tick();
+  assert.match(routeUS.output.textContent,/K1AB.*menos de 403 m/);
+  assert.match(routeUS.Visibility.mini(),/menos de 403 m/);
+  assert.equal(routeUS.Visibility.matches()[0].country,'US');
+  routeUS.state.active=true; routeUS.state.fix=false;
+  assert.deepEqual(routeUS.Visibility.matches(),[]);
+  const elsewhere = app(()=>snapshot);
+  elsewhere.S.extra.relief.pts=routeUS.S.extra.relief.pts;
+  elsewhere.enable(true); await tick();
+  assert.equal(elsewhere.state.calls.length,0,'Fora do Brasil não pedir dados IEM brasileiros');
+  assert.match(elsewhere.output.textContent,/Sem observações disponíveis/);
+  const clear = [...us]; clear.splice(7,3,16093,'atleast','');
+  const [high] = Nearby.decode({...snapshot,stations:[],international:[clear]},now);
+  assert.match(Visibility.describe({...high,distance:0,km:0,delta:0},now),/pelo menos 16.093 m/);
+  const dateLine = {...rows[0],country:'FJ',lat:-17,lon:179.999};
+  assert.equal(Nearby.nearby([dateLine],[{...point,lat:-17,lon:-179.999}],now).length,1);
   let complete;
   const pending=app(()=>new Promise(resolve=>{complete=resolve;}));
   pending.enable(true); pending.enable(false);

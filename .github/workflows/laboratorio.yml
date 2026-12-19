@@ -54,6 +54,14 @@ jobs:
         id: recovery
         continue-on-error: true
         run: python3 -m lab.recover --data "$DATABASE/data" --output "$GITHUB_OUTPUT"
+      - name: Medir o cálculo do aplicativo com insumos abertos
+        id: operational
+        if: steps.rotation.outputs.capture == 'true' || steps.recovery.outputs.changed == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          python3 -m lab.operational --data "$DATABASE/data" --output "$DATABASE/reports"
+          head -n 24 "$DATABASE/reports/operational.md" >> "$GITHUB_STEP_SUMMARY"
       - name: Verificar lacunas simultâneas e disponibilidade por rede, região, UF e instrumento
         if: steps.rotation.outputs.capture == 'true'
         id: coverage
@@ -80,7 +88,7 @@ jobs:
             date -u +%Y-%m > "$DATABASE/reports/training-month.txt"
           fi
       - name: Guardar fotografias, falhas e métricas experimentais
-        if: steps.rotation.outputs.capture == 'true' || steps.recovery.outputs.changed == 'true'
+        if: steps.rotation.outputs.capture == 'true' || steps.recovery.outputs.changed == 'true' || steps.operational.outcome == 'success'
         run: |
           mkdir -p "$DATABASE/panels/v1"
           cp lab/panels/v1/cemaden.csv "$DATABASE/panels/v1/"
@@ -90,7 +98,10 @@ jobs:
           if [ -d data ]; then
             git add -- 'data/20??/??/??/*.json*'
           fi
-          for file in seasonal.md seasonal-history.md latest.json coverage.md coverage.json training.json training-month.txt; do
+          if [ -d benchmarks ]; then
+            git add -- 'benchmarks/20??/??/??/*.json*'
+          fi
+          for file in operational.json operational.md seasonal.md seasonal-history.md latest.json coverage.md coverage.json training.json training-month.txt; do
             if [ -f "reports/$file" ]; then git add -- "reports/$file"; fi
           done
           if ! git diff --cached --quiet; then
@@ -101,5 +112,5 @@ jobs:
         if: >-
           steps.recovery.outcome == 'failure' || steps.score.outcome == 'failure' ||
           steps.capture.outcome == 'failure' || steps.coverage.outcome == 'failure' ||
-          steps.training.outcome == 'failure'
+          steps.training.outcome == 'failure' || steps.operational.outcome == 'failure'
         run: exit 1

@@ -15,12 +15,13 @@ const MapCtl = (() => {
   const parts = () => {
     const dry = cssVar('--dry'), none = cssVar('--none'), A = [dry, cssVar('--a1'), cssVar('--a2'), cssVar('--a3')];
     const layer = S.trip ? S.layer : 'chuva';
+    if(layer === 'noite' && S.trip?.sun?.spans.length) return Journey.mapParts(S.trip);
     if(layer === 'relevo' && S.extra.relief) return S.extra.relief.slices.map(q => ({coords: q.coords, color: A[q.cls || 0]}));
     return S.samples.map((s, i) => {
       const p = S.trip ? S.trip.pts[i] : null;
       let color = dry;
       if(!p || p.past) color = none;
-      else if(layer === 'vento') color = p.gust == null ? none : A[ p.gust >= 70 ? 3 : p.gust >= 50 ? 2 : p.gust >= 35 ? 1 : 0];
+      else if(layer === 'vento') color = p.windPeak == null ? none : A[ p.windPeak >= 70 ? 3 : p.windPeak >= 50 ? 2 : p.windPeak >= 35 ? 1 : 0];
       else if(layer === 'noite') color = p.night == null ? none : p.night ? cssVar('--nightc') : dry;
       else if(layer === 'neblina') color = p.fog || p.lowVis ? A[2] : p.fogKnown ? dry : none;
       else if(layer === 'trovoada') color = p.thunder ? A[2] : p.thunderKnown ? dry : none;
@@ -30,10 +31,18 @@ const MapCtl = (() => {
       return {coords: s.piece, color};
     });
   };
-  const HAZ = {storm: 'Trovoada', fog: 'Neblina', wind: 'Vento', sun: 'Calor', info: 'Baixa visibilidade'};
+  const HAZ = [
+    ['glare', 'sun', 'Possível ofuscamento'], ['thunder', 'storm', 'Trovoada'], ['fog', 'fog', 'Neblina'], ['wind', 'wind', 'Vento'],
+    ['lowVis', 'info', 'Baixa visibilidade'], ['heat', 'sun', 'Calor'],
+    ['freezing', 'info', 'Precipitação congelante'], ['ice', 'info', 'Gelo'],
+    ['snow', 'cloud', 'Neve'], ['sleet', 'info', 'Precipitação mista'], ['hail', 'info', 'Granizo']
+  ];
   const hazards = () => {
     const out = [];
-    if(S.trip) [['thunder', 'storm'], ['fog', 'fog'], ['wind', 'wind'], ['lowVis','info'], ['heat','sun']].forEach(([fl, ic]) => runsOf(S.trip.pts, p => !p.past && p[fl] && (fl !== "lowVis" || !p.fog)).forEach(([a, b]) => out.push({i: (a + b) >> 1, ic})));
+    if(S.trip) for(const [fl, ic, label] of HAZ){
+      const runs = runsOf(S.trip.pts, p => !p.past && p[fl] && (fl !== 'lowVis' || !p.fog));
+      for(const [a, b] of runs) out.push({i:(a + b) >> 1, ic, label});
+    }
     return out.sort((p, q) => p.i - q.i);
   };
   const note = t => { const n = $('#mapnote'); n.textContent = t || ''; n.hidden = !t; };
@@ -196,8 +205,8 @@ const MapCtl = (() => {
     hazMk.forEach(m => m.remove());
     if(draft){ hazMk = []; mk.you.remove(); return; }
     hazMk = hazards().map(h => {
-      const chip = mkEl('mk-chip', icon(h.ic) + HAZ[h.ic]);
-      chip.setAttribute('role', 'button'); chip.setAttribute('aria-label', HAZ[h.ic] + ' possível neste trecho');
+      const chip = mkEl('mk-chip', icon(h.ic) + h.label);
+      chip.setAttribute('role', 'button'); chip.setAttribute('aria-label', h.label + ' possível neste trecho');
       chip.addEventListener('click', ev => { ev.stopPropagation(); focusPoint(h.i); });
       return new maplibregl.Marker({element: chip, offset: [0, -28]})
         .setLngLat([S.samples[h.i].lon, S.samples[h.i].lat]).addTo(gl);
@@ -402,7 +411,7 @@ const MapCtl = (() => {
     g += `<circle cx="${bx}" cy="${by}" r="8.5" fill="${surf}" stroke="${ink}" stroke-width="1.5"/><circle cx="${bx}" cy="${by}" r="5" fill="${ink}"/>`;
     let prevH = -9, lift = 0;
     hazards().forEach(hz => {
-      const [x, y] = sketchPts[hz.i], lab = HAZ[hz.ic], cw = textW(lab, 12, 700) + 32;
+      const [x, y] = sketchPts[hz.i], lab = hz.label, cw = textW(lab, 12, 700) + 32;
       lift = (hz.i - prevH <= 2) ? lift + 1 : 0; prevH = hz.i;
       const cx = clamp(x - cw / 2, 4, w - cw - 4), cy = y - 36 - lift * 28;
       g += `<g transform="translate(${f1(cx)},${f1(cy)})"><rect width="${f1(cw)}" height="24" rx="12" fill="${yel}" stroke="${ony}" stroke-width="1.5"/>` +
@@ -411,7 +420,7 @@ const MapCtl = (() => {
     });
     const [sx, sy] = sketchPts[S.scrub];
     g += `<circle cx="${sx}" cy="${sy}" r="11.5" fill="#fff" opacity=".95"/><circle cx="${sx}" cy="${sy}" r="8.5" fill="${yel}" stroke="${ony}" stroke-width="2.5"/>`;
-    el.innerHTML = `<svg class="sketch" viewBox="0 0 ${w} ${h}" role="img" aria-label="Esquema da rota, colorida pela chuva prevista">${g}</svg>`;
+    el.innerHTML = `<svg class="sketch" viewBox="0 0 ${w} ${h}" role="img" aria-label="Esquema da rota, colorida pela camada selecionada">${g}</svg>`;
   }
   function initSketch(msg){
     if(gBase){ gBase = false; GMap.unavailable(); }
@@ -615,7 +624,7 @@ const Demo = (() => {
           data.temperature_2m[si][h] = Math.round((22 + 7 * Math.cos((hl - 15) / 24 * 2 * Math.PI) - 3.5 * g(u, 0.2, 0.07) - 2 * g(u, 0.52, 0.25) - (p > 1 ? 2.5 : 0)) * 10) / 10;
           data.wind_gusts_10m[si][h] = Math.round(16 + 9 * Math.max(0, Math.sin((hl - 9) / 12 * Math.PI)) + (p > 3 ? 30 * Math.min(1, p / 9) : 0) + q.w);
           data.visibility[si][h] = fog ? 400 : 24000;
-          data.is_day[si][h] = (hl >= 5.3 && hl < 18.4) ? 1 : 0;
+          data.is_day[si][h] = Solar.position(s.lat,s.lon,t0 + h * HOUR)?.night ? 0 : 1;
         }
       });
       wx.models[m.id] = {t0, n: nH, data};
@@ -669,27 +678,74 @@ function showError(e){
 }
 
 function readDepart(){
-  const [y, m, d] = (els.date.value || isoLocal(Date.now())).split('-').map(Number);
-  const [hh, mm] = (els.time.value || '08:00').split(':').map(Number);
-  const value = new Date(y, m - 1, d, hh || 0, mm || 0, 0, 0).getTime();
-  // O formulário só mostra minutos. Manter os segundos da sincronização GPS
-  // para não consultar a hora anterior logo depois da virada.
-  return Number.isFinite(S.liveDepart) && Math.floor(S.liveDepart / MIN) === Math.floor(value / MIN) ? S.liveDepart : value;
+  // O instante é a referência. Os campos não distinguem duas ocorrências
+  // da mesma hora, nem guardam segundos ou o fuso anterior do aparelho.
+  if(Number.isFinite(S.liveDepart)) return S.liveDepart;
+  return S.when.ms;
 }
 /* O horário de saída começa em "agora" e segue o relógio até a pessoa escolher outro. Nunca fica no passado
    (só o acompanhamento por GPS mexe nele por conta própria, porque ali a viagem já começou). */
 S.nowMode = true;
+let clockZone = deviceZone();
 function writeWhen(ms){
-  const d = new Date(ms);
-  els.date.value = isoLocal(ms);
-  els.time.value = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  const date = isoLocal(ms), time = hhmm(ms);
+  S.when = {ms, date, time};
+  els.date.value = date;
+  els.time.value = time;
+  els.time.setCustomValidity('');
+  const options = localInstants(date, time), repeat = $('#repeat-hour');
+  repeat.hidden = options.length < 2;
+  if(!repeat.hidden){
+    const select = $('#occurrence');
+    select.replaceChildren(...options.map((t, i) => new Option((i ? 'Segunda' : 'Primeira') + ' vez · ' + utcLabel(t), String(t))));
+    select.value = String(Math.floor(ms / MIN) * MIN);
+  }
+  $('#device-zone').textContent = 'Saída no fuso do aparelho · ' + deviceZone().replaceAll('_', ' ') + ' (' + utcLabel(ms) + ')';
+}
+function commitWhen(occurrence = false){
+  const date = els.date.value, time = els.time.value, options = localInstants(date, time);
+  if(!options.length){
+    const reason = !date || !time ? 'Informe a data e a hora da saída.' :
+      'Neste dia, o relógio pula esse horário no fuso do aparelho. Escolha outra hora de saída.';
+    $('#repeat-hour').hidden = true;
+    els.time.setCustomValidity(reason);
+    showError(new AppError(reason));
+    return false;
+  }
+  // Se a primeira ocorrência já passou, ofereça a segunda ao planejar.
+  const chosen = occurrence ? Number($('#occurrence').value) : Math.floor(S.when.ms / MIN) * MIN;
+  const first = options.find(t => t >= Date.now() - 90000) ?? options[0];
+  writeWhen(options.includes(chosen) ? chosen : first);
+  hideError();
+  return true;
 }
 function markNow(){
   const btn = $('#now-btn');
   if(btn) btn.setAttribute('aria-pressed', String(!!S.nowMode));
   els.date.min = isoLocal(Date.now());
+  els.date.max = isoLocal(nextDay(Date.now(), 14));
 }
 function syncNow(){ writeWhen(Date.now()); markNow(); }
+/* A mudança de fuso mantém o instante escolhido e os dados da previsão. */
+function checkDeviceClock(){
+  if(document.hidden || !S.when) return;
+  const zone = deviceZone();
+  if(zone === clockZone){
+    if(els.date.min !== isoLocal(Date.now())) markNow();
+    return;
+  }
+  clockZone = zone;
+  writeWhen(readDepart());
+  markNow();
+  if(S.trip){
+    for(const p of S.trip.pts) if(!p.past) p.local = Journey.local(S.samples[p.i], p.t);
+    for(const e of S.trip.sun?.events || []) e.local = Journey.local(e, Math.round(e.t / MIN) * MIN);
+    S.slots = exploreDay(startOfDay(S.departMs));
+    if(!S.draft){ renderAll(); WNChart.sync(); }
+  }
+  if(S.draft) renderDraft();
+  if(S.draft || S.trip) updatePill();
+}
 /* devolve true se precisou trazer o horário para agora */
 function clampWhen(){
   if(S.demo || Live.on()) return false;
@@ -1061,7 +1117,7 @@ function dataAge(){
   const age = Date.now() - stamp;
   box.hidden = S.demo || !S.trip || !stamp || (!wx.cached && age < 3 * HOUR && age >= 0);
   if(!box.hidden){
-    const kind = S.gOnly ? 'Visibilidade' : 'Modelos';
+    const kind = S.gOnly ? 'Riscos complementares' : 'Modelos';
     box.textContent = kind + (wx.cached ? ' em cache' : ' com atualização pendente') +
       ' · última consulta ' + new Date(stamp).toLocaleString('pt-BR') + '. A situação pode ter mudado.';
   }
@@ -1071,7 +1127,9 @@ document.addEventListener('visibilitychange', dataAge);
 function recompute(opts = {}){
   Calib.touch();
   S.departMs = readDepart();
+  if(Number.isFinite(S.liveDepart)) writeWhen(S.departMs);
   S.trip = computeTrip(S.departMs);
+  Journey.plan(S.trip);
   S.slots = exploreDay(startOfDay(S.departMs));
   if(opts.focusWorst){
     const eps = S.trip.episodes.slice().sort((a, b) => b.k - a.k || b.cat - a.cat || (b.b - b.a) - (a.b - a.a));
@@ -1158,6 +1216,10 @@ async function plan(opts = {}){
   if(S.busy) return;
   if(Live.on() && !opts.live) Live.stop();
   hideError();
+  if(!opts.live && (!els.time.validity.valid || S.when.date !== els.date.value || S.when.time !== els.time.value)){
+    if(!commitWhen()) return;
+    S.nowMode = false;
+  }
   if(S.demo){ applyWhen(); showResult(); return; }
   if(!opts.live){ if(S.nowMode) syncNow(); else clampWhen(); }       /* "agora" é o momento da consulta, não o de quando a página abriu */
   let ok = false;
@@ -1303,6 +1365,7 @@ function selectDraft(i){
 async function confirmDraft(){
   const d = S.draft;
   if(!d || S.busy) return;
+  if(!els.time.validity.valid){ els.time.reportValidity(); return; }
   hideError();
   let ok = false;
   setBusy(true, 'Buscando a previsão…');
@@ -1459,7 +1522,7 @@ async function googRefresh(){
   Conf.record(S.trip);
 }
 
-/* Só o Google em uso: a neblina dos modelos (consulta leve ao Open-Meteo) chega depois da tela, como o relevo e a pista.
+/* Só o Google em uso: a consulta de riscos ao Open-Meteo chega depois da tela, como o relevo e a pista.
    Busca de novo quando o horário escolhido sai do período consultado ou, no acompanhamento, a cada 3 horas (force). */
 let fogBusy = null;
 async function fogRefresh(force, valid){
@@ -1473,7 +1536,7 @@ async function fogRefresh(force, valid){
     S.wx.fog = fog; S.fogAt = fog.fetchedAt || Date.now();
     if(S.trip) recompute();
     return true;
-  }catch(_){ return false; /* sem a neblina dos modelos desta vez: fica a do Google */ }
+  }catch(_){ return false; /* permanecem as previsões do Google */ }
   finally{ if(fogBusy === id) fogBusy = null; }
 }
 
@@ -1539,8 +1602,8 @@ function enterDemo(){
   [els.from, els.to, els.locate, els.swap].forEach(x => { x.disabled = true; });
   Vias.set([]); Vias.lock(true); $('#map-hint').hidden = true;
   $$('input[name="mode"]').forEach(r => { if(r.value === 'bike' || r.value === 'foot') r.disabled = true; });
-  const d = new Date(Date.now() + DAY); d.setHours(12, 30, 0, 0);
-  els.date.value = isoLocal(d.getTime()); els.time.value = '12:30';
+  const d = new Date(nextDay(Date.now())); d.setHours(12, 30, 0, 0);
+  writeWhen(d.getTime());
   S.from = Demo.from; S.to = Demo.to;
   S.route = Demo.route(); S.samples = sampleRoute(S.route); S.places = Demo.places(S.samples); S.urban = false;
   S.wxDay = startOfDay(d.getTime()); S.wx = Demo.weather(S.samples, S.wxDay);
@@ -1586,7 +1649,6 @@ async function probe(){
 function initWhen(){
   S.nowMode = true;
   syncNow();
-  els.date.max = isoLocal(Date.now() + 14 * DAY);
 }
 
 function initUI(){
@@ -1595,14 +1657,19 @@ function initUI(){
     locate: $('#locate'), swap: $('#swap'), head: $('#head'), layout: $('#layout'), plan: $('#plan')
   });
   initWhen();
+  window.addEventListener('pageshow', checkDeviceClock);
+  window.addEventListener('focus', checkDeviceClock);
+  document.addEventListener('visibilitychange', checkDeviceClock);
+  setInterval(checkDeviceClock, MIN);
   combo('from'); combo('to');
   applyMode();
   renderSaved();
 
   els.go.addEventListener('click', plan);
   /* mexer no dia ou na hora sai do "agora"; um horário que já passou volta para agora */
-  const whenEdited = () => {
+  const whenEdited = e => {
     if(!canEditDeparture()) return;
+    if(!commitWhen(e.target.id === 'occurrence')) return;
     if(!S.demo && !Live.on()){
       S.nowMode = false;
       if(clampWhen()) els.status.textContent = 'O horário de saída não pode ficar no passado: usei o horário de agora.';
@@ -1613,8 +1680,10 @@ function initUI(){
   };
   els.date.addEventListener('change', whenEdited);
   els.time.addEventListener('change', whenEdited);
+  $('#occurrence').addEventListener('change', whenEdited);
   $('#now-btn').addEventListener('click', () => {
     if(S.demo || !canEditDeparture()) return;
+    hideError();
     S.nowMode = true; syncNow();
     if(S.draft) plan(); else if(S.route) applyWhen();
   });
@@ -1733,7 +1802,7 @@ function initUI(){
     const alt = !RL ? '' : RL.src === 'terreno' ? ` Altitude: mapas de terreno abertos (${nf(RL.fine.tiles)} imagens, um ponto a cada ${nf(RL.fine.step)} m), sem limite de uso.`
       : RL.src === 'om' && S.extra.reliefErr ? ` Mapas de terreno fora desta consulta (${S.extra.reliefErr}); a altitude veio do Open-Meteo, em ${nf(relief)} pontos.` : '';
     if(S.gOnly){
-      const fp = S.wx.fog ? S.wx.fog.pts : 0, om = [fp ? `a neblina dos modelos em ${nf(fp)} pontos` : '', relief ? 'a altitude do caminho' : ''].filter(Boolean);
+      const fp = S.wx.fog ? S.wx.fog.pts : 0, om = [fp ? `os riscos complementares em ${nf(fp)} pontos` : '', relief ? 'a altitude do caminho' : ''].filter(Boolean);
       el.textContent = `Esta consulta tem ${S.samples.length} trechos. Fonte horária principal · Google${S.goog && S.goog.calls != null && S.goog.routeId === S.routeId ? `: ${nf(S.goog.calls)} chamadas em ${S.goog.idx.length} pontos` : ''}. ` +
         (om.length ? `Do Open-Meteo, só ${om.join(' e ')} (cerca de ${nf(relief + fp)} no limite gratuito de 10.000 por dia).` : 'Nada do Open-Meteo nesta consulta.') + alt;
       return;
@@ -1924,7 +1993,7 @@ function initUI(){
   let installEvt = null;
   /* menu: instalação, Google, ajustes e explicações ficam sempre à mão, mesmo antes de haver viagem */
   const drawer = $('#drawer');
-  $('#drawer-slots').append($('#gsrc'), $('#prefs'), $('#about'));
+  $('#drawer-slots').append($('#gsrc'), $('#prefs'), $('#conf'), $('#about'));
   $('#gsrc').hidden = false; $('#prefs').hidden = false;
   const installInfo = () => {
     const standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
@@ -2107,7 +2176,8 @@ const Live = (() => {
     if(s.rcls === 2) out.push('serra');
     const tc = Traf.at(j);
     if(tc === 2) out.push('trânsito congestionado'); else if(tc === 1) out.push('trânsito lento');
-    if(p.night) out.push('noite');
+    if(p.night || p.twilight) out.push(Journey.phase(p.solar).toLowerCase());
+    if(p.local?.delta) out.push(p.local.clock+' no local');
     return out;
   }
 
@@ -2118,7 +2188,7 @@ const Live = (() => {
     for(let i = first; i < pts.length; i++){
       const p = pts[i], road = S.samples[i], risks = (p.risks || []).slice();
       if(Traf.at(i) === 2) risks.push({kind: 'traffic', level: 2, label: 'Trânsito congestionado'});
-      if(road.pista === 'simples' && p.klass >= 2 && !risks.some(r => r.kind === 'rain'))
+      if(road.pista === 'simples' && !p.solid && p.klass >= 2 && !risks.some(r => r.kind === 'rain'))
         risks.push({kind: 'rain', level: 2, label: 'Chuva possível em pista simples'});
       for(const r of risks){
         const old = active.get(r.kind);
@@ -2157,7 +2227,7 @@ const Live = (() => {
     if(S.route.google && S.route.drive) add('Trânsito', S.route.liveAt || S.route.fetchedAt, EVERY.traf);
     if(S.goog && S.goog.routeId === S.routeId && S.goog.pop) add('Google', S.goog.when, EVERY.goog);
     if(!S.gOnly) add('Modelos', S.wxAt, EVERY.wx, S.wx && S.wx.cached);
-    if(S.gOnly && S.wx && S.wx.fog) add('Visibilidade dos modelos', S.fogAt, EVERY.wx, S.wx.fog.cached);
+    if(S.gOnly && S.wx && S.wx.fog) add('Riscos dos modelos', S.fogAt, EVERY.wx, S.wx.fog.cached);
     return ups.join(' • ');
   }
   // Na partida pelo GPS, a rota pode ter sido planejada para outro dia.
@@ -2279,6 +2349,7 @@ const Live = (() => {
     const d = new Date(ms);
     S.liveDepart = ms;
     els.date.value = isoLocal(ms); els.time.value = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+    S.when = {ms, date:els.date.value, time:els.time.value};
   }
   function align(force){
     if(!reliable() || tooFar() || !S.route || !S.trip || S.busy) return;
@@ -2324,7 +2395,7 @@ const Live = (() => {
   async function replanFromHere(valid){
     if(!valid() || S.busy) return;
     const old = {id: S.routeId, from: S.pick.from, text: els.from.value, date: els.date.value, time: els.time.value,
-      pins: Pins.list, ref: Pins.ref, key: Pins.key, liveDepart:S.liveDepart};
+      pins: Pins.list, ref: Pins.ref, key: Pins.key, liveDepart:S.liveDepart, when:S.when};
     const dist = last.sp.d, ahead = d => d == null || d > dist;
     const vias = (S.vias || []).filter((p, k) => ahead(S.viaDist && S.viaDist[k]));
     const pins = (S.pins || []).filter(p => ahead(p.d));
@@ -2341,6 +2412,7 @@ const Live = (() => {
       if(S.routeId === old.id){
         S.pick.from = old.from; els.from.value = old.text;
         els.date.value = old.date; els.time.value = old.time;
+        S.when = old.when;
         S.liveDepart = on() ? old.liveDepart : null;
         Vias.set(S.vias || []);
         Object.assign(Pins, {list: old.pins, ref: old.ref, key: old.key});
@@ -2539,7 +2611,7 @@ const Live = (() => {
 })();
 
 /* acesso para testes e diagnóstico */
-window.__tempoNoCaminho = {get S(){ return S; }, Conf, Calib, Goog, Traf, Live, Short, WeatherNext, WNChart, Radar, Lightning, Nearby, Budget, detMembers, MapCtl, Pins, Updater, GMap, Relevo, Terrain, Stats};
+window.__tempoNoCaminho = {get S(){ return S; }, Solar, Journey, TripCheck, Conf, Calib, Goog, Traf, Live, Short, WeatherNext, WNChart, Radar, Lightning, Nearby, Budget, detMembers, MapCtl, Pins, Updater, GMap, Relevo, Terrain, Stats};
 
 if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 

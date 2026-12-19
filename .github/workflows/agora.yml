@@ -1,4 +1,4 @@
-name: Observações recentes do Brasil
+name: Observações recentes de visibilidade e raios
 on:
   push:
     branches: [main]
@@ -74,7 +74,13 @@ jobs:
           for file, label, field in [('lightning.json', 'GOES-19 GLM', 'flashes'),
                                      ('visibility.json', 'NOAA AWC', 'stations')]:
               data = json.loads(Path(file).read_bytes())
-              print(f"- {label} · {data['generated_at']} · {len(data[field])} registros")
+              n = len(data[field])
+              if field == 'stations':
+                  abroad = len(data.get('international', []))
+                  print(f"- {label} · {data['generated_at']} · {n + abroad} estações "
+                        f"({n} no Brasil, {abroad} no exterior)")
+              else:
+                  print(f"- {label} · {data['generated_at']} · {n} registros")
           PY
           test -s lightning.json && test -s visibility.json || exit 1
           echo "$marker" > .cache-id

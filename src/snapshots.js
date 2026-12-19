@@ -1,4 +1,4 @@
-/* Downloads nacionais, sem coordenadas ou credenciais. Não entram no cache da viagem. */
+/* Boletins públicos, sem coordenadas ou credenciais. Não entram no cache da viagem. */
 const Snapshots = (() => {
   const base = 'https://raw.githubusercontent.com/antrologos/tempo-no-caminho/meteo-agora/';
   const channels = {visibility:'NOAA-AWC', lightning:'NOAA GOES-19 GLM-L2-LCFA'};

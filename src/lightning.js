@@ -4,25 +4,47 @@ const Lightning = (() => {
   const checkbox = $('#pref-lightning'), box = $('#lightning');
   let data = null, request = null, next = 0, timer, failed = false, mini = '';
   const utc = s => typeof s === 'string' && s.endsWith('Z') ? Date.parse(s) : NaN;
-  const inBounds = (lat,lon) => Number.isFinite(lat) && Number.isFinite(lon) && lat >= -35 && lat <= 6 && lon >= -75 && lon <= -33;
+  // Mesmo recorte conservador de lab/lightning.py. O campo útil do GLM
+  // não cobre os cantos do retângulo dos extremos de latitude e longitude.
+  const DEG = Math.PI/180, DOT = Math.cos(55*DEG), INNER = Math.cos(54.81*DEG);
+  const dot = (lat,lon) => Math.cos(lat*DEG)*Math.cos((lon+75.2)*DEG);
+  const inBounds = (lat,lon) => Number.isFinite(lat) && Number.isFinite(lon) &&
+    Math.abs(lat) <= 50 && lon >= -130.2 && lon <= -31 && dot(lat,lon) >= DOT;
+  function footprint(d){
+    const bounds = (...b) => Array.isArray(d.bounds) && d.bounds.length===4 && b.every((v,i)=>d.bounds[i]===v);
+    if(d.domain === 'goes19-americas-v1' && bounds(-130.2,-50,-31,50)){
+      return {inside:inBounds, edge:(lat,lon)=>Math.abs(lat)>49.81 || lon> -31.30 || dot(lat,lon)<INNER};
+    }
+    // Instantâneo antigo enquanto se atualizam o app, a origem e o CDN.
+    // Fora do retângulo legado não há como constatar ausência de sinais.
+    if(d.domain === undefined && bounds(-75,-35,-33,6)){
+      return {inside:(lat,lon)=>inBounds(lat,lon) && lat>=-35 && lat<=6 && lon>=-75 && lon<=-33,
+        edge:(lat,lon)=>lat< -34.81 || lat>5.81 || lon< -74.77 || lon> -33.23};
+    }
+    return null;
+  }
   function analyse(d, points, now){
     if(!d || d.schema !== 1 || d.source !== 'NOAA GOES-19 GLM-L2-LCFA' || !Array.isArray(d.flashes) ||
        d.flashes.length > 25000 || !['complete','partial'].includes(d.coverage) ||
        d.expected !== 30 || !Number.isInteger(d.received) || d.received < 1 || d.received > d.expected) return null;
     const begin = utc(d.window_start), end = utc(d.window_end), latest = utc(d.latest_at), gen = utc(d.generated_at);
     if(!(gen <= now && end <= gen && end-begin === 10*MIN && latest <= end && latest > begin && now-latest < MAX_AGE)) return null;
-    const pts = points.filter(p => inBounds(p.lat,p.lon));
+    const area = footprint(d);
+    if(!area) return null;
+    const pts = points.filter(p => area.inside(p.lat,p.lon));
     if(!pts.length) return null;
     const south = Math.min(...pts.map(p=>p.lat)) - .19, north = Math.max(...pts.map(p=>p.lat)) + .19;
-    const west = Math.min(...pts.map(p=>p.lon)) - .23, east = Math.max(...pts.map(p=>p.lon)) + .23;
+    // A 50° de latitude, 20 km chegam a 0,28° de longitude.
+    const west = Math.min(...pts.map(p=>p.lon)) - .30, east = Math.max(...pts.map(p=>p.lon)) + .30;
     let count = 0, last = 0, expire = latest + MAX_AGE, partial = d.coverage !== 'complete' ||
-      d.received !== d.expected || pts.length !== points.length || now-begin >= MAX_AGE || latest !== end;
+      d.received !== d.expected || pts.length !== points.length || now-begin >= MAX_AGE || latest !== end ||
+      pts.some(p=>area.edge(p.lat,p.lon));
     for(const row of d.flashes){
       if(!Array.isArray(row) || row.length !== 3){ partial = true; continue; }
       const [seconds,lat,lon] = row, time = seconds * 1000;
-      if(!Number.isFinite(seconds) || !inBounds(lat,lon) || time < begin || time > latest){ partial = true; continue; }
+      if(!Number.isSafeInteger(seconds) || !area.inside(lat,lon) || time < begin || time >= latest){ partial = true; continue; }
       if(now-time >= MAX_AGE || lat < south || lat > north || lon < west || lon > east) continue;
-      if(!pts.some(p=> Math.abs(lat-p.lat)<.19 && Math.abs(lon-p.lon)<.23 && hav([lon,lat],[p.lon,p.lat])<=RANGE)) continue;
+      if(!pts.some(p=> Math.abs(lat-p.lat)<.19 && Math.abs(lon-p.lon)<.30 && hav([lon,lat],[p.lon,p.lat])<=RANGE)) continue;
       count++; last=Math.max(time,last); expire=Math.min(expire,time+MAX_AGE);
     }
     return {count,last,latest,begin,expire,partial};
@@ -121,5 +143,5 @@ const Lightning = (() => {
     });
     document.addEventListener('visibilitychange',()=>sync());
   }
-  return {analyse,describe,corridor,sync,mini:()=>mini};
+  return {inBounds,analyse,describe,corridor,sync,mini:()=>mini};
 })();

@@ -29,3 +29,19 @@
   .layout[data-sheet="peek"] #v-facts{display:block}
   .layout[data-sheet="peek"] #verdict .notes:not(:empty){display:grid}
 }
+
+/* Leitura de horários no resumo e no gráfico */
+.route-info{font-size:14px;border-block-start:1px solid var(--line);margin-top:12px;line-height:1.45;overflow-wrap:anywhere}
+.route-info summary{cursor:pointer;font-weight:680;padding:12px 0}
+.route-info p,.sun-stop small{font-size:13px;color:var(--muted);margin:4px 0}
+.sun-stop{display:grid;margin:0 0 10px;padding:4px 0 4px 12px;border-left:3px solid var(--a1)}
+.sun-stop small{margin:0}
+#ruler-chart .twilight{fill:var(--a1);opacity:.15}
+#trial{margin:10px 0 18px}
+#trial p{margin:7px 0;line-height:1.48}
+#trial-place,#trial input{font:inherit;max-width:100%;min-height:42px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);padding:6px 8px}
+#trial-place{width:100%}
+#trial-records>div{padding-block:10px;border-top:1px solid var(--line)}
+#trial-records label{display:grid;grid-template-columns:minmax(0,1fr);cursor:default}
+#trial input{display:block;width:100%}
+#trial-note,#trial-outcome{color:var(--ink);font-size:14px}

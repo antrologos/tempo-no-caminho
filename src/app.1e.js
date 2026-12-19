@@ -113,7 +113,7 @@ const Goog = (() => {
     const need = Math.ceil((ctx.arr - H0) / HOUR) + (opt.from != null ? 2 : 6);
     if(ctx.arr >= H0 + MAXH * HOUR) return {routeId: rid, skip: 'longe'};
     /* como fonte principal, o Google também alimenta o gráfico dos outros horários de saída: cobre até o fim do dia da partida */
-    const endDay = startOfDay(ctx.dep) + DAY + (ctx.arr - ctx.dep);
+    const endDay = new Date(ctx.dep).setHours(24, 0, 0, 0) + (ctx.arr - ctx.dep);
     const hours = Math.min(MAXH, opt.from == null && primGoogle() ? Math.max(need, Math.ceil((endDay - H0) / HOUR) + 1) : need);
     const R = opt.reuse;
     if(R && R.pop && R.routeId === rid && R.t0 + R.hours * HOUR >= H0 + hours * HOUR && (R.from || 0) <= (opt.from || 0) && fresh(R) && R.full === use().full && now - R.when < 30 * MIN) return R;
@@ -154,10 +154,16 @@ const Goog = (() => {
       return range(x) != null && Number.isFinite(f) ? x * f : null;
     };
     const speed = w => scaled(w?.value, w?.unit, {KILOMETERS_PER_HOUR: 1, MILES_PER_HOUR: 1.609344, METERS_PER_SECOND: 3.6});
+    const mm = {MILLIMETERS: 1, INCHES: 25.4};
+    const quantity = q => scaled(q?.quantity, q?.unit, mm);
     setTimeout(() => expire(), Math.max(0, now + HOUR - Date.now()));
     return {routeId: rid, sourceVersion: version, from: i0, when: now, t0, hours, idx, calls: usage('hours') - u0, full: U.full,
       pop: mk(h => { const p = range(h.precipitation?.probability?.percent, 100); return p == null ? null : p / 100; }),
-      qpf: mk(h => { const q = h.precipitation?.qpf; return scaled(q?.quantity, q?.unit, {MILLIMETERS: 1, INCHES: 25.4}); }),
+      precipType: mk(h => typeof h.precipitation?.probability?.type === 'string' ? h.precipitation.probability.type : null, true),
+      // QPF é o equivalente em água de toda a precipitação. Neve e gelo são espessuras, nunca somadas ao QPF.
+      qpf: mk(h => quantity(h.precipitation?.qpf)),
+      snowMM: mk(h => quantity(h.precipitation?.snowQpf)),
+      iceMM: mk(h => scaled(h.iceThickness?.thickness, h.iceThickness?.unit, mm)),
       th: mk(h => range(h.thunderstormProbability, 100)),
       temp: mk(h => {
         const t = h.temperature;
@@ -190,7 +196,7 @@ const Goog = (() => {
     let q = 0;
     for(let k = 1; k < G.idx.length; k++) if(Math.abs(G.idx[k] - i) < Math.abs(G.idx[q] - i)) q = k;
     const point = {};
-    for(const name of ['pop','qpf','th','temp','gust','speed','vis','rh','day','type']) point[name] = G[name]?.[q]?.[h] ?? null;
+    for(const name of ['pop','precipType','qpf','snowMM','iceMM','th','temp','gust','speed','vis','rh','day','type']) point[name] = G[name]?.[q]?.[h] ?? null;
     if(Object.values(point).every(x => x == null)) return null;
     const start = G.t0 + h * HOUR;
     return {...point, start, end: start + HOUR, when: G.when, index: G.idx[q]};
@@ -201,7 +207,7 @@ const Goog = (() => {
     return !!G?.pop && samples.length > (G.from || 0) && samples.every((sm, i) => {
       if(i < (G.from || 0)) return true;
       const pt = read(G, i, dep + sm.t * 1000 * k);
-      return !!pt && ['pop','qpf','th','temp','gust','vis','day'].every(key => pt[key] != null);
+      return !!pt && ['pop','qpf','th','temp','gust','vis'].every(key => pt[key] != null);
     });
   }
   return {getKey, setKey, allowed, test, load, build, covers, at, usage, request, expire, fresh, FREE, DAYS, stop: () => use().stop};

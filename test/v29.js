@@ -23,7 +23,7 @@ async function trip(time, label) {
         fatos: document.querySelector('#v-facts').textContent.slice(-120) };
     });
     const pedidos = o.log.requests.filter(u => /api\.open-meteo\.com.*start_date/.test(u));
-    r.pedidosNeblina = pedidos.filter(u => /hourly=weather_code,visibility&/.test(u)).length;
+    r.pedidosNeblina = pedidos.filter(u => /hourly=weather_code,visibility,wind_gusts_10m,wind_speed_10m,snowfall&/.test(u)).length;
     r.outrosPedidosPrevisao = pedidos.length - r.pedidosNeblina;
     r.simulacoes = o.log.requests.filter(u => /ensemble-api/.test(u)).length;
     console.log(label, JSON.stringify(r, null, 1));
@@ -49,7 +49,7 @@ async function trip(time, label) {
   const a = await trip('04:30', 'MADRUGADA');
   const okA = a && a.gOnly && a.fogModelos === 'ECMWF,GFS,ICON,UKMO' && a.pelosModelos > 0 && a.primeiro && a.primeiro.por.m >= 3 && !a.primeiro.por.g
     && a.faixaNeblina && /Neblina/.test(a.camadas) && a.pedidosNeblina === 1 && a.outrosPedidosPrevisao === 0 && a.simulacoes === 0
-    && /neblina também pelos modelos do Open-Meteo/.test(a.fatos) && /Neblina \| possível, em \d de \d modelos/.test(a.leitura || '') && /visibilidade de 400 m/.test(a.leitura || '');
+    && /riscos complementares pelos modelos do Open-Meteo/.test(a.fatos) && /Neblina \| possível, em \d de \d modelos/.test(a.leitura || '') && /visibilidade de 400 m/.test(a.leitura || '');
   console.log('neblina dos modelos com o Google como fonte:', okA);
   if (!okA) { process.exitCode = 1; console.log('FALHA: neblina dos modelos'); }
   // meio do dia, sem neblina em fonte nenhuma: a faixa e a camada continuam à vista, vazias

@@ -1,10 +1,11 @@
-"""Extrato de visibilidade METAR/SPECI nos aeroportos brasileiros, via NOAA/AWC."""
+"""Extrato de visibilidade METAR/SPECI nos aeródromos com boletim recente, via NOAA/AWC."""
 from __future__ import annotations
 
 import argparse
 from collections import Counter
 import csv
 from datetime import datetime, timedelta
+from fractions import Fraction
 import gzip
 import io
 import json
@@ -25,7 +26,8 @@ FIELDS = {'raw_text', 'station_id', 'observation_time', 'latitude', 'longitude',
           'elevation_m', 'metar_type', 'no_signal', 'maintenance_indicator_on',
           'corrected', 'present_weather_sensor_off'}
 GROUP = re.compile(r'\b(?:\d{3}|VRB)\d{2,3}(?:G\d{2,3})?(?:KT|MPS)\s+'
-                   r'(?:\d{3}V\d{3}\s+)?(CAVOK|\d{4}(?:NDV)?)\b')
+                   r'(?:\d{3}V\d{3}\s+)?(CAVOK|\d{4}(?:NDV)?|'
+                   r'[MP]?(?:\d{1,2} )?\d{1,2}(?:/\d{1,2})?SM)(?=\s|$|=)')
 
 
 def unpack(payload):
@@ -43,19 +45,48 @@ def catalogue(payload):
         raise ValueError('Formato desconhecido do cadastro')
     for station in rows:
         name = station.get('icaoId')
-        if (station.get('country') != 'BR' or 'METAR' not in (station.get('siteType') or [])
-                or not isinstance(name, str) or not re.fullmatch('[A-Z]{4}', name)):
+        country = station.get('country')
+        if (not isinstance(country, str) or not re.fullmatch('[A-Z]{2}', country)
+                or 'METAR' not in (station.get('siteType') or [])
+                or not isinstance(name, str) or not re.fullmatch('[A-Z][A-Z0-9]{3}', name)):
             continue
         lat, lon, alt = (station.get(k) for k in ('lat', 'lon', 'elev'))
         if (not all(type(x) in (int, float) and math.isfinite(x) for x in (lat, lon, alt))
-                or not (-35 <= lat <= 6 and -75 <= lon <= -28 and -50 <= alt <= 3000)):
+                or not (-90 <= lat <= 90 and -180 <= lon <= 180 and -500 <= alt <= 6000)
+                or (country == 'BR' and not (-35 <= lat <= 6 and -75 <= lon <= -28))):
             continue
         if name in result:
             raise ValueError('Estação duplicada no cadastro')
-        result[name] = (lat, lon, alt)
+        result[name] = (lat, lon, alt, country)
     if not result:
-        raise ValueError('Cadastro sem estações elegíveis no Brasil')
+        raise ValueError('Cadastro sem estações elegíveis')
     return result
+
+
+def visibility(token, raw):
+    """Medida em metros e sinal de censura. Uma milha terrestre tem 1.609,344 m."""
+    if not token.endswith('SM'):
+        return ((10000, 'min') if token in ('9999', 'CAVOK') else
+                (0, 'max') if token == '0000' else (int(token), ''))
+    prefix = token[0] if token[0] in 'MP' else ''
+    parts = token[len(prefix):-2].split()
+    if len(parts) == 2 and (prefix or '/' not in parts[-1]):
+        raise ValueError('grupo de milhas inválido')
+    if '/' in parts[-1]:
+        n, d = map(int, parts[-1].split('/'))
+        if not 0 < n < d:
+            raise ValueError('fração inválida')
+    miles = sum(map(Fraction, parts))
+    if not 0 < miles <= 60:
+        raise ValueError('visibilidade em milhas fora da faixa')
+    metres = miles * Fraction(1609344, 1000)
+    if prefix == 'M':
+        return math.ceil(metres), 'below'
+    if prefix == 'P':
+        return math.floor(metres), 'above'
+    if miles == 10 and 'AUTO' in raw.split():
+        return math.floor(metres), 'atleast'
+    return round(metres), ''
 
 
 def observed(row, stamp, site):
@@ -76,8 +107,7 @@ def observed(row, stamp, site):
     if not match:
         return None
     vis = match[1].removesuffix('NDV')
-    metres, bound = ((10000, 'min') if vis in ('9999', 'CAVOK') else
-                     (0, 'max') if vis == '0000' else (int(vis), ''))
+    metres, bound = visibility(vis, raw)
     # "VCFG" indica vizinhança. Não deduzir nevoeiro de chuva ou visibilidade ruim.
     wx = raw[match.end():] if not row['present_weather_sensor_off'] and vis != 'CAVOK' else ''
     fog = re.search(r'\b(?:MI|BC|PR|FZ)?FG\b', wx)
@@ -131,8 +161,23 @@ def snapshot(download=s.download):
     if not FIELDS.issubset(reader.fieldnames or ()):
         raise ValueError('Esquema de METAR mudou')
     rows, stats = parse(reader, index, now)
+    # O cliente 5.3 continua recebendo sua lista brasileira em metros. Fora do
+    # Brasil, empacotar só campos necessários sem republicar o boletim bruto.
+    brazil, international = [], []
+    for row in rows:
+        country = index[row['id']][3]
+        if country == 'BR':
+            brazil.append(row)
+        else:
+            epoch = int(datetime.fromisoformat(row['observed_at'].replace('Z', '+00:00')).timestamp())
+            international.append([row['id'], country, row['lat'], row['lon'], row['alt'],
+                                  epoch, row['kind'], row['metres'], row['bound'],
+                                  row['fog_type'], row['mist']])
+    stats.update(brazil=len(brazil), international=len(international),
+                 countries=len({index[row['id']][3] for row in rows}))
     return {'schema': 1, 'source': 'NOAA-AWC', 'generated_at': s.iso(now),
-            'stations': rows, 'counts': stats, 'sha256': {'catalogue': meta_sha, 'metars': sha}}
+            'stations': brazil, 'international': international,
+            'counts': stats, 'sha256': {'catalogue': meta_sha, 'metars': sha}}
 
 
 def main():
@@ -145,8 +190,8 @@ def main():
         data = {'schema': 1, 'source': 'NOAA-AWC', 'generated_at': s.iso(s.now()),
                 'stations': [], 'error': type(e).__name__}
     atomic(path, encode(data))
-    if not data['stations']:
-        raise SystemExit('NOAA/AWC sem visibilidade recente no Brasil. ' + data.get('error', ''))
+    if not data['stations'] and not data.get('international'):
+        raise SystemExit('NOAA/AWC sem visibilidade recente. ' + data.get('error', ''))
     print('NOAA/AWC', dict(data['counts']), data['generated_at'])
 
 

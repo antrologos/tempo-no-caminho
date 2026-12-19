@@ -35,13 +35,17 @@ async function check(){
   assert.equal(bridge.unpaved, true);
   assert.equal(bridge.layer, 1);
   assert.equal(bridge.lanes, 2);
-  const part = screen.slice(screen.indexOf('/* relevo e tipo de pista'), screen.indexOf('/* vale sair em outro horário?'));
+  const part = screen.slice(screen.indexOf('const precipName ='), screen.indexOf('function rainSummary(')) +
+    'const precip = precipName(trip);\n' + screen.slice(screen.indexOf('/* relevo e tipo de pista'), screen.indexOf('/* vale sair em outro horário?'));
   const render = new Function('S','trip','routeInterval', 'const cap = s => s.charAt(0).toUpperCase() + s.slice(1), pts = trip.pts, firstIdx = trip.first || 0, ahead = pts.slice(firstIdx), notes = [], alerts = []; const kmText = m => m/1000 + " km", esc = x => x, perto = (p,i) => String(i), porVolta = x => x, clock = x => x, hhmm = clock;\n' + part + '\nreturn {notes, alerts};');
   S.extra = {road:true};
   const trip = {pts:Array.from({length:7},(_,i)=>({i, t: i*7, night:i < 2, klass:i===6 ? 3 : 0}))};
   S.samples = trip.pts.map(p => ({dist:7000*p.i, pista:'simples'}));
   let result = render(S,trip,routeInterval);
   assert.equal(result.alerts.find(a => /chuva/.test(a.text)).i,6,'chuva na chegada e noite na partida');
+  trip.solid = true;
+  assert.ok(render(S,trip,routeInterval).alerts.some(a => a.i===6 && /precipitação/.test(a.text)));
+  trip.solid = false;
   S.samples.forEach((s,i) => {s.dist=1600*i/6; trip.pts[i].klass=3;});
   result = render(S,trip,routeInterval);
   assert.ok(!result.notes.some(n => /dupla ou de sentido único em todo/.test(n.html)));

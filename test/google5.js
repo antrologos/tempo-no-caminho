@@ -95,6 +95,7 @@ vm.runInNewContext(part('app.1','function hav(', 'const measureCtx') +
   assert.equal(b.vis,3218.688);
   assert.equal(Goog.covers(front,samples,t0,1),false);
   front.pop[0][1]=1;
+  front.day[0][1]=null; // A posição do Sol vem da geometria da viagem.
   assert.equal(Goog.covers(front,samples,t0,1),true);
   assert.equal(await Goog.load({from:6,force:true,valid:()=>false}),null);
   assert.equal(S.goog,front);

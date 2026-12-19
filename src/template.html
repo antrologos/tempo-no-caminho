@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-  <meta name="app-version" content="5.3">
+  <meta name="app-version" content="5.4">
 <title>Tempo no caminho</title>
 <meta name="description" content="Previsão do tempo ao longo de um trajeto: a chance e a força da chuva em cada trecho, na hora em que você passa por ele.">
 <meta name="theme-color" content="#F1F3F4" media="(prefers-color-scheme: light)">
@@ -113,7 +113,12 @@
       <div class="when">
         <div class="field"><label for="now-btn">Quando</label><button type="button" id="now-btn" class="nowbtn" aria-pressed="true">Agora</button></div>
         <div class="field"><label for="date">Dia</label><input id="date" class="input" type="date"></div>
-        <div class="field"><label for="time">Saída</label><input id="time" class="input" type="time"></div>
+        <div class="field"><label for="time">Saída</label><input id="time" class="input" type="time" aria-describedby="device-zone"></div>
+      </div>
+      <p id="device-zone" class="hint"></p>
+      <div id="repeat-hour" class="field" hidden>
+        <label for="occurrence">Este horário ocorre duas vezes. Escolha a saída.</label>
+        <select id="occurrence" class="input"></select>
       </div>
 
       <fieldset class="seg" id="mode-seg">
@@ -260,12 +265,20 @@
         <ul id="v-notes" class="notes"></ul>
         <div class="alts" id="alts" hidden role="group" aria-label="Rotas possíveis"></div>
         <p class="alts-key" id="alts-key" hidden><i class="k-sel"></i>rota escolhida<i class="k-alt"></i>outras rotas, com o tempo de cada uma</p>
+        <details id="v-sun" class="route-info">
+          <summary>Sol e horários locais</summary>
+          <div id="sun-times"></div>
+          <p>Horários aproximados pelo movimento do Sol, considerando a posição na estrada e um horizonte plano. Montanhas, túneis, construções e nuvens podem mudar a claridade. O aviso de sol de frente depende do rumo da via e da previsão de céu aberto.</p>
+          <p>O relógio principal segue o aparelho. O fuso local é uma estimativa, sobretudo perto de fronteiras.</p>
+        </details>
         <p id="v-credit"></p>
         <details id="v-method">
           <summary>Como chegamos a esta previsão?</summary>
           <p id="v-facts" class="facts"></p>
           <p id="lightning-detail" hidden></p>
           <p id="station-visibility" hidden></p>
+          <h3>Cobertura ao longo do caminho</h3>
+          <div id="route-coverage"></div>
           <div id="v-sources"></div>
           <ul id="v-details" class="notes"></ul>
         </details>
@@ -294,9 +307,9 @@
       </label>
       <p class="conf-status" id="pref-cost"></p>
       <label><input id="pref-lightning" type="checkbox"> Atividade elétrica perto do caminho</label>
-      <p class="conf-status">GOES-19 da NOAA. Busca nacional para viagens atuais, sem enviar o trajeto. Descarta sinais com mais de 20 min. A posição óptica é aproximada e inclui raios dentro das nuvens. Não substitui avisos oficiais.</p>
+      <p class="conf-status">GOES-19 da NOAA. Consulta regional nas Américas para viagens atuais, sem enviar o trajeto. Descarta sinais com mais de 20 min. A posição óptica é aproximada e inclui raios dentro das nuvens. Não substitui avisos oficiais.</p>
       <label><input id="pref-visibility" type="checkbox"> Visibilidade em aeroportos próximos (experimental)</label>
-      <p class="conf-status">METAR/SPECI da NOAA e, em caso de indisponibilidade, da Iowa Environmental Mesonet. A consulta é nacional, sem enviar o trajeto. Até 5 km, 100 m de desnível e 60 min. Em relevo acidentado, até 2 km, 50 m e 30 min. A pista pode ter condições diferentes. <a href="https://satelite.cptec.inpe.br/nevoeiro/" target="_blank" rel="noopener noreferrer">Ver nevoeiro noturno no CPTEC/INPE</a></p>
+      <p class="conf-status">METAR/SPECI da NOAA e, em caso de indisponibilidade, da Iowa Environmental Mesonet. A consulta da NOAA é mundial. A fonte de reserva cobre o Brasil. O trajeto fica no aparelho. Até 5 km, 100 m de desnível e 60 min. Em relevo acidentado, até 2 km, 50 m e 30 min. A pista pode ter condições diferentes. <a href="https://satelite.cptec.inpe.br/nevoeiro/" target="_blank" rel="noopener noreferrer">Ver nevoeiro noturno no CPTEC/INPE</a></p>
     </section>
 
     <section class="gsrc" id="gsrc" hidden>
@@ -341,6 +354,24 @@
 
     <section class="conf" id="conf" hidden>
       <h3>Diário da viagem</h3>
+      <p class="lede"><a href="https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/operational.md" target="_blank" rel="noopener noreferrer">Ver o teste da previsão em estações brasileiras</a></p>
+      <details id="trial" class="route-info" hidden>
+        <summary>Conferir uma previsão nesta viagem</summary>
+        <p>Escolha a partida ou chegada em uma hora futura. Para conferir, você precisará do acumulado de chuva de um pluviômetro nesse local durante a hora inteira. Use zero só se houver medição de tempo seco.</p>
+        <p>Ao iniciar, o Open-Meteo recebe o ponto escolhido para buscar o WeatherNext 3 e, se necessário, a previsão aberta. A previsão horária da API do Google expira em até uma hora e fica fora da comparação, mesmo que apareça no mapa.</p>
+        <p>Comparação privada nesta aba por até 24 horas. Recarregar, fechar ou trocar de rota apaga os dados. Nada vai ao laboratório ou altera avisos.</p>
+        <p id="trial-empty">Planeje para uma hora que ainda não começou, nas próximas 24 horas. O ponto precisa ter previsão recente, estar perto da via e sem indicação de neve ou gelo. Pause a navegação antes de conferir.</p>
+        <select id="trial-place" aria-label="Local e hora para conferir"></select>
+        <div class="conf-btns">
+          <button type="button" class="btn-conf" id="trial-start">Iniciar comparação</button>
+          <button type="button" class="btn-conf" id="trial-clear" hidden>Apagar comparação</button>
+        </div>
+        <p id="trial-note" role="status"></p>
+        <div id="trial-records"></div>
+        <p id="trial-outcome" role="status"></p>
+        <p>Usamos 0,2 mm em uma hora como referência de chuva. O WeatherNext 3 é comparado pelo volume, sem inferir probabilidade dos percentis. Uma viagem não basta para escolher o melhor modelo.</p>
+        <p>Open-Meteo (CC BY 4.0) · WeatherNext 3, Google DeepMind via Open-Meteo · © 2024–2026 Google LLC. Apenas para estudo.</p>
+      </details>
       <p class="lede">Opcional. Guarda neste aparelho até 40 viagens de fontes abertas, com horários e coordenadas aproximadas. Registre chuva ou tempo seco na hora indicada. Relatos pessoais ajudam a conferir a previsão e ficam fora do ajuste científico.</p>
       <label><input type="checkbox" id="conf-opt"> Guardar consultas de rotas e previsões abertas</label>
       <div class="conf-btns">
@@ -380,10 +411,11 @@
           <p><strong>Partida, chegada e horário.</strong> Tanto a partida quanto a chegada podem ser a sua localização, lida pelo GPS do aparelho: escolha "Minha localização" na lista que aparece ao tocar no campo. Isso só funciona com o app aberto no endereço https ou instalado. O horário de saída começa sempre em "agora" e não pode ficar no passado; para outro horário, altere o dia e a hora.</p>
           <p><strong>Paradas, pontos no mapa e rotas alternativas.</strong> Você pode incluir até 8 paradas entre a partida e a chegada e mudar a ordem arrastando pelo ícone de três traços; a partida e a chegada entram na mesma ordem. Para marcar um ponto no mapa, toque nele (fora da linha da rota) e escolha partir dali, passar por ali ou chegar ali. Para mudar só um trecho, puxe a linha da rota com o mouse (no computador) ou use “Passar por aqui”: o app pede ao Google que passe pelo ponto novo e mantenha o resto do caminho, guardando alguns pontos da rota atual. O ponto de passagem aparece como uma bolinha branca; clicar nela o retira. O app primeiro traça o caminho e mostra as rotas possíveis; a previsão do tempo só é buscada depois que você confirma o caminho, para não gastar consultas enquanto a rota ainda está sendo definida. Quando não há paradas, o app pede também as rotas alternativas e mostra cada uma com o tempo e a distância; a previsão é buscada para a rota escolhida, e para as outras só quando você toca nelas, porque cada rota gasta uma consulta inteira de previsão.</p>
           <p><strong>Mapa de fundo.</strong> Para consultar o Google com chave pessoal, habilite Weather API, Map Tiles API e Routes API. Se o mapa Google não abrir, o app recorre às alternativas abertas.</p>
-          <p><strong>Tempo de viagem.</strong> O horário de passagem é estimado. Os horários aparecem no fuso configurado no aparelho, inclusive ao cruzar fusos.</p>
+          <p><strong>Tempo de viagem.</strong> O horário de passagem é estimado. A referência principal é o fuso do aparelho. Confira a hora estimada na estrada em Sol e horários locais. Em dias de mudança de hora, uma faixa pode se repetir ou ser pulada.</p>
           <p><strong>Prazo.</strong> Quanto mais distante a data, menos confiáveis são a hora e o lugar exatos da chuva. Além de dois ou três dias, vale mais a tendência do que o detalhe. Confira de novo perto da saída.</p>
           <p><strong>O que não aparece aqui.</strong> Interdições e deslizamentos podem ficar de fora. Avisos oficiais opcionais dependem da cobertura e podem atrasar. Consulte a Defesa Civil e o INMET. Nunca use esta previsão como garantia de segurança.</p>
           <p><strong>Instalar e guardar.</strong> No Android, abra o menu do navegador e escolha instalar o app ou adicionar à tela inicial. As viagens salvas ficam só neste aparelho. Sem internet, o aplicativo pode abrir em modo de exemplo. Cópias das previsões abertas têm limite de seis horas e dependem da mesma consulta e do armazenamento disponível.</p>
+          <p class="credits">Fusos estimados pelo <a href="https://github.com/photostructure/tz-lookup" target="_blank" rel="noopener">@photostructure/tz-lookup</a> e dados IANA. Cálculo solar pelas <a href="https://gml.noaa.gov/grad/solcalc/calcdetails.html" target="_blank" rel="noopener">equações solares da NOAA</a>.</p>
           <p class="credits">Segunda fonte, quando há chave: Google Weather API. Previsão: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). Rota: <a href="https://project-osrm.org/" target="_blank" rel="noopener">OSRM</a> nos servidores da FOSSGIS. Busca de lugares: <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a>. Altitude: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> (Mapzen); dados globais GMTED2010 e SRTM, cortesia do U.S. Geological Survey, e ETOPO1, da NOAA. Mapa: <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> e <a href="https://maplibre.org/" target="_blank" rel="noopener">MapLibre</a>. Dados de mapa © colaboradores do <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>.</p>
         </div>
       </details>

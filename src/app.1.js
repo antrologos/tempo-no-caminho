@@ -18,16 +18,37 @@ const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matche
 const cssVar = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const icon = (id, cls = 'ic') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 
-const fTime = new Intl.DateTimeFormat('pt-BR', {hour: '2-digit', minute: '2-digit'});
-const fDay = new Intl.DateTimeFormat('pt-BR', {weekday: 'short', day: '2-digit', month: '2-digit'});
-const hhmm = ms => fTime.format(new Date(ms));
-const dayLabel = ms => fDay.format(new Date(ms)).replace('.', '');
+/* O fuso do telefone pode mudar com o app aberto. Um Intl.DateTimeFormat
+   criado na abertura continuaria mostrando o fuso antigo. */
+const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+function utcLabel(ms, east = -new Date(ms).getTimezoneOffset()){
+  const n = Math.abs(east);
+  return 'UTC' + (east < 0 ? '−' : '+') + pad2(Math.floor(n / 60)) + ':' + pad2(n % 60);
+}
+const hhmm = ms => { const d = new Date(ms); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
+const dayLabel = ms => new Date(ms).toLocaleDateString('pt-BR', {weekday: 'short', day: '2-digit', month: '2-digit'}).replace('.', '');
 const startOfDay = ms => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const nextDay = (ms, n = 1) => new Date(ms).setHours(24 * n, 0, 0, 0);
 const isoLocal = ms => { const d = new Date(ms); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
 const isoUTC = ms => new Date(ms).toISOString().slice(0, 10);
 
+/* Um minuto no relógio local pode não existir ou corresponder a dois instantes.
+   Compare os dois lados da transição, inclusive quando o salto é de meia hora. */
+function localInstants(date, time){
+  if(!date || !time) return [];
+  const [y,m,d] = date.split('-').map(Number), [h,min] = time.split(':').map(Number);
+  const wall = Date.UTC(y, m - 1, d, h, min);
+  if(!Number.isFinite(wall)) return [];
+  const offsets = new Set([-DAY, 0, DAY].map(delta => new Date(wall + delta).getTimezoneOffset()));
+  return [...offsets].map(offset => wall + offset * MIN)
+    .filter(ms => isoLocal(ms) === date && hhmm(ms) === time).sort((a,b) => a-b);
+}
+
 /* horas em prosa: "11h40", arredondadas para 10 minutos */
-const r10 = ms => { const d = new Date(ms); d.setMinutes(Math.round((d.getMinutes() + d.getSeconds() / 60) / 10) * 10, 0, 0); return d; };
+const r10 = ms => {
+  const d = new Date(ms), m = d.getMinutes();
+  return new Date(Math.floor(ms / MIN) * MIN + (Math.round(m / 10) * 10 - m) * MIN);
+};
 const clock = ms => { const d = r10(ms); return d.getHours() + 'h' + pad2(d.getMinutes()); };
 const sing = ms => r10(ms).getHours() <= 1;
 const porVolta = ms => `por volta ${sing(ms) ? 'da' : 'das'} ${clock(ms)}`;
@@ -128,7 +149,7 @@ const MODELS = [
 ];
 const FALLBACK_MODEL = {id: 'best_match', short: 'Open-Meteo', org: 'combinação automática'};
 /* showers = a parte da chuva que o modelo atribui a pancadas (convectiva); cape = energia disponível para tempestades */
-const VARS = ['precipitation', 'showers', 'cape', 'weather_code', 'temperature_2m', 'wind_gusts_10m', 'visibility', 'is_day'];
+const VARS = ['precipitation', 'showers', 'cape', 'weather_code', 'temperature_2m', 'wind_gusts_10m', 'wind_speed_10m', 'snowfall', 'visibility', 'is_day'];
 
 const MODES = {
   car: {label: 'Carro', profile: 'car', gust: 60, heat: null},

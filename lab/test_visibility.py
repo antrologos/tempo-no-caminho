@@ -75,7 +75,7 @@ class TestVisibility(TestCase):
         self.assertEqual(read(row(),row('////',corrected='TRUE')),[])
         self.assertEqual(read(row(),dict(special, no_signal='TRUE')),[])
 
-    def test_snapshot_filters_national_catalogue(self):
+    def test_snapshot_preserves_national_subset(self):
         payloads = files([SITE,dict(SITE,icaoId='SAEZ',country='AR'),dict(SITE,icaoId='SBGR',elev=None)],
                          [row(),row(station_id='SAEZ'),row(station_id='SBGR')])
         calls = []
@@ -85,7 +85,7 @@ class TestVisibility(TestCase):
             return data, v.s.digest(data), NOW
         snap = v.snapshot(fetch)
         self.assertEqual(calls, [v.STATIONS,v.REPORTS])
-        self.assertEqual(snap['counts']['catalogue'], 1)
+        self.assertEqual(snap['counts']['catalogue'], 2)
         self.assertEqual(snap['counts']['used'], 1)
         self.assertNotIn('Q1011', json.dumps(snap))
         self.assertEqual(snap['source'], 'NOAA-AWC')
@@ -109,3 +109,33 @@ class TestVisibility(TestCase):
             doc = json.loads(out.read_bytes())
             self.assertEqual(doc['stations'], [])
             self.assertEqual(doc['error'], 'OSError')
+
+    def test_miles_and_one_sided_limits(self):
+        for token, observations in [('1 1/2SM', (2414,'')), ('1/2SM', (805,'')),
+                                    ('M1/4SM', (403,'below')), ('P6SM', (9656,'above')),
+                                    ('10SM', (16093,'atleast')), ('15SM', (24140,''))]:
+            r, = read(row(token))
+            self.assertEqual((r['metres'],r['bound']),observations)
+        for token in ('M1/0SM', '1/1SM', '////SM', '0SM', '6 1SM', '99SM', 'M1 1/2SM', '1SMKM'):
+            self.assertEqual(read(row(token)),[])
+
+    def test_global_catalogue_tuples_and_duplicate_guard(self):
+        site = dict(SITE, icaoId='K1AB', country='US', lat=37.5, lon=-120.9, elev=25)
+        news = row(raw_text='SPECI K1AB 190900Z AUTO 00000KT M1/4SM FG VV000 04/04 A3018 RMK AO2',
+                   station_id='K1AB', metar_type='SPECI', latitude='37.5', longitude='-120.9',
+                   elevation_m='25')
+        payloads = files([SITE,site,dict(site,icaoId='CXXX',country=None),
+                          dict(site,icaoId='CYYY',country='CA',elev=9999)], [row(),news,news])
+        snap = v.snapshot(lambda url:(payloads[url], 'test', NOW))
+        self.assertEqual(snap['counts']['used'], 2)
+        self.assertEqual(snap['counts']['countries'], 2)
+        self.assertEqual(len(snap['stations']), 1)
+        self.assertEqual(snap['international'], [['K1AB','US',37.5,-120.9,25.0,
+                         int((NOW-timedelta(minutes=12)).timestamp()),'SPECI',403,'below','FG',False]])
+        self.assertNotIn('A3018', json.dumps(snap))
+
+    def test_global_sites_at_altitude(self):
+        good = dict(SITE, icaoId='SLLP', country='BO', lat=-16.52, lon=-68.18, elev=4061)
+        bad = [dict(good, icaoId='ZZZ1', lat=-99.9), dict(good, icaoId='ZZZ2', lon=181),
+               dict(good, icaoId='ZZZ3', country='BR', lat=9)]
+        self.assertEqual(set(v.catalogue(files([good,*bad],[])[v.STATIONS])), {'SLLP'})

@@ -115,6 +115,23 @@ def quota(directory, cost, now, pause=time.sleep):
     atomic(path, encode(ledger))
 
 
+def keep_hours(rows, selected):
+    """Conservar vizinhos temporais do mesmo lote, sem criar previsões extras."""
+    volumes = {(r["point_id"],r["model"],r["valid_at"]):r["values"].get("precipitation_mm")
+               for r in rows if r["model"] in s.MODELS and r["model"] != "best_match"}
+    kept = [r for r in rows if r["valid_at"] in selected]
+    for r in kept:
+        if r["model"] not in s.MODELS or r["model"] == "best_match":
+            continue
+        end = datetime.fromisoformat(r["valid_at"].replace("Z","+00:00"))
+        for offset, label in ((-1,"previous_mm"),(1,"next_mm")):
+            stamp = s.iso(end+offset*HOUR)
+            key = (r["point_id"],r["model"],stamp)
+            if stamp not in selected and key in volumes:
+                r[label] = volumes[key]
+    return kept
+
+
 def collect(root, name, hours, fetch=s.get, clock=s.now, compact=False, *, panel=s.POINTS):
     """Uma fotografia por produto e hora UTC. Não substituir a primeira observação."""
     started = clock()
@@ -163,7 +180,7 @@ def collect(root, name, hours, fetch=s.get, clock=s.now, compact=False, *, panel
         # Um lote pode cruzar a hora cheia. Não incluir previsões já vencidas.
         rows = [row for row in rows if row["valid_at"] > s.iso(decision)]
         if extra:
-            rows = [row for row in rows if row["valid_at"] in selected]
+            rows = keep_hours(rows, selected)
     return save(path, name, rows, requests, errors, decision, panel=panel)
 
 

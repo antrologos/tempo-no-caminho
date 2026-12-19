@@ -48,6 +48,13 @@ def mock_parse(payload, filename, start, begin):
 
 
 class SnapshotTests(TestCase):
+    def test_americas_geography(self):
+        for lat,lon in [(43.65,-79.38), (19.43,-99.13), (4.71,-74.07), (-34.6,-58.38),
+                        (-33.45,-70.67), (-23.55,-46.63), (18.5,-69.9), (-3.85,-32.43)]:
+            self.assertTrue(glm.in_bounds(lat,lon))
+        for lat,lon in [(49,-123), (51,-75), (-51,-74), (49,-27), (0,0), (0,179), (0,-19), (21.303,-28.682)]:
+            self.assertFalse(glm.in_bounds(lat,lon))
+
     def test_one_revision_per_interval_no_future(self):
         prefix = glm._prefix(BEFORE)
         keys = [key(BEFORE), key(BEFORE, lag=6), key(BEFORE, lag=400),
@@ -73,6 +80,8 @@ class SnapshotTests(TestCase):
             data = glm.capture(fetch=fetch, clock=lambda: NOW)
         self.assertEqual(len(counters), 32)
         self.assertEqual(data["window_end"], s.iso(END))
+        self.assertEqual(data["domain"], "goes19-americas-v1")
+        self.assertEqual(data["bounds"],[-130.2,-50,-31,50])
         self.assertEqual(data["window_start"], "2026-12-31T23:55:00Z")
         self.assertEqual(data["received"], 30)
         self.assertEqual(data["coverage"], "complete")
@@ -162,6 +171,10 @@ def example(change=None):
                        time_coverage_end=s.iso(END))
         f["percent_navigated_L1b_events"] = 1.
         f["percent_uncorrectable_L0_errors"] = 0.
+        f["lon_field_of_view_bounds"] = [-139.4,-11.]
+        f["lat_field_of_view_bounds"] = [57.6,-57.6]
+        f["nominal_satellite_subpoint_lon"] = -75.2
+        f["nominal_satellite_subpoint_lat"] = 0.
         f["flash_count"] = 7
         f["flash_id"] = np.arange(7, dtype="int16")
         f["flash_quality_flag"] = np.array([0,1,-1,0,0,0,0], dtype="int16")
@@ -196,6 +209,15 @@ class FileTests(TestCase):
         self.assertTrue(self.decode(lambda f:f["percent_uncorrectable_L0_errors"].__setitem__((),.05))[2])
         with self.assertRaises(ValueError):
             self.decode(lambda f:f["percent_navigated_L1b_events"].__setitem__((),-999))
+
+    def test_position_outside_brazil_and_satellite_relocation(self):
+        def move(f):
+            f["flash_lat"][0], f["flash_lon"][0] = 19.432, -99.133
+        self.assertEqual(self.decode(move)[0][0][1:],[19.432,-99.133])
+        with self.assertRaises(ValueError):
+            self.decode(lambda f:f["nominal_satellite_subpoint_lon"].__setitem__((),-136.8))
+        with self.assertRaises(ValueError):
+            self.decode(lambda f:f["lat_field_of_view_bounds"].__setitem__(0,40.))
 
     def test_mismatch_time_satellite_instrument_and_position(self):
         for k,v in [("platform_ID","G16"),("production_data_source","Test"),

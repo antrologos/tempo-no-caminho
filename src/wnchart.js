@@ -52,7 +52,7 @@ const WNChart = (() => {
   function sync(){
     const trip=S.trip, p=trip?.pts[S.scrub];
     const enabled=p && !p.past && !S.demo && !Live.on() && S.route;
-    const key=enabled ? [S.routeId,trip.dep,trip.arr,trip.pts.length,trip.first,!!S.route.google,S.wx?.fetchedAt].join('|'):'';
+    const key=enabled ? [deviceZone(),S.routeId,trip.dep,trip.arr,trip.pts.length,trip.first,!!S.route.google,S.wx?.fetchedAt].join('|'):'';
     if(key!==context){
       reset(); context=key; cursor=-1;
       points=enabled ? locations():[];
@@ -180,7 +180,8 @@ const WNChart = (() => {
     const v=vars[metric], [mean,low,,high]=values[index];
     const when=stamp(row), clock=hhmm(when)+(metric?'':'–'+hhmm(when+HOUR));
     const count=values.filter(s=>s[0]!=null).length;
-    const at=where(row.point)+' · '+date(when)+' · '+clock;
+    const here=Journey.local(row.point,when);
+    const at=where(row.point)+' · '+date(when)+' · '+clock+(here?.delta?' · início local '+Journey.formatLocal(here,true):'');
     const passage=date(row.point.t)+' às '+hhmm(row.point.t);
     const range=low==null || high==null ? 'Faixa indisponível.' :
       (low===high?'Os dois limites da faixa coincidem em '+unitVal(high,v.unit)+'.':'De '+nf(low,1)+' a '+unitVal(high,v.unit)+' na faixa central.');

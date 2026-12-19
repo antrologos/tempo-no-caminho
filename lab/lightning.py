@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from http.client import HTTPException
 import io
-from math import isfinite
+from math import cos, isfinite, radians
 from pathlib import Path
 import re
 from threading import Event
@@ -26,7 +26,13 @@ from .collect import atomic, encode
 
 BASE = "https://noaa-goes19.s3.amazonaws.com/"
 SOURCE = "NOAA GOES-19 GLM-L2-LCFA"
-BOUNDS = [-75, -35, -33, 6]  # oeste, sul, leste, norte. Inclui áreas vizinhas.
+# Recorte de uso do app, deliberadamente interno ao campo do GOES Leste.
+# Sincronizar com Lightning.inBounds e alterar a versão se mudar a geometria.
+DOMAIN = "goes19-americas-v1"
+CENTER_LON = -75.2
+ANGLE = 55
+MIN_COS = cos(radians(ANGLE))
+BOUNDS = [-130.2, -50, -31, 50]  # oeste, sul, leste, norte. Envoltória apenas.
 STEP = timedelta(seconds=20)
 SLOTS = 30
 DELAY = timedelta(seconds=40)
@@ -35,6 +41,13 @@ TIME_KEY = "flash_time_offset_of_last_event"
 WORKERS = 5
 MAX_FILE = 4_000_000
 MAX_FLASHES = 25_000
+
+
+def in_bounds(lat, lon):
+    """Calota esférica recortada em latitude e longitude. Os cantos da envoltória ficam de fora."""
+    west, south, east, north = BOUNDS
+    return (south <= lat <= north and west <= lon <= east and
+            cos(radians(lat)) * cos(radians(lon - CENTER_LON)) >= MIN_COS)
 
 
 def _utc(dt):
@@ -124,6 +137,15 @@ def parse(payload, key, start, window_start):
                 or _text(meta["dataset_name"]) != key.rsplit("/", 1)[-1]
                 or date("time_coverage_start") != start or date("time_coverage_end") != start+STEP):
             raise ValueError("boletim de outra origem ou horário")
+        # Uma troca de posição do satélite exige rever a área publicada.
+        west, south, east, north = BOUNDS
+        lo = data["lon_field_of_view_bounds"][:]
+        la = data["lat_field_of_view_bounds"][:]
+        if not (len(lo) == len(la) == 2 and min(lo) <= west and max(lo) >= east
+                and min(la) <= south and max(la) >= north
+                and abs(float(data["nominal_satellite_subpoint_lon"][()])-CENTER_LON) < .5
+                and abs(float(data["nominal_satellite_subpoint_lat"][()])) < .5):
+            raise ValueError("a área de observação mudou")
         count = int(data["flash_count"][()])
         if not 0 <= count <= 50_000 or data["flash_id"].shape != (count,):
             raise ValueError("contagem de flashes incompatível")
@@ -148,7 +170,6 @@ def parse(payload, key, start, window_start):
             raise ValueError("base temporal divergente")
         offsets = _decode(data, TIME_KEY, count, units)
         ids = data["flash_id"][:]
-    west, south, east, north = BOUNDS
     seen, flashes, rejected = set(), [], 0
     for uid, q, dt, lat, lon in zip(ids, qf, offsets, lats, lons, strict=True):
         if (q != 0 or not -5 <= dt < 20 or not -90 <= lat <= 90 or not -180 <= lon <= 180):
@@ -160,8 +181,10 @@ def parse(payload, key, start, window_start):
         # O GLM pode encerrar um grupo iniciado no arquivo anterior. Offsets
         # negativos são legítimos, mas não estender a janela escolhida.
         stamp = int(start.timestamp() + float(dt))
-        if (stamp >= window_start.timestamp() and south <= lat <= north and west <= lon <= east):
-            flashes.append([stamp, round(float(lat), 3), round(float(lon), 3)])
+        if stamp >= window_start.timestamp() and in_bounds(lat, lon):
+            lat, lon = round(float(lat), 3), round(float(lon), 3)
+            if in_bounds(lat, lon):
+                flashes.append([stamp, lat, lon])
     return flashes, rejected, nav < 1 or loss > 0
 
 
@@ -240,7 +263,7 @@ def capture(*, fetch=_get, clock=s.now, budget=100):
     coverage = "unavailable" if not files else "partial" if errors or degraded else "complete"
     return dict(schema=1, source=SOURCE, generated_at=s.iso(clock()), window_start=s.iso(begin),
                 window_end=s.iso(end), latest_at=s.iso(latest) if latest else None,
-                coverage=coverage, expected=SLOTS, received=len(files), bounds=BOUNDS,
+                coverage=coverage, expected=SLOTS, received=len(files), domain=DOMAIN, bounds=BOUNDS,
                 flashes=flashes, rejected_global=rejected, degraded=degraded, errors=errors, files=files)
 
 

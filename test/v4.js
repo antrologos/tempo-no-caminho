@@ -35,7 +35,7 @@ const snap = p => p.evaluate(() => { const { S, Conf, Budget, detMembers } = win
       window.__tempoNoCaminho.Conf.migrate();
     });
     await o.page.locator('#sheetbar button[data-sheet=full]').click(); await o.page.waitForTimeout(500);
-    await o.page.locator('#conf-run').scrollIntoViewIfNeeded(); await o.page.locator('#conf-run').click(); await o.page.waitForTimeout(2500);
+    await o.page.locator('[data-menu]:visible').first().click(); await o.page.locator('#conf-run').scrollIntoViewIfNeeded(); await o.page.locator('#conf-run').click(); await o.page.waitForTimeout(2500);
     console.log('CONFERIR:', await o.page.evaluate(() => document.querySelector('#conf-status').textContent + ' || ' + document.querySelector('#conf-out').innerText.replace(/\n+/g, ' | ')));
     await o.page.locator('#conf-rows summary').first().click();
     await o.page.locator('#conf-rows select').first().selectOption('1');
@@ -53,7 +53,7 @@ const snap = p => p.evaluate(() => { const { S, Conf, Budget, detMembers } = win
       await planTrip(o.page); await o.page.waitForTimeout(2500);
       const s = await snap(o.page);
       console.log('###', name, '=>', JSON.stringify({ det: s.det, lag: s.lag, ens: s.ens, head: s.head, sub: s.sub.slice(0, 110), title: s.title, notes: s.notes.filter(n => /não resp|alcan|simula/.test(n)) }));
-      if (opt.noGibs) { await o.page.locator('#sheetbar button[data-sheet=full]').click(); await o.page.waitForTimeout(400); await o.page.locator('#conf-run').scrollIntoViewIfNeeded(); await o.page.locator('#conf-run').click(); await o.page.waitForTimeout(2500); console.log('   conferência sem serviço:', await o.page.evaluate(() => document.querySelector('#conf-status').textContent)); }
+      if (opt.noGibs) { await o.page.locator('#sheetbar button[data-sheet=full]').click(); await o.page.waitForTimeout(400); await o.page.locator('[data-menu]:visible').first().click(); await o.page.locator('#conf-run').scrollIntoViewIfNeeded(); await o.page.locator('#conf-run').click(); await o.page.waitForTimeout(2500); console.log('   conferência sem serviço:', await o.page.evaluate(() => document.querySelector('#conf-status').textContent)); }
     } catch (e) { process.exitCode = 1; console.log('###', name, 'FALHA', e.message.slice(0, 200)); }
     console.log('   erros:', errs(o)); await o.browser.close();
   }

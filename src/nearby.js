@@ -7,26 +7,38 @@ const Nearby = (() => {
     ? Date.parse(value) : NaN;
   const inRange = (n,lo,hi) => Number.isFinite(n) && n >= lo && n <= hi;
   const inBrazil = o => inRange(o.lat,-35,6) && inRange(o.lon,-75,-28);
-  const valid = o => o && /^[A-Z]{4}$/.test(o.id) && inBrazil(o) &&
-    inRange(o.alt,-50,3000) && Number.isFinite(o.time);
+  const valid = o => o && typeof o.id === 'string' && /^[A-Z][A-Z0-9]{3}$/.test(o.id) &&
+    inRange(o.lat,-90,90) && inRange(o.lon,-180,180) && inRange(o.alt,-500,6000) &&
+    (o.country !== 'BR' || inBrazil(o)) && Number.isFinite(o.time);
 
   function decode(snap, now){
     const generated = timestamp(snap?.generated_at);
     if(!snap || snap.schema !== 1 || snap.source !== 'NOAA-AWC' ||
       !inRange(generated, now-HOUR, now) || !Array.isArray(snap.stations) || snap.stations.length > 600) return [];
     const result = [], seen = new Set();
-    for(const row of snap.stations){
-      const time = timestamp(row?.observed_at);
-      if(!row || !inRange(time, now-HOUR, generated) || !['SPECI','METAR'].includes(row.kind)) continue;
+    function accept(row, country, time){
+      if(!row || !inRange(time, now-HOUR, generated) || !['SPECI','METAR'].includes(row.kind)) return;
       const {id, lat, lon, alt, metres, bound, fog, mist} = row;
-      const o = {id, name:id, lat, lon, alt, metres, bound, fog, mist, time, fogType:row.fog_type,
-        low:metres < 2000, source:'NOAA/AWC', kind:row.kind};
-      if(!valid(o) || !Number.isInteger(metres) || typeof fog !== 'boolean' || typeof mist !== 'boolean') continue;
+      const o = {id, name:id, country, lat, lon, alt, metres, bound, fog, mist, time, fogType:row.fog_type,
+        low:metres < 2000 && !['above','atleast'].includes(bound), source:'NOAA/AWC', kind:row.kind};
+      if(!valid(o) || !Number.isInteger(metres) || typeof fog !== 'boolean' || typeof mist !== 'boolean') return;
       if(!(bound === 'min' && metres === 10000 || bound === 'max' && metres === 0 ||
-        bound === '' && inRange(metres,1,9998))) continue;
-      if(seen.has(id)) return []; // Retransmissão ou revisão ambígua.
+        ['', 'below', 'above', 'atleast'].includes(bound) && inRange(metres,1,96561))) return;
+      if(seen.has(id)) return false; // Retransmissão ou revisão ambígua.
       seen.add(id);
       result.push(o);
+    }
+    for(const row of snap.stations){
+      if(accept(row,'BR',timestamp(row?.observed_at)) === false) return [];
+    }
+    if(Array.isArray(snap.international) && snap.international.length <= 10000){
+      for(const row of snap.international){
+        if(!Array.isArray(row) || row.length !== 11) continue;
+        const [id,country,lat,lon,alt,seconds,kind,metres,bound,fog_type,mist] = row;
+        if(typeof country !== 'string' || !/^[A-Z]{2}$/.test(country) || country === 'BR' ||
+          !Number.isSafeInteger(seconds) || !['','FG','MIFG','BCFG','PRFG','FZFG'].includes(fog_type)) continue;
+        if(accept({id,lat,lon,alt,kind,metres,bound,fog_type,fog:!!fog_type,mist},country,seconds*1000) === false) return [];
+      }
     }
     return result;
   }
@@ -54,13 +66,21 @@ const Nearby = (() => {
 
   function nearby(rows, points, now){
     const found = [];
+    // Eliminar faixas de latitude inteiras antes de cruzar milhares de estações
+    // com o perfil. O meridiano de 180° não interrompe a busca por proximidade.
+    let south = Infinity, north = -Infinity;
+    for(const p of points){
+      if(inRange(p.lat,-90,90) && inRange(p.lon,-180,180)){
+        south = Math.min(south, p.lat); north = Math.max(north, p.lat);
+      }
+    }
     for(const obs of rows){
-      if(!valid(obs) || !inRange(obs.time,now-HOUR,now)) continue;
+      if(!valid(obs) || !inRange(obs.lat,south-.05,north+.05) || !inRange(obs.time,now-HOUR,now)) continue;
       // Escolher o local mais próximo ANTES de testar a cota. Assim não
       // transferimos uma medição do aeroporto para um km distante na mesma cota.
       let best, distance = Infinity;
       for(const p of points){
-        if(!inBrazil(p) || !Number.isFinite(p.d) || Math.abs(p.lat-obs.lat) > .05) continue;
+        if(!inRange(p.lat,-90,90) || !inRange(p.lon,-180,180) || !Number.isFinite(p.d) || Math.abs(p.lat-obs.lat) > .05) continue;
         const d = hav([p.lon,p.lat], [obs.lon,obs.lat]);
         if(d < distance){ best = p; distance = d; }
       }
@@ -75,5 +95,5 @@ const Nearby = (() => {
     return found.sort((a,b) => Number(b.fog || b.low) - Number(a.fog || a.low) ||
       a.distance - b.distance || b.time - a.time);
   }
-  return {decode, nearby, applicable};
+  return {decode, nearby, applicable, inBrazil};
 })();

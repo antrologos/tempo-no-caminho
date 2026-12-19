@@ -4,6 +4,14 @@ O coletor `lab.lightning` consulta o produto GLM-L2-LCFA do satélite GOES-19, d
 
 O [Geostationary Lightning Mapper](https://www.goes-r.gov/spacesegment/glm.html) observa pulsos ópticos de relâmpagos dentro das nuvens, entre nuvens e entre nuvem e solo. O ponto mostrado é o centro dos eventos ópticos ponderados por energia. O sensor tem resolução nominal de 8 km no nadir até 14 km na borda do campo de visão. O centro pode estar longe do trecho atingido. O produto não identifica quedas no solo, intensidade de chuva, movimento da célula ou horário de chegada de uma tempestade. Há falhas de detecção e falsos positivos. A ausência de flashes não permite declarar segurança.
 
+## Cobertura nas Américas
+
+A [ficha técnica da NOAA](https://www.nesdis.noaa.gov/s3/2025-12/GLM_Fact_Sheet_lightning.pdf) mostra o campo de visão curvo dos dois satélites. Este aplicativo consulta apenas o GOES Leste. Os extremos de latitude e longitude publicados nos arquivos não garantem observação nos cantos do retângulo.
+
+A área de uso deste projeto é uma aproximação conservadora, definida entre 50° S e 50° N, até 31° O na borda leste e a até 55° de distância angular do ponto de latitude zero e longitude 75,2° O. Com latitude φ e longitude λ em graus, o critério espacial é `|φ| ≤ 50°`, `−130,2° ≤ λ ≤ −31°` e `cos(φ) × cos(λ + 75,2°) ≥ cos(55°)`. O código confere em cada boletim a posição nominal do satélite e os extremos geográficos dos metadados. Esses limites são uma decisão de serviço, sujeita a validação geográfica. O mapa oficial do sensor e as condições de observação locais continuam relevantes.
+
+O recorte inclui a maior parte da América do Sul, o Caribe, a América Central, o México, parte dos EUA e o sul do Canadá em torno de Toronto. Vancouver e Ushuaia ficam de fora. A aplicação só usa o produto se houver pontos elegíveis no trecho percorrido nos próximos 30 minutos. Se o percurso cruzar o limite ou ficar a menos de aproximadamente 20 km da borda, a cobertura aparece como parcial. O navegador aplica o filtro espacial no próprio aparelho. A mudança de área usa as mesmas 30 consultas de arquivos por rodada, sem envio de localização ao serviço.
+
 ## Executar
 
 Em ambiente virtual Python 3.11 ou 3.12, na raiz do projeto, sem credenciais ou GPS pessoal.
@@ -26,7 +34,8 @@ Os testes de catálogo usam a biblioteca padrão. Os testes de leitura dos arqui
 | `latest_at` | Fim do arquivo válido mais recente ou nulo se nenhum foi recebido |
 | `coverage` | `complete` para todos os arquivos recebidos sem degradação de navegação, perda global ou truncamento. `partial` para lacunas ou degradação. `unavailable` sem arquivo válido |
 | `received`, `expected` | Quantidade de arquivos válidos e esperados. Um arquivo válido pode ter zero flashes na área |
-| `bounds` | Oeste, sul, leste e norte em graus. O retângulo de 75° O a 33° O e de 35° S a 6° N inclui o Brasil continental e partes de países vizinhos. Não é uma contagem nacional |
+| `domain` | `goes19-americas-v1`. Identifica a regra de distância angular e limites geográficos aplicada pelo coletor e pelo aplicativo |
+| `bounds` | Extremos oeste, sul, leste e norte em graus. A envoltória atual é `[-130.2,-50,-31,50]`. Durante a atualização, boletins antigos sem `domain` ficam restritos ao retângulo original `[-75,-35,-33,6]` |
 | `flashes` | Lista em ordem recente de triplas com segundo Unix UTC do último evento óptico, latitude e longitude em graus. Só qualidade individual zero. Três casas decimais reduzem o arquivo, sem conferir precisão métrica ao sensor |
 | `files` | Chave pública de cada objeto no S3 e SHA-256 dos bytes para auditoria |
 | `rejected_global` | Flashes descartados por qualidade, posição ou hora inválida antes do recorte espacial |
@@ -40,6 +49,10 @@ Os testes de catálogo usam a biblioteca padrão. Os testes de leitura dos arqui
 - Há até cinco leituras concorrentes, uma única repetição em caso de falha transitória, interrupção por cota ou proibição, prazo de 100 segundos para iniciar consultas e limite de 4 MB por arquivo. Se houver mais de 25 mil flashes elegíveis, os mais recentes são mantidos e a saída fica marcada como parcial. A ausência de qualquer arquivo válido grava um instantâneo indisponível e sinaliza falha com código 1.
 - Para exibição recente, conferir a idade de cada flash e de `latest_at`, além de rejeitar horários futuros. Um instantâneo servido por cache pode ter ficado velho. A atividade elétrica observada deve permanecer separada da previsão e dos alertas oficiais.
 
-## Conferência de campo
+## Ensaios com dados reais
 
-Em 19/12/2026, a leitura dos arquivos de 09h00 a 09h10 UTC obteve os 30 boletins. A rotina preservou 6.337 flashes no retângulo e descartou 429 registros globais pelos controles individuais antes do recorte. O JSON ficou com cerca de 188 kB. Essas quantidades variam conforme a atividade elétrica e a cobertura. O ensaio verificou o transporte e a interpretação dos campos, sem aferir a ocorrência de raios numa estrada.
+Em 19/12/2026, a leitura dos arquivos de 09h00 a 09h10 UTC obteve os 30 boletins. A rotina preservou 6.337 flashes no retângulo original e descartou 429 registros globais pelos controles individuais antes do recorte. O JSON ficou com cerca de 188 kB. Essas quantidades variam conforme a atividade elétrica e a cobertura. O ensaio verificou o transporte e a interpretação dos campos, sem aferir a ocorrência de raios numa estrada.
+
+Na ampliação internacional, a leitura de 19/12/2026 das 10h04 às 10h14 UTC obteve os 30 arquivos em 13,6 segundos antes do ajuste da borda leste. Dos 4.941 sinais no recorte de teste, 325 estavam concentrados no Atlântico aberto, em torno de 21,303° N e 28,682° O. A concentração em um ponto fixo merece investigação mesmo com código individual de qualidade zero. Não foi possível confirmar se era um artefato óptico. Para priorizar trajetos terrestres e poupar tráfego, restringimos o envio até 31° O mantendo Fernando de Noronha. Reaplicando esse corte geográfico à amostra, restam 4.616 flashes, dos quais 407 ficam fora do retângulo original. Os contadores das duas janelas não são diretamente comparáveis, pois os fenômenos meteorológicos também mudaram nesse intervalo.
+
+O ensaio final das 10h06 às 10h16 UTC usou o limite leste de 31° O desde a extração. Foram lidos 30 de 30 arquivos em 12,1 segundos. O JSON de 134 kB continha 4.468 flashes, 392 deles fora da área antiga. O aplicativo aceitou a geometria de todos os pontos. As duas janelas compartilham oito minutos, portanto não devem ser somadas como amostras independentes.

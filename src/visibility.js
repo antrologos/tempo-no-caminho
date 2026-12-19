@@ -1,4 +1,4 @@
-/* Diagnóstico opcional. A consulta nacional nunca recebe o trajeto.
+/* Diagnóstico opcional. A consulta internacional nunca recebe o trajeto.
    Cada exibição usa apenas uma fonte para não duplicar o mesmo METAR. */
 const Visibility = (() => {
   const base = 'https://mesonet.agron.iastate.edu';
@@ -38,17 +38,24 @@ const Visibility = (() => {
       : Number.isFinite(p.vsby) && p.vsby > 0 && /\dSM\b/.test(raw) ? Math.round(p.vsby * 1609.344) : null;
     if(metres == null && !fogType && !mist) return null;
     const bound = clear || match?.[1] === '9999' ? 'min' : match?.[1] === '0000' ? 'max' : '';
-    return {id:p.station, name:p.name || p.station, time, lat:p.lat, lon:p.lon, source:'IEM',
+    return {id:p.station, country:'BR', name:p.name || p.station, time, lat:p.lat, lon:p.lon, source:'IEM',
       alt:heights.get(p.station), metres, bound, fogType, fog:!!fogType, mist, low:metres != null && metres < 2000};
   }
 
   const fogTypes = new Map([['MIFG','nevoeiro raso'], ['BCFG','bancos de nevoeiro'],
                             ['PRFG','nevoeiro parcial'], ['FZFG','nevoeiro congelante']]);
+  function visibilityText(o){
+    if(o.bound === 'min') return 'pelo menos 10 km';
+    if(o.bound === 'max') return 'menos de 50 m';
+    if(o.metres == null) return 'alcance não informado';
+    const prefix = o.bound === 'above' ? 'mais de ' : o.bound === 'below' ? 'menos de ' :
+      o.bound === 'atleast' ? 'pelo menos ' : '';
+    return prefix + (o.metres >= 2000 && !prefix ? nf(o.metres / 1000, 1) + ' km' : nf(o.metres) + ' m');
+  }
   function describe(o, now){
     const condition = o.fog ? (fogTypes.get(o.fogType) || 'nevoeiro observado') + ' na estação' : o.mist ? 'névoa úmida na estação'
       : o.low ? 'visibilidade reduzida na estação' : 'visibilidade na estação';
-    const range = o.bound === 'min' ? 'pelo menos 10 km' : o.bound === 'max' ? 'menos de 50 m'
-      : o.metres == null ? 'alcance não informado' : o.metres >= 2000 ? nf(o.metres / 1000, 1) + ' km' : nf(o.metres) + ' m';
+    const range = visibilityText(o);
     const when = new Date(o.time).toISOString().slice(11,16) + ' UTC';
     const station = o.name === o.id ? o.id : o.name + ' (' + o.id + ')';
     return station + ', a ' + kmText(o.distance) + ' do km ' + nf(o.km,1) + ', desnível de ' + nf(o.delta) + ' m. ' +
@@ -81,7 +88,10 @@ const Visibility = (() => {
         }catch(_){ /* tentar contingência */ }
         if(request !== current) return;
       }
-      if(nearby(primary, points, Date.now()).length){
+      if(!points.some(Nearby.inBrazil)){
+        if(!primary.some(o => o.country !== 'BR')) throw new Error('Sem observações internacionais');
+        reports = primary;
+      }else if(nearby(primary, points, Date.now()).length){
         reports = primary;
       }else{
         const [index, data] = await Promise.all([
@@ -101,6 +111,19 @@ const Visibility = (() => {
     }finally{
       if(request === current){ request = null; sync(); }
     }
+  }
+  function candidatesAt(points, now){
+    const all = nearby(reports, points, now);
+    const provider = all.some(o => o.source === 'NOAA/AWC') ? 'NOAA/AWC' : 'IEM';
+    return all.filter(o => o.source === provider);
+  }
+  function matches(){
+    if(!option?.checked || !S.trip || S.demo || document.hidden || !S.extra?.relief?.pts ||
+      (typeof Live !== 'undefined' && Live.on() && (!Live.hasFix() || Live.etaPaused()))) return [];
+    const now = Date.now(), trip = S.trip;
+    if(trip.dep > now + HOUR || trip.arr < now) return [];
+    const start = S.liveDistance ?? S.samples[trip.first || 0]?.dist ?? 0;
+    return candidatesAt(Nearby.applicable(S.extra.relief.pts, trip, start, now), now);
   }
   function sync(fetchAllowed = true){
     if(!option || !output) return;
@@ -123,13 +146,11 @@ const Visibility = (() => {
     const points = Nearby.applicable(relief.pts, trip, start, now);
     if(!points.length){ cancel(); display('Sem trecho próximo para comparar.'); return; }
     if(fetchAllowed && !request && now >= next) refresh(points);
-    const all = nearby(reports, points, now);
-    const provider = all.some(o => o.source === 'NOAA/AWC') ? 'NOAA/AWC' : 'IEM';
-    const candidates = all.filter(o => o.source === provider);
+    const candidates = candidatesAt(points, now);
+    const provider = candidates[0]?.source;
     const reduced = candidates.find(o => o.low || o.fog);
     if(reduced){
-      const condition = reduced.low ? 'visibilidade de ' + (reduced.bound === 'max' ?
-        'menos de 50 m' : nf(reduced.metres) + ' m') : (fogTypes.get(reduced.fogType) || 'nevoeiro');
+      const condition = reduced.low ? 'visibilidade de ' + visibilityText(reduced) : (fogTypes.get(reduced.fogType) || 'nevoeiro');
       summary = reduced.id + ' · ' + condition + ' no aeroporto há ' +
         Math.floor((now-reduced.time)/MIN) + ' min (' + provider + ').';
     }
@@ -155,5 +176,5 @@ const Visibility = (() => {
     });
     document.addEventListener('visibilitychange', () => sync());
   }
-  return {sync, elevations, decode, nearby, describe, mini:()=>summary};
+  return {sync, elevations, decode, nearby, describe, matches, mini:()=>summary};
 })();

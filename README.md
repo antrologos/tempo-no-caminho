@@ -4,11 +4,22 @@ Previsão do tempo ao longo de um trajeto. Você informa de onde sai, para onde 
 
 É um app de página única, que roda inteiro no navegador. Não tem servidor próprio nem cadastro.
 
-## [Abrir a versão 5.3](https://antrologos.github.io/tempo-no-caminho/)
+## [Abrir a versão 5.4](https://antrologos.github.io/tempo-no-caminho/)
 
 O aplicativo permanece experimental. Considere o trecho, o intervalo de validade, a fonte e a idade dos dados antes de decidir. Consulte também a Defesa Civil e o INMET. Alertas no celular dependem da tela ativa, das permissões, da rede e da cobertura dos serviços.
 
-### O que mudou
+### O que mudou na versão 5.4
+
+- No **Resumo → Sol e horários locais**, confira quando o Sol nasce e se põe na partida e na chegada. Se a mudança ocorrer durante a viagem, aparece também o quilômetro estimado. A camada **Claridade** mostra no mapa onde haverá dia, amanhecer ou entardecer e noite.
+- O app usa as [equações solares NOAA/Meeus](https://gml.noaa.gov/grad/solcalc/calcdetails.html) com a posição e a hora de passagem em UTC. Adota horizonte plano e refração padrão (−0,833°), com crepúsculo civil até −6°. Pode haver dia ou noite polar. O horário real em que o Sol fica visível muda com o horizonte, as nuvens e a atmosfera.
+- O aviso de **possível ofuscamento** requer sol baixo, direção da via e previsão de céu aberto compatíveis. O app verifica túneis e, quando há dados, busca indícios de sombra na faixa de terreno amostrada. Pode haver obstruções fora da estrada. A altitude sozinha não determina a altura do horizonte.
+- A saída usa o relógio do aparelho. Horas inexistentes são recusadas e as duas ocorrências de uma hora repetida podem ser selecionadas. O instante da viagem é preservado se o aparelho mudar de fuso. O app estima o fuso por coordenadas com [tz-lookup](https://github.com/photostructure/tz-lookup) ([CC0](src/vendor/tz-LICENSE)), identifica o país com a tabela de zonas da IANA e usa as regras de horário de verão do navegador. Confira a estimativa perto de fronteiras.
+- Os avisos distinguem vento sustentado, rajadas, neve, granizo, gelo e precipitação congelante ou mista. Para vento sustentado usamos os mesmos limites experimentais das rajadas, em km/h, de 60 para carro, 45 para moto ou a pé e 35 para bicicleta. Um indício de gelo não confirma a condição do piso.
+- Em **Como chegamos a esta previsão?** confira quais trechos têm dados. A visibilidade dos aeroportos passou a incluir boletins internacionais. A consulta de raios cobre parte das Américas. Veja os métodos de [visibilidade](lab/VISIBILITY.md) e [atividade elétrica](lab/LIGHTNING.md).
+- O [teste em estações brasileiras](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/operational.md) reproduz o cálculo de chuva do modo aberto em pontos fixos. O [protocolo](lab/OPERATIONAL.md) separa previsões registradas antes dos eventos, reconstruções e comparação de volume com o WeatherNext 3 histórico.
+- Em **Menu → Diário da viagem → Conferir uma previsão nesta viagem**, escolha uma hora futura na partida ou chegada. O Open-Meteo recebe o ponto escolhido. A aba mantém por até 24 horas a previsão aberta e a mediana do WeatherNext 3 disponível. Informe a medição de chuva da hora inteira após o intervalo. Fechar ou recarregar a aba ou trocar a rota apaga a comparação. A previsão horária da API do Google expira em até uma hora e fica fora desse teste.
+
+### Outros recursos
 
 - O **Resumo** destaca o que pode acontecer, onde e quando. Toque em um aviso para localizar o trecho. Em **Como chegamos a esta previsão?** você encontra a origem dos dados, as observações e as regras de cálculo.
 - Em **Gráfico** e em **Detalhes** no celular, alterne entre **Previsão da viagem** e **WeatherNext 3**. A escolha muda o gráfico e preserva o mapa e os avisos.
@@ -22,7 +33,7 @@ O aplicativo permanece experimental. Considere o trecho, o intervalo de validade
 - O modo com chave do Google pode se recuperar quando o Open-Meteo está indisponível. A troca ou remoção da chave em outra aba invalida o mapa anterior.
 
 - Uma lacuna de previsão fica identificada. O zero continua válido. Trovoadas, rajadas, calor e baixa visibilidade podem produzir avisos mesmo sem chuva.
-- Um horário exato, como 10h00, pertence ao intervalo que começa às 10h00. O aplicativo identifica o fuso usado pelo aparelho. Ao atravessar fusos, confira a diferença para a hora local.
+- Um horário exato, como 10h00, pertence ao intervalo que começa às 10h00. Ao atravessar fusos, confira a hora local na ficha do ponto.
 - A maior chance por ponto do Google e a probabilidade de pegar chuva em algum trecho do conjunto aberto têm significados diferentes. A segunda exige cenários completos. O gráfico de saída compara probabilidades, sem converter chances horárias em minutos de chuva.
 - O volume do Google é o acumulado informado para o intervalo. O valor condicional dos modelos abertos descreve os cenários com chuva. Os dois ficam separados.
 - O diário opcional permite conferir os trechos com os próprios relatos. A atualização remove registros restritos do Google e desativa o antigo ajuste por imagem de satélite. Quando é possível separar os dados abertos, a migração os mantém no aparelho. Observações legadas ficam fora do novo cálculo de Brier.
@@ -48,7 +59,7 @@ A avaliação do laboratório usa estações fixas. Os modelos abertos, a previs
 
 A chuva é o volume na hora inteira. Vários pontos podem descrever a mesma hora. Evite somar os valores da estrada. A temperatura e o vento correspondem à hora cheia mais próxima da passagem. O gráfico de vento mostra a velocidade a dez metros do solo. A faixa azul vai do percentil 10 ao 90 dos cenários. O limite de 90 é uma medida na unidade do gráfico, sem indicar a chance de chover.
 
-A consulta pessoal usa `google_weathernext3_ensemble_mean` do [Open-Meteo](https://open-meteo.com/en/docs/google-weathernext3-api). O resumo por percentis não fornece a probabilidade de atingir um limiar de chuva. Os resultados ficam em memória por até 30 minutos, são descartados ao iniciar o acompanhamento e não vão para o diário ou o laboratório. A consulta é destinada a estudo e não modifica a previsão principal, os pesos ou os avisos. Aplicam-se os [termos do DeepMind](https://storage.googleapis.com/weathernext-public/terms-of-use.pdf).
+A consulta pessoal usa `google_weathernext3_ensemble_mean` do [Open-Meteo](https://open-meteo.com/en/docs/google-weathernext3-api). O resumo por percentis não fornece a probabilidade de atingir um limiar de chuva. Os resultados do gráfico ficam em memória por até 30 minutos, são descartados ao iniciar o acompanhamento e não vão para o diário ou o laboratório. A consulta é destinada a estudo e não modifica a previsão principal, os pesos ou os avisos. Aplicam-se os [termos do DeepMind](https://storage.googleapis.com/weathernext-public/terms-of-use.pdf).
 
 Para pesquisa com os 64 cenários do DeepMind, consulte o [adaptador histórico](lab/direct/README.md). O acesso depende da aprovação da conta Google Cloud e é separado da Weather API. O comando padrão só valida o pedido. O acesso ao armazenamento do conjunto exige projeto com faturamento e opção explícita de cobrança. O GitHub Actions não usa essa conta. As consultas históricas públicas do laboratório são separadas da avaliação prospectiva.
 
@@ -69,7 +80,7 @@ Com cobertura e rede, o app tenta renovar o trânsito a cada 5 minutos, a previs
 ### Observações recentes
 
 - Em **Gráfico** no computador ou **Detalhes** no celular, abaixo da previsão da viagem, o [Radar de chuva](https://www.rainviewer.com/api.html) é opcional e destinado a uso pessoal e educacional. Mostra até seis imagens com cerca de dez minutos de intervalo. Com o painel aberto, tenta renovar a consulta a cada cinco minutos. Envia apenas a área aproximada escolhida, arredondada a 0,5°. O GPS para o radar exige uma escolha separada. A imagem expira em 30 minutos. Pode haver áreas descobertas. O radar não projeta a tempestade para a frente.
-- O aplicativo baixa [boletins nacionais](https://github.com/antrologos/tempo-no-caminho/actions/workflows/agora.yml) do GitHub e cruza a posição com as observações no aparelho. A rotina do GitHub Actions está programada a cada dez minutos e pode atrasar. A atividade elétrica é exibida por padrão e pode ser desativada em **Detalhe da consulta**. As detecções ópticas do GOES-19 expiram em 20 minutos. Podem ocorrer dentro das nuvens e não comprovam que um raio atingiu o solo. A falta de detecções não exclui tempestades.
+- O aplicativo baixa [boletins de visibilidade e raios](https://github.com/antrologos/tempo-no-caminho/actions/workflows/agora.yml) do GitHub e cruza a posição com as observações no aparelho. A rotina do GitHub Actions está programada a cada dez minutos e pode atrasar. A atividade elétrica é exibida por padrão e pode ser desativada em **Detalhe da consulta**. As detecções ópticas do GOES-19 expiram em 20 minutos. Podem ocorrer dentro das nuvens e não comprovam que um raio atingiu o solo. A falta de detecções não exclui tempestades.
 - Ative **Visibilidade em aeroportos próximos** para comparar boletins com o terreno e o horário de passagem. Observe a distância e a idade da medição. A observação do aeroporto não garante a visibilidade na estrada.
 
 ## De onde vêm os dados
@@ -117,7 +128,7 @@ Lê `src/` e escreve o site em `docs/`: um `index.html` com o CSS, o JavaScript 
 
 ## Testar
 
-A suíte inclui simulações controladas, testes de fronteira de horários e atualização com servidor local efêmero. Use `CHROMIUM_PATH` para selecionar um Chromium instalado. Para reproduzir a migração, indique em `TNC_OLD` a pasta `docs` da versão 5.2. A simulação não mede precisão em campo. Para testar a leitura de arquivos Zarr, instale as dependências opcionais em ambiente virtual de Python 3.12.
+A suíte inclui simulações controladas, testes de fronteira de horários e atualização com servidor local efêmero. Use `CHROMIUM_PATH` para selecionar um Chromium instalado. Para reproduzir a migração, indique em `TNC_OLD` a pasta `docs` da versão 5.3. A simulação não mede precisão em campo. Para testar a leitura de arquivos Zarr, instale as dependências opcionais em ambiente virtual de Python 3.12.
 
 ```
 npm install
