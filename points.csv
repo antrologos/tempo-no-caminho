@@ -1,0 +1,31 @@
+point_id,region,corridor,road,name,latitude,longitude,timezone,role,station_id,inmet_id,altitude_m
+N1A,Norte,Manaus–Presidente Figueiredo,BR-174,Eduardo Gomes,-3.039,-60.050,America/Manaus,station,SBEG,A101,76.0
+N1B,Norte,Manaus–Presidente Figueiredo,BR-174,Entorno do rio Urubu,-2.63,-60.04,America/Manaus,interior,,,65.0
+N1C,Norte,Manaus–Presidente Figueiredo,BR-174,Presidente Figueiredo,-2.034,-60.022,America/Manaus,destination,,,105.0
+N2A,Norte,Belém–Castanhal,BR-316,Val de Cans,-1.385,-48.479,America/Belem,station,SBBE,A201,12.0
+N2B,Norte,Belém–Castanhal,BR-316,Benevides,-1.362,-48.244,America/Belem,interior,,,29.0
+N2C,Norte,Belém–Castanhal,BR-316,Castanhal,-1.296,-47.921,America/Belem,destination,,,47.0
+NE1A,Nordeste,Recife–Caruaru,BR-232,Guararapes,-8.126,-34.923,America/Recife,station,SBRF,A301,8.0
+NE1B,Nordeste,Recife–Caruaru,BR-232,Gravatá,-8.201,-35.566,America/Recife,serra,,,447.0
+NE1C,Nordeste,Recife–Caruaru,BR-232,Caruaru,-8.284,-36.012,America/Recife,destination,SNRU,,564.0
+NE2A,Nordeste,Salvador–Feira de Santana,BR-324,Deputado Luís Eduardo Magalhães,-12.909,-38.323,America/Bahia,station,SBSV,A401,8.0
+NE2B,Nordeste,Salvador–Feira de Santana,BR-324,Amélia Rodrigues,-12.403,-38.752,America/Bahia,interior,,,200.0
+NE2C,Nordeste,Salvador–Feira de Santana,BR-324,Feira de Santana,-12.201,-38.906,America/Bahia,destination,SBFE,,233.0
+CO1A,Centro-Oeste,Brasília–Goiânia,BR-060,Juscelino Kubitschek,-15.867,-47.933,America/Sao_Paulo,station,SBBR,A001,1049.0
+CO1B,Centro-Oeste,Brasília–Goiânia,BR-060,Alexânia,-16.083,-48.507,America/Sao_Paulo,interior,,,1085.0
+CO1C,Centro-Oeste,Brasília–Goiânia,BR-060,Santa Genoveva,-16.631,-49.221,America/Sao_Paulo,destination,SBGO,A002,740.0
+CO2A,Centro-Oeste,Cuiabá–Chapada dos Guimarães,MT-251,Marechal Rondon,-15.653,-56.117,America/Cuiaba,station,SBCY,A901,179.0
+CO2B,Centro-Oeste,Cuiabá–Chapada dos Guimarães,MT-251,Portão do Inferno,-15.406,-55.834,America/Cuiaba,serra,,,602.0
+CO2C,Centro-Oeste,Cuiabá–Chapada dos Guimarães,MT-251,Chapada dos Guimarães,-15.461,-55.751,America/Cuiaba,destination,,,819.0
+SE1A,Sudeste,São Paulo–Santos,SP-160/SP-150,Congonhas,-23.627,-46.655,America/Sao_Paulo,station,SBSP,A701,797.0
+SE1B,Sudeste,São Paulo–Santos,SP-160/SP-150,Serra do Mar,-23.912,-46.525,America/Sao_Paulo,serra,,,737.0
+SE1C,Sudeste,São Paulo–Santos,SP-160/SP-150,Baixada Santista,-23.928,-46.300,America/Sao_Paulo,destination,SBST,,4.0
+SE2A,Sudeste,Rio de Janeiro–Petrópolis,BR-040,Galeão,-22.810,-43.250,America/Sao_Paulo,station,SBGL,,5.0
+SE2B,Sudeste,Rio de Janeiro–Petrópolis,BR-040,Serra da Estrela,-22.590,-43.228,America/Sao_Paulo,serra,,,234.0
+SE2C,Sudeste,Rio de Janeiro–Petrópolis,BR-040,Petrópolis,-22.505,-43.179,America/Sao_Paulo,destination,,,831.0
+S1A,Sul,Curitiba–Paranaguá,BR-277,Afonso Pena,-25.529,-49.176,America/Sao_Paulo,station,SBCT,A807,906.0
+S1B,Sul,Curitiba–Paranaguá,BR-277,Serra do Mar,-25.553,-48.916,America/Sao_Paulo,serra,,,739.0
+S1C,Sul,Curitiba–Paranaguá,BR-277,Paranaguá,-25.517,-48.532,America/Sao_Paulo,destination,SSPG,,6.0
+S2A,Sul,Porto Alegre–Caxias do Sul,BR-116,Salgado Filho,-29.994,-51.171,America/Sao_Paulo,station,SBPA,A801,2.0
+S2B,Sul,Porto Alegre–Caxias do Sul,BR-116,Nova Petrópolis,-29.376,-51.114,America/Sao_Paulo,serra,,,593.0
+S2C,Sul,Porto Alegre–Caxias do Sul,BR-116,Hugo Cantergiani,-29.196,-51.187,America/Sao_Paulo,destination,SBCX,,750.0

@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "as_of": "2026-12-19T04:05:45.977312+00:00",
+  "publish_allowed": false,
+  "counts": {
+    "invalid_quality": 2,
+    "outside_metar_tolerance": 6,
+    "observed_site_hours": 89,
+    "pending": 17280
+  },
+  "inventory": {
+    "ecmwf_ifs": {
+      "rows": 2160,
+      "visibility_m": 2160,
+      "precipitation_mm": 2160,
+      "temperature_c": 2160,
+      "weather_code": 2160
+    },
+    "gfs_seamless": {
+      "rows": 2160,
+      "visibility_m": 2160,
+      "precipitation_mm": 2160,
+      "temperature_c": 2160,
+      "weather_code": 2160
+    },
+    "icon_seamless": {
+      "rows": 2160,
+      "visibility_m": 0,
+      "precipitation_mm": 2160,
+      "temperature_c": 2160,
+      "weather_code": 2160
+    },
+    "ukmo_seamless": {
+      "rows": 2160,
+      "visibility_m": 2160,
+      "precipitation_mm": 2160,
+      "temperature_c": 2160,
+      "weather_code": 2160
+    },
+    "best_match": {
+      "rows": 2160,
+      "visibility_m": 2160,
+      "precipitation_mm": 2160,
+      "temperature_c": 2160,
+      "weather_code": 2160
+    },
+    "ensemble_ecmwf_ifs025": {
+      "rows": 2160,
+      "visibility_m": 0,
+      "precipitation_mm": 1711,
+      "temperature_c": 0,
+      "weather_code": 0
+    },
+    "ensemble_gfs_seamless": {
+      "rows": 2160,
+      "visibility_m": 0,
+      "precipitation_mm": 2099,
+      "temperature_c": 0,
+      "weather_code": 0
+    },
+    "ensemble_icon_seamless": {
+      "rows": 2160,
+      "visibility_m": 0,
+      "precipitation_mm": 2160,
+      "temperature_c": 0,
+      "weather_code": 0
+    }
+  },
+  "panel_sha256": "8226c3e632183b429899d7c82d5d62c49ec576eee43793599113b8ee8bd1e06e",
+  "forecast_files": 1,
+  "scores": [],
+  "training_enabled": false,
+  "retrospective_only": []
+}
