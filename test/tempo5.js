@@ -45,6 +45,11 @@ function check(){
   assert.equal(pct(trip.et.pAny),'84%');
   assert.ok(trip.pts.every(p=>p.pop<.1));
   assert.match(verdict.head,/84%/);
+  Traf = {has:()=>true, at:i=>i===1 ? null : 0};
+  const traffic = buildVerdict(trip).notes.map(n=>n.html).join(' ');
+  assert.match(traffic,/Trânsito sem informação em 1 trecho/);
+  assert.doesNotMatch(traffic,/livre em todo/);
+  Traf = {has:()=>false};
   assert.doesNotMatch(JSON.stringify(verdict),/seco|min de chuva/i);
 
   setEnsembles((i,j,m)=>i===10 && j<Math.ceil(m*.9) ? 1 : i===11 && j<Math.ceil(m*.12) ? 20 : i===12 && j<Math.ceil(m*.45) ? 1 : 0);

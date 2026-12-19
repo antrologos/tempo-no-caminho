@@ -1376,15 +1376,22 @@ function startPick(which){
 
 /* o horário de saída mudou e a rota é do Google: refaz o tempo de viagem com o trânsito daquela hora.
    Devolve true quando foi preciso refazer a consulta inteira (o Google escolheu outro caminho). */
+let departureSeq = 0;
 async function retimeGoogle(dep){
   if(!S.route || !S.route.google || S.demo) return false;
+  const rid = S.routeId, seq = ++departureSeq;
+  const current = () => seq === departureSeq && rid === S.routeId && !!S.route && !Live.on();
   try{
-    const r = await Traf.retime(dep);
+    const r = await Traf.retime(dep, current);
+    if(!current()) return true;
     S.route.gErr2 = '';
     /* o tempo das outras rotas possíveis era o do horário antigo: ficam marcadas para refazer */
     if(r === 'same' && S.alts) S.alts.forEach((a, j) => { if(j !== S.alt){ a.stale = true; a.bundle = null; a.stat = null; } });
     if(r === 'replan'){ plan({keep: true, auto: true}); return true; }
-  }catch(e){ S.route.gErr2 = (e && e.message) || 'sem resposta'; }
+  }catch(e){
+    if(!current()) return true;
+    S.route.gErr2 = (e && e.message) || 'sem resposta';
+  }
   window.dispatchEvent(new Event('tnc-goog'));
   return false;
 }
@@ -1403,7 +1410,7 @@ async function googRefresh(){
   window.dispatchEvent(new Event('tnc-goog'));
   if(!S.trip) return;
   /* só o Google estava em uso e ele não alcança mais a viagem: entram os modelos */
-  if(S.gOnly && !Goog.covers(S.goog && S.goog.routeId === id ? S.goog : null, S.samples, S.departMs, 1 + S.slack)){ await needModels(); return; }
+  if(S.gOnly && !Goog.covers(S.goog && S.goog.routeId === id ? S.goog : null, S.samples, S.departMs, 1 + S.slack)){ recompute(); await needModels(); return; }
   recompute(); // Mesmo na comparação, um aviso complementar pode ter mudado.
   Conf.record(S.trip);
 }
@@ -1508,7 +1515,8 @@ function exitDemo(){
   els.from.value = ''; els.to.value = '';
   Object.assign(S, {from: null, to: null, route: null, samples: null, wx: null, trip: null, slots: null, places: [], scrub: 0});
   S.routeId++;
-  ['#verdict', '#ruler', '#depart', '#list', '#srcsel', '#layers', '#conf', '#gsrc', '#prefs'].forEach(s => { $(s).hidden = true; });
+  Vias.lock(false); Live.render();
+  ['#verdict', '#ruler', '#depart', '#list', '#srcsel', '#layers', '#conf'].forEach(s => { $(s).hidden = true; });
   $('#empty').hidden = false;
   S.extra = {relief: null, road: false}; S.layer = 'chuva';
   $('#mapwrap').classList.remove('has-banner');
@@ -1516,14 +1524,19 @@ function exitDemo(){
   els.plan.classList.remove('is-min');
   $('#plan-close').hidden = false;
   initWhen(); renderSaved();
-  MapCtl.goLive();
+  MapCtl.goLive().then(() => {
+    if(!S.route && !S.busy && !els.from.value.trim() && !els.to.value.trim() && readHash()) plan({auto:true});
+  });
 }
 
 async function probe(){
   try{
     await getJSON(API.meteo + '?latitude=-22.9&longitude=-43.2&hourly=is_day&forecast_days=1', {timeout: 7000});
     return true;
-  }catch(e){ return !!(e && e.status); }
+  }catch(e){
+    // A falha isolada do Open-Meteo não deve bloquear a outra fonte configurada.
+    return !!e?.status || (navigator.onLine !== false && GMap.configured());
+  }
 }
 
 function initWhen(){
@@ -1718,7 +1731,7 @@ function initUI(){
     if(!Goog.getKey()){ el.textContent = 'Sem chave do Google neste navegador: a rota é a do OpenStreetMap, sem trânsito.'; return; }
     if(!md){ el.textContent = 'Modo aberto em uso. A previsão do Google depende do mapa Google ativo.'; return; }
     const sku = R && R.google ? R.sku : md, nUso = Traf.usage(sku);
-    const uso = ` Neste mês: ${nf(nUso)} ${nUso === 1 ? 'chamada' : 'chamadas'} de rota nessa categoria por este aparelho; o app interrompe ao chegar a ${nf(Traf.STOP[sku])}.`;
+    const uso = nUso == null ? ' Contador local indisponível. As consultas de rota do Google estão suspensas.' : ` Neste mês: ${nf(nUso)} ${nUso === 1 ? 'chamada' : 'chamadas'} de rota nessa categoria por este aparelho; o app interrompe ao chegar a ${nf(Traf.STOP[sku])}.`;
     el.textContent = !R || S.demo ? 'A rota do Google entra na próxima consulta.'
       : R.gErr ? `O Google recusou o pedido de rota: ${R.gErr}. O caminho mostrado é o do OpenStreetMap.` + uso
       : R.google && R.drive ? `Rota do Google em uso: ${kmText(R.dist)}; saindo às ${hhmm(R.dep)}, ${durText(R.dur)} com trânsito e ${durText(R.stat)} sem.${md === 2 ? (R.scat ? ' A intensidade por trecho veio junto.' : ' A intensidade por trecho não veio.') : ''}` + uso
@@ -1730,17 +1743,22 @@ function initUI(){
   $('#gkey-save').addEventListener('click', async () => {
     const k = $('#gkey').value.trim(), st = $('#gkey-status');
     if(!k && !Goog.getKey()){ st.textContent = 'Cole a chave no campo.'; return; }
-    if(k) Goog.setKey(k);
+    if(k && !Goog.setKey(k)){
+      st.textContent = 'Não foi possível salvar a chave. Confira o armazenamento deste navegador.';
+      return;
+    }
+    const tested = Goog.getKey();
     $('#gkey').value = ''; gkRefresh();
     st.textContent = 'Testando a chave…';
     try{
       await Goog.test();
+      if(tested !== Goog.getKey()) return;
       Stats.each('função: chave do Google aceita');
       st.textContent = `A chave respondeu à consulta de teste. A previsão horária requer o mapa Google ativo e está sujeita à cobertura de até ${Goog.DAYS} dias.`;
       S.goog = null;
       await MapCtl.restyle();
       if(S.route && !S.demo && Traf.mode() && !S.route.google) plan({keep: true}); else await googRefresh();
-    }catch(e){ st.textContent = `O Google recusou ou não respondeu (${(e && e.message) || 'sem resposta'}). Confira se a chave foi copiada inteira.`; }
+    }catch(e){ if(tested !== Goog.getKey()) return; st.textContent = `O Google recusou ou não respondeu (${(e && e.message) || 'sem resposta'}). Confira se a chave foi copiada inteira.`; }
   });
   /* estatísticas de uso: a escolha da pessoa, e o que está valendo neste aparelho */
   const stRefresh = () => {
@@ -1759,10 +1777,21 @@ function initUI(){
   $('#stats-pref').addEventListener('change', e => { Stats.set(e.target.value); stRefresh(); });
   stRefresh();
   $('#gkey-clear').addEventListener('click', () => {
-    Goog.setKey(''); S.goog = null; gkRefresh();
+    if(!Goog.setKey('')){
+      $('#gkey-status').textContent = 'Não foi possível remover a chave. Confira o armazenamento deste navegador.';
+      return;
+    }
+    S.goog = null; gkRefresh();
     $('#gkey-status').textContent = 'Chave removida deste aparelho.';
     /* sem a chave, o mapa e a rota voltam a ser os do OpenStreetMap */
     changeMap();
+  });
+  window.addEventListener('storage', e => {
+    if(e.key !== 'tnc-gkey' && e.key !== null) return;
+    gkRefresh();
+    $('#gkey-status').textContent = 'A chave do Google foi alterada em outra aba.';
+    // Descartar o estilo do mapa que ainda contém a chave anterior nas URLs das imagens.
+    if(!S.demo) changeMap();
   });
   $('#conf-opt').addEventListener('change', e => Conf.opt(e.target.checked));
   $('#conf-run').addEventListener('click', Conf.showRows);
@@ -1947,11 +1976,16 @@ const Live = (() => {
   /* Cada viagem e cada retorno à tela têm uma geração. Uma resposta anterior não pode
      atualizar a nova viagem, nem manter o aparelho acordado depois de Parar. */
   const EVERY = {tick: 20000, traf: 5 * MIN, goog: 15 * MIN, wx: 3 * HOUR, retry: 20 * MIN,
-    replan: 15 * MIN, off: 3 * MIN, far: 800, age: MIN, accuracy: 100};
+    replan: 15 * MIN, off: 3 * MIN, far: 800, etaRadius: 2000, age: MIN, accuracy: 100};
   let watch = null, timer = null, lock = null, generation = 0, working = false, polling = false;
-  let last = null, vi = 0, lastShift = 0, msg = '', since = 0, offSince = 0, firstOffReading = 0, replans = 0;
+  let last = null, vi = 0, lastShift = 0, msg = '', since = 0, resumedAt = 0, offSince = 0, firstOffReading = 0, replans = 0;
   let due = {}, notes = {}, audio = null, sounded = new Map();
   const on = () => timer !== null;
+  // Longe da rota, o relógio do plano pode estar até em outro dia. Aguardar a
+  // sincronização do horário de passagem antes de retomar os avisos relativos.
+  let resumeClock = false;
+  const tooFar = () => !!last && last.sp.off > EVERY.etaRadius;
+  const etaPaused = () => tooFar() || resumeClock;
   const reliable = (now = Date.now()) => on() && !msg && last && now - last.at < EVERY.age &&
     last.routeId === S.routeId && document.visibilityState === 'visible';
   function setMini(html){
@@ -2099,8 +2133,16 @@ const Live = (() => {
     }
     const trip = S.trip, pts = trip.pts, first = Math.min(S.liveFrom || 0, pts.length - 1);
     const eta = trip.arr > now ? 'Chegada prevista às ' + hhmm(trip.arr) + ', em ' + durText((trip.arr - now) / 1000) + '.' : 'Perto da chegada prevista.';
-    const hereText = '<strong>Agora:</strong> ' + esc(perto(pts, here())) + ', km ' + nf(Math.round(last.sp.d / 1000)) + ' de ' + nf(Math.round(S.route.dist / 1000)) + '. ' + eta;
+    const position = (last.sp.off > 300 ? '<strong>Na rota traçada:</strong> ' : '<strong>Agora:</strong> ') + esc(perto(pts, here())) + ', km ' + nf(Math.round(last.sp.d / 1000)) + ' de ' + nf(Math.round(S.route.dist / 1000)) + '.';
     const off = last.sp.off > 300 ? 'Você está a ' + kmText(last.sp.off) + ' do caminho traçado. ' + offPlan(now) : '';
+    if(etaPaused()){
+      const message = tooFar() ? 'Horários e previsões em pausa até voltar ao caminho ou recalcular a rota.' : 'Atualizando os horários da viagem.';
+      const line = esc([off, message, notes.failed].filter(Boolean).join(' '));
+      box.innerHTML = '<p class="live-now">' + position + '</p><p class="live-warn">' + line + '</p>';
+      setMini(stopButton + position + '<span class="lm-off">' + line + '</span>');
+      return;
+    }
+    const hereText = position + ' ' + eta;
     let h = '<p class="live-now">' + hereText + '</p>';
     if(off) h += '<p class="live-warn">' + esc(off) + ' Os horários valem para o ponto mais próximo da rota.</p>';
     if(S.mode === 'moto') h += '<p class="live-calm">Moto com rota e tempo de carro.</p>';
@@ -2113,7 +2155,7 @@ const Live = (() => {
       h += '<p class="live-alert">' + Short.formatAlert(alerts[0]) + '</p>';
       if(alerts.length > 1) h += '<details><summary>Mais avisos (' + (alerts.length - 1) + ')</summary>' +
         alerts.slice(1).map(a => '<p>' + Short.formatAlert(a) + '</p>').join('') + '</details>';
-    } else if(!caution) h += '<p class="live-calm">Nenhum risco detectado nos dados disponíveis.</p>';
+    } else if(!caution && !off) h += '<p class="live-calm">Nenhum risco detectado nos dados disponíveis.</p>';
     if(caution) h += '<p class="live-warn">' + esc(caution) + '</p>';
     const rows = [];
     function row(label, j){
@@ -2166,13 +2208,13 @@ const Live = (() => {
     els.date.value = isoLocal(ms); els.time.value = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
   }
   function align(force){
-    if(!reliable() || !S.route || !S.trip || S.busy) return;
+    if(!reliable() || tooFar() || !S.route || !S.trip || S.busy) return;
     const now = Date.now(), moved = progress();
     const departure = now - last.sp.t * 1000 * (1 + S.slack);
     const gap = Math.abs(departure - S.departMs);
-    const shift = last.sp.off <= 2000 && (force || (gap > 90000 && (now - lastShift >= MIN || gap > 5 * MIN)));
+    const shift = resumeClock || force || (gap > 90000 && (now - lastShift >= MIN || gap > 5 * MIN));
     if(shift){
-      setClock(departure); lastShift = now;
+      setClock(departure); lastShift = now; resumeClock = false;
       if(!wxOk()) due.wx = 0;
     }
     if(moved || shift || S.trip.first !== S.liveFrom) recompute();
@@ -2183,7 +2225,7 @@ const Live = (() => {
     if(!S.route || !S.trip || !on() || document.visibilityState !== 'visible') return;
     const {longitude: lon, latitude: lat, accuracy: acc} = pos.coords;
     const at = pos.timestamp, now = Date.now();
-    if(!Number.isFinite(at) || now - at >= EVERY.age || at > now + 5000){
+    if(!Number.isFinite(at) || at < resumedAt || now - at >= EVERY.age || at > now + 5000){
       if(!reliable(now)) unavailable('GPS sem sinal.');
       return;
     }
@@ -2197,9 +2239,11 @@ const Live = (() => {
     if(sp.off > EVERY.far && !offSince){ offSince = now; firstOffReading = at; }
     last = {lon, lat, acc, sp, at, received: now, routeId: S.routeId};
     lastFix = {lon, lat, acc, at}; msg = '';
+    const returning = resumeClock && !tooFar();
+    if(tooFar()) resumeClock = true;
     MapCtl.me(lon, lat, first);
     align(false); render();
-    if(first) tick();
+    if(first || returning) tick();
   }
   async function replanFromHere(valid){
     if(!valid() || S.busy) return;
@@ -2233,30 +2277,34 @@ const Live = (() => {
     if(!on() || document.visibilityState !== 'visible') return;
     const now = Date.now(), token = generation, rid = S.routeId;
     const current = () => on() && generation === token && S.routeId === rid;
-    const valid = () => current() && reliable();
+    const positioned = () => current() && reliable();
+    const valid = () => positioned() && !etaPaused();
     if(last && !msg && now - last.at >= EVERY.age) unavailable('GPS sem sinal.');
     const probeAge = EVERY.age * 2 / 3;
     if(last && !polling && now - last.at >= probeAge && navigator.geolocation.getCurrentPosition){
       /* watchPosition pode ficar silencioso em uma parada. Exigir nova leitura. */
       polling = true;
       const previous = last;
-      navigator.geolocation.getCurrentPosition(p => {
-        if(current()){ polling = false; fix(p); }
-      }, e => {
-        if(current()){ polling = false; if(last === previous) fail(e); }
-      }, {enableHighAccuracy: true, maximumAge: 0, timeout: 15000});
+      try{
+        navigator.geolocation.getCurrentPosition(p => {
+          if(current()){ polling = false; fix(p); }
+        }, e => {
+          if(current()){ polling = false; if(last === previous) fail(e); }
+        }, {enableHighAccuracy: true, maximumAge: 0, timeout: 15000});
+      }catch(e){ polling = false; fail(e); }
     }
     render();
-    if(!valid() || working || S.busy || !S.trip) return;
+    if(!positioned() || working || S.busy || !S.trip) return;
     working = true;
     try{
       align(false);
       /* Duração no relógio da aplicação. O relógio do GPS confirma que recebemos
          posições distintas e recentes. Nunca deduzir movimento de um único ponto. */
       if(offSince && now - offSince > EVERY.off && last.at > firstOffReading && now - due.replan > EVERY.replan && replans < 8){
-        await replanFromHere(() => valid() && last.sp.off > EVERY.far);
+        await replanFromHere(() => positioned() && last.sp.off > EVERY.far);
         return;
       }
+      if(!valid()) return;
       Short.refresh(S.liveFrom || 0, valid);
       if(S.route.google && S.route.drive && last.sp.off <= EVERY.far && now >= due.traf){
         due.traf = now + EVERY.traf;
@@ -2296,7 +2344,11 @@ const Live = (() => {
         else notes.wx = 'Sem novos dados dos modelos na tentativa das ' + hhmm(now) + '. Nova tentativa em 20 min.';
       }
     } finally {
-      if(token === generation){ working = false; render(); }
+      if(token === generation){
+        working = false;
+        if(resumeClock && !tooFar()) align(true);
+        render();
+      }
     }
   }
   function fail(e){
@@ -2324,10 +2376,16 @@ const Live = (() => {
   function listen(resuming = false){
     const token = generation;
     since = Date.now();
-    watch = navigator.geolocation.watchPosition(p => {
-      if(token === generation && (!resuming || p.timestamp >= since)) fix(p);
-      else if(token === generation && (!last || !reliable())) unavailable('GPS sem sinal.');
-    }, e => { if(token === generation) fail(e); }, {enableHighAccuracy: true, maximumAge: 0, timeout: 30000});
+    resumedAt = resuming ? since : 0;
+    try{
+      watch = navigator.geolocation.watchPosition(p => {
+        if(token === generation) fix(p);
+      }, e => { if(token === generation) fail(e); }, {enableHighAccuracy: true, maximumAge: 0, timeout: 30000});
+    }catch(e){
+      msg = 'GPS indisponível. Confira a permissão de localização do navegador.';
+      stop(true);
+      return;
+    }
     keepAwake(token);
   }
   function start(){
@@ -2350,7 +2408,7 @@ const Live = (() => {
     if(timer != null){ clearInterval(timer); timer = null; }
     Short.stop(); silence();
     if(!keepMsg) msg = '';
-    last = null; S.liveFrom = 0; S.liveDistance = null;
+    last = null; resumeClock = false; S.liveFrom = 0; S.liveDistance = null;
     if(S.trip && S.trip.first && !S.busy) recompute();
     render();
   }
@@ -2367,7 +2425,7 @@ const Live = (() => {
     notes = {route: 'Rota refeita a partir da sua posição às ' + hhmm(Date.now()) + '.'};
     sounded.clear(); polling = false;
     S.liveFrom = 0; S.liveDistance = null;
-    if(last && S.route){ last.routeId = S.routeId; last.sp = snap(last.lon, last.lat); progress(); }
+    if(last && S.route){ last.routeId = S.routeId; last.sp = snap(last.lon, last.lat); resumeClock = tooFar(); if(!tooFar()) progress(); }
     if(S.trip) recompute();
   }
   const _every = o => {
@@ -2378,7 +2436,7 @@ const Live = (() => {
       if(o.goog) due.goog = Math.min(due.goog, Date.now() + EVERY.goog);
     }
   };
-  return {on, start, stop, render, rebase, _every, toggle: () => (on() ? stop() : start())};
+  return {on, hasFix: () => !!reliable(), etaPaused, start, stop, render, rebase, _every, toggle: () => (on() ? stop() : start())};
 })();
 
 /* acesso para testes e diagnóstico */

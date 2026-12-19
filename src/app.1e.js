@@ -9,11 +9,13 @@ const Goog = (() => {
   function setKey(k){
     const changed = k !== getKey();
     try{ if(k) localStorage.setItem(KEY, k); else localStorage.removeItem(KEY); }
-    catch(_){ return; }
+    catch(_){ return false; }
+    if(getKey() !== k) return false;
     if(changed){
       try{ localStorage.removeItem('tnc-gmap-v1'); }catch(_){}
       Short.stop(); expire(true);
     }
+    return true;
   }
   const allowed = () => !S.demo && !!getKey() && GMap.ok();
   const FREE = 10000;
@@ -43,7 +45,7 @@ const Goog = (() => {
     const timer = setTimeout(cancel, 20000);
     if(signal) signal.addEventListener('abort', cancel, {once: true});
     try{
-      const res = await fetch(url, {cache: 'no-store', signal: controller.signal});
+      const res = await fetch(url, {cache: 'no-store', redirect: 'error', signal: controller.signal});
       if(!res.ok) throw new Error('HTTP ' + res.status);
       return await res.json();
     } catch(e){
@@ -205,6 +207,21 @@ const Goog = (() => {
   return {getKey, setKey, allowed, test, load, build, covers, at, usage, request, expire, fresh, FREE, DAYS, stop: () => use().stop};
 })();
 
+/* Limitar também a espera do corpo da resposta: a navegação e a previsão não podem
+   ficar indefinidamente presas à inicialização do mapa ou ao recálculo do trânsito. */
+async function googlePost(url, body, headers = {}){
+  const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 15000);
+  try{
+    const res = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json', ...headers},
+      body:JSON.stringify(body), cache:'no-store', redirect:'error', signal:controller.signal});
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    return await res.json();
+  }catch(e){
+    if(controller.signal.aborted) throw new Error('tempo de espera esgotado');
+    throw new Error(/^HTTP [0-9]{3}$/.test(e.message) ? e.message : 'Google indisponível');
+  }finally{ clearTimeout(timer); }
+}
+
 /* ================= mapa de fundo do Google (Map Tiles API) =================
    O Google exige que a rota calculada por ele apareça sobre um mapa dele, e não sobre o de outro fornecedor.
    Com a chave e a Map Tiles API liberada, o fundo do mapa passa a ser o do Google. Se ela não abrir, o app
@@ -222,18 +239,17 @@ const GMap = (() => {
     C('road.highway', 'labels.text.fill', '#f3d19c'), C('transit', 'geometry', '#2f3948'), C('water', 'geometry', '#17263c'),
     C('water', 'labels.text.fill', '#515c6d'), C('water', 'labels.text.stroke', '#17263c')];
   /* só faz sentido quando há chave e a rota é pedida ao Google */
-  const want = () => { const t = Prefs.get().traf; return !!Goog.getKey() && !S.demo && !(t === 0 || t === '0' || t === false); };
+  const configured = () => { const t = Prefs.get().traf; return !!Goog.getKey() && !(t === 0 || t === '0' || t === false); };
+  const want = () => !S.demo && configured();
   async function open(dark){
     const key = Goog.getKey(), tag = (dark ? 'd' : 'l') + ':' + key.slice(-8);
     let store = {};
     try{ store = JSON.parse(localStorage.getItem(KEY)) || {}; }catch(_){ /* sem armazenamento */ }
     const c = store[tag];
     if(c && c.token && c.exp > Date.now() / 1000 + 6 * 3600) return {token: c.token, exp: c.exp, dark};
-    const res = await fetch(`${API.gtiles}/v1/createSession?key=${encodeURIComponent(key)}`, {method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify(Object.assign({mapType: 'roadmap', language: 'pt-BR', region: 'BR', scale: 'scaleFactor2x', highDpi: true}, dark ? {styles: NIGHT} : {}))});
-    let j = null;
-    try{ j = await res.json(); }catch(_){ /* corpo vazio */ }
-    if(!res.ok || !j || !j.session) throw new Error((j && j.error && j.error.message) || 'HTTP ' + res.status);
+    const j = await googlePost(`${API.gtiles}/v1/createSession?key=${encodeURIComponent(key)}`,
+      {mapType:'roadmap', language:'pt-BR', region:'BR', scale:'scaleFactor2x', highDpi:true, ...(dark ? {styles:NIGHT} : {})});
+    if(!j?.session || key !== Goog.getKey()) throw new Error('sessão indisponível');
     const exp = +j.expiry || (Date.now() / 1000 + 86400);
     store[tag] = {token: j.session, exp};
     try{ localStorage.setItem(KEY, JSON.stringify(store)); }catch(_){ /* sem armazenamento */ }
@@ -269,7 +285,7 @@ const GMap = (() => {
     revision++; state = 'err'; err = 'mapa indisponível'; cur = null; activeKey = '';
     Goog.expire(true); Short.stop();
   }
-  return {want, style, copyright, unavailable, ok: () => state === 'ok' && activeKey === Goog.getKey() && want(), failed: () => state === 'err', err: () => err};
+  return {configured, want, style, copyright, unavailable, ok: () => state === 'ok' && activeKey === Goog.getKey() && want(), failed: () => state === 'err', err: () => err};
 })();
 
 /* ================= rota e trânsito: o caminho calculado pelo Google (Routes API) =================
@@ -297,8 +313,20 @@ const Traf = (() => {
      O uso mensal sem cobrança é de 10.000, 5.000 e 1.000 chamadas; o app para um pouco antes. */
   const UKEY = {0: 'tnc-grota0', 1: 'tnc-gtraf', 2: 'tnc-gtraf2'}, STOP = {0: 9000, 1: 4500, 2: 900};
   const month = () => new Date().toISOString().slice(0, 7);
-  const usage = m => { try{ const u = JSON.parse(localStorage.getItem(UKEY[m])); return u && u.m === month() ? (u.n || 0) : 0; }catch(_){ return 0; } };
-  const spend = m => { try{ localStorage.setItem(UKEY[m], JSON.stringify({m: month(), n: usage(m) + 1})); }catch(_){ /* sem armazenamento */ } };
+  const usage = m => {
+    try{
+      const u = JSON.parse(localStorage.getItem(UKEY[m]));
+      if(!u || u.m !== month()) return 0;
+      return Number.isSafeInteger(u.n) && u.n >= 0 ? u.n : null;
+    }catch(_){ return null; }
+  };
+  function spend(m){
+    const used = usage(m);
+    if(used === null) throw new Error('contador de rotas indisponível');
+    if(used >= STOP[m]) throw new Error('o app atingiu o limite mensal que ele mesmo adota para rotas do Google');
+    try{ localStorage.setItem(UKEY[m], JSON.stringify({m: month(), n: used + 1})); }
+    catch(_){ throw new Error('contador de rotas indisponível'); }
+  }
   /* 2 (padrão quando há chave): rota do Google com o tempo e a intensidade do trânsito por trecho; 1: só o tempo; 0: rota do OpenStreetMap */
   /* sem o mapa do Google no fundo, a rota do Google não pode ser usada: vale a do OpenStreetMap */
   const mode = () => { if(!Goog.allowed()) return 0; const t = Prefs.get().traf; return (t === 0 || t === '0' || t === false) ? 0 : (t === 1 || t === '1' || t === true) ? 1 : 2; };
@@ -370,7 +398,6 @@ const Traf = (() => {
     const key = Goog.getKey(), md = mode();
     if(!key || !md) return null;
     const drive = profile === 'car', sku = drive ? md : 0;
-    if(usage(sku) >= STOP[sku]) throw new Error('o app atingiu o limite mensal que ele mesmo adota para rotas do Google');
     const pt = p => ({location: {latLng: {latitude: +p.lat.toFixed(6), longitude: +p.lon.toFixed(6)}}});
     const body = {origin: pt(a), destination: pt(b), travelMode: drive ? 'DRIVE' : profile === 'bike' ? 'BICYCLE' : 'WALK',
       polylineQuality: 'HIGH_QUALITY', polylineEncoding: 'ENCODED_POLYLINE', languageCode: 'pt-BR', units: 'METRIC'};
@@ -387,11 +414,8 @@ const Traf = (() => {
       if(md === 2){ body.extraComputations = ['TRAFFIC_ON_POLYLINE']; mask += ',routes.travelAdvisory.speedReadingIntervals'; }
     }
     spend(sku);
-    const res = await fetch(API.groutes, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': mask}, body: JSON.stringify(body)});
-    let j = null;
-    try{ j = await res.json(); }catch(_){ /* corpo vazio */ }
+    const j = await googlePost(API.groutes, body, {'X-Goog-Api-Key': key, 'X-Goog-FieldMask': mask});
     if(key !== Goog.getKey() || md !== mode()) return null;
-    if(!res.ok) throw new Error('HTTP ' + res.status);
     const list = ((j && j.routes) || []).filter(r => r && r.polyline && r.polyline.encodedPolyline).slice(0, 3);
     if(!list.length) throw new Error('o Google não encontrou um caminho');
     return list.map(r => {
@@ -413,22 +437,38 @@ const Traf = (() => {
     let j = 0;
     return samples.map((s, i) => {
       const dA = i ? (samples[i - 1].dist + s.dist) / 2 : 0, dB = i < N - 1 ? (s.dist + samples[i + 1].dist) / 2 : R.dist;
-      while(j < cd.length - 2 && cd[j + 1] < dA) j++;
-      let worst = null;
-      for(let q = j; q < cd.length - 1 && cd[q] <= dB; q++) if(R.tcat[q] != null && (worst == null || R.tcat[q] > worst)) worst = R.tcat[q];
-      return worst;
+      while(j < cd.length - 2 && cd[j + 1] <= dA) j++;
+      let worst = null, gap = false;
+      for(let q = j; q < cd.length - 1 && cd[q] < dB; q++){
+        if(cd[q+1] <= cd[q]) continue;
+        if(R.tcat[q] == null) gap = true;
+        else if(worst == null || R.tcat[q] > worst) worst = R.tcat[q];
+      }
+      // Uma leitura livre não cobre um trecho sem informação. Preservar lentidão confirmada.
+      return gap && worst === 0 ? null : worst;
     });
   }
 
+  /* O remapeamento de tempos e tráfego usa distâncias proporcionais. Verificar se os
+     pontos correspondentes continuam próximos, mesmo quando a quilometragem é idêntica. */
+  function compatible(R, next, from = 0){
+    const length = R.dist - from;
+    const count = clamp(Math.ceil(length / 500), 4, 512);
+    for(let j = 0; j <= count; j++){
+      const a = pointAtDist(R, from + length * j / count), b = pointAtDist(next, next.dist * j / count);
+      if(hav([a.lon, a.lat], [b.lon, b.lat]) > 800) return false;
+    }
+    return true;
+  }
   /* o horário de saída mudou: pede de novo ao Google e, se o caminho for o mesmo, só refaz os horários de passagem,
      sem buscar a previsão do tempo outra vez. Devolve 'same', 'replan' (o Google escolheu outro caminho) ou null. */
-  async function retime(dep){
+  async function retime(dep, valid){
     const R = S.route;
     if(!R || !R.google || !R.drive || S.demo || !mode()) return null;
     if(Math.abs(Math.max(dep, Date.now() + 2 * MIN) - R.dep) < 20 * MIN) return null;
     const rid = S.routeId, r2 = await route(S.from, S.to, S.routeMode, dep, {inter: interOrder(S.vias || [], S.pins || [], R), anchors: R.anchors || []});
-    if(!r2 || rid !== S.routeId) return null;
-    if(Math.abs(r2.dist - R.dist) > R.dist * 0.03) return 'replan';
+    if(!r2 || rid !== S.routeId || (valid && !valid())) return null;
+    if(Math.abs(r2.dist - R.dist) > R.dist * 0.03 || !compatible(R, r2)) return 'replan';
     const ratio = r2.dist / R.dist, cd = r2.cumDist;
     const tAt = d => {
       const x = d * ratio;
@@ -470,17 +510,16 @@ const Traf = (() => {
     const remain = R.dist - dHere;
     if(remain < 800) return 'same';
     /* só as paradas e os pontos de passagem que ainda estão à frente */
-    const ahead = (list, dists) => (list || []).filter((p, k) => (dists && dists[k] != null ? dists[k] : Infinity) > dHere + 400);
+    const ahead = (list, dists) => (list || []).filter((p, k) => (dists && dists[k] != null ? dists[k] : Infinity) > dHere);
     const rid = S.routeId, r2 = await route(pos, S.to, S.routeMode, Date.now(), {inter: interOrder(ahead(S.vias, S.viaDist), ahead(S.pins, (S.pins || []).map(p => p.d)), R), anchors: ahead(R.anchors, (R.anchors || []).map(p => p.d))});
     if(!r2 || rid !== S.routeId || (valid && !valid())) return null;
-    if(Math.abs(r2.dist - remain) > Math.max(1500, remain * 0.06)) return 'replan';
+    if(Math.abs(r2.dist - remain) > Math.max(1500, remain * 0.06) || !compatible(R, r2, dHere)) return 'replan';
     const ratio = r2.dist / remain, tHere = tAtDist(R, dHere), tmp = {cumDist: r2.cumDist, cumDur: r2.cumDur};
     for(let j = 0; j < R.cumDist.length; j++) if(R.cumDist[j] > dHere) R.cumDur[j] = tHere + tAtDist(tmp, (R.cumDist[j] - dHere) * ratio);
     R.dur = R.cumDur[R.cumDur.length - 1]; R.liveAt = Date.now();
-    if(r2.tcat){
-      const cats = sampleCats({tcat: r2.tcat, cumDist: r2.cumDist.map(v => dHere + v / ratio), dist: R.dist}, S.samples);
-      R.scat = S.samples.map((sm, i) => sm.dist >= dHere ? cats[i] : (R.scat ? R.scat[i] : null));
-    }
+    const cats = r2.tcat && sampleCats({tcat: r2.tcat, cumDist: r2.cumDist.map(v => dHere + v / ratio), dist: R.dist}, S.samples);
+    R.scat = S.samples.map((sm, i) => sm.dist >= dHere ? (cats?.[i] ?? null) : (R.scat?.[i] ?? null));
+    if(R.scat.every(c => c == null)) R.scat = null;
     resync();
     return 'same';
   }

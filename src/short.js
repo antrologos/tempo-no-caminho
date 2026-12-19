@@ -45,17 +45,35 @@ const Short = (() => {
       'location.longitude': point.lon, key: Goog.getKey()});
     if(name === 'official') query.set('languageCode', 'pt-BR');
     const records = [], tokens = new Set(), when = Date.now();
+    let partial = false;
     for(let page = 0; page < 5; page++){
       if(signal.aborted || !valid()) return null;
-      const j = await Goog.request(name, 'https://weather.googleapis.com/v1/' + spec.path + ':lookup?' + query, signal);
+      let j;
+      try{ j = await Goog.request(name, 'https://weather.googleapis.com/v1/' + spec.path + ':lookup?' + query, signal); }
+      catch(e){
+        // Uma página posterior indisponível não deve apagar avisos já recebidos.
+        if(name === 'official' && records.length) return {name, ...point, when, records, partial:true};
+        throw e;
+      }
       const entries = j?.[spec.field];
-      if(Array.isArray(entries)) records.push(...entries);
-      else if(name !== 'official' || !j?.regionCode) throw new Error('resposta incompleta');
-      if(!j.nextPageToken) return {name, ...point, when, records};
+      if(Array.isArray(entries)){
+        for(const a of entries){
+          if(name === 'official' && (!a?.alertId || (!cancelled(a) && (!plain(a.dataSource?.name) ||
+            !plain(a.alertTitle?.text || a.alertTitle || a.eventType) ||
+            (a.startTime && !Number.isFinite(Date.parse(a.startTime))) ||
+            (a.expirationTime && !Number.isFinite(Date.parse(a.expirationTime))))))){
+            partial = true;
+            continue;
+          }
+          records.push(a);
+        }
+      }else if(name !== 'official' || entries != null || !j?.regionCode) throw new Error('resposta incompleta');
+      if(!j.nextPageToken) return {name, ...point, when, records, partial};
       if(tokens.has(j.nextPageToken)) break;
       tokens.add(j.nextPageToken);
       query.set('pageToken', j.nextPageToken);
     }
+    if(name === 'official' && records.length) return {name, ...point, when, records, partial:true};
     throw new Error('paginação incompleta');
   }
   /* A autoridade já filtra por coordenada. Se houver polígono GeoJSON, conferir também o ponto consultado. */
@@ -94,8 +112,9 @@ const Short = (() => {
     return {i: row.i, line, end, risk: seg.type === 'HAIL' || ['HEAVY','MID_HEAVY','MODERATE'].includes(seg.intensity)};
   }
   const plain = s => typeof s === 'string' ? s : '';
+  const cancelled = a => /CANCEL/i.test(a?.status || '') || /CANCEL/i.test(a?.messageType || '');
   function notice(row, a, eta, now){
-    if(!a?.alertId || a.urgency === 'PAST' || /CANCEL/.test(a.status || a.messageType || '')) return null;
+    if(!a?.alertId || a.urgency === 'PAST' || cancelled(a)) return null;
     const start = a.startTime ? Date.parse(a.startTime) : -Infinity;
     const end = a.expirationTime ? Date.parse(a.expirationTime) : Infinity;
     if(!(start <= eta && eta < end && end > now) || !inside(a.polygon, +row.lon, +row.lat)) return null;
@@ -117,6 +136,7 @@ const Short = (() => {
     const now = Date.now(), seen = new Map(), rain = [], gaps = new Set(incomplete);
     rows = rows.filter(r => Goog.fresh(r) && r.i >= (S.liveFrom || 0));
     for(const row of rows){
+      if(row.partial) gaps.add('Avisos oficiais com cobertura parcial (resposta incompleta)');
       const eta = Math.max(now, S.trip.pts[row.i].t);
       if(row.name === 'rain'){
         const item = minute(row, eta, now);
@@ -153,12 +173,16 @@ const Short = (() => {
     el.hidden = !show;
     let out = '';
     clearTimeout(timer);
-    if(show && (!Goog.allowed() || routeId !== S.routeId)) out = esc(alerts()[0] || '');
+    if(show && !Live.hasFix()) out = 'Consultas de curto prazo em pausa. Aguardando o GPS.';
+    else if(show && Live.etaPaused()) out = 'Consultas de curto prazo em pausa até atualizar o trajeto.';
+    else if(show && (!Goog.allowed() || routeId !== S.routeId)) out = esc(alerts()[0] || '');
     else if(show){
       const {official, rain, gaps} = current();
       if(selected('official')){
-        out += '<b>Avisos oficiais</b>' + (official.map(a => a.part).join('') ||
-          '<p>Nenhum aviso válido retornado nos pontos consultados.</p>');
+        const partial = gaps.some(g => g.startsWith(services.official.label));
+        out += '<b>Avisos oficiais</b>' + official.map(a => a.part).join('');
+        if(controller) out += '<p>Consultando avisos oficiais…</p>';
+        else if(!partial && !official.length) out += '<p>Nenhum aviso válido retornado nos pontos consultados.</p>';
       }
       if(selected('rain')) out += '<b>Previsão por minuto</b>' + rain.map(m => '<p>' + esc(m.line) + '</p>').join('');
       out += gaps.map(g => '<p class="live-warn">' + esc(g) + '.</p>').join('');
@@ -202,7 +226,14 @@ const Short = (() => {
       /* Um erro de rede não cancela um aviso anterior ainda válido. */
       const prior = rows.filter(r => r.name === 'official' && errors.some(e => e.startsWith(services.official.label)) &&
         !results.some(q => q.name === r.name && q.i === r.i));
-      rows = results.concat(prior); incomplete = errors;
+      // Um cancelamento em qualquer ponto invalida o mesmo ID em outras páginas e nas cópias anteriores.
+      const cancelledIds = new Set(results.filter(r => r.name === 'official')
+        .flatMap(r => r.records.filter(cancelled).map(a => a.alertId)));
+      rows = results.concat(prior);
+      if(cancelledIds.size) for(const r of rows) if(r.name === 'official'){
+        r.records = r.records.filter(a => !cancelledIds.has(a.alertId));
+      }
+      incomplete = errors;
     } finally {
       if(controller === task){ controller = null; usage(); Live.render(); }
     }
@@ -220,8 +251,8 @@ const Short = (() => {
   window.addEventListener('tnc-goog', usage);
   window.addEventListener('storage', e => { if(e.key === 'tnc-gkey' || !e.key) stop(); });
   document.addEventListener('visibilitychange', () => {
-    if(document.hidden){ controller?.abort(); controller = null; }
-    else if(Live.on()) Live.render();
+    if(document.hidden && controller){ controller.abort(); controller = null; due = 0; }
+    else if(!document.hidden && Live.on()) Live.render();
   });
   return {refresh, stop, render, alerts, formatAlert};
 })();

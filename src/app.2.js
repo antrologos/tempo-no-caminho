@@ -96,12 +96,13 @@ function buildVerdict(trip){
   /* rota e trânsito do Google */
   if(!S.demo && S.route.gErr) notes.unshift({ic: 'info', sign: true, html: `O Google não calculou a rota (${esc(S.route.gErr)}). O caminho mostrado é o do OpenStreetMap, sem trânsito.`});
   if(S.route.gErr2) notes.push({ic: 'info', html: `Não deu para refazer o trânsito para este horário (${esc(S.route.gErr2)}). O tempo de viagem é o da saída das ${hhmm(S.route.dep)}.`});
-  if(Traf.has()){
+  if(Traf.has() || (S.route.google && S.route.drive && S.route.sku === 2)){
     const nS = S.samples.length, spanOf = i => (S.samples[Math.min(nS - 1, i + 1)].dist - S.samples[Math.max(0, i - 1)].dist) / 2;
-    let slow = 0, jam = 0, worst = -1;
-    S.samples.forEach((sm, i) => { if(i < firstIdx) return; const c = Traf.at(i); if(c === 1) slow += spanOf(i); else if(c === 2) jam += spanOf(i); if(c && (worst < 0 || c > Traf.at(worst))) worst = i; });
-    if(worst < 0) notes.push({ic: 'road', html: 'Trânsito previsto pelo Google: livre em todo o caminho.'});
-    else {
+    let slow = 0, jam = 0, worst = -1, missing = 0;
+    S.samples.forEach((sm, i) => { if(i < firstIdx) return; const c = Traf.at(i); if(c == null) missing++; else if(c === 1) slow += spanOf(i); else if(c === 2) jam += spanOf(i); if(c && (worst < 0 || c > Traf.at(worst))) worst = i; });
+    if(missing) notes.push({ic: 'road', html: 'Trânsito sem informação em ' + missing + (missing === 1 ? ' trecho.' : ' trechos.')});
+    if(worst < 0 && !missing) notes.push({ic: 'road', html: 'Trânsito previsto pelo Google: livre em todo o caminho' + (firstIdx ? ' restante.' : '.')});
+    if(worst >= 0){
       const bits = [];
       if(jam > 0) bits.push(`congestionado em cerca de ${kmText(jam)}`);
       if(slow > 0) bits.push(`lento em cerca de ${kmText(slow)}`);

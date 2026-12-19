@@ -42,12 +42,12 @@ const errs = o => JSON.stringify(o.log.errors.filter(e => !/Failed to load resou
     await ctx.setGeolocation(await at(0)); await p.waitForTimeout(2500);
     const m4 = await mini(); console.log('NO CAMINHO NOVO:', m4.slice(0, 260));
     const ok = /Chegada prevista/.test(m0) && !/caminho traçado/.test(m0) && /do caminho traçado\. O app só refaz a rota se você se afastar mais de 800 m/.test(m1)
-      && /do caminho traçado\. Se continuar assim por 3 minutos, o app refaz a rota/.test(m2) && st.de === 'Minha localização' && /km 0 de/.test(m3)
+      && /do caminho traçado\. Se continuar assim por 3 minutos, o app refaz a rota/.test(m2) && !/Chegada prevista/.test(m2) && /previsões em pausa/.test(m2) && st.de === 'Minha localização' && /km 0 de/.test(m3)
       && /A rota foi refeita às \d\d:\d\d; o app só refaz de novo depois das \d\d:\d\d/.test(m3) && /Rota refeita a partir da sua posição às \d\d:\d\d/.test(m4) && !/do caminho traçado/.test(m4);
     console.log('avisos de fora do caminho conferem:', ok);
-    if (!ok) console.log('FALHA: avisos de fora do caminho');
+    if (!ok) { process.exitCode=1; console.log('FALHA: avisos de fora do caminho'); }
     await p.screenshot({ path: 'shots/v51-fora-do-caminho.png' });
     await p.locator('#lm-stop').click(); await p.waitForTimeout(300);
-  } catch (e) { console.log('FALHA', e.message.slice(0, 300)); await p.screenshot({ path: 'shots/v51-fail.png' }); }
+  } catch (e) { process.exitCode=1; console.log('FALHA', e.message.slice(0, 300)); await p.screenshot({ path: 'shots/v51-fail.png' }); }
   console.log('erros:', errs(o)); await o.browser.close();
 })();

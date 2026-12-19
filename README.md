@@ -4,18 +4,23 @@ Previsão do tempo ao longo de um trajeto. Você informa de onde sai, para onde 
 
 É um app de página única, que roda inteiro no navegador. Não tem servidor próprio nem cadastro.
 
-## [Abrir a versão 5.0](https://antrologos.github.io/tempo-no-caminho/)
+## [Abrir a versão 5.1](https://antrologos.github.io/tempo-no-caminho/)
 
 O aplicativo permanece experimental. Considere o trecho, o intervalo de validade, a fonte e a idade dos dados antes de decidir. Consulte também a Defesa Civil e o INMET. Alertas no celular dependem da tela ativa, das permissões, da rede e da cobertura dos serviços.
 
 ### O que mudou
+
+- Em **Menu → Cobertura das estações**, acompanhe [as medições nas cinco regiões e nas 27 UFs](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/coverage.md). O painel informa o que chegou, inclusive zeros e falhas de transmissão. A [auditoria da primeira coleta](lab/AUDITORIA.md) explica a concentração em Castanhal.
+- Uma falha na consulta de avisos oficiais fica visível. O aplicativo evita declarar trânsito livre quando há trechos desconhecidos. Ele verifica o traçado antes de reaplicar tempos do Google. A comparação por amostragem ainda pode perder desvios breves ou entre vias muito próximas.
+- Com o GPS a mais de 2 km do trajeto, o acompanhamento pausa os horários de passagem e avisos dependentes deles até o recálculo ou a volta ao caminho. Isso evita exibir o horário de uma viagem planejada para outro dia.
+- O modo com chave do Google pode se recuperar quando o Open-Meteo está indisponível. A troca ou remoção da chave em outra aba invalida o mapa anterior.
 
 - Uma lacuna de previsão fica identificada. O zero continua válido. Trovoadas, rajadas, calor e baixa visibilidade podem produzir avisos mesmo sem chuva.
 - Um horário exato, como 10h00, pertence ao intervalo que começa às 10h00. O aplicativo identifica o fuso usado pelo aparelho. Ao atravessar fusos, confira a diferença para a hora local.
 - A maior chance por ponto do Google e a probabilidade de pegar chuva em algum trecho do conjunto aberto têm significados diferentes. A segunda exige cenários completos. O gráfico de saída compara probabilidades, sem converter chances horárias em minutos de chuva.
 - O volume do Google é o acumulado informado para o intervalo. O valor condicional dos modelos abertos descreve os cenários com chuva. Os dois ficam separados.
 - O diário opcional permite conferir os trechos com os próprios relatos. A atualização remove registros restritos do Google e desativa o antigo ajuste por imagem de satélite. Quando é possível separar os dados abertos, a migração os mantém no aparelho. Observações legadas ficam fora do novo cálculo de Brier.
-- Os [testes do laboratório](lab/README.md) funcionam mesmo com o aplicativo fechado. A coleta cobre 30 pontos fixos em dez corredores. O [relatório de avaliação](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/latest.json) e o [histórico](https://github.com/antrologos/tempo-no-caminho/tree/lab-open-data/data) são públicos. O painel usa apenas referências fixas e fontes independentes da chave do celular.
+- Os [testes do laboratório](lab/README.md) funcionam mesmo com o aplicativo fechado. A coleta cobre 30 pontos em dez corredores e 70 locais de instrumentos, com 50 estações do INMET e 20 pluviômetros do Cemaden. O arquivo da NOAA complementa horas ausentes. O [relatório de avaliação](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/latest.json) e o [histórico](https://github.com/antrologos/tempo-no-caminho/tree/lab-open-data/data) são públicos. O painel usa apenas referências fixas e fontes independentes da chave do celular.
 
 ### Modelos e limites da avaliação
 
@@ -88,15 +93,15 @@ Lê `src/` e escreve o site em `docs/`: um `index.html` com o CSS, o JavaScript 
 
 ## Testar
 
-A suíte inclui simulações controladas, testes de fronteira de horários e atualização com servidor local efêmero. Use `CHROMIUM_PATH` para selecionar um Chromium instalado. Para reproduzir a migração, indique em `TNC_OLD` a pasta `docs` da versão 4.7. A simulação não mede precisão em campo. Para testar a leitura de arquivos Zarr, instale as dependências opcionais em ambiente virtual de Python 3.12.
+A suíte inclui simulações controladas, testes de fronteira de horários e atualização com servidor local efêmero. Use `CHROMIUM_PATH` para selecionar um Chromium instalado. Para reproduzir a migração, indique em `TNC_OLD` a pasta `docs` da versão 5.0. A simulação não mede precisão em campo. Para testar a leitura de arquivos Zarr, instale as dependências opcionais em ambiente virtual de Python 3.12.
 
 ```
 npm install
 npx playwright install chromium
 python3 build.py
 npm test
-python3 -m pip install -r lab/direct/requirements.txt
-python3 -m unittest lab.test_collect lab.science.test_science lab.direct.test_adapter
+python3 -m pip install -r lab/requirements.txt -r lab/direct/requirements.txt
+python3 -m unittest discover -s lab -t .
 ```
 
 ## Como atualizar o site
