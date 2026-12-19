@@ -107,9 +107,12 @@ function buildVerdict(trip){
     chips.push({v:kmText(gt.km30), l:'com 30% de chance ou mais'});
     S.pAnyNow = gt.pMax; S.pAnyLabel = 'maior chance em um trecho';
   } else if(et){
-    chips.push({v:pct(et.pAny), l:'de chance de ' + precip + ' em algum trecho' + (firstIdx ? ' adiante' : '')});
-    chips.push({v:pct(et.pMod), l:'de chance de 2 mm ou mais em uma hora'});
-    S.pAnyNow = et.pAny; S.pAnyLabel = precip + ' em algum trecho';
+    chips.push({v:pct(et.pAny), l:'de chance de ' + precip + (firstIdx ? ' adiante' : ' na viagem') + ' nos cenários completos'});
+    chips.push({v:pct(et.pMod), l:'de chance de 2 mm ou mais em uma hora nos cenários completos'});
+    S.pAnyNow = et.pAny; S.pAnyLabel = precip + ' nos cenários completos';
+    if(max && et.pAny < max.pop && pct(et.pAny) !== pct(max.pop)){
+      sub += ' A chance local pode incluir cenários parciais e horários ou trechos próximos. O cálculo da viagem usa apenas cenários completos nas horas de passagem.';
+    }
     if(et.pHeavy >= 0.05) notes.push({ic:'rain-heavy', sign:true, html:'Há ' + pct(et.pHeavy) + ' de chance de atingir 6 mm em uma hora em algum trecho.'});
   }
 
@@ -320,7 +323,7 @@ function verdictSources(trip){
   if(open){
     lines.push('O aplicativo combina as fontes disponíveis. Os testes do laboratório ainda não demonstraram que mudar os pesos melhora a previsão. A comparação com o WeatherNext 3 não muda o resultado.');
     lines.push(`A chance de ${precipName(trip)} vem das previsões abertas em ${open} de ${ahead.length} trechos. O volume estimado é o valor central entre os cenários com ${precipName(trip)}.`);
-    if(trip.et) lines.push(`Para estimar a chance de ${precipName(trip)} em algum trecho, contamos só cenários que cobrem todo o percurso avaliado. Entraram ${trip.et.n} simulações e ${trip.et.nDet} previsões detalhadas, incluindo as rodadas disponíveis.`);
+    if(trip.et) lines.push(`A estimativa da viagem considera apenas cenários que cobrem todo o percurso, nos pontos e horas de passagem. Entraram ${trip.et.n} simulações e ${trip.et.nDet} previsões detalhadas. O peso de cada previsão detalhada depende da antecedência até a saída. Como a seleção e os pesos podem mudar por trecho no cálculo local, a estimativa da viagem pode ser menor que a maior chance local.`);
     if(ahead.some(p => p.src === 'app' && p.ens)){
       lines.push(`Cada simulação tem peso 1. Um modelo principal tem peso ${detWorth(24)} até 24 horas de antecedência. Esse peso cai até ${detWorth(72)} em 72 horas e ${detWorth(120)} em 120 horas. Os extras recebem ${pct(W_EXTRA)} do peso principal e as rodadas anteriores, ${pct(W_LAG)}. São pesos aproximados, ainda sem validação regional.`);
       lines.push(`Na estimativa de cada trecho, ${pct(NB[0][2])} do peso de cada previsão detalhada vai para o ponto e a hora da passagem. Cada vizinho disponível recebe ${pct(NB[1][2])}, considerando a hora anterior, a seguinte e os dois trechos ao lado.`);
@@ -795,7 +798,7 @@ function slotText(s){
   const repeated = localInstants(isoLocal(s.dep), hhmm(s.dep)).length > 1;
   const when = 'Saindo ' + (new Date(s.dep).getHours() <= 1 ? 'à ' : 'às ') + hhmm(s.dep) + (repeated ? ' (' + utcLabel(s.dep) + ')' : '');
   if(s.g && s.pMax != null) return when + ', a maior chance em um trecho é de ' + pct(s.pMax) + ' pelo Google.';
-  if(s.pAny != null) return when + ', há ' + pct(s.pAny) + ' de chance de precipitação em algum trecho.';
+  if(s.pAny != null) return when + ', há ' + pct(s.pAny) + ' de chance de precipitação em algum trecho nos cenários completos.';
   return when + ', a previsão não cobre todo o percurso.';
 }
 function currentSlot(){

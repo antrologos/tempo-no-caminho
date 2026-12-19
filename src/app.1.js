@@ -73,6 +73,19 @@ function hav(a, b){ /* distância em metros entre [lon, lat] */
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
 }
 
+// Os serviços recebem longitudes de -180° a 180°. Dentro de cada segmento,
+// interpole pelo arco curto para não desviar a previsão até Greenwich.
+function wrapLon(d){ return d>180 ? d-360 : d< -180 ? d+360 : d; }
+function routeLon(a,b,f){ return wrapLon(a + wrapLon(b-a)*f); }
+function continuousLine(coords){
+  if(!coords.some((p,i)=>i && Math.abs(p[0]-coords[i-1][0])>180)) return coords;
+  let lon=coords[0][0];
+  return coords.map(([x,y],i)=>{
+    if(i) lon+=wrapLon(x-coords[i-1][0]);
+    return [lon,y];
+  });
+}
+
 const measureCtx = document.createElement('canvas').getContext('2d');
 function textW(s, px = 11.5, weight = 400){
   if(!measureCtx) return String(s).length * px * 0.56;
@@ -369,7 +382,7 @@ function pointAt(route, t, hint = 0){
   const f = t1 > t0 ? clamp((t - t0) / (t1 - t0), 0, 1) : 0;
   const a = route.coords[j], b = route.coords[j + 1];
   return {
-    lon: a[0] + (b[0] - a[0]) * f, lat: a[1] + (b[1] - a[1]) * f,
+    lon: routeLon(a[0],b[0],f), lat: a[1] + (b[1] - a[1]) * f,
     dist: route.cumDist[j] + (route.cumDist[j + 1] - route.cumDist[j]) * f, vi: j
   };
 }
@@ -436,7 +449,10 @@ function valueAt(m, v, si, t, how){
   if(how === 'near'){ const k = Math.round(x); return (k >= 0 && k < arr.length) ? arr[k] : null; }
   const k0 = Math.floor(x);
   if(k0 < 0 || k0 >= arr.length) return null;
-  const a = arr[k0], b = k0 + 1 < arr.length ? arr[k0 + 1] : a;
-  if(a == null) return b; if(b == null) return a;
-  return a + (b - a) * (x - k0);
+  const a = arr[k0], b = arr[k0 + 1];
+  // No instante exato só vale a própria leitura. Entre as horas precisamos
+  // dos dois extremos para interpolar, sem antecipar ou prolongar o calor.
+  if(!Number.isFinite(a)) return null;
+  if(x === k0) return a;
+  return Number.isFinite(b) ? a + (b - a) * (x - k0) : null;
 }

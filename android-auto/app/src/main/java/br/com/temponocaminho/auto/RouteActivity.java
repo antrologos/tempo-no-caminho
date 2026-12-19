@@ -83,7 +83,10 @@ public final class RouteActivity extends Activity {
         page.addView(body);
         setContentView(page);
         text(incoming == null ? "Previsão da viagem" : "Conferir antes de salvar", 26, true);
-        if (!notice.isEmpty()) text(notice, 17, false);
+        if (!notice.isEmpty()) {
+            text(notice, 17, false);
+            notice = ""; // Uma atualização posterior pode já mostrar um plano vencido.
+        }
         if (plan == null) {
             text("Nenhum plano válido neste aparelho.", 18, true);
             text("Consulte uma viagem no site Tempo no Caminho com os modelos abertos. "
@@ -108,7 +111,8 @@ public final class RouteActivity extends Activity {
             text("Confirme se reconhece esta viagem e deseja salvar " + what + " neste celular."
                     + (saved == null ? "" : " O plano anterior será substituído."), 16, false);
         }
-        for (int i = plan.next(now); i < plan.rows.size(); i++) {
+        int first = plan.next(now);
+        for (int i = first; i < plan.rows.size(); i++) {
             RoutePlan.Point point = plan.rows.get(i);
             text(point.title() + " · " + point.rain(), 17, true);
             if (point.risks != 0) text(point.hazards(), 16, false);
@@ -118,6 +122,7 @@ public final class RouteActivity extends Activity {
         if (incoming != null) {
             String saveLabel = traced ? "Salvar plano com traçado" : "Salvar resumo neste celular";
             button(saveLabel, true, v -> {
+                if (incoming != plan) return;
                 notice = plan.save(this) ? "Plano salvo para consulta no Android Auto."
                         : "O plano venceu antes da confirmação.";
                 forgetShare();
@@ -135,7 +140,9 @@ public final class RouteActivity extends Activity {
             });
             button("Voltar", true, v -> finish());
         }
-        timer.postDelayed(this::render, Math.max(1L, plan.expiresAt - System.currentTimeMillis()));
+        long refresh = plan.expiresAt;
+        if (first < plan.rows.size()) refresh = Math.min(refresh, plan.rows.get(first).time + 1);
+        timer.postDelayed(this::render, Math.max(1L, refresh - System.currentTimeMillis()));
     }
 
     private int dp(int value) {

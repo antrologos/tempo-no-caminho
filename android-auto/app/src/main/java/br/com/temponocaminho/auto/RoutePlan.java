@@ -74,6 +74,35 @@ final class RoutePlan {
         return i;
     }
 
+    // Uma central pode admitir só uma ou duas linhas por painel. Distribua os
+    // pontos pelas telas restantes, com prioridade aos riscos e à chegada.
+    List<Integer> visibleIndices(int first, int capacity) {
+        List<Integer> result = new ArrayList<>();
+        int last = rows.size() - 1;
+        if (first > last || capacity <= 0) return result;
+        if (capacity >= rows.size() - first) {
+            for (int i = first; i <= last; i++) result.add(i);
+            return result;
+        }
+        if (capacity > 1) result.add(first);
+        int middle = last - first - 1;
+        for (int i = 0; i < capacity - 2; i++) {
+            int from = first + 1 + i * middle / (capacity - 2);
+            int end = first + 1 + (i + 1) * middle / (capacity - 2);
+            int chosen = from;
+            for (int j = from + 1; j < end; j++) {
+                if (priority(rows.get(j)) > priority(rows.get(chosen))) chosen = j;
+            }
+            result.add(chosen);
+        }
+        result.add(last);
+        return result;
+    }
+
+    private static int priority(Point point) {
+        return (point.risks == 0 ? 0 : 200) + point.chance;
+    }
+
     boolean valid(long now) {
         return at <= now + 60_000L && now < expiresAt;
     }
@@ -148,9 +177,22 @@ final class RoutePlan {
             return points;
         }
 
+        // A estrada pode ser maior que a distância geodésica, nunca muito menor.
+        // Folga para vértices E5, arredondamento em metros e distâncias do roteador.
+        private static boolean possibleSegment(int[] from, int lat, int lon, int metres) {
+            double a = Math.toRadians(from[0] / 1e5);
+            double b = Math.toRadians(lat / 1e5);
+            double y = Math.sin((b - a) / 2);
+            double x = Math.sin(Math.toRadians((lon - from[1]) / 1e5) / 2);
+            double h = y * y + Math.cos(a) * Math.cos(b) * x * x;
+            double arc = 12_742_000 * Math.asin(Math.sqrt(Math.min(1, h)));
+            return arc <= (metres - from[2]) * 1.05 + 5;
+        }
+
         private List<int[]> geometry() {
             List<int[]> points = new ArrayList<>();
             int metres = -1;
+            boolean distinct = false;
             expect("[");
             do {
                 if (points.size() == 420) throw new IllegalArgumentException();
@@ -161,10 +203,15 @@ final class RoutePlan {
                 expect(",");
                 metres = (int) integer(metres + 1, points.isEmpty() ? 0 : 50_000_000);
                 expect("]");
+                if (!points.isEmpty()) {
+                    int[] from = points.get(points.size() - 1);
+                    if (!possibleSegment(from, lat, lon, metres)) throw new IllegalArgumentException();
+                    if (from[0] != lat || Math.abs(from[1] - lon) % 36_000_000 != 0) distinct = true;
+                }
                 points.add(new int[]{lat, lon, metres});
             } while (take(","));
             expect("]");
-            if (points.size() < 2) throw new IllegalArgumentException();
+            if (!distinct) throw new IllegalArgumentException();
             return points;
         }
 

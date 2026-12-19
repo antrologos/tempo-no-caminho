@@ -7,7 +7,6 @@ import android.os.SystemClock;
 
 import androidx.car.app.CarContext;
 import androidx.car.app.Screen;
-import androidx.car.app.constraints.ConstraintManager;
 import androidx.car.app.model.Action;
 import androidx.car.app.model.Header;
 import androidx.car.app.model.Pane;
@@ -106,7 +105,7 @@ final class WeatherScreen extends Screen implements DefaultLifecycleObserver {
                 fetch(new Location(fix));
             }
         }
-        invalidate();
+        CarHost.redraw(this);
         long untilMinute = MIN - System.currentTimeMillis() % MIN;
         main.postDelayed(timer, position.checkAfter(Math.min(15_000, untilMinute)));
     }
@@ -158,8 +157,7 @@ final class WeatherScreen extends Screen implements DefaultLifecycleObserver {
         long now = System.currentTimeMillis();
         Weather shown = usable(now) ? data : null;
         ZoneId zone = ZoneId.systemDefault();
-        int limit = car.getCarService(ConstraintManager.class)
-                .getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_PANE);
+        int limit = CarHost.paneLimit(car);
         Pane.Builder pane = new Pane.Builder();
         // Quantidade e títulos fixos: mudar hora, posição ou estado é um refresh do PaneTemplate.
         if (limit > 1) {
@@ -182,10 +180,10 @@ final class WeatherScreen extends Screen implements DefaultLifecycleObserver {
         RoutePlan plan = RoutePlan.current(car);
         if (plan != null) {
             pane.addAction(new Action.Builder().setTitle("Viagem").setOnClickListener(
-                    () -> getScreenManager().push(new RouteScreen(car))).build());
+                    () -> CarHost.open(this, () -> new RouteScreen(car))).build());
             if (!plan.path.isEmpty()) {
                 pane.addAction(new Action.Builder().setTitle("Mapa").setOnClickListener(
-                        () -> getScreenManager().push(new WeatherMapScreen(car))).build());
+                        () -> CarHost.open(this, () -> new WeatherMapScreen(car))).build());
             }
         }
         return new PaneTemplate.Builder(pane.build())

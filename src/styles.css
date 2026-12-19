@@ -76,7 +76,7 @@ a{color:inherit}
 .pin{display:flex;flex-direction:column;gap:14px}
 .pin > *{flex:none}
 .sheetbar,.pill,.plan-brand{display:none}
-@media (min-width:900px){
+@media (min-width:960px){
   .tagline{flex-basis:auto;margin-left:6px}
   .app{
     grid-template-columns:384px minmax(0,1fr);column-gap:30px;row-gap:20px;align-items:start;
@@ -88,7 +88,7 @@ a{color:inherit}
   .depart{grid-area:depart}.list{grid-area:list}.about{grid-area:about}
   .pin{position:sticky;top:14px}
 }
-@media (min-width:900px) and (min-height:700px){
+@media (min-width:960px) and (min-height:700px){
   .has-trip .pin{height:calc(100vh - 82px);max-height:980px}
   .has-trip .pin .mapwrap{flex:1 1 auto;height:auto;min-height:220px}
 }
@@ -227,7 +227,7 @@ input[type="date"].input,input[type="time"].input{font-variant-numeric:tabular-n
   position:relative;height:44vh;min-height:270px;max-height:520px;border-radius:14px;overflow:hidden;
   border:1px solid var(--line);background:var(--soft);isolation:isolate;
 }
-@media (min-width:900px){.mapwrap{height:min(560px,calc(100vh - 110px));max-height:none}}
+@media (min-width:960px){.mapwrap{height:min(560px,calc(100vh - 110px));max-height:none}}
 .mapwrap > .map{position:absolute !important;inset:0;width:100%;height:100%}
 .map svg.sketch{display:block;width:100%;height:100%;touch-action:pan-y;cursor:crosshair}
 .mapnote{
@@ -260,7 +260,7 @@ input[type="date"].input,input[type="time"].input{font-variant-numeric:tabular-n
   grid-column:1 / -1;color:var(--muted);font-size:13px;line-height:1.35;margin-top:6px;height:2.7em;overflow:hidden;
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;
 }
-@media (min-width:900px){.ro-more{height:1.35em;display:block;white-space:nowrap;text-overflow:ellipsis}}
+@media (min-width:960px){.ro-more{height:1.35em;display:block;white-space:nowrap;text-overflow:ellipsis}}
 
 .srcsel{
   display:flex;gap:2px;padding:3px;margin:10px 0 0;width:max-content;max-width:100%;
@@ -337,7 +337,7 @@ input[type="date"].input,input[type="time"].input{font-variant-numeric:tabular-n
 .maplibregl-cooperative-gesture-screen{font-family:var(--font);font-size:15px;padding:16px;text-align:center}
 
 /* ================= modo app (telas estreitas): mapa em tela cheia, viagem no alto, painel embaixo ================= */
-@media (max-width:899px){
+@media (max-width:959px){
   html,body{height:100%;overflow:hidden;overscroll-behavior:none}
   :root{padding:0}
   .app{display:block;padding:0;max-width:none}
@@ -403,7 +403,7 @@ input[type="date"].input,input[type="time"].input{font-variant-numeric:tabular-n
 }
 .mk-chip .ic{width:13px;height:13px;stroke-width:2}
 .lg-note{flex:1 1 100%;font-size:12.5px;color:var(--muted);line-height:1.4}
-@media (max-width:899px){
+@media (max-width:959px){
   .sheetbar{
     display:flex;gap:5px;position:sticky;top:0;z-index:3;height:auto;margin:0 -14px;padding:10px 14px 10px;cursor:default;touch-action:none;
     background:var(--surface);border-radius:18px 18px 0 0;justify-content:stretch;
@@ -431,16 +431,16 @@ input[type="date"].input,input[type="time"].input{font-variant-numeric:tabular-n
 .layer-key:empty{display:none}
 .layer-key span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .layer-key i{width:16px;height:8px;border-radius:3px;display:block}
-@media (max-width:899px){
+@media (max-width:959px){
   .layers{top:calc(var(--pill-h,64px) + env(safe-area-inset-top,0px) + 6px);right:54px}
   .has-banner .layers{top:calc(var(--pill-h,64px) + env(safe-area-inset-top,0px) + 50px)}
 }
-@media (max-width:899px){ .ro-more{height:4.05em;-webkit-line-clamp:3;line-clamp:3} }
+@media (max-width:959px){ .ro-more{height:4.05em;-webkit-line-clamp:3;line-clamp:3} }
 .models{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
 .models summary{font-weight:700;font-size:14.5px;cursor:pointer;padding:2px 0}
 .models .lede{margin:6px 0 4px}
 .models .srcsel{margin:8px 0 6px}
-@media (max-width:899px){ .layout[data-sheet="half"] .models{display:none} }
+@media (max-width:959px){ .layout[data-sheet="half"] .models{display:none} }
 
 /* ---------- conferência (versão 3) ---------- */
 .conf{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
@@ -453,20 +453,20 @@ input[type="date"].input,input[type="time"].input{font-variant-numeric:tabular-n
 .conf-t caption{text-align:left;font-size:12.5px;color:var(--muted);padding-bottom:4px}
 .conf-t th{text-align:left;font-weight:400;padding:5px 8px 5px 0;border-top:1px solid var(--line)}
 .conf-t td{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;padding:5px 0;border-top:1px solid var(--line);white-space:nowrap}
-@media (max-width:899px){ .layout[data-sheet="half"] .conf, .layout[data-sheet="peek"] .conf{display:none} }
+@media (max-width:959px){ .layout[data-sheet="half"] .conf, .layout[data-sheet="peek"] .conf{display:none} }
 .conf h4{margin:14px 0 4px;font-size:14.5px}
 .conf-report{display:block;width:100%;margin-top:8px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:12.5px/1.4 ui-monospace,Menlo,Consolas,monospace}
 .gsrc{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
 .gsrc h3{margin:0 0 4px;font-size:16px}
 .gkey{flex:1 1 200px;min-width:0;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px}
-@media (max-width:899px){ .layout[data-sheet="half"] .gsrc, .layout[data-sheet="peek"] .gsrc{display:none} }
-@media (max-width:899px){ .layout[data-sheet="full"] .ro-more{height:auto;display:block;overflow:visible;-webkit-line-clamp:unset;line-clamp:unset} }
+@media (max-width:959px){ .layout[data-sheet="half"] .gsrc, .layout[data-sheet="peek"] .gsrc{display:none} }
+@media (max-width:959px){ .layout[data-sheet="full"] .ro-more{height:auto;display:block;overflow:visible;-webkit-line-clamp:unset;line-clamp:unset} }
 .pref{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:10px 0 4px;font-size:14px;font-weight:700}
 .pref select{flex:1 1 220px;min-width:0;min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-weight:400;font-size:14px}
-@media (max-width:899px){ .layout[data-sheet="half"] #prefs, .layout[data-sheet="peek"] #prefs{display:none} }
+@media (max-width:959px){ .layout[data-sheet="half"] #prefs, .layout[data-sheet="peek"] #prefs{display:none} }
 
 /* ---------- computador: barra da viagem no alto da coluna e seções novas em ordem (versão 3.3) ---------- */
-@media (min-width:900px){
+@media (min-width:960px){
   .app{
     grid-template-areas:"mast mast" "plan pin" "head pin" "depart pin" "list pin" "prefs pin" "gsrc pin" "conf pin" "about pin";
     grid-template-rows:auto auto auto auto auto auto auto auto 1fr;row-gap:0;
@@ -488,12 +488,12 @@ input[type="date"].input,input[type="time"].input{font-variant-numeric:tabular-n
 .ro-facts > div{display:grid;grid-template-columns:76px minmax(0,1fr);column-gap:8px;align-items:baseline}
 .ro-facts dt{color:var(--muted);font-weight:700;font-size:12.5px}
 .ro-facts dd{margin:0;color:var(--ink);overflow-wrap:anywhere}
-@media (min-width:900px){
+@media (min-width:960px){
   .ro-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
   .has-trip .pin{overflow-y:auto;scrollbar-width:thin}
   .has-trip .pin .mapwrap{min-height:190px}
 }
-@media (max-width:899px){ .layout[data-sheet="half"] .ro-facts > div:nth-child(n+4){display:none} }
+@media (max-width:959px){ .layout[data-sheet="half"] .ro-facts > div:nth-child(n+4){display:none} }
 
 /* ---------- acompanhamento por GPS (versão 3.5) ---------- */
 .live{margin:0 0 14px;padding:12px 14px;border:2px solid var(--ink);border-radius:14px;background:var(--surface)}
@@ -513,7 +513,7 @@ input[type="date"].input,input[type="time"].input{font-variant-numeric:tabular-n
 /* ---------- computador: mapa grande à esquerda e o conteúdo em abas à direita (versão 3.7) ---------- */
 .dtabs{display:none}
 #swap-btn{margin-top:8px}
-@media (min-width:900px){
+@media (min-width:960px){
   .app{
     max-width:1760px;padding:14px 22px 40px;
     grid-template-columns:minmax(0,1.35fr) minmax(430px,580px);column-gap:26px;row-gap:0;
@@ -573,10 +573,10 @@ input[type="date"].input,input[type="time"].input{font-variant-numeric:tabular-n
 .mapmenu[hidden],.pickbar[hidden]{display:none}
 .mapmenu button{padding:10px;border:0;border-radius:8px;background:none;color:var(--ink);font-size:14.5px;font-weight:600;text-align:left}
 .mapmenu button:hover{background:var(--soft)}
-@media (max-width:899px){ body.picking .plan, body.picking .layout{display:none} }
+@media (max-width:959px){ body.picking .plan, body.picking .layout{display:none} }
 
 /* no estado "Resumo" do celular, a chamada do acompanhamento e as rotas ficam compactas, para o mapa continuar visível */
-@media (max-width:899px){
+@media (max-width:959px){
   .layout[data-sheet="peek"] .livecta{padding:9px 12px;margin-bottom:10px;border-radius:12px}
   .layout[data-sheet="peek"] .livecta small{display:none}
   .layout[data-sheet="peek"] #alts .alts{margin-bottom:10px}
@@ -593,12 +593,12 @@ input[type="date"].input,input[type="time"].input{font-variant-numeric:tabular-n
 .layout.drafting #verdict,.layout.drafting #empty{display:none}
 body.drafting #layers{display:none}
 #plan-fold{display:none}
-@media (max-width:899px){
+@media (max-width:959px){
   #plan-fold{display:block;margin:8px auto 0}
   .layout.drafting{display:block;padding-top:16px;max-height:64dvh;overflow-y:auto}
   .layout.drafting > :not(.head){display:none}
 }
-@media (min-width:900px){
+@media (min-width:960px){
   .layout.drafting :is(.dtabs,.ruler,.depart,.list,#prefs,#gsrc,#conf,.about){display:none}
 }
 
@@ -625,12 +625,12 @@ body.drafting #layers{display:none}
 .menu-sec summary{cursor:pointer;font-weight:700;font-size:14.5px;padding:4px 0}
 #drawer-slots > *{margin-top:0;padding-top:14px;border-top:1px solid var(--line)}
 #drawer-slots .about{padding-bottom:6px}
-@media (max-width:899px){
+@media (max-width:959px){
   .plan.is-min{display:flex;gap:8px;align-items:stretch}
   .plan.is-min .pill{flex:1 1 auto;min-width:0}
   .plan.is-min .pill-menu{display:grid;place-items:center;flex:none;width:50px;padding:0;pointer-events:auto;border-radius:14px;box-shadow:0 2px 12px rgba(10,14,18,.22)}
 }
-@media (min-width:900px){
+@media (min-width:960px){
   .plan-brand > .brand-menu{display:none}
 }
 .why{margin:8px 0 2px;font-size:13.5px;line-height:1.45;color:var(--muted)}
@@ -644,7 +644,7 @@ body.drafting #layers{display:none}
 .alts-key i{display:inline-block;vertical-align:middle;width:26px;height:0;margin:0 5px 2px 0}
 .alts-key .k-sel{border-top:5px solid var(--ink);border-radius:3px}
 .alts-key .k-alt{border-top:3px dashed var(--muted);margin-left:12px}
-@media (max-width:899px){ .layout[data-sheet="peek"] .alts-key{display:none} }
+@media (max-width:959px){ .layout[data-sheet="peek"] .alts-key{display:none} }
 .mk-handle{width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid #151A20;box-shadow:0 1px 6px rgba(0,0,0,.55);pointer-events:none}
 .mk-pass{width:14px;height:14px;border-radius:50%;background:#fff;border:3px solid #151A20;box-shadow:0 1px 5px rgba(0,0,0,.45);cursor:pointer}
 
@@ -659,8 +659,8 @@ body.drafting #layers{display:none}
 .glogo{position:absolute;z-index:4;left:10px;bottom:8px;display:flex;align-items:center;gap:8px;pointer-events:none;font-size:11px;color:var(--ink);text-shadow:0 0 3px var(--surface),0 0 3px var(--surface)}
 .glogo[hidden]{display:none}
 .glogo img{display:block;height:22px;width:auto}
-@media (min-width:900px){ #recenter{bottom:108px} }
-@media (max-width:899px){
+@media (min-width:960px){ #recenter{bottom:108px} }
+@media (max-width:959px){
   #recenter{top:calc(var(--pill-h,64px) + env(safe-area-inset-top,0px) + 62px)}
   .glogo{bottom:auto;top:calc(var(--pill-h,64px) + env(safe-area-inset-top,0px) + 62px)}
   .sheetbar button{font-size:13.5px;padding-left:2px;padding-right:2px}
@@ -671,8 +671,8 @@ body.drafting #layers{display:none}
 }
 
 /* ---------- enquadrar a rota, legenda da chuva, aviso de versão nova (versão 4.2) ---------- */
-@media (min-width:900px){ #fitall{bottom:160px} }
-@media (max-width:899px){
+@media (min-width:960px){ #fitall{bottom:160px} }
+@media (max-width:959px){
   #fitall{top:calc(var(--pill-h,64px) + env(safe-area-inset-top,0px) + 114px)}
   .layer-key{max-width:calc(100% - 58px)}
 }

@@ -4,7 +4,7 @@ Piloto Android separado do [site](https://antrologos.github.io/tempo-no-caminho/
 
 ## O que funciona em cada tela
 
-- **Celular com o site 5.6** — em **Iniciar acompanhamento**, use **Mapa** e escolha **De cima** ou **Carro**. O segundo modo inclina o mapa e usa a direção do deslocamento. Na ausência de rumo, usa a direção aproximada da estrada se estiver perto dela. A tela e o site precisam ficar ativos.
+- **Celular com o site 5.7** — em **Iniciar acompanhamento**, use **Mapa** e escolha **De cima** ou **Carro**. O segundo modo inclina o mapa e usa a direção do deslocamento. Na ausência de rumo, usa a direção aproximada da estrada se estiver perto dela. A tela e o site precisam ficar ativos.
 - **Clima local na central** — o piloto consulta a hora atual e as duas seguintes no Open-Meteo para a posição do aparelho. É uma fonte independente, que pode divergir da previsão do site. O aparelho precisa de internet e autorização para localização.
 - **Viagem** — próximos horários de um resumo salvo no telefone. Pode ser consultado sem GPS. O plano mantém os horários previstos, mesmo se houver atraso. Ele expira três horas após a consulta ou na chegada planejada, o que vier antes.
 - **Mapa** — aparece se o plano incluir o traçado. Mostra um esquema meteorológico do caminho com probabilidades de chuva do plano. A visão de cima mostra o conjunto. A visão Carro acompanha a posição em perspectiva. A central usa um desenho simplificado, sem ruas adjacentes. Não use o traçado para escolher curvas, faixas, acessos ou desvios. O GPS não recalcula os dados do plano.
@@ -21,6 +21,8 @@ Piloto Android separado do [site](https://antrologos.github.io/tempo-no-caminho/
 ## Privacidade e limites
 
 A leitura de localização só ocorre nas telas ativas do clima local e do mapa durante uma sessão autorizada. O painel de clima local envia latitude e longitude arredondadas a duas casas decimais ao [Open-Meteo](https://open-meteo.com/en/docs), que também recebe o IP. Usa seleção automática de modelos, sem a chave do site. A consulta busca renovar na virada da hora, após 15 minutos ou 5 km. A exibição depende da atualidade e da qualidade do GPS, da rede, da distância e da idade dos dados. No mapa, a visão em perspectiva requer uma leitura com menos de um minuto, precisão de até 100 m e posição a até 800 m da linha aproximada. Trechos longos e sinuosos podem cair fora dessa aproximação.
+
+A versão 5.7 do site limita o envio quando há previsão de neve, gelo, chuva congelante, precipitação mista ou granizo. Esses fenômenos não cabem no formato atual do resumo. Os atalhos para o Waze e o Google Maps continuam disponíveis. Se já tiver enviado um plano antes de atualizar, confira a previsão atual no celular com o veículo parado.
 
 O resumo contém até 12 registros com hora, quilômetro, probabilidade de chuva e alguns riscos. Pode omitir eventos intermediários. O formato TNC1 não leva coordenadas. O TNC2 adiciona até 420 pontos do trajeto aberto, inclusive partida e chegada, apenas se solicitado. Esse traçado pode revelar locais privados. O aplicativo escolhido na folha de compartilhamento recebe o texto completo. A importação valida a estrutura, sem autenticar a origem. Aceite somente viagens preparadas por você. O piloto guarda um plano local por vez, sem backup automático, e remove o registro na primeira leitura após o vencimento ou quando você o apaga. Não envia o traçado ao laboratório.
 

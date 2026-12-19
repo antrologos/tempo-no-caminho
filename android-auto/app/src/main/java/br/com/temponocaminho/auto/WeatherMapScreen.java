@@ -9,7 +9,6 @@ import android.os.Looper;
 import androidx.car.app.CarContext;
 import androidx.car.app.HostException;
 import androidx.car.app.Screen;
-import androidx.car.app.constraints.ConstraintManager;
 import androidx.car.app.model.Action;
 import androidx.car.app.model.Header;
 import androidx.car.app.model.Pane;
@@ -29,12 +28,15 @@ final class WeatherMapScreen extends Screen implements DefaultLifecycleObserver,
     private final SharedPreferences preferences;
     private final Handler clock = new Handler(Looper.getMainLooper());
     private final Runnable timer = this::refresh;
-    private boolean visible, carMode, mapError;
+    private boolean visible, carMode, mapError, tracking;
     private RoutePlan plan;
 
     WeatherMapScreen(CarContext car) {
         super(car);
-        map = new WeatherMap(car);
+        // A superfície pode sumir sem onStop. Não espere o próximo ponto do GPS.
+        map = new WeatherMap(car, () -> {
+            if (visible) clock.post(timer);
+        });
         position = new CarPosition(car, timer);
         preferences = car.getSharedPreferences("tnc_map_view", Context.MODE_PRIVATE);
         carMode = preferences.getBoolean(CAMERA, false);
@@ -45,7 +47,6 @@ final class WeatherMapScreen extends Screen implements DefaultLifecycleObserver,
 
     @Override public void onStart(LifecycleOwner owner) {
         visible = true;
-        LocationSession.screenVisible(true);
         LocationSession.listen(timer);
         RoutePlan.store(getCarContext()).registerOnSharedPreferenceChangeListener(this);
         mapError = false;
@@ -62,8 +63,7 @@ final class WeatherMapScreen extends Screen implements DefaultLifecycleObserver,
         clock.removeCallbacksAndMessages(null);
         RoutePlan.store(getCarContext()).unregisterOnSharedPreferenceChangeListener(this);
         LocationSession.remove(timer);
-        position.stop();
-        LocationSession.screenVisible(false);
+        track(false);
         plan = null;
         try {
             map.stop();
@@ -76,23 +76,33 @@ final class WeatherMapScreen extends Screen implements DefaultLifecycleObserver,
         if (key == null || RoutePlan.KEY.equals(key)) clock.post(timer);
     }
 
+    private void track(boolean enable) {
+        if (enable != tracking) {
+            tracking = enable;
+            LocationSession.screenVisible(enable);
+        }
+        if (enable) position.start();
+        else position.stop();
+    }
+
     private void refresh() {
         clock.removeCallbacks(timer);
         if (!visible) return;
         long now = System.currentTimeMillis();
         plan = RoutePlan.current(getCarContext());
         if (plan != null && (!plan.valid(now) || plan.path.isEmpty())) plan = null;
-        if (plan != null && !mapError) position.start();
-        else position.stop();
-        Location fix = position.current();
+        track(plan != null && !mapError && map.hasSurface());
+        Location fix = position.current(ForecastPolicy.MIN);
         if (!mapError) map.update(plan, fix, carMode);
-        invalidate();
+        if (!map.hasSurface() && tracking) track(false);
+        CarHost.redraw(this);
         if (plan == null) return;
         int index = plan.next(now);
         long next = plan.expiresAt;
         if (index < plan.rows.size()) next = Math.min(next, plan.rows.get(index).time + 1);
         long interval = mapError || map.hasSurface() ? 15_000 : 3_000;
-        clock.postDelayed(timer, Math.max(1, Math.min(position.checkAfter(interval), next - now)));
+        clock.postDelayed(timer, Math.max(1, Math.min(
+                position.checkAfter(interval, ForecastPolicy.MIN), next - now)));
     }
 
     private void changeMode() {
@@ -110,14 +120,13 @@ final class WeatherMapScreen extends Screen implements DefaultLifecycleObserver,
         if (!valid) view = "Plano removido ou vencido. Volte.";
         else if (mapError || !map.hasSurface()) view = "Mapa indisponível na central.";
         else if (carMode && map.inPerspective()) view = "Carro · posição aproximada";
-        else if (position.current() == null) view = "De cima · sem posição recente";
+        else if (position.current(ForecastPolicy.MIN) == null) view = "De cima · sem posição recente";
         else view = "De cima · caminho aproximado";
 
         Pane.Builder pane = new Pane.Builder();
         pane.addRow(new Row.Builder().setTitle("Mapa de chuva (%)").addText(view)
                 .addText("Carro exige GPS recente, precisão até 100 m e até 800 m da rota.").build());
-        int limit = car.getCarService(ConstraintManager.class)
-                .getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_PANE);
+        int limit = CarHost.paneLimit(car);
         if (limit > 1) {
             int index = valid ? plan.next(now) : -1;
             RoutePlan.Point point = index >= 0 && index < plan.rows.size() ? plan.rows.get(index) : null;

@@ -1,6 +1,6 @@
 
 /* ================= mapa ================= */
-const mqMobile = matchMedia('(max-width: 899px)');
+const mqMobile = matchMedia('(max-width: 959px)');
 const isMobile = () => mqMobile.matches;
 
 const MapCtl = (() => {
@@ -56,6 +56,10 @@ const MapCtl = (() => {
     const chips = $('#layers').hidden ? 0 : 46 + (($('#layer-key').offsetHeight || 0) ? $('#layer-key').offsetHeight + 6 : 0);
     if(!isMobile()) return {top: 40 + chips, right: 44, bottom: 46, left: 44};
     const vh = window.innerHeight, plan = $('#plan'), lay = $('#layout');
+    if(TripCamera.active() && lay.getBoundingClientRect().right <= $('#mapwrap').getBoundingClientRect().left+1){
+      // Em paisagem o painel fica ao lado do mapa, fora da área de projeção.
+      return {top:Math.max(65, $('#layers').getBoundingClientRect().bottom+6), right:48, bottom:60, left:28};
+    }
     const top = (plan.classList.contains('is-min') ? Math.min(plan.getBoundingClientRect().bottom, vh * 0.25) : 70) + ($('#banner').hidden ? 18 : 56) + chips;
     let bottom = 28;
     if(lay.classList.contains('has-trip') && lay.dataset.sheet !== 'full') bottom = clamp(vh - lay.getBoundingClientRect().top + 20, 28, vh * 0.62);
@@ -105,13 +109,13 @@ const MapCtl = (() => {
     if(!glReady || !gl.getSource('trip')) return;
     /* caminho traçado e ainda não confirmado: uma linha escura, sem as cores da previsão */
     const ps = draft ? [{coords: draft.alts[draft.i].route.coords, color: cssVar('--ink')}] : (S.samples ? parts() : []);
-    gl.getSource('trip').setData({type: 'FeatureCollection', features: ps.map(q => ({type: 'Feature', properties: {color: q.color}, geometry: {type: 'LineString', coordinates: q.coords}}))});
+    gl.getSource('trip').setData({type: 'FeatureCollection', features: ps.map(q => ({type: 'Feature', properties: {color: q.color}, geometry: {type: 'LineString', coordinates: continuousLine(q.coords)}}))});
     gl.setPaintProperty('trip-casing', 'line-color', cssVar('--casing'));
     if(gl.getLayer('trip-halo')) gl.setPaintProperty('trip-halo', 'line-color', cssVar('--ink'));
     if(gl.getLayer('alts-dash')) gl.setPaintProperty('alts-dash', 'line-color', cssVar('--muted'));
     /* as outras rotas possíveis ficam tracejadas, por baixo; tocar numa delas a escolhe */
     const others = (draft ? draft.alts : (S.alts && !S.demo ? S.alts : [])).map((a, i) => ({a, i})).filter(o => o.i !== (draft ? draft.i : S.alt));
-    if(gl.getSource('alts')) gl.getSource('alts').setData({type: 'FeatureCollection', features: others.map(o => ({type: 'Feature', properties: {i: o.i}, geometry: {type: 'LineString', coordinates: o.a.route.coords}}))});
+    if(gl.getSource('alts')) gl.getSource('alts').setData({type: 'FeatureCollection', features: others.map(o => ({type: 'Feature', properties: {i: o.i}, geometry: {type: 'LineString', coordinates: continuousLine(o.a.route.coords)}}))});
   }
   function hideMenu(){ const m = $('#mapmenu'); if(m) m.hidden = true; }
   function showMenu(lngLat, pt){
@@ -239,7 +243,7 @@ const MapCtl = (() => {
     if(!glReady || !R) { needFit = true; return; }
     needFit = false;
     let x0 = 180, x1 = -180, y0 = 90, y1 = -90;
-    for(const p of R.coords){ if(p[0] < x0) x0 = p[0]; if(p[0] > x1) x1 = p[0]; if(p[1] < y0) y0 = p[1]; if(p[1] > y1) y1 = p[1]; }
+    for(const p of continuousLine(R.coords)){ if(p[0] < x0) x0 = p[0]; if(p[0] > x1) x1 = p[0]; if(p[1] < y0) y0 = p[1]; if(p[1] > y1) y1 = p[1]; }
     gl.resize();
     try{ gl.fitBounds([[x0, y0], [x1, y1]], {padding: pad(), maxZoom: 14, duration: (animate && !reduceMotion()) ? 600 : 0}); }
     catch(_){ gl.fitBounds([[x0, y0], [x1, y1]], {padding: 30, maxZoom: 14, duration: 0}); }
@@ -273,7 +277,9 @@ const MapCtl = (() => {
       }
     });
     kind = 'gl';
-    TripCamera.init(gl);
+    $('#recenter').hidden = false;
+    $('#fitall').hidden = !(draft || S.route);
+    TripCamera.init(gl,fitGL);
     try{
       gl.touchZoomRotate.disableRotation();
       gl.addControl(new maplibregl.AttributionControl({compact: true}), isMobile() ? 'top-right' : 'bottom-right');
@@ -367,7 +373,7 @@ const MapCtl = (() => {
     if(!S.samples){ el.innerHTML = ''; return; }
     const w = el.clientWidth || 320, h = el.clientHeight || 280, P0 = pad();
     const pd = {t: Math.max(44, P0.top + 10), r: 34, b: Math.max(44, P0.bottom + 6), l: 34};
-    const mx = lon => lon * Math.PI / 180, my = lat => Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360));
+    const mx = lon => wrapLon(lon - S.samples[0].lon) * Math.PI / 180, my = lat => Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360));
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for(const s of S.samples) for(const p of s.piece){
       const x = mx(p[0]), y = my(p[1]);
@@ -427,6 +433,7 @@ const MapCtl = (() => {
   function initSketch(msg){
     if(gBase){ gBase = false; GMap.unavailable(); }
     kind = 'sketch';
+    $('#recenter').hidden = $('#fitall').hidden = true;
     note(msg);
     el.addEventListener('click', e => {
       if(kind !== 'sketch' || !S.samples) return;
@@ -464,7 +471,7 @@ const MapCtl = (() => {
     _px(lon, lat){ if(kind !== 'gl' || !glReady) return null; const q = gl.project([lon, lat]), b = el.getBoundingClientRect(); return {x: b.left + q.x, y: b.top + q.y}; },
     /* mostra um caminho traçado e ainda não confirmado (ou volta ao normal, com null) */
     /* refit: consulta nova, enquadra o caminho inteiro; num ajuste, o mapa fica onde a pessoa deixou (ver holds) */
-    setDraft(d, refit){ draft = d; $('#fitall').hidden = !(d || S.route); if(kind !== 'gl' || !glReady) return; pushGL(); markersGL(); if(d && (refit || !holds(d.alts[d.i].route))){ userMoved = false; fitGL(true); } },
+    setDraft(d, refit){ draft = d; $('#fitall').hidden = kind !== 'gl' || !(d || S.route); if(kind !== 'gl' || !glReady) return; pushGL(); markersGL(); if(d && (refit || !holds(d.alts[d.i].route))){ userMoved = false; fitGL(true); } },
     pick(cb){ picking = cb; hideMenu(); },
     hideMenu,
     async goLive(){
@@ -474,7 +481,7 @@ const MapCtl = (() => {
       try{ await initGL(); }catch(_){ initSketch('Sem mapa de fundo neste navegador'); }
     },
     setTrip(refit){
-      $('#fitall').hidden = !S.route;
+      $('#fitall').hidden = kind !== 'gl' || !S.route;
       if(kind === 'gl'){ pushGL(); if(glReady) markersGL(); if(TripCamera.active()) TripCamera.refresh(); else if(refit || !holds(S.route)){ userMoved = false; requestAnimationFrame(() => { if(!TripCamera.active()) fitGL(true); }); } }
       else if(kind === 'sketch') drawSketch();
     },
@@ -663,6 +670,7 @@ function setBusy(on, msg = ''){
   for(const field of $$('#plan-body > :is(.od,.od-extra,.when,#repeat-hour,.seg,.saved)')) field.inert = on;
   els.status.textContent = on ? msg : '';
   els.layout.classList.toggle('is-loading', on && !!S.trip);
+  if($('#vehicle').open) Vehicle.render();
 }
 function hideError(){ els.error.hidden = true; els.error.textContent = ''; }
 function showError(e){
@@ -2285,7 +2293,7 @@ const Live = (() => {
     let best = null;
     const scan = (a, b) => {
       for(let j = Math.max(0, a); j < Math.min(n - 1, b); j++){
-        const ax = (c[j][0] - lon) * kx, ay = (c[j][1] - lat) * ky, dx = (c[j + 1][0] - c[j][0]) * kx, dy = (c[j + 1][1] - c[j][1]) * ky;
+        const ax = wrapLon(c[j][0] - lon) * kx, ay = (c[j][1] - lat) * ky, dx = wrapLon(c[j + 1][0] - c[j][0]) * kx, dy = (c[j + 1][1] - c[j][1]) * ky;
         const L2 = dx * dx + dy * dy, t = L2 ? clamp(-(ax * dx + ay * dy) / L2, 0, 1) : 0, d = Math.hypot(ax + dx * t, ay + dy * t);
         if(!best || d < best.off) best = {off: d, j, t};
       }

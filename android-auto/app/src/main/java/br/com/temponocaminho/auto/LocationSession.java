@@ -31,9 +31,35 @@ public final class LocationSession extends Service {
     private static final Set<Runnable> listeners = new LinkedHashSet<>();
     private static LocationSession active;
     private static int visibleScreens;
+    private static boolean startupFailed;
     private final Handler timer = new Handler(Looper.getMainLooper());
     private final Runnable expire = this::finishSession;
-    private long idleLimit, sessionLimit;
+    private final Window window = new Window();
+
+    /** Prazos monotônicos. Uma nova tela não pode renovar uma sessão já vencida. */
+    static final class Window {
+        private long idleLimit, sessionLimit;
+
+        void start(long now, boolean visible) {
+            sessionLimit = now + 12 * 60 * MINUTE;
+            idleLimit = visible ? Long.MAX_VALUE : now + 10 * MINUTE;
+        }
+
+        void change(long now, boolean visible) {
+            if (remaining(now) > 0) idleLimit = visible ? Long.MAX_VALUE : now + 30 * MINUTE;
+        }
+
+        long remaining(long now) {
+            return Math.max(0, Math.min(sessionLimit, idleLimit) - now);
+        }
+    }
+
+    private void scheduleEnd() {
+        timer.removeCallbacks(expire);
+        timer.postDelayed(expire, window.remaining(SystemClock.elapsedRealtime()));
+    }
+
+    static boolean startupFailed() { return startupFailed; }
 
     static boolean permitted(Context context) {
         return context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
@@ -44,7 +70,7 @@ public final class LocationSession extends Service {
         // Handler não conta o sono profundo. Confira o prazo também ao acordar.
         if (active == null) return false;
         long now = SystemClock.elapsedRealtime();
-        if (now < active.sessionLimit && now < active.idleLimit && permitted(active)) return true;
+        if (active.window.remaining(now) > 0 && permitted(active)) return true;
         active.timer.post(active.expire);
         return false;
     }
@@ -59,9 +85,8 @@ public final class LocationSession extends Service {
     static void screenVisible(boolean visible) {
         visibleScreens += visible ? 1 : -1;
         if (!enabled()) return;
-        active.timer.removeCallbacks(active.expire);
-        active.idleLimit = visibleScreens > 0 ? Long.MAX_VALUE : SystemClock.elapsedRealtime() + 30 * MINUTE;
-        if (visibleScreens == 0) active.timer.postDelayed(active.expire, 30 * MINUTE);
+        active.window.change(SystemClock.elapsedRealtime(), visibleScreens > 0);
+        active.scheduleEnd();
     }
 
     static void end() {
@@ -78,42 +103,48 @@ public final class LocationSession extends Service {
         stopSelf();
     }
 
-    @Override public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent == null || STOP.equals(intent.getAction()) || !permitted(this)) {
-            finishSession();
-            return START_NOT_STICKY;
-        }
+    private Notification notification() {
         int options = PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT;
         PendingIntent open = PendingIntent.getActivity(this, 1,
                 new Intent(this, MainActivity.class), options);
         PendingIntent stop = PendingIntent.getService(this, 2,
                 new Intent(this, LocationSession.class).setAction(STOP), options);
         NotificationManager manager = getSystemService(NotificationManager.class);
+        if (manager == null) throw new IllegalStateException("Notificações indisponíveis");
         manager.createNotificationChannel(new NotificationChannel(CHANNEL,
                 "Clima no Android Auto", NotificationManager.IMPORTANCE_LOW));
-        Notification notification = new Notification.Builder(this, CHANNEL)
+        return new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_cloud)
                 .setContentTitle("Clima local ativado")
                 .setContentText("Localização só no clima e no mapa da central.")
                 .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
                 .addAction(new Notification.Action.Builder(null, "Encerrar", stop).build()).build();
+    }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent == null || STOP.equals(intent.getAction())) {
+            finishSession();
+            return START_NOT_STICKY;
+        }
         try {
+            if (!permitted(this)) throw new SecurityException("Localização revogada");
+            Notification notification = notification();
             if (Build.VERSION.SDK_INT >= 29) {
                 startForeground(ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
             } else {
                 startForeground(ID, notification);
             }
-        } catch (SecurityException | IllegalStateException e) {
+        } catch (SecurityException | IllegalStateException | IllegalArgumentException e) {
+            startupFailed = true;
+            boolean notify = active != this;
             finishSession();
-            changed();
+            if (notify) changed();
             return START_NOT_STICKY;
         }
+        startupFailed = false;
         active = this;
-        timer.removeCallbacksAndMessages(null);
-        sessionLimit = SystemClock.elapsedRealtime() + 12 * 60 * MINUTE;
-        idleLimit = visibleScreens > 0 ? Long.MAX_VALUE : SystemClock.elapsedRealtime() + 10 * MINUTE;
-        if (visibleScreens == 0) timer.postDelayed(expire, 10 * MINUTE);
-        timer.postDelayed(this::finishSession, 12 * 60 * MINUTE);
+        window.start(SystemClock.elapsedRealtime(), visibleScreens > 0);
+        scheduleEnd();
         changed();
         return START_NOT_STICKY;
     }

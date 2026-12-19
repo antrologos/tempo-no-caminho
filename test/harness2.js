@@ -2,8 +2,8 @@
    de rede com dados simulados no MESMO formato das APIs reais (conferido no código-fonte
    do Open-Meteo, na documentação do OSRM e do Photon e nos estilos do OpenFreeMap). */
 /* o Playwright do projeto (npm install) ou, na falta dele, o instalado na máquina de desenvolvimento */
-let chromium;
-try { ({ chromium } = require('playwright')); } catch (_) { ({ chromium } = require('/opt/npm-tools/node_modules/playwright')); }
+let playwright;
+try { playwright = require('playwright'); } catch (_) { playwright = require('/opt/npm-tools/node_modules/playwright'); }
 const fs = require('fs');
 const path = require('path');
 
@@ -350,11 +350,12 @@ function styleJson(name) {
 }
 
 async function open(opt = {}) {
-  const browser = await chromium.launch({executablePath: process.env.CHROMIUM_PATH ||
+  const {chromium} = playwright;
+  const browser = opt.engine && opt.engine!=='chromium' ? await playwright[opt.engine].launch() : await chromium.launch({executablePath: process.env.CHROMIUM_PATH ||
     (!fs.existsSync(chromium.executablePath()) && fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined)});
   const ctx = await browser.newContext({
     serviceWorkers: "block", viewport: opt.viewport || { width: 1280, height: 900 }, deviceScaleFactor: opt.dpr || 1, locale: 'pt-BR', timezoneId: opt.timezoneId || 'America/Sao_Paulo',
-    colorScheme: opt.dark ? 'dark' : 'light', hasTouch: !!opt.touch, isMobile: !!opt.touch
+    colorScheme: opt.dark ? 'dark' : 'light', hasTouch: !!opt.touch, isMobile: !!opt.touch && opt.engine!=='firefox'
   });
   const page = await ctx.newPage();
   const log = { errors: [], requests: [] };

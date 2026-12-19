@@ -20,6 +20,7 @@ import java.util.List;
  * animação ou extrapolação de uma leitura GPS. */
 final class WeatherMap implements SurfaceCallback {
     private final CarContext car;
+    private final Runnable changed;
     private final Rect area=new Rect(), stable=new Rect();
     private Surface surface;
     private boolean running, wantCar, perspective, error;
@@ -27,7 +28,10 @@ final class WeatherMap implements SurfaceCallback {
     private Location fix;
     private float density=1f;
 
-    WeatherMap(CarContext car){this.car=car;}
+    WeatherMap(CarContext car,Runnable changed){
+        this.car=car;
+        this.changed=changed;
+    }
     void start(){
         running=true;
         car.getCarService(AppManager.class).setSurfaceCallback(this);
@@ -35,6 +39,7 @@ final class WeatherMap implements SurfaceCallback {
     void stop(){
         running=false;
         plan=null; fix=null;
+        area.setEmpty(); stable.setEmpty();
         release();
         car.getCarService(AppManager.class).setSurfaceCallback(null);
     }
@@ -55,13 +60,22 @@ final class WeatherMap implements SurfaceCallback {
         if(surface!=next) release();
         if(!running){if(next!=null) next.release();return;}
         surface=next; density=Math.max(1f,c.getDpi()/160f); draw();
+        changed.run();
     }
     @Override public void onSurfaceDestroyed(SurfaceContainer c){
         if(c.getSurface()!=null && c.getSurface()!=surface) c.getSurface().release();
         release(); area.setEmpty(); stable.setEmpty();
+        if(running) changed.run();
     }
-    @Override public void onVisibleAreaChanged(Rect r){area.set(r);draw();}
-    @Override public void onStableAreaChanged(Rect r){stable.set(r);draw();}
+    private void resize(Rect destination,Rect value){
+        if(!running) return;
+        boolean wasAvailable=hasSurface();
+        destination.set(value);
+        draw();
+        if(wasAvailable!=hasSurface()) changed.run();
+    }
+    @Override public void onVisibleAreaChanged(Rect r){resize(area,r);}
+    @Override public void onStableAreaChanged(Rect r){resize(stable,r);}
     private void draw(){
         perspective=false;
         if(!running || surface==null || !surface.isValid()) return;
@@ -83,9 +97,11 @@ final class WeatherMap implements SurfaceCallback {
         int bg=night?0xff112130:0xffedf4f4, ink=night?0xfff4f8fc:0xff132d3c;
         c.drawColor(bg);
         Rect r=new Rect(0,0,c.getWidth(),c.getHeight());
-        if(!stable.isEmpty() && !r.intersect(stable)) return;
-        if(!area.isEmpty() && !r.intersect(area)) return;
-        if(r.width()<90 || r.height()<90) return;
+        if((!stable.isEmpty() && !r.intersect(stable)) || (!area.isEmpty() && !r.intersect(area))
+                || r.width()<90 || r.height()<90){
+            error=true; // A tela de texto deve informar que o mapa não está disponível.
+            return;
+        }
         float dp=Math.min(density,Math.min(r.height()/165f,r.width()/175f));
         c.save(); c.clipRect(r); c.translate(r.left,r.top); c.scale(dp,dp);
         float w=r.width()/dp,h=r.height()/dp-22;
@@ -122,31 +138,34 @@ final class WeatherMap implements SurfaceCallback {
         pen.setColor(night?0xff436483:0xffb4c9da);pen.setStrokeWidth(6);c.drawPath(path,pen);
         pen.setStyle(Paint.Style.FILL);pen.setTextSize(16);pen.setFakeBoldText(true);
         List<RectF> taken=new ArrayList<>();
-        if(m.gps!=null){
-            float x=m.gps[0],y=m.gps[1];
-            taken.add(new RectF(x-26,y-28,x+26,y+28));
-            if(perspective) vehicle(c,pen,x,y);
-            else{pen.setColor(Color.WHITE);c.drawCircle(x,y,10,pen);
-                pen.setColor(0xff095fd2);c.drawCircle(x,y,7,pen);}
-        }
         int count=0;
         for(RoutePlan.Point point:plan.rows){
             if(point.time<now || (perspective && point.km+.5<m.km)) continue;
-            float[] p=m.atKm(point.km);
+            float[] p=m.forecastPosition(point.km,point==plan.rows.get(plan.rows.size()-1));
             if(p==null || p[0]<0 || p[0]>w || p[1]<0 || p[1]>h) continue;
             String label=point.chance<0?"Sem dado":point.chance+"%";
             float half=pen.measureText(label)*.5f+10;
             float x=Math.max(half,Math.min(w-half,p[0]));
-            float y=Math.max(17,Math.min(h-17,p[1]));
+            float y=m.labelY(x,p[1],half);
             RectF bounds=new RectF(x-half,y-16,x+half,y+16);
             boolean clash=false;
             for(RectF other:taken) if(RectF.intersects(bounds,other)){clash=true;break;}
             if(clash) continue;
+            if(Math.abs(y-p[1])>16){
+                pen.setColor(ink); pen.setStrokeWidth(2);
+                c.drawLine(p[0],p[1],x,y,pen);
+            }
             pen.setColor(point.chance<0?0xff465562:point.chance>=60?0xff003b7e:0xff04688a);
             c.drawRoundRect(bounds,9,9,pen);
             pen.setColor(Color.WHITE);c.drawText(label,x,y+5,pen);
             bounds.inset(-6,-5);taken.add(bounds);
             if(++count==4) break;
+        }
+        if(m.gps!=null){
+            float x=m.gps[0],y=m.gps[1];
+            if(perspective) vehicle(c,pen,x,y);
+            else{pen.setColor(Color.WHITE);c.drawCircle(x,y,10,pen);
+                pen.setColor(0xff095fd2);c.drawCircle(x,y,7,pen);}
         }
         c.restore();
     }

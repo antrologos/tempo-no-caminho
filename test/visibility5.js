@@ -5,11 +5,19 @@ const assert = require('node:assert/strict');
 const read = file => fs.readFileSync(path.join(__dirname, '../src', file), 'utf8');
 const core = read('app.1.js'), screen = read('app.2.js');
 const S = {};
-const {applyRelief, reliefFine, Terrain, classifyProbes, alongByDist, sampleRoute, hav, routeInterval} =
+const {applyRelief, reliefFine, Terrain, classifyProbes, alongByDist, pointAtDist, sampleRoute, hav, routeInterval} =
   new Function('S', 'API', core.slice(core.indexOf('const MIN ='), core.indexOf('const measureCtx')) +
     core.slice(core.indexOf('function pointAt('), core.indexOf('/* rodovias para a faixa')) +
-    read('app.1c.js') + '\nreturn {applyRelief, reliefFine, Terrain, classifyProbes, alongByDist, sampleRoute, hav, routeInterval};')(S, {});
+    read('app.1c.js') + '\nreturn {applyRelief, reliefFine, Terrain, classifyProbes, alongByDist, pointAtDist, sampleRoute, hav, routeInterval};')(S, {});
 async function check(){
+  for(const sign of [1,-1]){
+    const cross = {coords:[[179.99*sign,-16],[-179.99*sign,-16]],dur:600,dist:2200,
+      cumDist:[0,2200],cumDur:[0,600],roads:[]};
+    for(const sample of [...sampleRoute(cross), ...alongByDist(cross,11), pointAtDist(cross,1100)]){
+      assert.ok(Math.abs(sample.lon)>=179.989 && Math.abs(sample.lon)<=180,'Salto no meridiano de 180°: '+sample.lon);
+    }
+    assert.equal(pointAtDist(cross,1100).brg,sign*90);
+  }
   const route = S.route = {coords: [[0, 0], [0, 1.1]], dist: 120000, dur: 4200, cumDist: [0, 120000], cumDur: [0, 4200], roads: []};
   const pts = alongByDist(route, 2401);
   for(const start of [true, false]){

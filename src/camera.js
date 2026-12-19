@@ -5,7 +5,7 @@ const TripCamera = (() => {
   let mode='top';
   try{ if(localStorage.getItem(key)==='car') mode='car'; }catch(_){}
   let map, marker, position, anchor, course=null, active=false, paused=false, overview=false;
-  let resumeTimer, resizeFrame, initialZoom=null, planZoom=null;
+  let resumeTimer, resizeFrame, fitRoute, planZoom=null;
   const shortest = (a,b) => ((b-a+540)%360+360)%360-180;
   function direction(p){
     const coords=[p.lon,p.lat];
@@ -48,8 +48,8 @@ const TripCamera = (() => {
     }
   }
   function frame(force=false,resize=false){
-    if(!map || !position || paused) return;
-    const {lon,lat}=position, car=perspective(), box=map.getContainer().getBoundingClientRect();
+    if(!map) return;
+    const car=perspective(), box=map.getContainer().getBoundingClientRect();
     if(!box.width || !box.height) return;
     const small=isMobile();
     const panel=$('#layout').getBoundingClientRect();
@@ -61,9 +61,13 @@ const TripCamera = (() => {
         const r=$(id).getBoundingClientRect();
         return r.width && r.right>box.left && r.bottom<box.bottom ? r.bottom-box.top : 0;
       }));
-      if(bottom-top<65) return;
+      if(bottom-top<65 && !paused) return;
     }
-    const offset=top+(bottom-top)*(car ? .69 : .50)-box.height/2;
+    // A área livre muda ao girar o aparelho mesmo com o mapa em pausa.
+    if(resize && overview){ fitRoute(false); return; }
+    if(!position || paused) return;
+    const {lon,lat}=position;
+    const offset=top+Math.min((bottom-top)*(car ? .69 : .50),bottom-top-(car ? 34 : 14))-box.height/2;
     if(car && planZoom==null) planZoom=map.getZoom();
     const zoom=car ? Math.max(15.8,map.getZoom()) :
       (force ? Math.max(13,planZoom ?? map.getZoom()) : Math.max(10.5,map.getZoom()));
@@ -80,7 +84,7 @@ const TripCamera = (() => {
     resizeFrame=requestAnimationFrame(()=>{ if(active && map){ map.resize(); frame(false,true); } });
   }
   function pause(all=false){
-    if(!active || !position) return;
+    if(!active || (!position && !all)) return;
     clearTimeout(resumeTimer);
     paused=true; overview=all || overview;
     paint();
@@ -97,24 +101,31 @@ const TripCamera = (() => {
     if(!active || !map || !['car','top'].includes(choice)) return;
     mode=choice;
     try{ localStorage.setItem(key,mode); }catch(_){}
-    paint(); follow();
+    if(!follow()){
+      paused=overview=false;
+      if(mode==='top') map.jumpTo({pitch:0,bearing:0});
+      paint();
+    }
   }
   function clear(){
     clearTimeout(resumeTimer); cancelAnimationFrame(resizeFrame);
     if(active && map) map.stop();
     if(marker){ marker.remove(); marker=null; }
-    course=position=anchor=null; paused=overview=false;
+    course=position=anchor=null;
+    // Perder o sinal não encerra a viagem nem cancela o enquadramento escolhido.
+    paused=overview;
+    if(active && map && !overview) map.jumpTo({pitch:0,bearing:0});
     paint();
   }
   function session(on){
     if(active===on) return;
     clear();
     active=on;
-    if(on) initialZoom=map?.getZoom() ?? null;
+    paused=overview=false; planZoom=null;
     paint();
     if(!on && map){
-      map.jumpTo({pitch:0,bearing:0,zoom:initialZoom ?? map.getZoom()});
-      initialZoom=planZoom=null;
+      map.jumpTo({pitch:0,bearing:0});
+      requestAnimationFrame(()=>{ if(!active && !position) fitRoute(false); });
     }
   }
   function setPosition(lon,lat,force,p){
@@ -131,8 +142,8 @@ const TripCamera = (() => {
     } else marker.setLngLat([lon,lat]);
     paint(); frame(force);
   }
-  function init(gl){
-    map=gl;
+  function init(gl,fit){
+    map=gl; fitRoute=fit;
     gl.on('dragstart',()=>pause());
     gl.on('zoomstart',e=>{ if(e.originalEvent) pause(); });
     gl.on('dragend',()=>{if(paused) pause();});

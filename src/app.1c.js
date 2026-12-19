@@ -14,7 +14,7 @@ function alongByDist(route, n){
     while(j < last - 1 && cd[j + 1] < d) j++;
     const f = cd[j + 1] > cd[j] ? clamp((d - cd[j]) / (cd[j + 1] - cd[j]), 0, 1) : 0;
     const a = route.coords[j], b = route.coords[j + 1];
-    out.push({d, t: route.cumDur[j] + (route.cumDur[j + 1] - route.cumDur[j]) * f, lon: a[0] + (b[0] - a[0]) * f, lat: a[1] + (b[1] - a[1]) * f});
+    out.push({d, t: route.cumDur[j] + (route.cumDur[j + 1] - route.cumDur[j]) * f, lon: routeLon(a[0],b[0],f), lat: a[1] + (b[1] - a[1]) * f});
   }
   return out;
 }
@@ -328,7 +328,7 @@ const Terrain = (() => {
 
   const tileXY = (lon, lat, z) => {
     const n = 2 ** z, s = Math.sin(clamp(lat, -85, 85) * Math.PI / 180);
-    return [(lon + 180) / 360 * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n];
+    return [(lon + 180) / 360 * n % n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n];
   };
 
   /* nível de detalhe, pontos do caminho e as imagens de que eles precisam */
@@ -577,7 +577,7 @@ function pointAtDist(route, d){
   while(j1 < last && cd[j1] - cd[j0] < 30) j1++;
   while(j0 > 0 && cd[j1] - cd[j0] < 30) j0--;
   const P = route.coords[j0], Q = route.coords[j1], kx = Math.cos(A[1] * Math.PI / 180);
-  return {lon: A[0] + (B[0] - A[0]) * f, lat: A[1] + (B[1] - A[1]) * f, brg: Math.atan2((Q[0] - P[0]) * kx, Q[1] - P[1]) * 180 / Math.PI};
+  return {lon: routeLon(A[0],B[0],f), lat: A[1] + (B[1] - A[1]) * f, brg: Math.atan2(wrapLon(Q[0] - P[0]) * kx, Q[1] - P[1]) * 180 / Math.PI};
 }
 function roadProbes(route, samples){
   const out = [];
@@ -591,15 +591,17 @@ function roadProbes(route, samples){
 /* escolhe, para cada ponto, a via mais próxima que corre na direção do caminho, e resume por trecho */
 function classifyProbes(probes, ways, N){
   const CELL = 0.002, grid = new Map();
+  const cellKey = (x,y) => (x + 360/CELL) % (360/CELL) + ':' + y;
   ways.forEach((w, wi) => {
     const g = w.geometry || [];
     for(let k = 0; k < g.length - 1; k++){
       const a = g[k], b = g[k + 1];
       if(!a || !b) continue;
-      const x0 = Math.floor(Math.min(a.lon, b.lon) / CELL), x1 = Math.floor(Math.max(a.lon, b.lon) / CELL);
+      const endLon = a.lon + wrapLon(b.lon-a.lon);
+      const x0 = Math.floor(Math.min(a.lon, endLon) / CELL), x1 = Math.floor(Math.max(a.lon, endLon) / CELL);
       const y0 = Math.floor(Math.min(a.lat, b.lat) / CELL), y1 = Math.floor(Math.max(a.lat, b.lat) / CELL);
       if(x1 - x0 > 25 || y1 - y0 > 25) continue;
-      for(let x = x0; x <= x1; x++) for(let y = y0; y <= y1; y++){ const key = x + ':' + y; let arr = grid.get(key); if(!arr) grid.set(key, arr = []); arr.push([wi, k]); }
+      for(let x = x0; x <= x1; x++) for(let y = y0; y <= y1; y++){ const key = cellKey(x,y); let arr = grid.get(key); if(!arr) grid.set(key, arr = []); arr.push([wi, k]); }
     }
   });
   const per = Array.from({length: N}, () => []), counts = new Array(N).fill(0);
@@ -608,11 +610,11 @@ function classifyProbes(probes, ways, N){
     const cx = Math.floor(p.lon / CELL), cy = Math.floor(p.lat / CELL), kx = Math.cos(p.lat * Math.PI / 180) * 111320, ky = 110540;
     let best = null, bs = Infinity;
     for(let x = cx - 1; x <= cx + 1; x++) for(let y = cy - 1; y <= cy + 1; y++){
-      const arr = grid.get(x + ':' + y);
+      const arr = grid.get(cellKey(x,y));
       if(!arr) continue;
       for(const [wi, k] of arr){
         const g = ways[wi].geometry, a = g[k], b = g[k + 1];
-        const ax = (a.lon - p.lon) * kx, ay = (a.lat - p.lat) * ky, dx = (b.lon - a.lon) * kx, dy = (b.lat - a.lat) * ky;
+        const ax = wrapLon(a.lon - p.lon) * kx, ay = (a.lat - p.lat) * ky, dx = wrapLon(b.lon - a.lon) * kx, dy = (b.lat - a.lat) * ky;
         const L2 = dx * dx + dy * dy, t = L2 ? clamp(-(ax * dx + ay * dy) / L2, 0, 1) : 0, d = Math.hypot(ax + dx * t, ay + dy * t);
         if(d > 22 || !L2) continue;
         const brg = Math.atan2(dx, dy) * 180 / Math.PI, diff = Math.abs((((brg - p.brg) % 180) + 270) % 180 - 90);       /* 0 = mesma direção, em qualquer sentido */

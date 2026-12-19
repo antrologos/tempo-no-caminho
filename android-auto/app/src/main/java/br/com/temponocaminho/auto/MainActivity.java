@@ -2,7 +2,10 @@ package br.com.temponocaminho.auto;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.NotificationManager;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.location.LocationManager;
@@ -67,8 +70,14 @@ public final class MainActivity extends Activity {
         TextView credit = text("Dados do Open-Meteo · CC BY 4.0\nhttps://open-meteo.com/\nhttps://open-meteo.com/en/terms", 15, false);
         Linkify.addLinks(credit, Linkify.WEB_URLS);
         credit.setMovementMethod(LinkMovementMethod.getInstance());
-        button("Permissões do aplicativo", v -> startActivity(new Intent(
-                Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + getPackageName()))));
+        button("Permissões do aplicativo", v -> {
+            try {
+                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.parse("package:" + getPackageName())));
+            } catch (ActivityNotFoundException | SecurityException unavailable) {
+                status.setText("Abra Configurações › Aplicativos › Tempo no Caminho › Permissões.");
+            }
+        });
     }
 
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
@@ -127,21 +136,38 @@ public final class MainActivity extends Activity {
 
     private void startSession() {
         startRequested = false;
-        LocationManager lm = getSystemService(LocationManager.class);
-        if (lm == null || (Build.VERSION.SDK_INT >= 28 && !lm.isLocationEnabled())) {
-            status.setText("Ative a localização do aparelho e tente novamente.");
-            return;
-        }
         try {
+            LocationManager lm = getSystemService(LocationManager.class);
+            if (lm == null || (Build.VERSION.SDK_INT >= 28 && !lm.isLocationEnabled())) {
+                status.setText("Ative a localização do aparelho e tente novamente.");
+                return;
+            }
+            boolean precise = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+                    == PackageManager.PERMISSION_GRANTED;
+            if (!lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+                    && !(precise && lm.isProviderEnabled(LocationManager.GPS_PROVIDER))) {
+                status.setText(precise ? "Nenhuma fonte de localização disponível no aparelho."
+                        : "Localização aproximada indisponível. Confira a localização precisa nas permissões.");
+                return;
+            }
             startForegroundService(new Intent(this, LocationSession.class));
-        } catch (SecurityException | IllegalStateException e) {
+        } catch (SecurityException | IllegalStateException | IllegalArgumentException e) {
             status.setText("Não foi possível ativar. Confira a localização e as permissões.");
         }
     }
 
     private void showState() {
         boolean active = LocationSession.enabled();
-        status.setText(active ? "Clima local ativado para esta viagem" : "Clima local desligado");
+        String state = active ? "Clima local ativado para esta viagem" : "Clima local desligado";
+        if (!active && LocationSession.startupFailed()) {
+            state = "O Android não iniciou a sessão. Confira as permissões e tente novamente.";
+        } else if (active) {
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager == null || !manager.areNotificationsEnabled()) {
+                state += ". Notificações desativadas. Encerre pelo botão abaixo.";
+            }
+        }
+        status.setText(state);
         activate.setText(active ? "Encerrar clima local" : "Ativar clima local");
     }
 

@@ -11,6 +11,12 @@ const FORCE = () => { window.TNC_STATS_TEST = { site: 'teste' }; };
 const P = 'tempo-no-caminho · ';
 const hits = o => (o.log.stats || []).map(h => { const u = new URL(h.url), q = Object.fromEntries(u.searchParams); return Object.assign({ host: u.hostname, method: h.method, at: h.at, headers: h.headers }, q); });
 const names = o => hits(o).map(h => h.p);
+// O terreno pode concluir depois da previsão. As asserções verificam o
+// conteúdo e os duplicados mesmo se a espera limitada terminar sem o evento.
+const waitHit = async (o, prefix) => {
+  const end = Date.now()+15000;
+  while(Date.now()<end && !names(o).some(name=>name.startsWith(P+prefix))) await o.page.waitForTimeout(100);
+};
 const menu = async p => { await p.locator('[data-menu]:visible').first().click(); await p.waitForTimeout(400); };
 const closeMenu = async p => { await p.locator('#drawer-close').click(); await p.waitForTimeout(300); };
 const status = p => p.evaluate(() => ({ sel: document.querySelector('#stats-pref').value, dis: document.querySelector('#stats-pref').disabled, txt: document.querySelector('#stats-status').textContent }));
@@ -27,7 +33,10 @@ const leaks = (o, extra = []) => hits(o).filter(h => {
   /* ---------- A: computador, site publicado (simulado) ---------- */
   {
     const o = await open({ viewport: { width: 1280, height: 900 } }); const p = o.page;
-    await p.addInitScript(FORCE); await p.reload(); await p.waitForTimeout(2500);
+    await p.addInitScript(FORCE); await p.reload();
+    // A fila envia um evento por vez. Sob carga a quinta requisição pode
+    // chegar depois de 2,5 s. Verifique a entrega antes de ler a contagem.
+    await waitHit(o,'aparelhos: ativo no mês');
     try {
       const h0 = hits(o);
       console.log('A) ABERTURA', JSON.stringify(h0.map(h => [h.p, h.t || '', h.e || '', h.ns || '', h.s || ''])));
@@ -44,6 +53,7 @@ const leaks = (o, extra = []) => hits(o).filter(h => {
       check(Object.keys(ls).sort().join() === 'month,seen,week' && /^\d{4}-S\d\d$/.test(ls.week) && /^\d{4}-\d\d$/.test(ls.month), 'no aparelho, só a marca de "já contado" e a semana e o mês da última contagem');
       /* busca */
       await planTrip(p); await p.waitForTimeout(6000);
+      await waitHit(o,'relevo: ');
       const bus = hits(o).filter(h => h.p.startsWith(P + 'busca: '));
       console.log('   busca:', JSON.stringify(bus.map(h => h.p)));
       check(bus.length === 1 && bus[0].p === P + 'busca: carro, mais de 400 km, para amanhã, previsão dos modelos, rota do OpenStreetMap' && bus[0].ns === '1', 'uma contagem por busca, descrita por faixas');
@@ -56,6 +66,7 @@ const leaks = (o, extra = []) => hits(o).filter(h => {
       /* funções, uma vez por abertura */
       for (const k of [0, 1]) { await p.locator('#layer-chips button[data-layer=vento]').click(); await p.waitForTimeout(150); await p.locator('#layer-chips button[data-layer=chuva]').click(); await p.waitForTimeout(150); }
       await p.locator('#dtabs button[data-tab=grafico]').click(); await p.waitForTimeout(1500);
+      await waitHit(o,'função: aba gráfico');
       const f = names(o).filter(n => n.startsWith(P + 'função: '));
       console.log('   funções:', JSON.stringify(f));
       check(f.filter(n => n === P + 'função: camada vento').length === 1 && f.includes(P + 'função: aba gráfico'), 'camada e aba contadas uma vez por abertura');
@@ -140,6 +151,7 @@ const leaks = (o, extra = []) => hits(o).filter(h => {
     const ctx = p.context(); await ctx.grantPermissions(['geolocation']);
     try {
       await planTrip(p, { dayOffset: 0, time: '23:00' }); await p.waitForTimeout(6500);
+      await waitHit(o,'relevo: ');
       const bus = hits(o).filter(h => h.p.startsWith(P + 'busca: ')).map(h => h.p);
       console.log('D) BUSCA COM O GOOGLE', JSON.stringify(bus), JSON.stringify(names(o).filter(n => PLACE_EV.test(n))));
       check(bus.length === 1 && /^tempo-no-caminho · busca: carro, mais de 400 km, para (hoje|agora), previsão do Google, rota do Google$/.test(bus[0]), 'busca com a previsão e a rota do Google');
@@ -170,5 +182,6 @@ const leaks = (o, extra = []) => hits(o).filter(h => {
     } catch (e) { check(false, 'E: ' + e.message.slice(0, 300)); }
     console.log('erros:', errs(o)); await o.browser.close();
   }
+  if(fails) process.exitCode=1;
   console.log(fails ? `FALHA: ${fails} conferência(s) fora do esperado` : 'v31: tudo dentro do esperado');
 })();

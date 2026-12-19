@@ -3,7 +3,9 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname,'../src/app.3.js'),'utf8');
-const live = source.slice(source.indexOf('const Live ='), source.indexOf('/* acesso para testes'));
+const core = fs.readFileSync(path.join(__dirname,'../src/app.1.js'),'utf8');
+const live = core.slice(core.indexOf('function wrapLon('),core.indexOf('const measureCtx')) +
+  source.slice(source.indexOf('const Live ='), source.indexOf('/* acesso para testes'));
 const MIN=60000, HOUR=60*MIN, t0=Date.UTC(2026,4,5,13), noop=()=>{};
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 function setup(){
@@ -28,9 +30,17 @@ function setup(){
     nf:String,cap:String,kmText:String,durText:String,minText:String,esc:String,perto:()=>'',rainSummary:()=>'',
     els:{date:{},time:{},from:{}}, Vias:{set:noop},Pins:{},hereObj:()=>({}),HERE_LABEL:'aqui',fogBusy:null};
   vm.runInNewContext(live+'\nthis.L=Live;',ctx);
-  const pos=(lat=0,at=time)=>fix({timestamp:at,coords:{latitude:lat,longitude:0,accuracy:10}});
+  const pos=(lat=0,at=time,longitude=0)=>fix({timestamp:at,coords:{latitude:lat,longitude,accuracy:10}});
   return {ctx,S,L:ctx.L,pos,lose:()=>fail({code:2}),advance:n=>{time+=n;},tick:()=>tick(),
     compact:()=>$('#live-mini').innerHTML, panel:()=>$('#live').innerHTML};
+}
+{
+  const {L,S,pos}=setup();
+  S.route.coords=[[179.9,0],[-179.9,0]];
+  L.start(); pos(0,t0,180);
+  assert.equal(L.etaPaused(),false,'Ao cruzar 180°, o GPS ainda está sobre a rota');
+  assert.ok(Math.abs(S.liveDistance-10000)<0.1,'Progresso ao cruzar 180°: '+S.liveDistance);
+  L.stop();
 }
 async function interrupted(){
   const {ctx,L,pos,lose,advance,tick}=setup();

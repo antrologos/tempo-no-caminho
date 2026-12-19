@@ -1,7 +1,9 @@
 /* Regressões do GPS com relógio, sensores, DOM e rede controlados. Usa o Live real. */
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict'), vm = require('node:vm');
 const src = fs.readFileSync(path.join(__dirname, '../src/app.3.js'), 'utf8');
-const live = src.slice(src.indexOf('const Live ='), src.indexOf('/* acesso para testes'));
+const core = fs.readFileSync(path.join(__dirname,'../src/app.1.js'),'utf8');
+const live = core.slice(core.indexOf('function wrapLon('),core.indexOf('const measureCtx')) +
+  src.slice(src.indexOf('const Live ='), src.indexOf('/* acesso para testes'));
 const t0 = Date.UTC(2026, 10, 3, 12), MIN = 60000, HOUR = 60 * MIN;
 let time = t0, fix, fail, tick, visibility, plans = 0, attempts = 0, cleared = 0;
 const noop = () => {}, elements = {}, $ = key => elements[key] ||= {

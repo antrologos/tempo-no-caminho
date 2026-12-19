@@ -19,7 +19,7 @@
 #v-chips{flex-wrap:wrap}
 #v-chips .chipstat{flex:1 1 100px;min-width:min(100%,104px)}
 #v-chips .chipstat b{white-space:normal;overflow-wrap:anywhere}
-@media (max-width:899px){
+@media (max-width:959px){
   .layout.has-trip[data-sheet="peek"]:not(.drafting){
     max-height:min(60dvh,max(175px,calc(100dvh - var(--pill-h,64px) - 175px - env(safe-area-inset-top,0px))));
   }

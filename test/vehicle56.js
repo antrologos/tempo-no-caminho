@@ -38,6 +38,14 @@ const assert=require('node:assert/strict');
     assert.ok(b.path.every((p,i)=>p.length===3 && p.every(Number.isInteger) && (!i || p[2]>b.path[i-1][2])));
     assert.ok(!await p.locator('#vehicle-path').isChecked());
     if(process.env.TNC_TRANSFER) require('node:fs').writeFileSync(process.env.TNC_TRANSFER,[one.text,two.text].join('\n'));
+    for(const kind of ['solid','snow','freezing','ice','hail','sleet']){
+      await p.evaluate(k=>window.__tempoNoCaminho.S.trip.pts.at(-1)[k]=true,kind);
+      await send();
+      assert.match(await p.locator('#vehicle-status').innerText(),/neve, gelo ou granizo/);
+      assert.equal(await p.evaluate(()=>window.calls.length),2,kind);
+      assert.equal(await p.locator('#vehicle-links').evaluate(e=>e.hidden),false);
+      await p.evaluate(k=>window.__tempoNoCaminho.S.trip.pts.at(-1)[k]=false,kind);
+    }
     for(const bad of ['route','weather','old','demo']){
       await p.evaluate(which=>{
         const {S}=window.__tempoNoCaminho;

@@ -20,27 +20,37 @@ final class MapProjection {
         int n=path.size();
         x=new double[n]; y=new double[n];
         double refLat=path.get(0)[0]/1e5, refLon=path.get(0)[1]/1e5;
-        double metersPerDeg=111320*Math.max(.01,Math.cos(Math.toRadians(refLat)));
-        double gx=wrap(lon-refLon)*metersPerDeg, gy=(lat-refLat)*110540;
+        boolean valid = accuracy >= 0 && accuracy <= 100 && lat >= -90 && lat <= 90
+                && lon >= -180 && lon <= 180;
+        // A escala para testar o afastamento é a do GPS, mesmo se a origem
+        // ficar milhares de quilômetros ao norte ou ao sul do carro.
+        double metersPerDeg=111320*Math.max(.000001,Math.cos(Math.toRadians(valid?lat:refLat)));
+        double gy=(lat-refLat)*110540, gx=0;
         double minX=0,minY=0,maxX=0,maxY=0;
         double best=Double.POSITIVE_INFINITY, along=0, course=0;
+        double previousLon=refLon;
         for(int i=0;i<n;i++){
             int[] point=path.get(i);
-            x[i]=wrap(point[1]/1e5-refLon)*metersPerDeg;
+            // Desembrulhar a longitude trecho a trecho, sem desenhar saltos de 360°.
+            double currentLon=previousLon+wrap(point[1]/1e5-previousLon);
+            x[i]=(currentLon-refLon)*metersPerDeg;
             y[i]=(point[0]/1e5-refLat)*110540;
             minX=Math.min(minX,x[i]); maxX=Math.max(maxX,x[i]);
             minY=Math.min(minY,y[i]); maxY=Math.max(maxY,y[i]);
-            if(i==0) continue;
+            double midLon=.5*(currentLon+previousLon);
+            previousLon=currentLon;
+            if(i==0 || !valid) continue;
             double dx=x[i]-x[i-1], dy=y[i]-y[i-1], d2=dx*dx+dy*dy;
-            if(d2<1) continue;
-            double f=Math.max(0,Math.min(1,((gx-x[i-1])*dx+(gy-y[i-1])*dy)/d2));
-            double distance=Math.hypot(gx-x[i-1]-dx*f,gy-y[i-1]-dy*f);
+            if(d2<1e-8) continue;
+            double localX=(midLon-refLon+wrap(lon-midLon))*metersPerDeg;
+            double f=Math.max(0,Math.min(1,((localX-x[i-1])*dx+(gy-y[i-1])*dy)/d2));
+            double distance=Math.hypot(localX-x[i-1]-dx*f,gy-y[i-1]-dy*f);
             if(distance<best){
                 int initial=path.get(i-1)[2];
-                best=distance; course=Math.atan2(dx,dy); along=initial+f*(point[2]-initial);
+                gx=localX; best=distance; course=Math.atan2(dx,dy); along=initial+f*(point[2]-initial);
             }
         }
-        near=Double.isFinite(accuracy) && accuracy>=0 && accuracy<=100 && best<=800;
+        near=valid && best<=800;
         km=along/1000;
         perspective=near && wantCar;
         if(perspective){
@@ -49,13 +59,22 @@ final class MapProjection {
             cosine=Math.cos(course); sine=Math.sin(course);
             range=Math.min(18000,Math.max(3000,path.get(n-1)[2]/5.0));
         }else{
+            // Fora da rota, uma leitura distante não deve deformar o esquema.
+            double middleLat=refLat+.5*(minY+maxY)/110540;
+            double factor=111320*Math.max(.000001,Math.cos(Math.toRadians(middleLat)))/metersPerDeg;
+            for(int i=0;i<n;i++) x[i]*=factor;
+            minX*=factor; maxX*=factor; gx*=factor;
+            if(near){
+                minX=Math.min(minX,gx); maxX=Math.max(maxX,gx);
+                minY=Math.min(minY,gy); maxY=Math.max(maxY,gy);
+            }
             centerX=(minX+maxX)*.5; centerY=(minY+maxY)*.5;
             scale=.76*Math.min(w/Math.max(30,maxX-minX),h/Math.max(30,maxY-minY));
         }
         gps=near ? project(gx,gy) : null;
     }
     final float[] gps;
-    private static double wrap(double a){ return (a+540)%360-180; }
+    private static double wrap(double a){ return a-360*Math.floor((a+180)/360); }
     private float[] project(double east,double north){
         double dx=east-centerX,dy=north-centerY;
         if(!perspective) return new float[]{(float)(w*.5+dx*scale),(float)(h*.5-dy*scale)};
@@ -76,6 +95,20 @@ final class MapProjection {
         return project(x[a]+f*(x[b]-x[a]),y[a]+f*(y[b]-y[a]));
     }
     float[] vertex(int i){return project(x[i],y[i]);}
+    // Em rotas curtas a chegada e o carro podem ocupar quase o mesmo pixel.
+    // Reserve espaço para o marcador do carro sem esconder a previsão inteira.
+    float labelY(float x,float y,float halfWidth){
+        float center=Math.max(17,Math.min((float)h-17,y));
+        if(gps!=null && Math.abs(gps[0]-x)<26+halfWidth && Math.abs(gps[1]-center)<44){
+            center=gps[1]>=66 ? gps[1]-49 : gps[1]+49;
+        }
+        return center;
+    }
+    float[] forecastPosition(int km,boolean arrival){
+        // O último km é arredondado. Na chegada temos o vértice exato,
+        // inclusive em trajetos de menos de 500 m com km final igual a zero.
+        return arrival ? vertex(path.size()-1) : atKm(km);
+    }
     float[] atKm(int km){
         int d=km*1000;
         for(int i=1;i<path.size();i++){

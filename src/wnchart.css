@@ -44,7 +44,7 @@
 .wn-table th,.wn-table td{text-align:right;white-space:nowrap;border-bottom:1px solid var(--line);padding:6px}
 .wn-table .selected{background:var(--soft)}
 .layout.view-wn #radar-panel,.layout.view-wn #depart{display:none}
-@media (max-width:899px){
+@media (max-width:959px){
   .layout[data-sheet="half"]{overflow-y:auto;overscroll-behavior:contain}
   .layout[data-sheet="half"] #radar-panel{display:none}
   .layout[data-sheet="full"] .pin{margin-top:0}

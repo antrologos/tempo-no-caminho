@@ -7,7 +7,6 @@ import android.os.Looper;
 import androidx.annotation.NonNull;
 import androidx.car.app.CarContext;
 import androidx.car.app.Screen;
-import androidx.car.app.constraints.ConstraintManager;
 import androidx.car.app.model.Action;
 import androidx.car.app.model.Header;
 import androidx.car.app.model.Pane;
@@ -16,6 +15,8 @@ import androidx.car.app.model.Row;
 import androidx.car.app.model.Template;
 import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
+
+import java.util.List;
 
 /** Relógio e dados do plano salvo. Esta tela não acompanha a posição do carro. */
 final class RouteScreen extends Screen implements DefaultLifecycleObserver,
@@ -39,7 +40,7 @@ final class RouteScreen extends Screen implements DefaultLifecycleObserver,
 
     @Override public void onStart(@NonNull LifecycleOwner owner) {
         RoutePlan.store(getCarContext()).registerOnSharedPreferenceChangeListener(this);
-        invalidate();
+        CarHost.redraw(this);
     }
 
     @Override public void onStop(@NonNull LifecycleOwner owner) {
@@ -50,8 +51,8 @@ final class RouteScreen extends Screen implements DefaultLifecycleObserver,
     @Override public void onSharedPreferenceChanged(SharedPreferences prefs, String key) {
         if (key == null || key.equals(RoutePlan.KEY)) {
             timer.post(() -> {
-                if (first >= 0) finish();
-                else invalidate();
+                if (first >= 0) CarHost.close(this);
+                else CarHost.redraw(this);
             });
         }
     }
@@ -69,9 +70,7 @@ final class RouteScreen extends Screen implements DefaultLifecycleObserver,
                     .addText("Com o carro parado, compartilhe a previsão pelo site no celular.").build());
         } else {
             title += " · consulta " + RoutePlan.local(plan.at, "HH:mm");
-            int limit = context.getCarService(ConstraintManager.class)
-                    .getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_PANE);
-            int count = Math.max(1, Math.min(3, limit));
+            int count = Math.min(3, CarHost.paneLimit(context));
             // O host só considera a atualização do mesmo PaneTemplate se a quantidade
             // e os títulos das linhas não mudarem. Cada página fixa os seus pontos.
             if (first < 0 || plan.at != shownAt) {
@@ -79,13 +78,15 @@ final class RouteScreen extends Screen implements DefaultLifecycleObserver,
                 shownAt = plan.at;
             }
             long refresh = plan.expiresAt;
-            int end = Math.min(plan.rows.size(), first + count);
-            if (first >= end) {
+            List<Integer> selected = plan.visibleIndices(first, count * (5 - page));
+            if (selected.size() < plan.rows.size() - first) title += " · parcial";
+            int end = Math.min(selected.size(), count);
+            if (selected.isEmpty()) {
                 pane.addRow(new Row.Builder().setTitle("Plano alterado")
                         .addText("Volte para ver os próximos trechos.").build());
             }
-            for (int i = first; i < end; i++) {
-                RoutePlan.Point point = plan.rows.get(i);
+            for (int i = 0; i < end; i++) {
+                RoutePlan.Point point = plan.rows.get(selected.get(i));
                 if (point.time < now) {
                     pane.addRow(new Row.Builder().setTitle(point.title())
                             .setImage(CarIcons.status(context)).addText("Horário já passou").build());
@@ -100,14 +101,15 @@ final class RouteScreen extends Screen implements DefaultLifecycleObserver,
                 pane.addRow(row.build());
             }
             // A tela inicial mais quatro painéis atingem o limite de cinco etapas.
-            if (end < plan.rows.size() && page < 4) {
+            if (end < selected.size() && page < 4) {
+                int next = selected.get(end);
                 pane.addAction(new Action.Builder().setTitle("Próximos trechos")
-                        .setOnClickListener(() -> getScreenManager().push(
-                                new RouteScreen(context, end, page + 1))).build());
+                        .setOnClickListener(() -> CarHost.open(this,
+                                () -> new RouteScreen(context, next, page + 1))).build());
             }
             timer.postDelayed(() -> {
-                if (RoutePlan.current(context) == null) finish();
-                else invalidate();
+                if (RoutePlan.current(context) == null) CarHost.close(this);
+                else CarHost.redraw(this);
             }, Math.max(1L, refresh - now));
         }
         Header header = new Header.Builder().setTitle(title).setStartHeaderAction(Action.BACK).build();

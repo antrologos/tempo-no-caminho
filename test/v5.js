@@ -14,8 +14,10 @@ const snap = p => p.evaluate(() => { const { S, Calib } = window.__tempoNoCaminh
     console.log('ANTES DO AJUSTE', JSON.stringify(await snap(o.page), null, 1));
     await o.page.locator('#sheetbar button[data-sheet=full]').click(); await o.page.waitForTimeout(500);
     console.log('À ESPERA:', await o.page.evaluate(() => document.querySelector('#conf-out').innerText.replace(/\n+/g, ' | ').slice(0, 420)));
+    await o.page.locator('[data-menu]:visible').first().click();
     await o.page.locator('#conf-opt').check();
     await o.page.locator('#conf-run').click();
+    await o.page.locator('#drawer-close').click();
     require('node:assert/strict').equal(await o.page.evaluate(() => window.__tempoNoCaminho.Calib.active()), null);
     require('node:assert/strict').equal(o.log.requests.filter(u => /gibs/.test(u)).length, 0);
     await o.page.locator('#sheetbar button[data-sheet=half]').click(); await o.page.waitForTimeout(700); await o.page.screenshot({ path: 'shots/v31-half.png' });

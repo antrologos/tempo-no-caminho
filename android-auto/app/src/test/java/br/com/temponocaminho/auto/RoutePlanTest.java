@@ -153,4 +153,40 @@ public class RoutePlanTest {
         assertNull(RoutePlan.parse(raw.replace(",35000]]", ",35000],[0,0,35001]]"), NOW));
         for (int size = 0; size < 200; size++) assertNull(RoutePlan.parse(raw.substring(0, size), NOW));
     }
+
+    @Test public void rejectsImpossibleDistanceAndUnusableGeometry(){
+        assertNull(RoutePlan.parse(traced(ROW, "[0,0,0],[9000000,0,35000]"), NOW));
+        assertNull(RoutePlan.parse(traced(ROW, "[0,0,0],[0,0,35000]"), NOW));
+        assertNull(RoutePlan.parse(traced(ROW, "[0,0,0],[0,12000,20],[0,20000,35000]"), NOW));
+        assertNotNull(RoutePlan.parse(traced(ROW, "[0,17990000,0],[0,-17990000,35000]"), NOW));
+    }
+
+    @Test public void smallHeadUnitsPreserveUpcomingRisksAndArrivalInFourPages() {
+        StringBuilder rows = new StringBuilder();
+        for (int i = 0; i < 12; i++) {
+            if (i > 0) rows.append(',');
+            rows.append("[").append(END + i).append(',').append(i)
+                    .append(i == 4 || i == 8 ? ",-1,1]" : ",60,0]");
+        }
+        RoutePlan plan = read(rows.toString());
+        assertEquals(java.util.Arrays.asList(0, 4, 8, 11), plan.visibleIndices(0, 4));
+        assertTrue(plan.visibleIndices(12, 12).isEmpty());
+        for (int limit = 1; limit <= 3; limit++) {
+            for (int start = 0; start < 12; start++) {
+                int first = start, previous = start - 1;
+                for (int page = 1; page <= 4; page++) {
+                    java.util.List<Integer> indices = plan.visibleIndices(first, limit * (5 - page));
+                    if (page == 1) assertEquals(start, indices.get(0).intValue());
+                    for (int i = 0; i < Math.min(limit, indices.size()); i++) {
+                        assertTrue(indices.get(i) > previous);
+                        if (limit == 3) assertEquals(previous + 1, indices.get(i).intValue());
+                        previous = indices.get(i);
+                    }
+                    if (indices.size() <= limit) break;
+                    first = indices.get(limit);
+                }
+                assertEquals(11, previous);
+            }
+        }
+    }
 }

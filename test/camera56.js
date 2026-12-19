@@ -109,11 +109,33 @@ async function checkManual(p, action){
     await checkManual(p,'arrastar');
     await checkManual(p,'enquadrar');
 
+    for(const viewport of [{width:568,height:320},{width:915,height:412},landscape]){
+      await p.setViewportSize(viewport);
+      await checkMode(p,'car',252);
+    }
+    await p.locator('#fitall').tap();
+    const whole = await camera(p);
+    assert.ok(whole.zoom>5 && whole.zoom<12,'Enquadramento em paisagem: '+whole.zoom);
+    await p.evaluate(()=>window.sendGPS(null));
+    await p.evaluate(()=>window.sendGPS(319));
+    assert.ok(Math.abs((await camera(p)).zoom-whole.zoom)<0.1,'O retorno do GPS cancelou a visão geral');
+    await p.setViewportSize(portrait);
+    await camera(p);
+    await p.locator('#camera-resume').tap();
+    await checkMode(p,'car',319);
+    await p.locator('#sheetbar [data-sheet=half]').tap();
+    await camera(p);
+    assert.ok(await p.evaluate(()=>document.querySelector('.mk-me').getBoundingClientRect().bottom <
+      document.querySelector('#layout').getBoundingClientRect().top),'Gráfico encobriu o veículo');
+    await p.locator('#sheetbar [data-sheet=mini]').tap();
     await p.setViewportSize(landscape);
-    await checkMode(p,'car',252);
+    await checkMode(p,'car',319);
     await p.evaluate(() => window.sendGPS(null));
     await p.locator('.mk-me').waitFor({state:'hidden'});
     assert.match(await p.locator('#live-mini').innerText(),/GPS sem sinal/i);
+    await p.locator('#camera-mode [data-camera=top]').tap();
+    assert.equal((await camera(p)).pitch,0);
+    await p.locator('#camera-mode [data-camera=car]').tap();
     assert.ok(await p.evaluate(() => window.__tempoNoCaminho.Live.etaPaused()));
     await p.evaluate(() => window.sendGPS(319));
     await checkMode(p,'car',319);

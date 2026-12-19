@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-  <meta name="app-version" content="5.6">
+  <meta name="app-version" content="5.7">
 <title>Tempo no caminho</title>
 <meta name="description" content="Previsão do tempo ao longo de um trajeto: a chance e a força da chuva em cada trecho, na hora em que você passa por ele.">
 <meta name="theme-color" content="#F1F3F4" media="(prefers-color-scheme: light)">
@@ -94,7 +94,7 @@ a{color:inherit}
 .pin{display:flex;flex-direction:column;gap:14px}
 .pin > *{flex:none}
 .sheetbar,.pill,.plan-brand{display:none}
-@media (min-width:900px){
+@media (min-width:960px){
   .tagline{flex-basis:auto;margin-left:6px}
   .app{
     grid-template-columns:384px minmax(0,1fr);column-gap:30px;row-gap:20px;align-items:start;
@@ -106,7 +106,7 @@ a{color:inherit}
   .depart{grid-area:depart}.list{grid-area:list}.about{grid-area:about}
   .pin{position:sticky;top:14px}
 }
-@media (min-width:900px) and (min-height:700px){
+@media (min-width:960px) and (min-height:700px){
   .has-trip .pin{height:calc(100vh - 82px);max-height:980px}
   .has-trip .pin .mapwrap{flex:1 1 auto;height:auto;min-height:220px}
 }
@@ -245,7 +245,7 @@ input[type="date"].input,input[type="time"].input{font-variant-numeric:tabular-n
   position:relative;height:44vh;min-height:270px;max-height:520px;border-radius:14px;overflow:hidden;
   border:1px solid var(--line);background:var(--soft);isolation:isolate;
 }
-@media (min-width:900px){.mapwrap{height:min(560px,calc(100vh - 110px));max-height:none}}
+@media (min-width:960px){.mapwrap{height:min(560px,calc(100vh - 110px));max-height:none}}
 .mapwrap > .map{position:absolute !important;inset:0;width:100%;height:100%}
 .map svg.sketch{display:block;width:100%;height:100%;touch-action:pan-y;cursor:crosshair}
 .mapnote{
@@ -278,7 +278,7 @@ input[type="date"].input,input[type="time"].input{font-variant-numeric:tabular-n
   grid-column:1 / -1;color:var(--muted);font-size:13px;line-height:1.35;margin-top:6px;height:2.7em;overflow:hidden;
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;
 }
-@media (min-width:900px){.ro-more{height:1.35em;display:block;white-space:nowrap;text-overflow:ellipsis}}
+@media (min-width:960px){.ro-more{height:1.35em;display:block;white-space:nowrap;text-overflow:ellipsis}}
 
 .srcsel{
   display:flex;gap:2px;padding:3px;margin:10px 0 0;width:max-content;max-width:100%;
@@ -355,7 +355,7 @@ input[type="date"].input,input[type="time"].input{font-variant-numeric:tabular-n
 .maplibregl-cooperative-gesture-screen{font-family:var(--font);font-size:15px;padding:16px;text-align:center}
 
 /* ================= modo app (telas estreitas): mapa em tela cheia, viagem no alto, painel embaixo ================= */
-@media (max-width:899px){
+@media (max-width:959px){
   html,body{height:100%;overflow:hidden;overscroll-behavior:none}
   :root{padding:0}
   .app{display:block;padding:0;max-width:none}
@@ -421,7 +421,7 @@ input[type="date"].input,input[type="time"].input{font-variant-numeric:tabular-n
 }
 .mk-chip .ic{width:13px;height:13px;stroke-width:2}
 .lg-note{flex:1 1 100%;font-size:12.5px;color:var(--muted);line-height:1.4}
-@media (max-width:899px){
+@media (max-width:959px){
   .sheetbar{
     display:flex;gap:5px;position:sticky;top:0;z-index:3;height:auto;margin:0 -14px;padding:10px 14px 10px;cursor:default;touch-action:none;
     background:var(--surface);border-radius:18px 18px 0 0;justify-content:stretch;
@@ -449,16 +449,16 @@ input[type="date"].input,input[type="time"].input{font-variant-numeric:tabular-n
 .layer-key:empty{display:none}
 .layer-key span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .layer-key i{width:16px;height:8px;border-radius:3px;display:block}
-@media (max-width:899px){
+@media (max-width:959px){
   .layers{top:calc(var(--pill-h,64px) + env(safe-area-inset-top,0px) + 6px);right:54px}
   .has-banner .layers{top:calc(var(--pill-h,64px) + env(safe-area-inset-top,0px) + 50px)}
 }
-@media (max-width:899px){ .ro-more{height:4.05em;-webkit-line-clamp:3;line-clamp:3} }
+@media (max-width:959px){ .ro-more{height:4.05em;-webkit-line-clamp:3;line-clamp:3} }
 .models{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
 .models summary{font-weight:700;font-size:14.5px;cursor:pointer;padding:2px 0}
 .models .lede{margin:6px 0 4px}
 .models .srcsel{margin:8px 0 6px}
-@media (max-width:899px){ .layout[data-sheet="half"] .models{display:none} }
+@media (max-width:959px){ .layout[data-sheet="half"] .models{display:none} }
 
 /* ---------- conferência (versão 3) ---------- */
 .conf{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
@@ -471,20 +471,20 @@ input[type="date"].input,input[type="time"].input{font-variant-numeric:tabular-n
 .conf-t caption{text-align:left;font-size:12.5px;color:var(--muted);padding-bottom:4px}
 .conf-t th{text-align:left;font-weight:400;padding:5px 8px 5px 0;border-top:1px solid var(--line)}
 .conf-t td{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;padding:5px 0;border-top:1px solid var(--line);white-space:nowrap}
-@media (max-width:899px){ .layout[data-sheet="half"] .conf, .layout[data-sheet="peek"] .conf{display:none} }
+@media (max-width:959px){ .layout[data-sheet="half"] .conf, .layout[data-sheet="peek"] .conf{display:none} }
 .conf h4{margin:14px 0 4px;font-size:14.5px}
 .conf-report{display:block;width:100%;margin-top:8px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:12.5px/1.4 ui-monospace,Menlo,Consolas,monospace}
 .gsrc{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
 .gsrc h3{margin:0 0 4px;font-size:16px}
 .gkey{flex:1 1 200px;min-width:0;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px}
-@media (max-width:899px){ .layout[data-sheet="half"] .gsrc, .layout[data-sheet="peek"] .gsrc{display:none} }
-@media (max-width:899px){ .layout[data-sheet="full"] .ro-more{height:auto;display:block;overflow:visible;-webkit-line-clamp:unset;line-clamp:unset} }
+@media (max-width:959px){ .layout[data-sheet="half"] .gsrc, .layout[data-sheet="peek"] .gsrc{display:none} }
+@media (max-width:959px){ .layout[data-sheet="full"] .ro-more{height:auto;display:block;overflow:visible;-webkit-line-clamp:unset;line-clamp:unset} }
 .pref{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:10px 0 4px;font-size:14px;font-weight:700}
 .pref select{flex:1 1 220px;min-width:0;min-height:40px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-weight:400;font-size:14px}
-@media (max-width:899px){ .layout[data-sheet="half"] #prefs, .layout[data-sheet="peek"] #prefs{display:none} }
+@media (max-width:959px){ .layout[data-sheet="half"] #prefs, .layout[data-sheet="peek"] #prefs{display:none} }
 
 /* ---------- computador: barra da viagem no alto da coluna e seções novas em ordem (versão 3.3) ---------- */
-@media (min-width:900px){
+@media (min-width:960px){
   .app{
     grid-template-areas:"mast mast" "plan pin" "head pin" "depart pin" "list pin" "prefs pin" "gsrc pin" "conf pin" "about pin";
     grid-template-rows:auto auto auto auto auto auto auto auto 1fr;row-gap:0;
@@ -506,12 +506,12 @@ input[type="date"].input,input[type="time"].input{font-variant-numeric:tabular-n
 .ro-facts > div{display:grid;grid-template-columns:76px minmax(0,1fr);column-gap:8px;align-items:baseline}
 .ro-facts dt{color:var(--muted);font-weight:700;font-size:12.5px}
 .ro-facts dd{margin:0;color:var(--ink);overflow-wrap:anywhere}
-@media (min-width:900px){
+@media (min-width:960px){
   .ro-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
   .has-trip .pin{overflow-y:auto;scrollbar-width:thin}
   .has-trip .pin .mapwrap{min-height:190px}
 }
-@media (max-width:899px){ .layout[data-sheet="half"] .ro-facts > div:nth-child(n+4){display:none} }
+@media (max-width:959px){ .layout[data-sheet="half"] .ro-facts > div:nth-child(n+4){display:none} }
 
 /* ---------- acompanhamento por GPS (versão 3.5) ---------- */
 .live{margin:0 0 14px;padding:12px 14px;border:2px solid var(--ink);border-radius:14px;background:var(--surface)}
@@ -531,7 +531,7 @@ input[type="date"].input,input[type="time"].input{font-variant-numeric:tabular-n
 /* ---------- computador: mapa grande à esquerda e o conteúdo em abas à direita (versão 3.7) ---------- */
 .dtabs{display:none}
 #swap-btn{margin-top:8px}
-@media (min-width:900px){
+@media (min-width:960px){
   .app{
     max-width:1760px;padding:14px 22px 40px;
     grid-template-columns:minmax(0,1.35fr) minmax(430px,580px);column-gap:26px;row-gap:0;
@@ -591,10 +591,10 @@ input[type="date"].input,input[type="time"].input{font-variant-numeric:tabular-n
 .mapmenu[hidden],.pickbar[hidden]{display:none}
 .mapmenu button{padding:10px;border:0;border-radius:8px;background:none;color:var(--ink);font-size:14.5px;font-weight:600;text-align:left}
 .mapmenu button:hover{background:var(--soft)}
-@media (max-width:899px){ body.picking .plan, body.picking .layout{display:none} }
+@media (max-width:959px){ body.picking .plan, body.picking .layout{display:none} }
 
 /* no estado "Resumo" do celular, a chamada do acompanhamento e as rotas ficam compactas, para o mapa continuar visível */
-@media (max-width:899px){
+@media (max-width:959px){
   .layout[data-sheet="peek"] .livecta{padding:9px 12px;margin-bottom:10px;border-radius:12px}
   .layout[data-sheet="peek"] .livecta small{display:none}
   .layout[data-sheet="peek"] #alts .alts{margin-bottom:10px}
@@ -611,12 +611,12 @@ input[type="date"].input,input[type="time"].input{font-variant-numeric:tabular-n
 .layout.drafting #verdict,.layout.drafting #empty{display:none}
 body.drafting #layers{display:none}
 #plan-fold{display:none}
-@media (max-width:899px){
+@media (max-width:959px){
   #plan-fold{display:block;margin:8px auto 0}
   .layout.drafting{display:block;padding-top:16px;max-height:64dvh;overflow-y:auto}
   .layout.drafting > :not(.head){display:none}
 }
-@media (min-width:900px){
+@media (min-width:960px){
   .layout.drafting :is(.dtabs,.ruler,.depart,.list,#prefs,#gsrc,#conf,.about){display:none}
 }
 
@@ -643,12 +643,12 @@ body.drafting #layers{display:none}
 .menu-sec summary{cursor:pointer;font-weight:700;font-size:14.5px;padding:4px 0}
 #drawer-slots > *{margin-top:0;padding-top:14px;border-top:1px solid var(--line)}
 #drawer-slots .about{padding-bottom:6px}
-@media (max-width:899px){
+@media (max-width:959px){
   .plan.is-min{display:flex;gap:8px;align-items:stretch}
   .plan.is-min .pill{flex:1 1 auto;min-width:0}
   .plan.is-min .pill-menu{display:grid;place-items:center;flex:none;width:50px;padding:0;pointer-events:auto;border-radius:14px;box-shadow:0 2px 12px rgba(10,14,18,.22)}
 }
-@media (min-width:900px){
+@media (min-width:960px){
   .plan-brand > .brand-menu{display:none}
 }
 .why{margin:8px 0 2px;font-size:13.5px;line-height:1.45;color:var(--muted)}
@@ -662,7 +662,7 @@ body.drafting #layers{display:none}
 .alts-key i{display:inline-block;vertical-align:middle;width:26px;height:0;margin:0 5px 2px 0}
 .alts-key .k-sel{border-top:5px solid var(--ink);border-radius:3px}
 .alts-key .k-alt{border-top:3px dashed var(--muted);margin-left:12px}
-@media (max-width:899px){ .layout[data-sheet="peek"] .alts-key{display:none} }
+@media (max-width:959px){ .layout[data-sheet="peek"] .alts-key{display:none} }
 .mk-handle{width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid #151A20;box-shadow:0 1px 6px rgba(0,0,0,.55);pointer-events:none}
 .mk-pass{width:14px;height:14px;border-radius:50%;background:#fff;border:3px solid #151A20;box-shadow:0 1px 5px rgba(0,0,0,.45);cursor:pointer}
 
@@ -677,8 +677,8 @@ body.drafting #layers{display:none}
 .glogo{position:absolute;z-index:4;left:10px;bottom:8px;display:flex;align-items:center;gap:8px;pointer-events:none;font-size:11px;color:var(--ink);text-shadow:0 0 3px var(--surface),0 0 3px var(--surface)}
 .glogo[hidden]{display:none}
 .glogo img{display:block;height:22px;width:auto}
-@media (min-width:900px){ #recenter{bottom:108px} }
-@media (max-width:899px){
+@media (min-width:960px){ #recenter{bottom:108px} }
+@media (max-width:959px){
   #recenter{top:calc(var(--pill-h,64px) + env(safe-area-inset-top,0px) + 62px)}
   .glogo{bottom:auto;top:calc(var(--pill-h,64px) + env(safe-area-inset-top,0px) + 62px)}
   .sheetbar button{font-size:13.5px;padding-left:2px;padding-right:2px}
@@ -689,8 +689,8 @@ body.drafting #layers{display:none}
 }
 
 /* ---------- enquadrar a rota, legenda da chuva, aviso de versão nova (versão 4.2) ---------- */
-@media (min-width:900px){ #fitall{bottom:160px} }
-@media (max-width:899px){
+@media (min-width:960px){ #fitall{bottom:160px} }
+@media (max-width:959px){
   #fitall{top:calc(var(--pill-h,64px) + env(safe-area-inset-top,0px) + 114px)}
   .layer-key{max-width:calc(100% - 58px)}
 }
@@ -765,7 +765,7 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
 #v-chips{flex-wrap:wrap}
 #v-chips .chipstat{flex:1 1 100px;min-width:min(100%,104px)}
 #v-chips .chipstat b{white-space:normal;overflow-wrap:anywhere}
-@media (max-width:899px){
+@media (max-width:959px){
   .layout.has-trip[data-sheet="peek"]:not(.drafting){
     max-height:min(60dvh,max(175px,calc(100dvh - var(--pill-h,64px) - 175px - env(safe-area-inset-top,0px))));
   }
@@ -828,9 +828,9 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
 .mk-me.is-car svg{display:block;filter:drop-shadow(0 2px 3px #061f4877)}
 .driving .mk-you,.driving .mk-alt{display:none}
 .driving .mk-a,.driving .mk-b{pointer-events:none}
-@media(max-width:899px){
+@media(max-width:959px){
   .driving .camera-mode{left:10px;bottom:auto;top:calc(var(--pill-h,64px) + env(safe-area-inset-top,0px) + 8px)}
-  .driving .layers{top:calc(var(--pill-h,64px) + env(safe-area-inset-top,0px) + 66px);right:62px}
+  .driving-map .layers{top:calc(var(--pill-h,64px) + env(safe-area-inset-top,0px) + 66px);right:62px}
   .driving #camera-resume{left:10px;bottom:calc(var(--nav-inset,190px) + 10px)}
   .driving:not(.driving-map) .camera-mode,.driving:not(.driving-map) #camera-resume{display:none}
   .driving-map .layout[data-sheet="mini"]{max-height:36dvh;overflow-y:auto;overscroll-behavior:contain}
@@ -841,12 +841,13 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
   .driving-map.has-banner .camera-mode{top:calc(var(--pill-h,64px) + env(safe-area-inset-top,0px) + 52px)}
   .driving-map.has-banner .layers{top:calc(var(--pill-h,64px) + env(safe-area-inset-top,0px) + 110px)}
   .driving-map .mk-me.is-car{filter:none}
+  .driving:has(#layout[data-sheet="half"]) .layer-key{display:none}
 }
-@media(max-width:899px) and (max-height:650px){
-  .driving-map .layer-key{display:none}
+@media(max-width:959px) and (max-height:650px){
+  .driving .layer-key{display:none}
   .driving-map .layout[data-sheet="mini"]{max-height:34dvh}
 }
-@media(max-width:899px) and (max-height:510px) and (min-width:570px) and (orientation:landscape){
+@media(max-width:959px) and (max-height:510px) and (min-width:532px) and (orientation:landscape){
   .driving-map{--rail:clamp(268px,36vw,324px)}
   .driving-map #plan.is-min{right:auto;width:var(--rail);padding:6px}
   .driving-map #layout[data-sheet="mini"]{width:var(--rail);max-height:none;top:var(--pill-h,72px);right:auto;padding:0 10px 8px;overflow-y:auto;border-radius:0;border-right:1px solid var(--line)}
@@ -912,7 +913,7 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
 .wn-table th,.wn-table td{text-align:right;white-space:nowrap;border-bottom:1px solid var(--line);padding:6px}
 .wn-table .selected{background:var(--soft)}
 .layout.view-wn #radar-panel,.layout.view-wn #depart{display:none}
-@media (max-width:899px){
+@media (max-width:959px){
   .layout[data-sheet="half"]{overflow-y:auto;overscroll-behavior:contain}
   .layout[data-sheet="half"] #radar-panel{display:none}
   .layout[data-sheet="full"] .pin{margin-top:0}
@@ -1508,6 +1509,19 @@ function hav(a, b){ /* distância em metros entre [lon, lat] */
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
 }
 
+// Os serviços recebem longitudes de -180° a 180°. Dentro de cada segmento,
+// interpole pelo arco curto para não desviar a previsão até Greenwich.
+function wrapLon(d){ return d>180 ? d-360 : d< -180 ? d+360 : d; }
+function routeLon(a,b,f){ return wrapLon(a + wrapLon(b-a)*f); }
+function continuousLine(coords){
+  if(!coords.some((p,i)=>i && Math.abs(p[0]-coords[i-1][0])>180)) return coords;
+  let lon=coords[0][0];
+  return coords.map(([x,y],i)=>{
+    if(i) lon+=wrapLon(x-coords[i-1][0]);
+    return [lon,y];
+  });
+}
+
 const measureCtx = document.createElement('canvas').getContext('2d');
 function textW(s, px = 11.5, weight = 400){
   if(!measureCtx) return String(s).length * px * 0.56;
@@ -1804,7 +1818,7 @@ function pointAt(route, t, hint = 0){
   const f = t1 > t0 ? clamp((t - t0) / (t1 - t0), 0, 1) : 0;
   const a = route.coords[j], b = route.coords[j + 1];
   return {
-    lon: a[0] + (b[0] - a[0]) * f, lat: a[1] + (b[1] - a[1]) * f,
+    lon: routeLon(a[0],b[0],f), lat: a[1] + (b[1] - a[1]) * f,
     dist: route.cumDist[j] + (route.cumDist[j + 1] - route.cumDist[j]) * f, vi: j
   };
 }
@@ -1871,9 +1885,12 @@ function valueAt(m, v, si, t, how){
   if(how === 'near'){ const k = Math.round(x); return (k >= 0 && k < arr.length) ? arr[k] : null; }
   const k0 = Math.floor(x);
   if(k0 < 0 || k0 >= arr.length) return null;
-  const a = arr[k0], b = k0 + 1 < arr.length ? arr[k0 + 1] : a;
-  if(a == null) return b; if(b == null) return a;
-  return a + (b - a) * (x - k0);
+  const a = arr[k0], b = arr[k0 + 1];
+  // No instante exato só vale a própria leitura. Entre as horas precisamos
+  // dos dois extremos para interpolar, sem antecipar ou prolongar o calor.
+  if(!Number.isFinite(a)) return null;
+  if(x === k0) return a;
+  return Number.isFinite(b) ? a + (b - a) * (x - k0) : null;
 }
 
 /* @photostructure/tz-lookup 11.8.0 · CC0-1.0 · ver tz-LICENSE */
@@ -2319,7 +2336,7 @@ function wqtl(pairs, p){
 }
 // Evitar comparar 0,29999999999999993 com o limiar de 30% como se fosse menor.
 const weightedShare = (sum, total) => Math.round(sum / total * 1e12) / 1e12;
-const pct = f => f == null ? '' : (f > 0 && f < 0.01 ? '<1%' : Math.round(f * 100) + '%');
+const pct = f => f == null ? '' : f > 0 && f < 0.01 ? '<1%' : f < 1 && f > 0.99 ? '>99%' : Math.round(f * 100) + '%';
 /* classes de chance: 3 provável, 2 possível, 1 pouco provável, 0 seco */
 const klassOf = pop => pop == null ? 0 : pop >= 0.6 ? 3 : pop >= 0.3 ? 2 : pop >= 0.1 ? 1 : 0;
 const KLASS = ['', 'pouco provável', 'possível', 'provável'];
@@ -2365,6 +2382,32 @@ function weatherAge(groups){
   return {cached: sources.some(d => d.cached), fetchedAt: times.length ? Math.min(...times) : null};
 }
 
+/* O Open-Meteo omite o identificador zero. Respostas sem identificadores
+   conservam a ordem da consulta. Nunca atribuir um local duplicado a outro. */
+function locationsOf(body, count){
+  const rows = Array.isArray(body) ? body : [body];
+  if(rows.length !== count) throw new Error('Resposta fora do formato esperado');
+  if(!rows.some(loc => loc?.location_id != null)) return rows;
+  const ordered = [];
+  for(const loc of rows){
+    const index = loc?.location_id ?? 0;
+    if(!Number.isInteger(index) || index < 0 || index >= count || index in ordered)
+      throw new Error('Localidades inconsistentes na previsão');
+    ordered[index] = loc;
+  }
+  return ordered;
+}
+
+// Unidades padrão da API. Uma divergência explícita invalida só a série
+// correspondente, sem converter, por exemplo, quilômetros de visibilidade em metros.
+const openUnits = {temperature_2m:'°C', wind_speed_10m:'km/h', wind_gusts_10m:'km/h',
+  precipitation:'mm', showers:'mm', snowfall:'cm', visibility:'m', cape:'J/kg', weather_code:'wmo code'};
+function openSeries(loc, key, variable){
+  const unit = loc?.hourly_units?.[key], expected = openUnits[variable];
+  if(expected && unit != null && String(unit).toLowerCase() !== expected.toLowerCase()) return null;
+  return loc?.hourly?.[key];
+}
+
 /* Só usar o índice como hora depois de conferir o eixo UTC. Uma série com
    lacuna em uma localidade não deve adiantar os valores de todas as horas seguintes. */
 function hourlyGrid(arr){
@@ -2396,13 +2439,12 @@ async function fetchEnsemble(modelId, grid, startDate, endDate){
     '&hourly=precipitation&models=' + modelId +
     '&timeformat=unixtime&start_date=' + startDate + '&end_date=' + endDate;
   const j = await cachedJSON(u, {timeout: 45000, cost: grid.cells.length * ({ecmwf_ifs025: 5.1, gfs_seamless: 3.1, icon_seamless: 4}[modelId] || 4)});
-  const arr = Array.isArray(j) ? j : [j];
-  if(arr.length !== grid.cells.length) throw new Error('Resposta fora do formato esperado');
+  const arr = locationsOf(j, grid.cells.length);
   /* um vetor por membro: "precipitation" (controle) e "precipitation_member01", "…02", … */
   const keys = [...new Set(arr.flatMap(loc => Object.keys(loc?.hourly || {})))].filter(k => /^precipitation(?:_member\d+)?$/.test(k));
   if(!keys.length) throw new Error('Sem membros na resposta');
   const {t0,n,row} = hourlyGrid(arr);
-  const cellRows = arr.map((loc,i) => keys.map(k => row(i,loc?.hourly?.[k]) || []));
+  const cellRows = arr.map((loc,i) => keys.map(k => row(i,openSeries(loc,k,'precipitation')) || []));
   if(!cellRows.some(r => r.some(a => a.some(x => x != null)))){ const e = new Error('Sem dados para esse período'); e.empty = true; throw e; }
   return {...weatherMeta(j), t0, n, m: keys.length, rows: grid.idx.map(c => cellRows[c])};
 }
@@ -2416,19 +2458,20 @@ async function fetchModels(models, vars, samples, startDate, endDate, base){
     '&models=' + models.map(m => m.id).join(',') +
     '&timeformat=unixtime&start_date=' + startDate + '&end_date=' + endDate;
   const j = await cachedJSON(u, {timeout: 40000, cost: samples.length * Math.max(1, vars.length * models.length / 10)});
-  const arr = Array.isArray(j) ? j : [j];
-  if(arr.length !== samples.length) throw new Error('Resposta fora do formato esperado');
+  const arr = locationsOf(j, samples.length);
   const {t0,n,row} = hourlyGrid(arr), out = {};
   for(const m of models){
     const data = {};
     for(const v of vars){
-      data[v.replace(/_previous_day\d+$/, '')] = arr.map((loc,i) => {
-        const h = loc?.hourly || {};
-        return row(i, h[`${v}_${m.id}`] || (models.length === 1 ? h[v] : null));
+      const variable = v.replace(/_previous_day\d+$/, '');
+      data[variable] = arr.map((loc,i) => {
+        const modelKey = `${v}_${m.id}`;
+        const key = models.length === 1 && !loc?.hourly?.[modelKey] ? v : modelKey;
+        return row(i, openSeries(loc,key,variable));
       });
     }
     /* Uma variável ausente não invalida as demais. */
-    const pr = Object.values(data).flat();
+    const pr = Object.keys(data).filter(key => key !== 'is_day').flatMap(key => data[key]);
     out[m.id] = pr.some(a => a && a.some(x => x != null)) ? {...weatherMeta(j), t0, n, data} : null;
   }
   out.elev = arr.map(loc => Number.isFinite(loc?.elevation) ? loc.elevation : null);
@@ -2442,7 +2485,17 @@ function detSubset(samples){
   if(N <= M) return {pts: samples, map: null};
   const pts = [], map = [];
   for(let q = 0; q < M; q++) pts.push(samples[Math.round(q * (N - 1) / (M - 1))]);
-  for(let i = 0; i < N; i++) map.push(Math.round(i * (M - 1) / (N - 1)));
+  // As amostras da rota são equidistantes no tempo, não no espaço.
+  // Em curvas ou engarrafamentos o índice mais próximo pode ficar bem longe.
+  for(const s of samples){
+    let nearest = 0, distance = Infinity;
+    for(let j = 0; j < M; j++){
+      const d = hav([s.lon,s.lat],[pts[j].lon,pts[j].lat]);
+      if(d < distance){ nearest = j; distance = d; }
+      if(!distance) break;
+    }
+    map.push(nearest);
+  }
   return {pts, map};
 }
 function expandDet(d, map){
@@ -2505,7 +2558,8 @@ async function loadWeather(samples, dep, routeDur){
       else if(d === null) wx.beyond.push(m);
       else wx.failed.push(m);
     });
-    wx.elev = coreR.value.elev || null;
+    const elev = coreR.value.elev;
+    wx.elev = elev && sub.map ? sub.map.map(k => elev[k]) : elev || null;
   } else MODELS.forEach(m => wx.failed.push(m));
   if(extraR.status === 'fulfilled') EXTRA.forEach(m => { const d = extraR.value[m.id]; if(d){ wx.extra.list.push(m); wx.extra.data[m.id] = ex(d); } });
   if(lagR.status === 'fulfilled') MODELS.forEach(m => { const d = lagR.value[m.id]; if(d){ wx.lag.data[m.id] = ex(d); wx.lag.n++; } });
@@ -2736,6 +2790,10 @@ function pointRisks(p){
   return out.sort((a,b) => b.level - a.level);
 }
 
+/* Códigos publicados em https://open-meteo.com/en/docs (tab. WMO).
+   Código desconhecido não confirma ausência de trovoadas. */
+const openCodes = new Set([0,1,2,3,45,48,51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,97,99]);
+
 /* ================= a viagem para um horário de saída ================= */
 function computeTrip(dep){
   const k = 1 + S.slack, md = MODES[S.mode], models = S.wx.list, useG = primGoogle();
@@ -2747,10 +2805,10 @@ function computeTrip(dep){
     const per = {}, ps = [], temps = [], capes = [], wetHR = [];
     let gust = null, speed = null, vis = null, night = null, thunder = 0, sky = null, sumP = 0, sumS = 0;
     const phase = {};
-    /* neblina: quantos modelos a preveem (código de neblina ou visibilidade abaixo de 1 km), de quantos com dado */
+    /* Neblina exige o código correspondente. A visibilidade tem alerta próprio. */
     let fogM = 0, fogOf = 0, fogG = false, codeKnown = false;
-    const fogVote = (code, v) => {
-      if(code == null && v == null) return;
+    const fogVote = code => {
+      if(!openCodes.has(code)) return;
       fogOf++;
       if(code === 45 || code === 48) fogM++;
     };
@@ -2765,17 +2823,17 @@ function computeTrip(dep){
       if(Number.isFinite(g) && g >= 0) gust = Math.max(gust ?? 0, g);
       if(Number.isFinite(w) && w >= 0) speed = Math.max(speed ?? 0, w);
       if(v != null) vis = vis == null ? v : Math.min(vis, v);
-      fogVote(near, v);
+      fogVote(near);
       const signal = (k, evidence) => { phase[k] = {source:'Open-Meteo', evidence}; };
       if(near === 48) signal('ice', near);
-      if(Number.isInteger(code) && code >= 0 && code <= 99){
+      if(openCodes.has(code)){
         codeKnown = true;
-        if([95,96,99].includes(code)) thunder = Math.max(thunder, code);
+        if([95,96,97,99].includes(code)) thunder = Math.max(thunder, code);
         if(code === 96 || code === 99) signal('hail', code);
         if([56,57,66,67].includes(code)) signal('freezing', code);
         if([71,73,75,77,85,86].includes(code)) signal('snow', code);
       }
-      if(near != null && sky == null && near >= 0 && near <= 3) sky = near;
+      if(openCodes.has(near) && sky == null && near <= 3) sky = near;
       if(Number.isFinite(snowCM) && snowCM > 0) signal('snow', {snowCM});
       return code;
     };
@@ -2834,7 +2892,7 @@ function computeTrip(dep){
     const hi = googleAmount ? gqpf : (ens ? ens.wetQ90 : (wetHR.length ? Math.max(...wetHR) : null));
     const amtSource = amt == null ? null : googleAmount ? 'Google' : open;
     /* os modelos principais ainda podem destoar do conjunto: 2 = pico mais forte; 1 = chuva onde o conjunto dá pouca chance */
-    const hrMore = (!ens || !n) ? 0 : (klass >= 2 && max != null && catOf(max) > catOf(hi)) ? 2 : (!gq && klass < 2 && wetHR.length * 2 >= n) ? 1 : 0;
+    const hrMore = (!ens || !n) ? 0 : (klass >= 2 && max >= WET && hi != null && catOf(max) > catOf(hi)) ? 2 : (!gq && klass < 2 && wetHR.length * 2 >= n) ? 1 : 0;
     /* tipo de chuva: pancada (convectiva, localizada) ou contínua (de frente, espalhada).
        Vem da parte da chuva que os modelos atribuem a pancadas e, na falta dela, da energia para tempestades (CAPE). */
     let regime = null;
@@ -2862,7 +2920,7 @@ function computeTrip(dep){
       googleFrom, googleTo, thunderCode: thunder || null,
       googleAt: gq && gq.when, modelsAt: S.wx.fetchedAt || S.wx.fog?.fetchedAt || S.wxAt,
       disagreement: !!(gq && ((thunderG && codeKnown && !thunder) || (thunder && th != null && !thunderG) ||
-        (validPop(gq.pop) && popApp != null && Math.abs(gq.pop - popApp) >= 0.3)))
+        (validPop(gq.pop) && popApp != null && Math.abs(gq.pop - popApp) >= 0.3 - Number.EPSILON)))
     };
     p.risks = pointRisks(p);
     if(typeof Journey !== 'undefined') Journey.annotate(p,s,gq?.type);
@@ -2904,7 +2962,9 @@ function computeTrip(dep){
 
 /* janela de risco num ponto fixo: as horas em volta da passagem em que a chance fica em 30% ou mais */
 function riskWindow(i, t){
-  const anchor = primGoogle() ? Goog.at(i, t) : null;
+  const p = S.trip?.pts?.[i];
+  const useFallback = p?.t === t && p.src === 'g';
+  const anchor = primGoogle() || useFallback ? Goog.at(i, t) : null;
   const useGoogle = validPop(anchor?.pop);
   const at = dh => {
     if(useGoogle){
@@ -2925,7 +2985,7 @@ function riskWindow(i, t){
 /* resumo para cada horário de saída do dia (passo de 30 min) */
 function exploreDay(day0){
   const k = 1 + S.slack, now = Date.now(), out = [], first = S.liveFrom || 0;
-  const useG = primGoogle() && S.trip && S.trip.prim !== 'app';
+  const useG = S.trip && (S.trip.prim === 'g' || S.trip.prim === 'mix');
   const end = nextDay(day0);
   for(let dep = day0; dep < end; dep += 30 * MIN){
     const past = dep < now - 10 * MIN;
@@ -2960,7 +3020,7 @@ function alongByDist(route, n){
     while(j < last - 1 && cd[j + 1] < d) j++;
     const f = cd[j + 1] > cd[j] ? clamp((d - cd[j]) / (cd[j + 1] - cd[j]), 0, 1) : 0;
     const a = route.coords[j], b = route.coords[j + 1];
-    out.push({d, t: route.cumDur[j] + (route.cumDur[j + 1] - route.cumDur[j]) * f, lon: a[0] + (b[0] - a[0]) * f, lat: a[1] + (b[1] - a[1]) * f});
+    out.push({d, t: route.cumDur[j] + (route.cumDur[j + 1] - route.cumDur[j]) * f, lon: routeLon(a[0],b[0],f), lat: a[1] + (b[1] - a[1]) * f});
   }
   return out;
 }
@@ -3274,7 +3334,7 @@ const Terrain = (() => {
 
   const tileXY = (lon, lat, z) => {
     const n = 2 ** z, s = Math.sin(clamp(lat, -85, 85) * Math.PI / 180);
-    return [(lon + 180) / 360 * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n];
+    return [(lon + 180) / 360 * n % n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n];
   };
 
   /* nível de detalhe, pontos do caminho e as imagens de que eles precisam */
@@ -3523,7 +3583,7 @@ function pointAtDist(route, d){
   while(j1 < last && cd[j1] - cd[j0] < 30) j1++;
   while(j0 > 0 && cd[j1] - cd[j0] < 30) j0--;
   const P = route.coords[j0], Q = route.coords[j1], kx = Math.cos(A[1] * Math.PI / 180);
-  return {lon: A[0] + (B[0] - A[0]) * f, lat: A[1] + (B[1] - A[1]) * f, brg: Math.atan2((Q[0] - P[0]) * kx, Q[1] - P[1]) * 180 / Math.PI};
+  return {lon: routeLon(A[0],B[0],f), lat: A[1] + (B[1] - A[1]) * f, brg: Math.atan2(wrapLon(Q[0] - P[0]) * kx, Q[1] - P[1]) * 180 / Math.PI};
 }
 function roadProbes(route, samples){
   const out = [];
@@ -3537,15 +3597,17 @@ function roadProbes(route, samples){
 /* escolhe, para cada ponto, a via mais próxima que corre na direção do caminho, e resume por trecho */
 function classifyProbes(probes, ways, N){
   const CELL = 0.002, grid = new Map();
+  const cellKey = (x,y) => (x + 360/CELL) % (360/CELL) + ':' + y;
   ways.forEach((w, wi) => {
     const g = w.geometry || [];
     for(let k = 0; k < g.length - 1; k++){
       const a = g[k], b = g[k + 1];
       if(!a || !b) continue;
-      const x0 = Math.floor(Math.min(a.lon, b.lon) / CELL), x1 = Math.floor(Math.max(a.lon, b.lon) / CELL);
+      const endLon = a.lon + wrapLon(b.lon-a.lon);
+      const x0 = Math.floor(Math.min(a.lon, endLon) / CELL), x1 = Math.floor(Math.max(a.lon, endLon) / CELL);
       const y0 = Math.floor(Math.min(a.lat, b.lat) / CELL), y1 = Math.floor(Math.max(a.lat, b.lat) / CELL);
       if(x1 - x0 > 25 || y1 - y0 > 25) continue;
-      for(let x = x0; x <= x1; x++) for(let y = y0; y <= y1; y++){ const key = x + ':' + y; let arr = grid.get(key); if(!arr) grid.set(key, arr = []); arr.push([wi, k]); }
+      for(let x = x0; x <= x1; x++) for(let y = y0; y <= y1; y++){ const key = cellKey(x,y); let arr = grid.get(key); if(!arr) grid.set(key, arr = []); arr.push([wi, k]); }
     }
   });
   const per = Array.from({length: N}, () => []), counts = new Array(N).fill(0);
@@ -3554,11 +3616,11 @@ function classifyProbes(probes, ways, N){
     const cx = Math.floor(p.lon / CELL), cy = Math.floor(p.lat / CELL), kx = Math.cos(p.lat * Math.PI / 180) * 111320, ky = 110540;
     let best = null, bs = Infinity;
     for(let x = cx - 1; x <= cx + 1; x++) for(let y = cy - 1; y <= cy + 1; y++){
-      const arr = grid.get(x + ':' + y);
+      const arr = grid.get(cellKey(x,y));
       if(!arr) continue;
       for(const [wi, k] of arr){
         const g = ways[wi].geometry, a = g[k], b = g[k + 1];
-        const ax = (a.lon - p.lon) * kx, ay = (a.lat - p.lat) * ky, dx = (b.lon - a.lon) * kx, dy = (b.lat - a.lat) * ky;
+        const ax = wrapLon(a.lon - p.lon) * kx, ay = (a.lat - p.lat) * ky, dx = wrapLon(b.lon - a.lon) * kx, dy = (b.lat - a.lat) * ky;
         const L2 = dx * dx + dy * dy, t = L2 ? clamp(-(ax * dx + ay * dy) / L2, 0, 1) : 0, d = Math.hypot(ax + dx * t, ay + dy * t);
         if(d > 22 || !L2) continue;
         const brg = Math.atan2(dx, dy) * 180 / Math.PI, diff = Math.abs((((brg - p.brg) % 180) + 270) % 180 - 90);       /* 0 = mesma direção, em qualquer sentido */
@@ -5324,9 +5386,12 @@ function buildVerdict(trip){
     chips.push({v:kmText(gt.km30), l:'com 30% de chance ou mais'});
     S.pAnyNow = gt.pMax; S.pAnyLabel = 'maior chance em um trecho';
   } else if(et){
-    chips.push({v:pct(et.pAny), l:'de chance de ' + precip + ' em algum trecho' + (firstIdx ? ' adiante' : '')});
-    chips.push({v:pct(et.pMod), l:'de chance de 2 mm ou mais em uma hora'});
-    S.pAnyNow = et.pAny; S.pAnyLabel = precip + ' em algum trecho';
+    chips.push({v:pct(et.pAny), l:'de chance de ' + precip + (firstIdx ? ' adiante' : ' na viagem') + ' nos cenários completos'});
+    chips.push({v:pct(et.pMod), l:'de chance de 2 mm ou mais em uma hora nos cenários completos'});
+    S.pAnyNow = et.pAny; S.pAnyLabel = precip + ' nos cenários completos';
+    if(max && et.pAny < max.pop && pct(et.pAny) !== pct(max.pop)){
+      sub += ' A chance local pode incluir cenários parciais e horários ou trechos próximos. O cálculo da viagem usa apenas cenários completos nas horas de passagem.';
+    }
     if(et.pHeavy >= 0.05) notes.push({ic:'rain-heavy', sign:true, html:'Há ' + pct(et.pHeavy) + ' de chance de atingir 6 mm em uma hora em algum trecho.'});
   }
 
@@ -5537,7 +5602,7 @@ function verdictSources(trip){
   if(open){
     lines.push('O aplicativo combina as fontes disponíveis. Os testes do laboratório ainda não demonstraram que mudar os pesos melhora a previsão. A comparação com o WeatherNext 3 não muda o resultado.');
     lines.push(`A chance de ${precipName(trip)} vem das previsões abertas em ${open} de ${ahead.length} trechos. O volume estimado é o valor central entre os cenários com ${precipName(trip)}.`);
-    if(trip.et) lines.push(`Para estimar a chance de ${precipName(trip)} em algum trecho, contamos só cenários que cobrem todo o percurso avaliado. Entraram ${trip.et.n} simulações e ${trip.et.nDet} previsões detalhadas, incluindo as rodadas disponíveis.`);
+    if(trip.et) lines.push(`A estimativa da viagem considera apenas cenários que cobrem todo o percurso, nos pontos e horas de passagem. Entraram ${trip.et.n} simulações e ${trip.et.nDet} previsões detalhadas. O peso de cada previsão detalhada depende da antecedência até a saída. Como a seleção e os pesos podem mudar por trecho no cálculo local, a estimativa da viagem pode ser menor que a maior chance local.`);
     if(ahead.some(p => p.src === 'app' && p.ens)){
       lines.push(`Cada simulação tem peso 1. Um modelo principal tem peso ${detWorth(24)} até 24 horas de antecedência. Esse peso cai até ${detWorth(72)} em 72 horas e ${detWorth(120)} em 120 horas. Os extras recebem ${pct(W_EXTRA)} do peso principal e as rodadas anteriores, ${pct(W_LAG)}. São pesos aproximados, ainda sem validação regional.`);
       lines.push(`Na estimativa de cada trecho, ${pct(NB[0][2])} do peso de cada previsão detalhada vai para o ponto e a hora da passagem. Cada vizinho disponível recebe ${pct(NB[1][2])}, considerando a hora anterior, a seguinte e os dois trechos ao lado.`);
@@ -6012,7 +6077,7 @@ function slotText(s){
   const repeated = localInstants(isoLocal(s.dep), hhmm(s.dep)).length > 1;
   const when = 'Saindo ' + (new Date(s.dep).getHours() <= 1 ? 'à ' : 'às ') + hhmm(s.dep) + (repeated ? ' (' + utcLabel(s.dep) + ')' : '');
   if(s.g && s.pMax != null) return when + ', a maior chance em um trecho é de ' + pct(s.pMax) + ' pelo Google.';
-  if(s.pAny != null) return when + ', há ' + pct(s.pAny) + ' de chance de precipitação em algum trecho.';
+  if(s.pAny != null) return when + ', há ' + pct(s.pAny) + ' de chance de precipitação em algum trecho nos cenários completos.';
   return when + ', a previsão não cobre todo o percurso.';
 }
 function currentSlot(){
@@ -6953,7 +7018,7 @@ const TripCamera = (() => {
   let mode='top';
   try{ if(localStorage.getItem(key)==='car') mode='car'; }catch(_){}
   let map, marker, position, anchor, course=null, active=false, paused=false, overview=false;
-  let resumeTimer, resizeFrame, initialZoom=null, planZoom=null;
+  let resumeTimer, resizeFrame, fitRoute, planZoom=null;
   const shortest = (a,b) => ((b-a+540)%360+360)%360-180;
   function direction(p){
     const coords=[p.lon,p.lat];
@@ -6996,8 +7061,8 @@ const TripCamera = (() => {
     }
   }
   function frame(force=false,resize=false){
-    if(!map || !position || paused) return;
-    const {lon,lat}=position, car=perspective(), box=map.getContainer().getBoundingClientRect();
+    if(!map) return;
+    const car=perspective(), box=map.getContainer().getBoundingClientRect();
     if(!box.width || !box.height) return;
     const small=isMobile();
     const panel=$('#layout').getBoundingClientRect();
@@ -7009,9 +7074,13 @@ const TripCamera = (() => {
         const r=$(id).getBoundingClientRect();
         return r.width && r.right>box.left && r.bottom<box.bottom ? r.bottom-box.top : 0;
       }));
-      if(bottom-top<65) return;
+      if(bottom-top<65 && !paused) return;
     }
-    const offset=top+(bottom-top)*(car ? .69 : .50)-box.height/2;
+    // A área livre muda ao girar o aparelho mesmo com o mapa em pausa.
+    if(resize && overview){ fitRoute(false); return; }
+    if(!position || paused) return;
+    const {lon,lat}=position;
+    const offset=top+Math.min((bottom-top)*(car ? .69 : .50),bottom-top-(car ? 34 : 14))-box.height/2;
     if(car && planZoom==null) planZoom=map.getZoom();
     const zoom=car ? Math.max(15.8,map.getZoom()) :
       (force ? Math.max(13,planZoom ?? map.getZoom()) : Math.max(10.5,map.getZoom()));
@@ -7028,7 +7097,7 @@ const TripCamera = (() => {
     resizeFrame=requestAnimationFrame(()=>{ if(active && map){ map.resize(); frame(false,true); } });
   }
   function pause(all=false){
-    if(!active || !position) return;
+    if(!active || (!position && !all)) return;
     clearTimeout(resumeTimer);
     paused=true; overview=all || overview;
     paint();
@@ -7045,24 +7114,31 @@ const TripCamera = (() => {
     if(!active || !map || !['car','top'].includes(choice)) return;
     mode=choice;
     try{ localStorage.setItem(key,mode); }catch(_){}
-    paint(); follow();
+    if(!follow()){
+      paused=overview=false;
+      if(mode==='top') map.jumpTo({pitch:0,bearing:0});
+      paint();
+    }
   }
   function clear(){
     clearTimeout(resumeTimer); cancelAnimationFrame(resizeFrame);
     if(active && map) map.stop();
     if(marker){ marker.remove(); marker=null; }
-    course=position=anchor=null; paused=overview=false;
+    course=position=anchor=null;
+    // Perder o sinal não encerra a viagem nem cancela o enquadramento escolhido.
+    paused=overview;
+    if(active && map && !overview) map.jumpTo({pitch:0,bearing:0});
     paint();
   }
   function session(on){
     if(active===on) return;
     clear();
     active=on;
-    if(on) initialZoom=map?.getZoom() ?? null;
+    paused=overview=false; planZoom=null;
     paint();
     if(!on && map){
-      map.jumpTo({pitch:0,bearing:0,zoom:initialZoom ?? map.getZoom()});
-      initialZoom=planZoom=null;
+      map.jumpTo({pitch:0,bearing:0});
+      requestAnimationFrame(()=>{ if(!active && !position) fitRoute(false); });
     }
   }
   function setPosition(lon,lat,force,p){
@@ -7079,8 +7155,8 @@ const TripCamera = (() => {
     } else marker.setLngLat([lon,lat]);
     paint(); frame(force);
   }
-  function init(gl){
-    map=gl;
+  function init(gl,fit){
+    map=gl; fitRoute=fit;
     gl.on('dragstart',()=>pause());
     gl.on('zoomstart',e=>{ if(e.originalEvent) pause(); });
     gl.on('dragend',()=>{if(paused) pause();});
@@ -7124,7 +7200,11 @@ const Vehicle = (() => {
       return {reason:'Atualize a previsão antes de enviar um resumo.'};
     if(S.trip.arr<=now || S.trip.dep>=at+3*HOUR)
       return {reason:'Envie o resumo perto da saída. Ele vence três horas após a consulta ou na chegada, o que vier antes.'};
-    const rows=pts.filter(p=>!p.past && p.t>now).map(p=>{
+    const future=pts.filter(p=>!p.past && p.t>now);
+    // TNC1 e TNC2 só têm um campo para chuva. Não o use para outra fase.
+    if(future.some(p=>p.solid || Object.keys(phaseLabels).some(k=>p[k])))
+      return {reason:'Há risco de neve, gelo ou granizo. Confira os detalhes aqui. O piloto ainda não mostra esses riscos.'};
+    const rows=future.map(p=>{
       const strong=p.risks?.some(r=>r.kind==='rain' && r.level===3);
       const mask=(p.thunder?1:0)|(p.wind?2:0)|(p.fog?4:0)|(p.lowVis?8:0)|(strong?16:0);
       return [Math.round(p.t),Math.round(p.km),validPop(p.popApp)?Math.round(p.popApp*100):-1,mask];
@@ -7163,7 +7243,9 @@ const Vehicle = (() => {
       $('#vehicle-maps').href='https://www.google.com/maps/dir/?api=1&destination='+coords+'&travelmode=driving&dir_action=navigate';
     }
     const result=plan(Date.now());
-    share.hidden=!ready || !result.text || typeof navigator.share!=='function';
+    const canShare=text=>typeof navigator.share==='function' &&
+      (typeof navigator.canShare!=='function' || navigator.canShare({text}));
+    share.hidden=!ready || !result.text || !canShare(result.text);
     $('#vehicle-consent').hidden=share.hidden;
     if(share.hidden) $('#vehicle-path').checked=false;
     status.textContent=!ready ? '' : result.reason || (share.hidden ? 'Este navegador não oferece o compartilhamento do Android.' : '');
@@ -7175,24 +7257,26 @@ const Vehicle = (() => {
       if($('#vehicle-links').hidden) e.preventDefault();
     });
     share.addEventListener('click',async()=>{
+      if(share.disabled) return;
       render();
       const data=plan(Date.now(),$('#vehicle-path').checked);
       $('#vehicle-path').checked=false;
       if(share.hidden) return;
       if(!data.text){status.textContent=data.reason;return;}
       try{
+        share.disabled=true;
         await navigator.share({text:data.text});
         status.textContent='Confirme o resumo no aplicativo Android antes de conectar a central.';
       }catch(e){
         status.textContent=e.name==='AbortError' ? 'Envio cancelado.' : 'Não foi possível abrir o compartilhamento deste aparelho.';
-      }
+      }finally{ share.disabled=false; }
     });
   }
   return {init,render};
 })();
 
 /* ================= mapa ================= */
-const mqMobile = matchMedia('(max-width: 899px)');
+const mqMobile = matchMedia('(max-width: 959px)');
 const isMobile = () => mqMobile.matches;
 
 const MapCtl = (() => {
@@ -7248,6 +7332,10 @@ const MapCtl = (() => {
     const chips = $('#layers').hidden ? 0 : 46 + (($('#layer-key').offsetHeight || 0) ? $('#layer-key').offsetHeight + 6 : 0);
     if(!isMobile()) return {top: 40 + chips, right: 44, bottom: 46, left: 44};
     const vh = window.innerHeight, plan = $('#plan'), lay = $('#layout');
+    if(TripCamera.active() && lay.getBoundingClientRect().right <= $('#mapwrap').getBoundingClientRect().left+1){
+      // Em paisagem o painel fica ao lado do mapa, fora da área de projeção.
+      return {top:Math.max(65, $('#layers').getBoundingClientRect().bottom+6), right:48, bottom:60, left:28};
+    }
     const top = (plan.classList.contains('is-min') ? Math.min(plan.getBoundingClientRect().bottom, vh * 0.25) : 70) + ($('#banner').hidden ? 18 : 56) + chips;
     let bottom = 28;
     if(lay.classList.contains('has-trip') && lay.dataset.sheet !== 'full') bottom = clamp(vh - lay.getBoundingClientRect().top + 20, 28, vh * 0.62);
@@ -7297,13 +7385,13 @@ const MapCtl = (() => {
     if(!glReady || !gl.getSource('trip')) return;
     /* caminho traçado e ainda não confirmado: uma linha escura, sem as cores da previsão */
     const ps = draft ? [{coords: draft.alts[draft.i].route.coords, color: cssVar('--ink')}] : (S.samples ? parts() : []);
-    gl.getSource('trip').setData({type: 'FeatureCollection', features: ps.map(q => ({type: 'Feature', properties: {color: q.color}, geometry: {type: 'LineString', coordinates: q.coords}}))});
+    gl.getSource('trip').setData({type: 'FeatureCollection', features: ps.map(q => ({type: 'Feature', properties: {color: q.color}, geometry: {type: 'LineString', coordinates: continuousLine(q.coords)}}))});
     gl.setPaintProperty('trip-casing', 'line-color', cssVar('--casing'));
     if(gl.getLayer('trip-halo')) gl.setPaintProperty('trip-halo', 'line-color', cssVar('--ink'));
     if(gl.getLayer('alts-dash')) gl.setPaintProperty('alts-dash', 'line-color', cssVar('--muted'));
     /* as outras rotas possíveis ficam tracejadas, por baixo; tocar numa delas a escolhe */
     const others = (draft ? draft.alts : (S.alts && !S.demo ? S.alts : [])).map((a, i) => ({a, i})).filter(o => o.i !== (draft ? draft.i : S.alt));
-    if(gl.getSource('alts')) gl.getSource('alts').setData({type: 'FeatureCollection', features: others.map(o => ({type: 'Feature', properties: {i: o.i}, geometry: {type: 'LineString', coordinates: o.a.route.coords}}))});
+    if(gl.getSource('alts')) gl.getSource('alts').setData({type: 'FeatureCollection', features: others.map(o => ({type: 'Feature', properties: {i: o.i}, geometry: {type: 'LineString', coordinates: continuousLine(o.a.route.coords)}}))});
   }
   function hideMenu(){ const m = $('#mapmenu'); if(m) m.hidden = true; }
   function showMenu(lngLat, pt){
@@ -7431,7 +7519,7 @@ const MapCtl = (() => {
     if(!glReady || !R) { needFit = true; return; }
     needFit = false;
     let x0 = 180, x1 = -180, y0 = 90, y1 = -90;
-    for(const p of R.coords){ if(p[0] < x0) x0 = p[0]; if(p[0] > x1) x1 = p[0]; if(p[1] < y0) y0 = p[1]; if(p[1] > y1) y1 = p[1]; }
+    for(const p of continuousLine(R.coords)){ if(p[0] < x0) x0 = p[0]; if(p[0] > x1) x1 = p[0]; if(p[1] < y0) y0 = p[1]; if(p[1] > y1) y1 = p[1]; }
     gl.resize();
     try{ gl.fitBounds([[x0, y0], [x1, y1]], {padding: pad(), maxZoom: 14, duration: (animate && !reduceMotion()) ? 600 : 0}); }
     catch(_){ gl.fitBounds([[x0, y0], [x1, y1]], {padding: 30, maxZoom: 14, duration: 0}); }
@@ -7465,7 +7553,9 @@ const MapCtl = (() => {
       }
     });
     kind = 'gl';
-    TripCamera.init(gl);
+    $('#recenter').hidden = false;
+    $('#fitall').hidden = !(draft || S.route);
+    TripCamera.init(gl,fitGL);
     try{
       gl.touchZoomRotate.disableRotation();
       gl.addControl(new maplibregl.AttributionControl({compact: true}), isMobile() ? 'top-right' : 'bottom-right');
@@ -7559,7 +7649,7 @@ const MapCtl = (() => {
     if(!S.samples){ el.innerHTML = ''; return; }
     const w = el.clientWidth || 320, h = el.clientHeight || 280, P0 = pad();
     const pd = {t: Math.max(44, P0.top + 10), r: 34, b: Math.max(44, P0.bottom + 6), l: 34};
-    const mx = lon => lon * Math.PI / 180, my = lat => Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360));
+    const mx = lon => wrapLon(lon - S.samples[0].lon) * Math.PI / 180, my = lat => Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360));
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for(const s of S.samples) for(const p of s.piece){
       const x = mx(p[0]), y = my(p[1]);
@@ -7619,6 +7709,7 @@ const MapCtl = (() => {
   function initSketch(msg){
     if(gBase){ gBase = false; GMap.unavailable(); }
     kind = 'sketch';
+    $('#recenter').hidden = $('#fitall').hidden = true;
     note(msg);
     el.addEventListener('click', e => {
       if(kind !== 'sketch' || !S.samples) return;
@@ -7656,7 +7747,7 @@ const MapCtl = (() => {
     _px(lon, lat){ if(kind !== 'gl' || !glReady) return null; const q = gl.project([lon, lat]), b = el.getBoundingClientRect(); return {x: b.left + q.x, y: b.top + q.y}; },
     /* mostra um caminho traçado e ainda não confirmado (ou volta ao normal, com null) */
     /* refit: consulta nova, enquadra o caminho inteiro; num ajuste, o mapa fica onde a pessoa deixou (ver holds) */
-    setDraft(d, refit){ draft = d; $('#fitall').hidden = !(d || S.route); if(kind !== 'gl' || !glReady) return; pushGL(); markersGL(); if(d && (refit || !holds(d.alts[d.i].route))){ userMoved = false; fitGL(true); } },
+    setDraft(d, refit){ draft = d; $('#fitall').hidden = kind !== 'gl' || !(d || S.route); if(kind !== 'gl' || !glReady) return; pushGL(); markersGL(); if(d && (refit || !holds(d.alts[d.i].route))){ userMoved = false; fitGL(true); } },
     pick(cb){ picking = cb; hideMenu(); },
     hideMenu,
     async goLive(){
@@ -7666,7 +7757,7 @@ const MapCtl = (() => {
       try{ await initGL(); }catch(_){ initSketch('Sem mapa de fundo neste navegador'); }
     },
     setTrip(refit){
-      $('#fitall').hidden = !S.route;
+      $('#fitall').hidden = kind !== 'gl' || !S.route;
       if(kind === 'gl'){ pushGL(); if(glReady) markersGL(); if(TripCamera.active()) TripCamera.refresh(); else if(refit || !holds(S.route)){ userMoved = false; requestAnimationFrame(() => { if(!TripCamera.active()) fitGL(true); }); } }
       else if(kind === 'sketch') drawSketch();
     },
@@ -7855,6 +7946,7 @@ function setBusy(on, msg = ''){
   for(const field of $$('#plan-body > :is(.od,.od-extra,.when,#repeat-hour,.seg,.saved)')) field.inert = on;
   els.status.textContent = on ? msg : '';
   els.layout.classList.toggle('is-loading', on && !!S.trip);
+  if($('#vehicle').open) Vehicle.render();
 }
 function hideError(){ els.error.hidden = true; els.error.textContent = ''; }
 function showError(e){
@@ -9477,7 +9569,7 @@ const Live = (() => {
     let best = null;
     const scan = (a, b) => {
       for(let j = Math.max(0, a); j < Math.min(n - 1, b); j++){
-        const ax = (c[j][0] - lon) * kx, ay = (c[j][1] - lat) * ky, dx = (c[j + 1][0] - c[j][0]) * kx, dy = (c[j + 1][1] - c[j][1]) * ky;
+        const ax = wrapLon(c[j][0] - lon) * kx, ay = (c[j][1] - lat) * ky, dx = wrapLon(c[j + 1][0] - c[j][0]) * kx, dy = (c[j + 1][1] - c[j][1]) * ky;
         const L2 = dx * dx + dy * dy, t = L2 ? clamp(-(ax * dx + ay * dy) / L2, 0, 1) : 0, d = Math.hypot(ax + dx * t, ay + dy * t);
         if(!best || d < best.off) best = {off: d, j, t};
       }
