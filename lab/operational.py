@@ -141,9 +141,38 @@ def historical(files, counts):
     return wn
 
 
+def observations(files, panels, sites, since, cutoff, counts):
+    """Aplicar as revisões e vetos do INMET também à retransmissão do mesmo SYNOP."""
+    inputs = files["inmet"] + files["cemaden"]
+    for batch in files["ghcnh"]:
+        _, path, info = batch
+        if not path.name.startswith("ghcnh-gauges-"):
+            continue  # O painel dos corredores referencia outros locais de previsão.
+        if panels[info["panel_sha256"]] != s.STATIONS.name:
+            raise ValueError("painel incorreto para o complemento GHCNh")
+        # Conferir a identidade bruta antes de load_observations substituir o
+        # identificador BRM pelo alias INMET para vetar retransmissões reprovadas.
+        for row in read_batch(batch, Counter()):
+            site = sites.get(row["point_id"], {})
+            if (not site.get("archive_id") or row["station_id"] != site["archive_id"]
+                    or row.get("wmo_id") != site["wmo_id"]
+                    or row.get("inmet_id", "") != site["inmet_id"]):
+                raise ValueError("estação divergente no complemento GHCNh")
+            if (row["quality"] != "ok" or row.get("quality_reason")
+                    or any((row.get("quality_flags") or {}).values())):
+                raise ValueError("qualidade inválida no complemento GHCNh")
+        inputs.append(batch)
+    obs, _ = load_observations(inputs, since, cutoff, counts, False)
+    # O índice científico separa fontes. Aqui os dois canais da mesma
+    # estação e hora contam uma única vez, mesmo quando o WIS2 é parcial.
+    counts["observed_site_hours"] -= sum(
+        (point, "INMET", end) in obs for point, source, end in obs if source == "NOAA-GHCNh")
+    return obs
+
+
 class Group:
     def __init__(self):
-        self.n = self.measured = self.complete = 0
+        self.n = self.measured = self.complete = self.from_ghcnh = 0
         self.hours, self.sites = set(), set()
         self.all = {k: Scores(.30) for k in ("rain","heavy")}
         self.common = {k:{} for k in self.all}
@@ -152,11 +181,12 @@ class Group:
         self.paired_wn = {k:Scores() for k in ("app_median", "wn3_p50")}
         self.quantiles = defaultdict(lambda:[0.,0])
 
-    def add(self, row, end, mm, wn):
+    def add(self, row, end, mm, wn, via_ghcnh=False):
         self.n += 1
         app = row["app"]
         if mm is not None:
             self.measured += 1
+            self.from_ghcnh += int(via_ghcnh)
             self.hours.add(end)
             self.sites.add(row["point"])
         valid = all(row["volumes"].get(k) is not None for k in MODELS)
@@ -197,7 +227,8 @@ class Group:
         def volumes(series):
             return {k: {name:value for name,value in stats.summary().items() if name in ("n","mae","bias")}
                     for k,stats in series.items()}
-        return dict(opportunities=self.n, measured=self.measured, unique_hours=len(self.hours),
+        return dict(opportunities=self.n, measured=self.measured, from_ghcnh=self.from_ghcnh,
+                    unique_hours=len(self.hours),
                     sites=len(self.sites), paired_rain=self.complete, coverage=ratio(self.complete,self.n),
                     app_all={k:v.summary() for k,v in self.all.items()},
                     paired={k:{m:metric(v) for m,v in group.items()} for k,group in self.common.items()},
@@ -222,7 +253,7 @@ def evaluate(data, archive, clock=s.now, days=30):
         if item:
             snapshots.append(item)
     # As medições ficam sempre fora do processo que calcula o algoritmo.
-    obs, _ = load_observations(files["inmet"]+files["cemaden"], since, cutoff, counts, False)
+    obs = observations(files, panels, sites, since, cutoff, counts)
     wn = historical(files["hindcasts"], counts)
     groups = defaultdict(Group)
     seen = defaultdict(set)
@@ -254,8 +285,15 @@ def evaluate(data, archive, clock=s.now, days=30):
             seen[end].add(key)
             match = obs.get((point,source,end))
             mm = numeric(match.values.get("precipitation_mm"),0) if match else None
+            via_ghcnh = False
+            if source == "INMET" and mm is None:
+                backup = obs.get((point, "NOAA-GHCNh", end))
+                if backup:
+                    value = numeric(backup.values.get("precipitation_mm"), 0)
+                    if value is not None and value <= 500:
+                        mm, via_ghcnh = value, True
             group = groups[(phase,meta["release"],meta["engine"],source,row["region"],lead)]
-            group.add(row,end,mm,wn.get((point,end)))
+            group.add(row,end,mm,wn.get((point,end)),via_ghcnh)
         if total != meta["records"]:
             raise ValueError("contagem inválida no arquivo operacional")
     rows = [dict(phase=phase,release=release,engine=code,source=src,region=region,lead=lead,
@@ -266,12 +304,17 @@ def evaluate(data, archive, clock=s.now, days=30):
 
 
 def markdown(report):
+    recovered = sum(r["from_ghcnh"] for r in report["groups"])
     lines=["# Previsão do aplicativo nos instrumentos", "",
            f'Corte das observações em {report["as_of"]}. Foram lidos {report["snapshots"]} lotes. '
            f'{report["counts"].get("pending",0)} previsões de ponto e hora ainda aguardam a validade.', "",
            "O cálculo usa o código do aplicativo em uma estação por vez. Inclui quatro modelos "
            "detalhados e três conjuntos. Ficam de fora deslocamento, pontos vizinhos, modelos extras, "
            "rodadas anteriores e a API do Google. A série do Cemaden é provisória.", "",
+           f'Avaliamos **{recovered} {"previsão" if recovered == 1 else "previsões"}** '
+           "com chuva do INMET recuperada pelo arquivo GHCNh da NOAA. Só usamos o arquivo "
+           "quando falta a chuva da mesma estação e hora, sem reprovação de qualidade. "
+           "Uma medição pode avaliar previsões de diferentes antecedências.", "",
            "Chuva de pelo menos 0,2 mm na hora, com aviso experimental a partir de 30%. "
            "O Brier é o erro quadrático médio das probabilidades. Menor é melhor. "
            "Comparamos as mesmas horas completas. A referência dá pesos iguais aos três conjuntos. "

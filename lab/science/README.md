@@ -1,6 +1,6 @@
 # Avaliação prospectiva das previsões no Brasil
 
-O relatório mede previsões recebidas para os painéis de corredores (`lab/points.csv`), estações (`lab/stations.csv`) e pluviômetros (`lab/cemaden.csv`). Um aeroporto representa aquele local e momento. Mesmo com bons resultados ali, o laboratório ainda precisa validar a estrada, o horário de passagem e cada aviso durante a navegação.
+O relatório mede previsões recebidas para os painéis de corredores (`lab/points.csv`), estações (`lab/stations.csv`) e pluviômetros (`lab/cemaden.csv` e `lab/extra.csv`). São 180 pontos de previsão, dos quais 150 integram a rede de medição de chuva. Um aeroporto representa aquele local e momento. Mesmo com bons resultados ali, o laboratório ainda precisa validar a estrada, o horário de passagem e cada aviso durante a navegação.
 
 ## Como reproduzir
 
@@ -23,7 +23,7 @@ Por padrão o relatório usa os últimos 30 dias de decisões e o treino usa 240
 * Pareamento dentro de 5 km e até 100 m de desnível absoluto. METAR/SPECI usa o boletim a até dez minutos da hora cheia, preferindo o mais próximo no tempo, depois em distância, com a última revisão disponível no corte. Por fonte, uma estação e hora só pode servir a um ponto, priorizando a menor distância, sem olhar o valor observado. Capturas diárias sobrepostas são deduplicadas. Cada ponto e hora tem no máximo um rótulo por fonte. Diferentes faixas de antecedência podem compartilhar esse rótulo. A distância, o relevo e a exposição ainda limitam a representatividade.
 * Para a chuva, use acumulados de 60 minutos do INMET (SYNOP via WIS2 ou importação local autorizada) e NOAA GHCNh com início e fim alinhados à previsão. As duas redes podem retransmitir a mesma estação. O campo `source` identifica a rede em cada avaliação, inclusive retrospectiva. Os experimentos de chuva do GHCNh têm prefixo `NOAA-GHCNh/`. O treino dá prioridade à chuva disponível do INMET quando coincidem códigos de estação, WMO ou ponto e hora. Uma reprovação de qualidade no instrumento impede usar sua retransmissão. Nunca some as amostras das redes como observações independentes. Os vínculos antigos BRM00086705/CO2A e BRM00086734/CO1C ficam excluídos mesmo se um arquivo anterior os considerar válidos.
 * O INMET permite avaliar a rajada máxima da hora. No painel de estações, temperatura e ponto de orvalho se referem ao instante do boletim. O vento médio dos dez minutos finais é uma comparação aproximada com o vento previsto para a hora cheia. Exige janela ainda não iniciada e indicação explícita da média de dez minutos.
-* O painel Cemaden tem placar separado, marcado como provisório. Somente nele a falta de cota oficial é aceitável, desde que o ponto coincida com as coordenadas do pluviômetro e a distância seja zero. Esses dados não treinam pesos.
+* O Cemaden tem dois painéis provisórios. Os 40 locais originais usam previsões com conjuntos. Nos 60 de `extra.csv` comparamos apenas as saídas determinísticas, em rodada de até 72 h no máximo uma vez por 24 h. A falta de conjuntos nesse grupo é prevista pelo protocolo. A ausência de cota oficial é aceita apenas no Cemaden, com coordenadas coincidentes e distância zero. Nenhum dos dois grupos treina pesos.
 * A menção RA em METAR é instantânea. O indicador indireto `rain_present_wmo` compara RA aos códigos 61, 63, 65, 66, 67, 80, 81 e 82. Trovoadas 95, 96 e 99 ficam indeterminadas para esse indicador. Ele nunca entra na calibração horária. Temperatura, ponto de orvalho, vento e visibilidade usam METAR/SPECI. A censura de visibilidade só resolve limiares inequívocos. Neblina e trovoada por código WMO contra boletim de aeroporto são indicadores indiretos, insuficientes para certificar alertas de raio, rajadas ou duração de um episódio.
 
 ## Leitura das métricas
@@ -62,7 +62,7 @@ As comparações em `experiments` usam as mesmas oportunidades com todas as fam�
 2. Mesmo alvo com os três conjuntos de membros de ECMWF, GFS e ICON.
 3. Visibilidade < 1 km em ECMWF, GFS e UKMO. O painel piloto não recebeu visibilidade do ICON. O inventário permite acompanhar essa ausência.
 
-Na chuva, o treino compara as janelas comuns aos dois painéis, com fins de intervalo de 1 a 12, 19 a 24, 43 a 48 e 67 a 72 horas após a hora UTC de referência. A hora já iniciada continua excluída. O diagnóstico individual mantém todas as horas coletadas, com os painéis separados.
+Na chuva, o treino compara as janelas comuns aos painéis de corredores e estações do INMET, com fins de intervalo de 1 a 12, 19 a 24, 43 a 48 e 67 a 72 horas após a hora UTC de referência. A hora já iniciada continua excluída. O diagnóstico individual mantém todas as horas coletadas, com os painéis separados.
 
 `best_match` serve de referência no placar individual e nas comparações pareadas. A estimação de pesos exclui esse agregador. Cada variante determinística e seu conjunto ficam em ensaios separados para evitar contar duas vezes a mesma família.
 

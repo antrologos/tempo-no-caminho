@@ -137,9 +137,9 @@ def collect(root, name, hours, fetch=s.get, clock=s.now, compact=False, *, panel
     started = clock()
     directory = root / started.strftime("%Y/%m/%d")
     extra = panel != s.POINTS
-    if extra and (name not in ("forecasts", "hindcasts") or panel not in (s.STATIONS, s.CEMADEN)):
+    if extra and (name not in ("forecasts", "hindcasts") or panel not in (s.STATIONS, s.CEMADEN, s.EXTRA)):
         raise ValueError("painel de previsão incompatível")
-    suffix = "-gauges" if panel == s.STATIONS else "-cemaden" if extra else ""
+    suffix = {s.STATIONS: "-gauges", s.CEMADEN: "-cemaden", s.EXTRA: "-extra"}.get(panel, "")
     path = directory / f"{name}{suffix}-{started.hour:02d}.json"
     if path.exists():
         return verify(path)
@@ -148,7 +148,8 @@ def collect(root, name, hours, fetch=s.get, clock=s.now, compact=False, *, panel
     selected = {s.iso(target + h * HOUR) for h in ENDS}
     rows, requests, errors = [], [], []
     throttled = False
-    for product in PRODUCTS[name]:
+    products = ("forecast",) if panel == s.EXTRA and name == "forecasts" else PRODUCTS[name]
+    for product in products:
         batches = [pts] if product == "awc" else [pts[i:i + 10] for i in range(0, len(pts), 10)]
         for batch in batches:
             if throttled:
@@ -183,7 +184,7 @@ def collect(root, name, hours, fetch=s.get, clock=s.now, compact=False, *, panel
     if name == "forecasts":
         # Um lote pode cruzar a hora cheia. Não incluir previsões já vencidas.
         rows = [row for row in rows if row["valid_at"] > s.iso(decision)]
-        if extra:
+        if extra and panel != s.EXTRA:
             rows = keep_hours(rows, selected)
     return save(path, name, rows, requests, errors, decision, panel=panel)
 
@@ -198,7 +199,7 @@ def recovery_hours(root, clock=s.now):
                 continue
             last = max(datetime.fromisoformat(item["valid_at"].replace("Z", "+00:00"))
                        for item in manifest["requests"] if item.get("records"))
-            return min(26, max(9, int((now-last)/HOUR)+3))
+            return min(26, max(3, int((now-last)/HOUR)+3))
     return 26
 
 
@@ -218,7 +219,26 @@ def history_hours(root, panel, clock=s.now):
     return 6
 
 
-def run_panel(root, hours=72, compact=True, pending_history=None):
+def extra_due(root, now):
+    """Uma emissão complementar por 24 h, somente se couber o lote inteiro."""
+    usage = []
+    for day in (now, now-24*HOUR):
+        directory = root / day.strftime("%Y/%m/%d")
+        for path in directory.glob("forecasts-extra-??.json"):
+            stamp = datetime.fromisoformat(json.loads(path.read_bytes())["decision_at"].replace("Z", "+00:00"))
+            if now-stamp < 24*HOUR:
+                return False
+        path = directory / "quota.json"
+        if path.exists():
+            usage.extend(json.loads(path.read_bytes()))
+    reserve = ((len(s.read_panel(s.EXTRA))+9)//10)*(COST["forecast"]+COST["history"])
+    for seconds, limit in ((86400, BUDGET), (3600, 4700)):
+        if reserve + sum(x["cost"] for x in usage if now.timestamp()-x["time"] < seconds) > limit:
+            return False
+    return True
+
+
+def run_panel(root, hours=72, compact=True, pending_history=None, *, expanded=False, core=True):
     """O provedor de previsão tem uma fila. As observações independem da cota dele."""
     from . import ghcnh, ghcnh_fill, inmet_live, cemaden, recover
     failed, pending = [], []
@@ -237,28 +257,36 @@ def run_panel(root, hours=72, compact=True, pending_history=None):
                     failed.append(task)
                 for e in m["errors"][:4]:
                     print("  ", task, e.get("reason","ausente"), e.get("wmo_id", e.get("station_id","")), flush=True)
-            return not any(e.get("reason") in ("HTTP 401","HTTP 403","HTTP 429") for e in m["errors"])
+            return not any(e.get("reason") in ("HTTP 401","HTTP 403","HTTP 429","coleta interrompida")
+                           for e in m["errors"])
         except Exception as e:
             failed.append(task)
             print(task, "falhou", type(e).__name__, flush=True)
             return False
 
     def weather():
-        for panel in (s.POINTS, s.STATIONS, s.CEMADEN):
+        panels = (s.POINTS, s.STATIONS, s.CEMADEN) if core else ()
+        for panel in panels:
             if not record("previsões " + panel.name, lambda: collect(root,"forecasts",hours,panel=panel)):
                 return
-        for panel in (s.POINTS, s.STATIONS, s.CEMADEN):
+        for panel in panels:
             if not record("WeatherNext histórico " + panel.name,
                           lambda: collect(root, "hindcasts", history_hours(root, panel), panel=panel)):
                 return
+        if expanded and extra_due(root, s.now()):
+            if record("previsões complementares", lambda: collect(root,"forecasts",hours,panel=s.EXTRA)):
+                record("WeatherNext histórico complementar", lambda: collect(root,"hindcasts",24,panel=s.EXTRA))
+
+    def gauges():
+        if record("Cemaden", lambda: cemaden.capture(root)) and expanded:
+            record("Cemaden complementar", lambda: cemaden.capture(root, extra=True))
 
     def inmet():
         record("INMET por WIS2", lambda: inmet_live.capture(root, s.stations(), recovery_hours(root)))
         record("NOAA para lacunas", lambda: ghcnh_fill.capture(root, s.stations()), allow_empty=True)
 
     with ThreadPoolExecutor(max_workers=4) as pool:
-        jobs = [pool.submit(weather), pool.submit(inmet),
-                pool.submit(record, "Cemaden", lambda: cemaden.capture(root))]
+        jobs = [pool.submit(weather), pool.submit(inmet), pool.submit(gauges)]
         record("Aeroportos", lambda: collect(root,"observations",8,compact=compact))
         record("GHCNh corredores", lambda: ghcnh.capture(root))
         for job in jobs:
@@ -275,12 +303,15 @@ def main():
     cli.add_argument("--data", type=Path, default=Path("lab/data"))
     cli.add_argument("--pending-history", type=Path, help="pendências a conferir em lab.recover no mesmo fluxo")
     cli.add_argument("--compact", action="store_true", help="omitir texto e campos originais do METAR")
+    cli.add_argument("--expanded", action="store_true", help="incluir os pluviômetros e o lote diário complementares")
+    cli.add_argument("--skip-core", action="store_true", help="dispensar a rodada principal de previsões")
     cli.add_argument("--hours", type=int, choices=range(1, 169), metavar="1..168", default=72)
     cli.add_argument("--recent-days", type=int, help="restringir verificação aos últimos N dias UTC")
     cli.add_argument("--file", type=Path, help="CSV anual oficial de uma estação automática INMET")
     args = cli.parse_args()
     if args.task == "network":
-        return run_panel(args.data, args.hours, compact=True, pending_history=args.pending_history)
+        return run_panel(args.data, args.hours, compact=True, pending_history=args.pending_history,
+                         expanded=args.expanded, core=not args.skip_core)
     if args.task == "verify":
         paths = list(args.data.glob("*/*/*/*-*.json"))
         if args.recent_days is not None:

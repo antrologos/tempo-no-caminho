@@ -4,21 +4,24 @@ from datetime import timedelta
 import argparse
 from pathlib import Path
 
-from . import sources as s
+from . import cemaden, sources as s
 from .collect import HOUR, atomic, encode
 from .science.archive import batches, hour_matches, numeric, read_batch, utc
 
 FIELDS = ("precipitation_mm", "temperature_c", "dew_point_c", "relative_humidity_pct",
           "wind_speed_kmh", "gust_kmh")
+GROUP_NAMES = {"original": "Painel original", "extra": "Ampliação"}
 
 
 def panel():
     points = {}
-    for network, sites in (("INMET", s.stations()), ("Cemaden", s.read_panel(s.CEMADEN))):
+    for network, group, sites in (("INMET", "original", s.stations()),
+                                  ("Cemaden", "original", cemaden.points()),
+                                  ("Cemaden", "extra", cemaden.extra_points())):
         for point in sites:
             if point["point_id"] in points:
                 raise ValueError("ponto duplicado")
-            points[point["point_id"]] = dict(point, network=network)
+            points[point["point_id"]] = dict(point, network=network, group=group)
     return points
 
 
@@ -33,10 +36,15 @@ def readings(root, points, end, cutoff, counts):
         for batch in files[kind]:
             if not batch[1].name.startswith(prefix):
                 continue
-            if names[batch[2]["panel_sha256"]] != csv.name:
+            extra = kind == "cemaden" and batch[1].name.startswith("cemaden-extra-")
+            if names[batch[2]["panel_sha256"]] != (s.EXTRA if extra else csv).name:
                 raise ValueError("painel incorreto para a fonte")
             for row in read_batch(batch, counts):
-                site = points[row["point_id"]]
+                site = points.get(row["point_id"])
+                if (not site or site["group"] != ("extra" if extra else "original") or
+                        site["network"] != ("Cemaden" if kind == "cemaden" else "INMET") or
+                        any(row.get(field) != site[field] for field in ("latitude", "longitude", "uf", "region"))):
+                    raise ValueError("ponto incompatível com o painel de origem")
                 stamp = utc(row["valid_at"])
                 if not begin < stamp <= end:
                     continue
@@ -77,7 +85,9 @@ def site_stats(site, series, end, hours):
     valid = {t: v["precipitation_mm"] for t, v in recent.items() if v.get("precipitation_mm") is not None}
     gaps = Counter(v["gap"] for v in recent.values() if "gap" in v)
     gaps["no_report"] = hours - len(recent)
-    return {"gaps": gaps, **{k: site[k] for k in ("point_id", "region", "uf", "network", "name")},
+    if sum(gaps.values()) + len(valid) != hours or gaps["no_report"] < 0:
+        raise ValueError(f'contagem de horas inconsistente em {site["point_id"]}')
+    return {"gaps": gaps, **{k: site[k] for k in ("point_id", "region", "uf", "network", "group", "name")},
             "expected": hours, "reported": len(valid), "missing": hours-len(valid),
             "dry": sum(mm == 0 for mm in valid.values()),
             "trace": sum(0 < mm < .2 for mm in valid.values()),
@@ -105,13 +115,20 @@ def summary(sites):
             "fields": {k: sum(r["fields"][k] for r in sites) for k in FIELDS[1:]}}
 
 
-def report(root, now, end=None):
-    end = end or (now-2*HOUR).replace(minute=0, second=0, microsecond=0)
+def report(root, now, end=None, *, start=None):
+    if start is not None and (start.utcoffset() is None or start > now or end is not None):
+        raise ValueError("início da coleta inválido ou posterior ao relatório")
+    # A coleta pode atravessar a hora cheia. O corte das medições fica
+    # ancorado no início da rodada e o de disponibilidade, na geração.
+    reference = (start or now).astimezone(s.UTC)
+    end = end or (reference-2*HOUR).replace(minute=0, second=0, microsecond=0)
     if end > now-2*HOUR or end.minute or end.second or end.microsecond:
         raise ValueError("fim inválido ou recente demais")
     points, counts = panel(), Counter()
     data = readings(root, points, end, now, counts)
     result = {"cutoff": s.iso(now), "end": s.iso(end), "checks": counts}
+    if start is not None:
+        result["start"] = s.iso(start)
     result["hourly"] = []
     for i in reversed(range(24)):
         t = end - i*HOUR
@@ -123,11 +140,16 @@ def report(root, now, end=None):
     for hours in (24, 720):
         stats = [site_stats(p, data[k], end, hours) for k, p in points.items()]
         total = summary(stats)
-        total["unique_hours"] = len({t for series in data.values() for t, v in series.items()
-                                     if end-hours*HOUR < t <= end and v["precipitation_mm"] is not None})
+        distinct = {key: set() for key in GROUP_NAMES}
+        for pid, series in data.items():
+            distinct[points[pid]["group"]].update(t for t, v in series.items()
+                if end-hours*HOUR < t <= end and v["precipitation_mm"] is not None)
+        total["unique_hours"] = len(set().union(*distinct.values()))
         groups = {field: {name: summary([r for r in stats if r[field] == name])
                           for name in sorted({r[field] for r in stats})}
-                  for field in ("network", "region", "uf")}
+                  for field in ("network", "group", "region", "uf")}
+        for key, stamps in distinct.items():
+            groups["group"][key]["unique_hours"] = len(stamps)
         result[str(hours)] = {"first_end": s.iso(end-(hours-1)*HOUR), "total": total,
                               "sites": stats, **groups}
     return result
@@ -136,9 +158,10 @@ def report(root, now, end=None):
 def markdown(result):
     day = result["24"]
     t = day["total"]
+    start = f'Início da rodada em {result["start"]}. ' if result.get("start") else ""
     out = ["# Cobertura das estações brasileiras", "",
            f'Intervalos de 1 h encerrados de **{day["first_end"]}** até **{result["end"]}** (UTC). '
-           f'Corte da coleta em {result["cutoff"]}. Margem de duas horas para transmissão.', "",
+           f'{start}Relatório gerado em {result["cutoff"]}. Margem de duas horas para transmissão.', "",
            f'**{t["active"]} de {t["sites"]} instrumentos** com pelo menos uma medida de chuva em '
            f'**{len(t["ufs"])} de {len(day["uf"])} UFs**. {t["at_least_75pct"]} instrumentos com 18 horas ou mais. '
            f'Foram {t["reported"]} de {t["expected"]} horas-estação, em {t["unique_hours"]} horários distintos.', "",
@@ -150,9 +173,11 @@ def markdown(result):
     missing = sorted(set(day["uf"]) - set(t["ufs"]))
     if missing:
         out += ["**Sem medida válida de chuva em 24 h** — " + ", ".join(missing), ""]
+    group = {name: day["group"][key] for key, name in GROUP_NAMES.items()}
     for title, table in [("Chuva por região", day["region"]), ("Chuva por rede", day["network"]),
+                         ("Chuva por grupo do painel", group),
                          ("Chuva por UF", day["uf"])]:
-        out += [f"## {title}", "", "| Local ou rede | Ativos | Horas medidas | Cobertura | Zero | Traço (abaixo de 0,2 mm) | ≥0,2 mm | Lacunas |",
+        out += [f"## {title}", "", "| Recorte | Ativos | Horas medidas | Cobertura | Zero | Traço (abaixo de 0,2 mm) | ≥0,2 mm | Lacunas |",
                 "|---|---:|---:|---:|---:|---:|---:|---:|"]
         for name, g in [*table.items(), ("Total", t)]:
             out.append(f'| {name} | {g["active"]}/{g["sites"]} | {g["reported"]}/{g["expected"]} | '
@@ -181,12 +206,25 @@ def markdown(result):
             f'{f["temperature_c"]} de temperatura, {f["dew_point_c"]} de ponto de orvalho, '
             f'{f["relative_humidity_pct"]} de umidade, {f["wind_speed_kmh"]} de vento médio em 10 min '
             f'e {f["gust_kmh"]} de rajada máxima horária.', "",
-            "## Disponibilidade de chuva em cada ponto", "",
-            "O acumulado de 30 dias inclui o início da operação. As horas anteriores à implantação "
-            "só aparecem quando recuperadas do arquivo. As repetições da NOAA são removidas.", "",
-            "| UF | Estação | Rede | ID | 24 h | 30 dias | Último fim UTC em 30 dias |", "|---|---|---|---|---:|---:|---|"]
-    for a, b in sorted(zip(day["sites"], result["720"]["sites"]), key=lambda pair: pair[0]["uf"]):
-        out.append(f'| {a["uf"]} | {a["name"]} | {a["network"]} | {a["point_id"]} | '
+            "## Cobertura de chuva em 30 dias", "",
+            "O painel original reúne 50 estações do INMET e 40 do Cemaden. A ampliação acrescenta "
+            "60 pluviômetros do Cemaden. Para comparar com relatórios anteriores, use o painel original. "
+            "As duas redes e os dois grupos representam os mesmos instrumentos sob divisões diferentes. "
+            "As horas anteriores à implantação só aparecem quando recuperadas do arquivo. "
+            "As repetições da NOAA são removidas.", "",
+            "| Rede ou grupo | Ativos | Horas medidas | Cobertura |", "|---|---:|---:|---:|"]
+    month = result["720"]
+    breakdown = dict(month["network"])
+    breakdown.update({name: month["group"][key] for key, name in GROUP_NAMES.items()})
+    for name, g in breakdown.items():
+        out.append(f'| {name} | {g["active"]}/{g["sites"]} | {g["reported"]}/{g["expected"]} | {g["coverage_pct"]}% |')
+    out += ["", "## Disponibilidade de chuva em cada ponto", "",
+            "| UF | Estação | Rede | Grupo | ID | 24 h | 30 dias | Último fim UTC em 30 dias |",
+            "|---|---|---|---|---|---:|---:|---|"]
+    by_id = {site["point_id"]: site for site in month["sites"]}
+    for a in sorted(day["sites"], key=lambda site: site["uf"]):
+        b = by_id[a["point_id"]]
+        out.append(f'| {a["uf"]} | {a["name"]} | {a["network"]} | {GROUP_NAMES[a["group"]]} | {a["point_id"]} | '
                    f'{a["reported"]}/24 | {b["reported"]}/720 | {b["latest"] or "—"} |')
     m = result["720"]["total"]
     out += ["", f'Em 30 dias há **{m["reported"]}** horas-estação distintas, das quais '
@@ -194,7 +232,7 @@ def markdown(result):
             "Fontes — [INMET via WIS2](https://registry.opendata.aws/wis2-global-cache/), "
             "[GHCNh/NOAA](https://registry.opendata.aws/noaa-ghcnh/) e "
             "[Cemaden/MCTI](https://mapainterativo.cemaden.gov.br/) (dados provisórios). "
-            "Rodadas programadas a cada seis horas. METAR e os antigos pontos de estrada ficam fora deste quadro.", "",
+            "Coletas instrumentais programadas a cada duas horas. METAR e os antigos pontos de estrada ficam fora deste quadro.", "",
             "[Dados do painel](coverage.json) · [Placar sazonal](seasonal.md) · [Avaliação experimental](latest.json) · "
             "[Método](https://github.com/antrologos/tempo-no-caminho/tree/main/lab)", ""]
     return "\n".join(out)
@@ -204,8 +242,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, default=Path("lab/data"))
     parser.add_argument("--output", type=Path, default=Path("lab/reports"))
+    parser.add_argument("--start", type=utc, help="início da rodada em ISO 8601, com fuso horário")
     args = parser.parse_args()
-    result = report(args.data, s.now())
+    now = s.now()
+    if args.start is not None and args.start > now:
+        parser.error("início da rodada posterior à geração do relatório")
+    result = report(args.data, now, start=args.start)
     atomic(args.output/"coverage.json", encode(result))
     atomic(args.output/"coverage.md", markdown(result).encode())
     print(result["24"]["total"])

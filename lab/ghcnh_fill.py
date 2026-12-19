@@ -50,14 +50,18 @@ def _stations(pts):
 
 
 def _window(root, now):
-    """Recuperar 30 dias na estreia, troca de painel ou após interrupção."""
+    """Rever 30 dias na estreia, no primeiro lote semanal UTC e após falhas."""
     end = now.replace(minute=0, second=0, microsecond=0)
+    # Uma sequência sem falhas de transporte não garante que o GHCNh já
+    # publicou a medição. Repassar o Parquet anual mesmo após a primeira semana.
+    monday = end.replace(hour=0) - timedelta(days=end.weekday())
     previous = max(root.glob(f"*/*/*/{FILENAME}"), default=None)
     if previous is not None:
         info = verify(previous)
         if (info["data_type"] == "ghcnh" and not info["errors"]
                 and info["panel_sha256"] == s.digest(s.STATIONS.read_bytes())
-                and s.iso(end - timedelta(days=7)) <= info["decision_at"] <= s.iso(now)):
+                and previous >= root / monday.strftime("%Y/%m/%d") / FILENAME
+                and s.iso(monday) <= info["decision_at"] <= s.iso(now)):
             return end - 167 * HOUR, end
     return end - 719 * HOUR, end
 
@@ -65,7 +69,7 @@ def _window(root, now):
 def _wis2(root, start, now):
     """Evitar duplicata e não contornar falha de qualidade do instrumento original."""
     panel = s.digest(s.STATIONS.read_bytes())
-    blocked = {}
+    blocked, latest = {}, {}
     for path in sorted(root.glob("*/*/*/inmet-wis2-*.json")):
         if "/".join(path.parts[-4:-1]) < start.strftime("%Y/%m/%d"):
             continue
@@ -80,6 +84,11 @@ def _wis2(root, start, now):
                     or row["retrieved_at"] > info["decision_at"]):
                 raise ValueError("proveniência WIS2 inconsistente")
             key = (str(row["wmo_id"]), row["valid_at"])
+            # Mesmo corte de revisão usado na avaliação. Um lote posterior
+            # pode corrigir o veto ou retirar um valor que existia no primeiro.
+            if info["decision_at"] < latest.get(key, ""):
+                continue
+            latest[key] = info["decision_at"]
             amount = row["values"].get("precipitation_mm")
             if (any(row.get("quality_flags", {}).values())
                     or row["quality"] not in {"ok", "partial", "missing"}):
@@ -87,6 +96,8 @@ def _wis2(root, start, now):
             elif (row["quality"] != "missing" and isinstance(amount, (float, int))
                   and not isinstance(amount, bool) and math.isfinite(amount) and 0 <= amount <= 500):
                 blocked[key] = "already_in_wis2"
+            else:
+                blocked.pop(key, None)
     return blocked
 
 

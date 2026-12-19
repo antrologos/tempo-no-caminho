@@ -1,0 +1,61 @@
+point_id,region,corridor,road,name,latitude,longitude,timezone,role,station_id,inmet_id,altitude_m,uf,codibge
+CM9097,Norte,Cemaden · PA,,Monte Alegre · Planalto,-1.992956,-54.079084,America/Santarem,pluviometro,150480202A,,93.0,PA,1504802
+CM6802,Norte,Cemaden · PA,,Rio Maria · Posto Estratégia Saúde da Família Noemia Gomes de Morais,-7.3105,-50.0543,America/Belem,pluviometro,150616101A,,198.0,PA,1506161
+CM9486,Norte,Cemaden · TO,,Formoso do Araguaia · Centro,-11.8055,-49.5275,America/Araguaina,pluviometro,170820501A,,266.0,TO,1708205
+CM17350,Norte,Cemaden · RO,,Costa Marques · G2-110008001A,-12.442987,-64.229677,America/Porto_Velho,pluviometro,110008001A,,140.0,RO,1100080
+CM9730,Norte,Cemaden · AM,,São Gabriel da Cachoeira · Cachoeirinha,-0.130797,-67.066368,America/Manaus,pluviometro,130380901A,,66.0,AM,1303809
+CM18115,Norte,Cemaden · AP,,Pracuúba · G2-160055002A,1.74303,-50.787547,America/Belem,pluviometro,160055002A,,9.0,AP,1600550
+CM8846,Nordeste,Cemaden · BA,,Jacobina · Feliz Tomaz,-11.174316,-40.517837,America/Bahia,pluviometro,291750802A,,487.0,BA,2917508
+CM8844,Nordeste,Cemaden · BA,,Itamaraju · Centro,-17.027541,-39.534994,America/Bahia,pluviometro,291560101A,,113.0,BA,2915601
+CM8860,Nordeste,Cemaden · PB,,Coremas · DNOCS,-7.020601,-37.951389,America/Fortaleza,pluviometro,250480101A,,218.0,PB,2504801
+CM18152,Nordeste,Cemaden · PI,,Bom Jesus · G2-220190301A,-9.078606,-44.359485,America/Fortaleza,pluviometro,220190301A,,295.0,PI,2201903
+CM8102,Nordeste,Cemaden · MA,,São Félix de Balsas · Centro,-7.083583,-44.811685,America/Fortaleza,pluviometro,211080701A,,193.0,MA,2110807
+CM8830,Nordeste,Cemaden · AL,,Feliz Deserto · Centro,-10.292398,-36.309014,America/Maceio,pluviometro,270270201A,,10.0,AL,2702702
+CM17896,Sul,Cemaden · RS,,Cambará do Sul · G2-430360802A,-28.983625,-50.068599,America/Sao_Paulo,pluviometro,430360802A,,1037.0,RS,4303608
+CM8922,Sul,Cemaden · RS,,Quaraí · Vila José Carlos,-30.371764,-56.46519,America/Sao_Paulo,pluviometro,431530501A,,103.0,RS,4315305
+CM17043,Sul,Cemaden · RS,,Santa Vitória do Palmar · G2-431730103A,-33.7361,-53.3741,America/Sao_Paulo,pluviometro,431730103A,,12.0,RS,4317301
+CM8916,Sul,Cemaden · RS,,Capão do Leão · Centro,-31.7644166,-52.76451,America/Sao_Paulo,pluviometro,430466301A,,87.0,RS,4304663
+CM7371,Sul,Cemaden · RS,,Santa Maria · G2-Lorenzi,-29.7275,-53.8082,America/Sao_Paulo,pluviometro,431690707A,,86.0,RS,4316907
+CM7374,Sul,Cemaden · RS,,São Borja · Passo,-28.632,-56.042,America/Sao_Paulo,pluviometro,431800201A,,67.0,RS,4318002
+CM8901,Sul,Cemaden · PR,,Foz do Iguaçu · Porto Belo,-25.47005,-54.58558,America/Sao_Paulo,pluviometro,410830401A,,192.0,PR,4108304
+CM7312,Sul,Cemaden · PR,,Prudentópolis · Bombeiro Comunitário,-25.21334,-50.97847,America/Sao_Paulo,pluviometro,412060601A,,767.0,PR,4120606
+CM8905,Sul,Cemaden · PR,,Querência do Norte · Centro,-23.085982,-53.482169,America/Sao_Paulo,pluviometro,412100001A,,313.0,PR,4121000
+CM6387,Sul,Cemaden · PR,,Guaraniaçu · Centro,-25.1,-52.866,America/Sao_Paulo,pluviometro,410930201A,,909.0,PR,4109302
+CM6384,Sul,Cemaden · PR,,União da Vitória · Rio da Praia,-26.251,-51.1,America/Sao_Paulo,pluviometro,412820302A,,748.0,PR,4128203
+CM6285,Sul,Cemaden · SC,,Urubici · Esquina,-27.991,-49.588,America/Sao_Paulo,pluviometro,421890503A,,896.0,SC,4218905
+CM6975,Sul,Cemaden · SC,,Papanduva · Lagoa Seca,-26.41128,-50.14322,America/Sao_Paulo,pluviometro,421220501A,,843.0,SC,4212205
+CM6906,Sul,Cemaden · SC,,Águas de Chapecó · Centro,-27.07756,-52.9848,America/Sao_Paulo,pluviometro,420050701A,,257.0,SC,4200507
+CM6959,Sul,Cemaden · SC,,Joaçaba · N. S. de Lourdes,-27.18104,-51.51372,America/Sao_Paulo,pluviometro,420900301A,,708.0,SC,4209003
+CM8909,Sul,Cemaden · SC,,José Boiteux · Centro,-26.964653,-49.621818,America/Sao_Paulo,pluviometro,420915104A,,267.0,SC,4209151
+CM7896,Centro-Oeste,Cemaden · MT,,Nova Canaã do Norte · Centro,-10.64537,-55.70692,America/Cuiaba,pluviometro,510621601A,,329.0,MT,5106216
+CM7890,Centro-Oeste,Cemaden · MT,,Comodoro · Câmara Municipal,-13.65223,-59.78413,America/Cuiaba,pluviometro,510330401A,,614.0,MT,5103304
+CM17392,Centro-Oeste,Cemaden · MT,,Colniza · G2-510325401A,-9.44598,-59.2131,America/Cuiaba,pluviometro,510325401A,,141.0,MT,5103254
+CM7886,Centro-Oeste,Cemaden · MT,,Barra do Garças · Centro,-15.89114,-52.25498,America/Cuiaba,pluviometro,510180301A,,294.0,MT,5101803
+CM7903,Centro-Oeste,Cemaden · MT,,Santa Terezinha · Prefeitura Municipal,-10.4695,-50.50941,America/Cuiaba,pluviometro,510777601A,,192.0,MT,5107776
+CM7902,Centro-Oeste,Cemaden · MT,,Rondonópolis · Colina Verde,-16.48967,-54.6168,America/Cuiaba,pluviometro,510760201A,,205.0,MT,5107602
+CM7873,Centro-Oeste,Cemaden · GO,,Jataí · Prefeitura,-17.887,-51.725,America/Sao_Paulo,pluviometro,521190901A,,736.0,GO,5211909
+CM18203,Centro-Oeste,Cemaden · GO,,Guarani de Goiás · G2-520940802A,-13.936795,-46.480735,America/Sao_Paulo,pluviometro,520940802A,,505.0,GO,5209408
+CM6862,Centro-Oeste,Cemaden · GO,,Niquelândia · Belo Horizonte,-14.466,-48.458,America/Sao_Paulo,pluviometro,521460602A,,594.0,GO,5214606
+CM7882,Centro-Oeste,Cemaden · GO,,Catalão · Restaurante Comunitario,-18.1671,-47.9516,America/Sao_Paulo,pluviometro,520510901A,,831.0,GO,5205109
+CM6858,Centro-Oeste,Cemaden · GO,,Mineiros · Unifimes,-17.551985,-52.55145,America/Sao_Paulo,pluviometro,521310301A,,839.0,GO,5213103
+CM17402,Centro-Oeste,Cemaden · MS,,Bonito · G2-500220901A,-21.1229,-56.4963,America/Campo_Grande,pluviometro,500220901A,,330.0,MS,5002209
+CM7916,Centro-Oeste,Cemaden · MS,,Corumbá · Cravo Vermelho,-19.0399,-57.6424,America/Campo_Grande,pluviometro,500320702A,,191.0,MS,5003207
+CM7917,Centro-Oeste,Cemaden · MS,,Coxim · Prefeitura Municipal,-18.50332,-54.76058,America/Campo_Grande,pluviometro,500330601A,,200.0,MS,5003306
+CM7909,Centro-Oeste,Cemaden · MS,,Bataguassu · Jardim São Francisco,-21.7237,-52.4185,America/Campo_Grande,pluviometro,500190401A,,360.0,MS,5001904
+CM7910,Centro-Oeste,Cemaden · MS,,Bela Vista · SAAE,-22.1048,-56.5356,America/Campo_Grande,pluviometro,500210001A,,211.0,MS,5002100
+CM3445,Sudeste,Cemaden · RJ,,Angra dos Reis · Vila do Abraão,-23.139,-44.169,America/Sao_Paulo,pluviometro,330010026A,,0.0,RJ,3300100
+CM18799,Sudeste,Cemaden · RJ,,São João da Barra · G2-330500003A,-21.903753,-40.985498,America/Sao_Paulo,pluviometro,330500003A,,4.0,RJ,3305000
+CM9798,Sudeste,Cemaden · RJ,,Aperibé · Verdes Campos,-21.61792,-42.118248,America/Sao_Paulo,pluviometro,330015901A,,66.0,RJ,3300159
+CM9758,Sudeste,Cemaden · RJ,,São Francisco de Itabapoana · Barra de Itabapoana,-21.300667,-40.967417,America/Sao_Paulo,pluviometro,330475502A,,4.0,RJ,3304755
+CM9347,Sudeste,Cemaden · MG,,Itajubá · São Vicente,-22.43051,-45.45631,America/Sao_Paulo,pluviometro,313240402A,,845.0,MG,3132404
+CM9394,Sudeste,Cemaden · MG,,Pirapora · Distrito Industrial,-17.322144,-44.92644,America/Sao_Paulo,pluviometro,315120601A,,508.0,MG,3151206
+CM9434,Sudeste,Cemaden · MG,,Virgolândia · Centro,-18.475724,-42.311238,America/Sao_Paulo,pluviometro,317190701A,,411.0,MG,3171907
+CM3073,Sudeste,Cemaden · MG,,Januária · Centro,-15.49,-44.361,America/Sao_Paulo,pluviometro,313520901A,,459.0,MG,3135209
+CM9357,Sudeste,Cemaden · MG,,Lagoa Grande · Planalto,-17.8449,-46.51128,America/Sao_Paulo,pluviometro,313753601A,,585.0,MG,3137536
+CM9781,Sudeste,Cemaden · ES,,Mucurici · Nitiva,-18.09281,-40.51511,America/Sao_Paulo,pluviometro,320360101A,,215.0,ES,3203601
+CM4584,Sudeste,Cemaden · ES,,Mantenópolis · Centro,-18.858944,-41.118417,America/Sao_Paulo,pluviometro,320330401A,,426.0,ES,3203304
+CM9770,Sudeste,Cemaden · ES,,Conceição da Barra · Centro,-18.594626,-39.730921,America/Sao_Paulo,pluviometro,320160501A,,5.0,ES,3201605
+CM4352,Sudeste,Cemaden · SP,,Cunha · ETA 1,-23.083,-44.96,America/Sao_Paulo,pluviometro,351360301A,,962.0,SP,3513603
+CM7277,Sudeste,Cemaden · SP,,São José do Rio Preto · Jardim Novo Aeroporto,-20.818,-49.411,America/Sao_Paulo,pluviometro,354980502A,,538.0,SP,3549805
+CM7244,Sudeste,Cemaden · SP,,Jaú · Jardim Sanzovo,-22.294,-48.579,America/Sao_Paulo,pluviometro,352530001A,,546.0,SP,3525300
+CM4379,Sudeste,Cemaden · SP,,Marília · Avenida Carlos Artencio,-22.23,-49.922,America/Sao_Paulo,pluviometro,352900501A,,664.0,SP,3529005

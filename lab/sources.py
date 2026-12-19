@@ -16,6 +16,7 @@ UTC = timezone.utc
 POINTS = Path(__file__).with_name("points.csv")
 STATIONS = Path(__file__).with_name("stations.csv")
 CEMADEN = Path(__file__).with_name("cemaden.csv")
+EXTRA = Path(__file__).with_name("extra.csv")
 OM = "https://api.open-meteo.com/v1/forecast"
 ENSEMBLE = "https://ensemble-api.open-meteo.com/v1/ensemble"
 AWC = "https://aviationweather.gov/api/data/metar"

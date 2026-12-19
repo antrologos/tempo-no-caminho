@@ -1,4 +1,7 @@
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime
+from io import StringIO
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -20,12 +23,16 @@ class Network(TestCase):
         self.site = s.stations()[0]
         self.cm = s.read_panel(s.CEMADEN)[0]
 
-    def batch(self, name, records, date=NOW):
+    def batch(self, name, records, date=NOW, *, point=None):
         kind, source, model, panel, site = {
             "inmet": ("inmet", "INMET", "automatic", s.STATIONS, self.site),
             "ghcnh": ("ghcnh", "NOAA-GHCNh", "GHCNh", s.STATIONS, self.site),
             "cemaden": ("cemaden", "CEMADEN", "pluviometro", s.CEMADEN, self.cm)
         }[name.split("-")[0]]
+        if name.startswith("cemaden-extra-"):
+            panel, site = s.EXTRA, s.read_panel(s.EXTRA)[0]
+        if point is not None:
+            site = point
         sid = (site["inmet_id"] or site["wmo_id"]) if kind == "inmet" else site["station_id"]
         rows = []
         for age, mm, flags in records:
@@ -39,9 +46,13 @@ class Network(TestCase):
     def test_layout(self):
         sites = list(coverage.panel().values())
         self.assertEqual(len({p["uf"] for p in sites}), 27)
-        self.assertEqual(sorted(Counter(p["region"] for p in sites).values()), [14,14,14,24,24])
-        self.assertEqual(len(set(p["point_id"] for p in sites+s.points())), 120)
-        self.assertEqual(len({(p["latitude"], p["longitude"]) for p in sites}), 90)
+        self.assertEqual(Counter(p["group"] for p in sites), {"original": 90, "extra": 60})
+        self.assertEqual(sorted(Counter(p["region"] for p in sites).values()), [30]*5)
+        for region in {p["region"] for p in sites}:
+            self.assertEqual(Counter(p["network"] for p in sites if p["region"] == region),
+                             {"INMET": 10, "Cemaden": 20})
+        self.assertEqual(len(set(p["point_id"] for p in sites+s.points())), 180)
+        self.assertEqual(len({(p["latitude"], p["longitude"]) for p in sites}), 150)
         self.assertEqual(len({p["wigos_id"] for p in s.stations()}), 50)
         self.assertEqual(len({e for e in c.ENDS}), 30)
         self.assertEqual(len({e % 6 for e in c.ENDS if e > 66}), 6)
@@ -55,12 +66,12 @@ class Network(TestCase):
         self.batch("cemaden-02.json", [(0,0,{}),(-1,7,{})])
         r = coverage.report(self.root, NOW)
         t = r["24"]["total"]
-        self.assertEqual((t["dry"],t["wet"],t["trace"],t["missing"]), (2,1,1,2156))
+        self.assertEqual((t["dry"],t["wet"],t["trace"],t["missing"]), (2,1,1,3596))
         self.assertEqual((t["reported"],t["unique_hours"],t["from_archive"]), (4,3,1))
         self.assertEqual((t["active"],t["largest_share_pct"]), (2,75))
         self.assertEqual(r["720"]["total"]["reported"],5)
         self.assertEqual(t["gaps"]["rejected"], 1)
-        self.assertEqual(t["gaps"]["no_report"], 2155)
+        self.assertEqual(t["gaps"]["no_report"], 3595)
         self.assertEqual(sum(v["reported"] for v in r["hourly"]),4)
         self.assertEqual(len(r["hourly"]),48)
         self.assertIn("metade de uma rede",coverage.markdown(r))
@@ -74,10 +85,71 @@ class Network(TestCase):
 
     def test_empty_report_is_not_dry(self):
         r = coverage.report(self.root,NOW)
-        self.assertEqual(r["24"]["total"]["missing"],2160)
+        self.assertEqual(r["24"]["total"]["missing"],3600)
         self.assertIsNone(r["24"]["total"]["largest_share_pct"])
         self.assertEqual(r["24"]["total"]["dry"],0)
-        self.assertIn("0 de 90",coverage.markdown(r))
+        self.assertIn("0 de 150",coverage.markdown(r))
+
+    def test_expanded_series_preserves_original_and_counts_each_site_once(self):
+        self.batch("inmet-wis2-01.json", [(0, 0, {})])
+        self.batch("cemaden-01.json", [(0, 2, {})])
+        before = coverage.report(self.root, NOW)
+        self.batch("cemaden-extra-01.json", [(0, 3, {}), (24, .1, {})], NOW-HOUR)
+        self.batch("cemaden-extra-02.json", [(0, 0, {})])
+        result = coverage.report(self.root, NOW)
+        for window, n in (("24", 1), ("720", 2)):
+            block = result[window]
+            self.assertEqual(block["group"]["original"], before[window]["group"]["original"])
+            self.assertEqual(block["group"]["extra"]["reported"], n)
+            self.assertEqual(block["group"]["extra"]["unique_hours"], n)
+            self.assertEqual(block["group"]["original"]["unique_hours"], 1)
+            self.assertEqual(block["group"]["extra"]["expected"], 60*int(window))
+            self.assertEqual(block["group"]["extra"]["dry"], 1)
+            self.assertEqual(set(block["network"]), {"INMET", "Cemaden"})
+            self.assertEqual(block["network"]["Cemaden"]["reported"], 1+n)
+            for field in ("network", "group", "region", "uf"):
+                for metric in ("reported", "missing", "expected", "dry", "wet", "trace"):
+                    self.assertEqual(sum(g[metric] for g in block[field].values()), block["total"][metric])
+        self.assertEqual(len(result["hourly"]), 48)
+        self.assertEqual(sum(item["reported"] for item in result["hourly"]), 3)
+        doc = coverage.markdown(result)
+        self.assertIn("Painel original | 2/90 | 2/2160", doc)
+        self.assertIn("Ampliação | 1/60 | 1/1440", doc)
+        self.assertIn("Ampliação | 1/60 | 2/43200", doc)
+
+    def test_wrong_site_group_or_coordinates_cannot_move_an_observation(self):
+        self.batch("cemaden-extra-01.json", [(0, 1, {})], point=self.cm)
+        with self.assertRaises(ValueError):
+            coverage.report(self.root, NOW)
+        # Não misturar a primeira falha com o teste de coordenadas.
+        self.root = self.root / "other"
+        changed = dict(s.read_panel(s.EXTRA)[0], longitude=10.)
+        self.batch("cemaden-extra-02.json", [(0, 1, {})], point=changed)
+        with self.assertRaises(ValueError):
+            coverage.report(self.root, NOW)
+
+    def test_start_anchors_end_even_if_report_crosses_an_hour(self):
+        by_region = {site["region"]: site for site in s.stations()}
+        for i, site in enumerate(by_region.values()):
+            self.batch(f"inmet-wis2-{i:02d}.json", [(1, 1, {}), (0, 0, {})], point=site)
+        args = ["coverage", "--data", str(self.root), "--output", str(self.root),
+                "--start", "2025-12-31T22:59:00-03:00"]
+        with patch("sys.argv", args), patch.object(s, "now", return_value=NOW), redirect_stdout(StringIO()):
+            coverage.main()
+        result = json.loads((self.root / "coverage.json").read_bytes())
+        self.assertEqual(result["start"], "2026-01-01T01:59:00Z")
+        self.assertEqual(result["end"], "2025-12-31T23:00:00Z")
+        self.assertEqual(result["cutoff"], s.iso(NOW))
+        self.assertEqual(result["24"]["total"]["wet"], 5)
+        self.assertEqual(result["24"]["total"]["dry"], 0)
+
+    def test_invalid_start(self):
+        for start in ("inválido", "2026-01-01T01:59:00", s.iso(NOW + HOUR)):
+            with self.subTest(start=start), patch("sys.argv", ["coverage", "--start", start]), \
+                    patch.object(s, "now", return_value=NOW), redirect_stderr(StringIO()), \
+                    self.assertRaises(SystemExit) as err:
+                coverage.main()
+            self.assertEqual(err.exception.code, 2)
 
     def test_midnight_quota(self):
         prev = self.root / "2025/12/31/quota.json"
@@ -90,7 +162,7 @@ class Network(TestCase):
         with patch("lab.collect.verify", return_value={"errors": [],"records": 3, "requests": [
                 {"valid_at":s.iso(END),"records":1},{"valid_at":s.iso(NOW),"records":0}]}):
             self.batch("inmet-wis2-01.json", [(0,0,{})])
-            self.assertEqual(c.recovery_hours(self.root, lambda: NOW),9)
+            self.assertEqual(c.recovery_hours(self.root, lambda: NOW),5)
             self.assertEqual(c.recovery_hours(self.root, lambda: NOW+10*HOUR),15)
 
     def test_horizons_kept_for_new_points(self):
@@ -110,8 +182,8 @@ class Network(TestCase):
         self.batch("inmet-wis2-02.json", [(0,None,{}),(1,0,{}),(2,None,{"bad":1})])
         r = coverage.report(self.root,NOW)
         self.assertEqual(r["24"]["total"]["gaps"],
-                         {"missing_field":1, "empty":0, "rejected":1, "no_report":2157})
-        self.assertEqual(sum(i["missing"] for i in r["hourly"]),2159)
+                         {"missing_field":1, "empty":0, "rejected":1, "no_report":3597})
+        self.assertEqual(sum(i["missing"] for i in r["hourly"]),3599)
 
     def test_historical_wn3_all_panels_filter_recent_values(self):
         def history(url):

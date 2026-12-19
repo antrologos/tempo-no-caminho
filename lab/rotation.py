@@ -1,11 +1,17 @@
 """Decide quando abrir uma rodada nacional, sem datar previsões no passado."""
 import argparse
+from datetime import timedelta
+from itertools import product
 import json
 from pathlib import Path
 
 from . import sources as s
 from .collect import BUDGET, COST, HOUR, verify
 from .science.archive import utc
+
+# Limite da etapa de coleta no Actions. Não juntar painéis de tentativas
+# independentes só porque caíram na mesma janela de seis horas.
+CAPTURE_LIMIT = timedelta(minutes=25)
 
 
 def slot(now):
@@ -16,7 +22,10 @@ def slot(now):
 
 def decision(root, now):
     begin = slot(now)
-    recent = []
+    panels = (("forecasts", s.POINTS), ("forecasts-gauges", s.STATIONS),
+              ("forecasts-cemaden", s.CEMADEN))
+    hashes = {prefix: s.digest(panel.read_bytes()) for prefix, panel in panels}
+    recent = {prefix: [] for prefix, _ in panels}
     used = 0
     for date in (now, now-24*HOUR):
         directory = root / date.strftime("%Y/%m/%d")
@@ -24,31 +33,24 @@ def decision(root, now):
         if path.exists():
             used += sum(x["cost"] for x in json.loads(path.read_bytes())
                         if now.timestamp()-x["time"] < 86400)
-        for path in directory.glob("forecasts-??.json"):
-            info = json.loads(path.read_bytes())
-            when = utc(info["decision_at"])
-            if when > now:
-                raise ValueError("relógio da coleta anterior está no futuro")
-            if info["records"] and not info["errors"]:
-                recent.append((when,path))
-    if recent:
-        last, path = max(recent)
-        verify(path)
-        if last >= begin:
-            suffix = path.name[-7:]
-            complete = True
-            for prefix, panel in (("forecasts-gauges-",s.STATIONS), ("forecasts-cemaden-",s.CEMADEN)):
-                other = path.with_name(prefix+suffix)
-                if not other.exists():
-                    complete = False
-                    break
-                extra = verify(other)
-                if extra["panel_sha256"] != s.digest(panel.read_bytes()) or not extra["records"] or extra["errors"]:
-                    complete = False
-                    break
-            if complete:
-                return False, "rodada do período já disponível"
-    batches = sum((len(s.read_panel(p))+9)//10 for p in (s.POINTS,s.STATIONS,s.CEMADEN))
+        # O nome indica o início de cada painel, que pode cair em outra
+        # hora ou data. A decisão registrada indica quando o lote ficou pronto.
+        for prefix, expected in hashes.items():
+            for path in directory.glob(f"{prefix}-[0-9][0-9].json"):
+                info = json.loads(path.read_bytes())
+                when = utc(info["decision_at"])
+                if when > now:
+                    raise ValueError("relógio da coleta anterior está no futuro")
+                if (when < begin or info["data_type"] != "forecasts" or
+                        info["panel_sha256"] != expected or not info["records"] or info["errors"]):
+                    continue
+                verify(path)
+                recent[prefix].append(when)
+    # A fila de previsão é sequencial, na ordem dos três painéis acima.
+    for first, gauges, cemaden in product(*recent.values()):
+        if first <= gauges <= cemaden <= first + CAPTURE_LIMIT:
+            return False, "rodada do período já disponível"
+    batches = sum((len(s.read_panel(p))+9)//10 for _, p in panels)
     reserve = batches*sum(COST[k] for k in ("forecast","ensemble","history"))
     if used+reserve > BUDGET:
         return False, "reserva insuficiente para os três painéis nas últimas 24 horas"
@@ -66,6 +68,7 @@ def main():
           f'Período iniciado em {s.iso(slot(now))} — {why}.')
     with args.output.open("a") as out:
         print(f'capture={"true" if run else "false"}', file=out)
+        print(f'start={s.iso(now)}', file=out)
 
 
 if __name__ == "__main__":

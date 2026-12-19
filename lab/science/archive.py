@@ -10,7 +10,7 @@ from pathlib import Path
 
 from ..collect import read
 from .. import ghcnh
-from ..sources import MODELS, ENSEMBLES as MEMBERS, POINTS, WN3, digest
+from ..sources import MODELS, ENSEMBLES as MEMBERS, POINTS, EXTRA, WN3, digest
 
 UTC = timezone.utc
 HOUR = timedelta(hours=1)
@@ -45,7 +45,7 @@ def numeric(v, minimum=None):
 
 def batches(root, since, cutoff, counts):
     """Validar o painel de origem antes de combinar lotes com pontos distintos."""
-    panels = {digest(p.read_bytes()): p.name for p in (POINTS, STATIONS, CEMADEN) if p.is_file()}
+    panels = {digest(p.read_bytes()): p.name for p in (POINTS, STATIONS, CEMADEN, EXTRA) if p.is_file()}
     # Cadastro acumulativo. Um ponto antigo conserva código, posição e UF.
     # Não confiar em um CSV arbitrário fornecido junto com os dados.
     legacy = CEMADEN.parent / "panels/v1/cemaden.csv"
@@ -71,7 +71,7 @@ def batches(root, since, cutoff, counts):
             raise ValueError(f"Manifesto incompatível em {manifest}")
         if info["panel_sha256"] not in panels:
             raise ValueError(f"Painel desconhecido em {manifest}")
-        if kind == "cemaden" and panels[info["panel_sha256"]] != "cemaden.csv":
+        if kind == "cemaden" and panels[info["panel_sha256"]] not in (CEMADEN.name, EXTRA.name):
             raise ValueError(f"Painel CEMADEN incompatível em {manifest}")
         decision = utc(info["decision_at"])
         if not since <= decision < cutoff:

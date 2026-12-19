@@ -202,7 +202,7 @@ def frames_by_horizon(files, panels, gauges, cutoff, inventory, counts):
             if end >= cutoff:
                 continue
             profile = coverage.get(point, fallback)
-            if panel == "cemaden.csv":
+            if panel in ("cemaden.csv", "extra.csv"):
                 profile = (("hour", "CEMADEN"),)
             for kind, source in profile:
                 start = end - interval[kind]
@@ -215,7 +215,7 @@ def frames_by_horizon(files, panels, gauges, cutoff, inventory, counts):
                     counts["overlapping_forecasts"] += 1
                     continue
                 active[end].add(key)
-                models = (*MODELS, *ENSEMBLES) if kind == "hour" else MODELS
+                models = (*MODELS, *ENSEMBLES) if kind == "hour" and panel != "extra.csv" else MODELS
                 counts["missing_model_slots"] += sum(m not in values for m in models)
                 yield source, decision, point, end, region, road, lead, values, models, panel, kind
 

@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from datetime import datetime, timedelta
+from itertools import zip_longest
 from time import monotonic, sleep
 from urllib.error import HTTPError
 
@@ -39,11 +40,29 @@ def points():
     original = s.read_panel(INITIAL_PANEL)
     if pts[:len(original)] != original:
         raise ValueError("cadastro original do Cemaden modificado")
+    _validate_ids(pts)
+    return pts
+
+
+def _validate_ids(pts):
     for p in pts:
         if not (re.fullmatch(r"CM[0-9]+", p["point_id"]) and re.fullmatch(r"[0-9]{7}", p["codibge"])
                 and p["station_id"].startswith(p["codibge"]) and re.fullmatch(r"[A-Z]{2}", p["uf"])):
             raise ValueError("identificação inválida no painel do Cemaden")
-    return pts
+
+
+def extra_points():
+    pts = s.read_panel(s.EXTRA)
+    all_sites = points() + pts
+    _validate_ids(pts)
+    if (Counter(p["region"] for p in all_sites) != {r: 20 for r in COUNTS}
+            or any(len({p[k] for p in all_sites}) != len(all_sites)
+                   for k in ("point_id", "station_id", "codibge"))
+            or len({(p["latitude"], p["longitude"]) for p in all_sites}) != len(all_sites)):
+        raise ValueError("expansão do Cemaden incompleta ou repetida")
+    # Intercalar regiões mesmo quando alguns grupos são menores.
+    groups = [[p for p in pts if p["region"] == region] for region in COUNTS]
+    return [p for row in zip_longest(*groups) for p in row if p]
 
 
 def parse(data, p, received):
@@ -88,13 +107,13 @@ def parse(data, p, received):
                "values": {"precipitation_mm": mm}}
 
 
-def _recent(root, now):
+def _recent(root, now, *, extra=False):
     """Reter revisões tardias e preencher interrupções dentro da janela de 96 horas."""
     previous = {}
-    versions = {s.digest(p.read_bytes()) for p in (INITIAL_PANEL, PANEL)}
+    versions = {s.digest(p.read_bytes()) for p in ((s.EXTRA,) if extra else (INITIAL_PANEL, PANEL))}
     for ago in range(4, -1, -1):
         directory = root / (now - timedelta(days=ago)).strftime("%Y/%m/%d")
-        for path in sorted(directory.glob("cemaden-??.json")):
+        for path in sorted(directory.glob("cemaden-extra-??.json" if extra else "cemaden-??.json")):
             manifest = verify(path)
             if manifest["data_type"] != "cemaden" or manifest["panel_sha256"] not in versions:
                 raise ValueError("lote anterior do Cemaden incompatível")
@@ -127,17 +146,18 @@ def _order(sites):
                                strict=True) for p in group]
 
 
-def capture(root, fetch=s.get, clock=s.now, *, pause=sleep):
+def capture(root, fetch=s.get, clock=s.now, *, pause=sleep, extra=False):
     started = clock()
-    path = root / started.strftime("%Y/%m/%d/cemaden-%H.json")
+    prefix = "cemaden-extra" if extra else "cemaden"
+    path = root / started.strftime(f"%Y/%m/%d/{prefix}-%H.json")
     if path.exists():
         return verify(path)
-    previous = _recent(root, started)
+    previous = _recent(root, started, extra=extra)
     rows, requests, errors = [], [], []
     cutoff = s.iso(started - DELAY - 24 * HOUR)
     deadline = monotonic() + BUDGET_SECONDS
     failures = 0
-    sites = _order(points())
+    sites = extra_points() if extra else _order(points())
     for i, p in enumerate(sites):
         if monotonic() >= deadline or failures >= 4:
             errors.append({"reason": "coleta interrompida", "pending": len(sites)-i})
@@ -167,4 +187,4 @@ def capture(root, fetch=s.get, clock=s.now, *, pause=sleep):
             errors.append({"station_id": p["station_id"], "reason": f"HTTP {status}" if status else type(exc).__name__})
             if status in (401, 403, 429):
                 break
-    return save(path, "cemaden", rows, requests, errors, clock(), panel=PANEL)
+    return save(path, "cemaden", rows, requests, errors, clock(), panel=s.EXTRA if extra else PANEL)

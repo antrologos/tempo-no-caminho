@@ -10,10 +10,11 @@ O adaptador Node.js `lab/operational.cjs` executa as funções de produção `co
 
 ## Cronologia e seleção
 
-1. O laboratório usa os lotes das estações fixas do INMET e do Cemaden dos últimos 30 dias. Verifica assinaturas dos dados, painel, procedência e tempo de disponibilidade. Toda chuva é um acumulado de uma hora UTC. Uma previsão já iniciada pode fornecer contexto temporal, mas fica fora da avaliação.
+1. O placar usa os últimos 30 dias de 50 estações do INMET e 40 pluviômetros do Cemaden. Os 60 pluviômetros complementares recebem apenas previsões determinísticas e aparecem na [avaliação científica](science/README.md) em grupo próprio. Verifica assinaturas dos dados, painel, procedência e tempo de disponibilidade. Toda chuva é um acumulado de uma hora UTC. Uma previsão já iniciada pode fornecer contexto temporal, mas fica fora da avaliação.
 2. O processo JS recebe apenas previsões. Antes de consultar observações, fechamos uma fotografia por lote em `benchmarks/AAAA/MM/DD/`, com a versão do app, assinatura do código, instante original, hora de cálculo e assinatura do resultado. A próxima execução reutiliza essa fotografia mesmo após uma mudança de versão.
 3. Só conta como prospectivo o cálculo encerrado antes do início da hora e em até 30 minutos da decisão original. Atrasos maiores, inclusive o primeiro processamento do acervo, vão para a reconstrução separada. Em ambos os casos todas as referências abertas vêm da mesma rodada. A antecedência vai do fechamento do cálculo ao início da hora, ou da decisão original ao início da hora para a reconstrução.
 4. Para cada rede, local, hora, faixa de antecedência e tipo de avaliação, vale a primeira rodada elegível. O pareamento usa o próprio local e a mesma hora, respeita a revisão do instrumento disponível no corte e rejeita falhas de qualidade. Ausência ou rejeição de medida nunca vira zero. Uma hora pode aparecer em faixas distintas. A contagem de pares não equivale a observações independentes.
+5. Quando falta a chuva do INMET, aceitamos o mesmo boletim retransmitido pelo GHCNh da NOAA se coincidirem estação, código WMO e intervalo. Valem os filtros de posição e qualidade. Zero medido tem prioridade e uma reprovação impede a substituição. O campo `from_ghcnh` conta previsões avaliadas com esse complemento. A chegada tardia da medição pode ampliar o placar sem recalcular a previsão.
 
 ## Como ler as medidas
 
@@ -29,7 +30,7 @@ O placar é descritivo. A sazonalidade, a concentração por instrumento e a cor
 Com o código em `main`, uma cópia do ramo de dados e Node.js e Python instalados, execute na raiz do projeto. Use uma cópia de trabalho para conservar o arquivo original.
 
 ```sh
-python3 -m unittest lab.test_operational
+python3 -m unittest lab.test_operational lab.test_delayed
 python3 -m lab.operational --data /tmp/painel/data --output /tmp/painel/reports
 ```
 

@@ -48,7 +48,7 @@ def local_day(end, zone, hourly):
 
 def season_zone():
     return {p["point_id"]: ZoneInfo(p["timezone"])
-            for panel in (sources.POINTS, sources.STATIONS, sources.CEMADEN)
+            for panel in (sources.POINTS, sources.STATIONS, sources.CEMADEN, sources.EXTRA)
             for p in sources.read_panel(panel)}
 
 

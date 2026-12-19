@@ -81,7 +81,7 @@ def recover(root, fetch=s.get, clock=s.now, *, required=()):
     # às não coletadas. Cada suplemento registra o instante em que chegou.
     now = clock()
     paths = recent_paths(root, now)
-    by_hash = {s.digest(panel.read_bytes()):panel for panel in (s.POINTS,s.STATIONS,s.CEMADEN)}
+    by_hash = {s.digest(panel.read_bytes()):panel for panel in (s.POINTS,s.STATIONS,s.CEMADEN,s.EXTRA)}
     seen, pending, saved = defaultdict(set), [], []
     # Na execução atual um horário sobreposto de uma rodada anterior não
     # substitui o suplemento vinculado à consulta que acaba de falhar.
