@@ -131,7 +131,14 @@ input[type="date"].input,input[type="time"].input{font-variant-numeric:tabular-n
 .options li{padding:9px 10px;border-radius:7px;cursor:pointer;display:grid;gap:1px}
 .options li[aria-selected="true"]{background:var(--soft)}
 @media (hover:hover){.options li:hover{background:var(--soft)}}
+.options.place-help{padding:12px;font-size:14px;color:var(--muted)}
+.o-title{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
 .o-main{font-weight:600;line-height:1.25}
+.o-main,.o-sub{overflow-wrap:anywhere;min-width:0}
+.o-badge{flex:none;color:var(--muted);background:var(--soft);font-size:12px;font-weight:600;padding:2px 6px;border-radius:5px}
+.options li{min-height:44px;align-content:center}
+#places-remember{width:18px;height:18px;margin:0;flex:none}
+#places-sec .pref{display:grid;grid-template-columns:auto 1fr;min-height:44px;cursor:pointer}
 .o-sub{font-size:13px;color:var(--muted);line-height:1.25}
 
 .when{display:grid;grid-template-columns:auto minmax(0,1.25fr) minmax(0,1fr);gap:10px;align-items:end}

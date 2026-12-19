@@ -6,7 +6,7 @@ let fails = 0; const check = (ok, what) => { console.log((ok ? 'ok    ' : 'FALHA
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 (async () => {
-  const stores = new Map(), net = [], handlers = {};
+  const stores = new Map(), net = [], handlers = {}, policies = [];
   const store = name => {
     if (!stores.has(name)) stores.set(name, new Map());
     const m = stores.get(name);
@@ -17,7 +17,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     match: async req => { for (const m of stores.values()) if (m.has(req.url)) return m.get(req.url); return undefined; }
   };
   const mkRes = (url, ok = true) => ({ ok, type: 'cors', url, clone() { return mkRes(url, ok); } });
-  const fetch = async req => { net.push(req.url); if (/falha/.test(req.url)) throw new TypeError('Failed to fetch'); return mkRes(req.url, !/403/.test(req.url)); };
+  let offline = false;
+  const fetch = async (req, options) => {
+    net.push(req.url); policies.push(options?.cache);
+    if (offline || /falha/.test(req.url)) throw new TypeError('Failed to fetch');
+    return mkRes(req.url, !/403/.test(req.url));
+  };
   const self = { location: { origin: 'https://antrologos.github.io' }, addEventListener: (t, f) => { handlers[t] = f; }, skipWaiting: async () => {}, clients: { claim: async () => {} } };
   new Function('self', 'caches', 'fetch', 'URL', 'setTimeout', src)(self, caches, fetch, URL, setTimeout);
   const V = /const V = '([^']+)'/.exec(src)[1];
@@ -39,9 +44,28 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   for (let i = 0; i < 170; i++) await get(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/12/${i}/7.png`);
   await sleep(200);
   check(stores.get('tnc-terreno').size <= 150 && stores.get('tnc-terreno').size >= 140, `depósito aparado: ${stores.get('tnc-terreno').size} imagens`);
-  /* 5) troca de versão: apaga os depósitos da versão anterior e mantém o de altitude */
+  /* 5) buscas de endereço não usam cache HTTP nem Cache Storage, mesmo
+     quando uma aba antiga não solicita explicitamente no-store. */
+  const photon = 'https://photon.komoot.io', search = photon + '/api/?q=Rua+do+Teste&lat=-20&lon=-45';
+  const reverse = photon + '/reverse?lat=-20&lon=-45';
+  for (const u of [search, photon + '/api?q=Rua', photon + '/reverse?q=Rua']) {
+    const r = await get(u);
+    check(r.handled && r.res.ok && policies.at(-1) === 'no-store' && !await caches.match({url:u}),
+      'texto digitado passa pela rede sem armazenamento em ' + new URL(u).pathname);
+  }
+  await get(reverse);
+  check(stores.get(V + '-lugares')?.has(reverse), 'consulta reversa guardada para reabertura offline');
+  // Até se já houver uma cópia, não a entregar como sugestão.
+  await store('tnc-v28-lugares').put({url:search}, mkRes(search));
+  offline = true;
+  check((await get(search)).res.erro === 'Failed to fetch', 'busca offline não reaproveita uma consulta antiga');
+  check((await get(reverse)).res.ok, 'consulta reversa preservada offline');
+  offline = false;
+  /* 6) troca de versão: apaga os depósitos da versão anterior e mantém o de altitude */
   stores.set('tnc-v15-app', new Map([['x', 1]])); stores.set('tnc-v15-dados', new Map()); stores.set(V + '-app', new Map());
   let done; handlers.activate({ waitUntil: p => { done = p; } }); await done;
+  check(!stores.has('tnc-v28-lugares') && !await caches.match({url:search}) && stores.get(V + '-lugares')?.has(reverse),
+    'ativação remove buscas de 5.8 e mantém nomes da versão atual');
   check(!stores.has('tnc-v15-app') && !stores.has('tnc-v15-dados') && stores.has(V + '-app') && stores.has('tnc-terreno') && stores.get('tnc-terreno').size >= 140, `ativação da ${V}: depósitos antigos apagados, o de altitude mantido`);
   console.log(fails ? `FALHA: ${fails} conferência(s) fora do esperado` : 'service worker: tudo dentro do esperado');
   process.exit(fails ? 1 : 0);

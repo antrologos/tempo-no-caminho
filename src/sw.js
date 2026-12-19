@@ -1,7 +1,7 @@
 /* Tempo no caminho: service worker.
    Guarda o app para abrir sem conexão e a última resposta de cada consulta,
    para que a mesma viagem reabra com a última previsão baixada. */
-const V = 'tnc-v28';
+const V = 'tnc-v29';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 const API_HOSTS = ['api.open-meteo.com', 'ensemble-api.open-meteo.com', 'previous-runs-api.open-meteo.com', 'routing.openstreetmap.de', 'router.project-osrm.org'];
 const PLACE_HOSTS = ['photon.komoot.io'];
@@ -81,7 +81,13 @@ self.addEventListener('fetch', e => {
   // Consulta experimental do WeatherNext fica só em memória, fora do cache compartilhado.
   if(u.hostname === 'ensemble-api.open-meteo.com' && (u.pathname.includes('weathernext') || u.searchParams.get('models')?.includes('weathernext'))) return;
   if(API_HOSTS.includes(u.hostname)){ e.respondWith(netFirst(req, V + '-dados', 32, 18000, u.hostname.endsWith('.open-meteo.com'))); return; }
-  if(PLACE_HOSTS.includes(u.hostname)){ e.respondWith(netFirst(req, V + '-lugares', 150, 8000)); return; }
+  if(PLACE_HOSTS.includes(u.hostname)){
+    // Só os nomes dos trechos ficam disponíveis offline. A busca digitada
+    // vai direto à rede, inclusive para abas da versão anterior.
+    const reverse = /^\/reverse\/?$/.test(u.pathname) && !u.searchParams.has('q');
+    e.respondWith(reverse ? netFirst(req, V + '-lugares', 150, 8000) : fetch(req, {cache: 'no-store'}));
+    return;
+  }
   if(LIB_HOSTS.includes(u.hostname)){ e.respondWith(cacheFirst(req, V + '-lib')); return; }
   if(MAP_HOSTS.includes(u.hostname)){ e.respondWith(staleWhile(req, V + '-mapa', 700)); return; }
   if(isTerrain(u)){ e.respondWith(cacheFirst(req, TERRAIN, 150)); return; }

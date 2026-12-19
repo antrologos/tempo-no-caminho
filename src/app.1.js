@@ -95,13 +95,13 @@ function textW(s, px = 11.5, weight = 400){
 
 class AppError extends Error { constructor(msg){ super(msg); this.user = true; } }
 
-async function getJSON(url, {timeout = 15000, signal} = {}){
+async function getJSON(url, {timeout = 15000, signal, cache} = {}){
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeout);
   const onAbort = () => ctl.abort();
   if(signal){ if(signal.aborted) ctl.abort(); else signal.addEventListener('abort', onAbort, {once: true}); }
   try{
-    const res = await fetch(String(url), {signal: ctl.signal});
+    const res = await fetch(String(url), {signal: ctl.signal, cache});
     let body = null;
     try{ body = await res.json(); }catch(_){ /* corpo vazio ou que não é JSON */ }
     if(!res.ok){
@@ -216,61 +216,6 @@ const UF = {'Acre': 'AC', 'Alagoas': 'AL', 'Amapá': 'AP', 'Amazonas': 'AM', 'Ba
   'Goiás': 'GO', 'Maranhão': 'MA', 'Mato Grosso': 'MT', 'Mato Grosso do Sul': 'MS', 'Minas Gerais': 'MG', 'Pará': 'PA', 'Paraíba': 'PB', 'Paraná': 'PR',
   'Pernambuco': 'PE', 'Piauí': 'PI', 'Rio de Janeiro': 'RJ', 'Rio Grande do Norte': 'RN', 'Rio Grande do Sul': 'RS', 'Rondônia': 'RO', 'Roraima': 'RR',
   'Santa Catarina': 'SC', 'São Paulo': 'SP', 'Sergipe': 'SE', 'Tocantins': 'TO'};
-function featureToPlace(f){
-  const p = (f && f.properties) || {}, c = f && f.geometry && f.geometry.coordinates;
-  if(!c || c.length < 2) return null;
-  const type = p.type || '';
-  /* um estado, uma região ou um país inteiro não servem de ponto de partida: o "lugar" seria o meio do mapa */
-  if(type === 'state' || type === 'country' || type === 'county') return null;
-  if(p.osm_key === 'boundary' && !p.city && !p.state && !type) return null;
-  const street = [p.street, p.housenumber].filter(Boolean).join(', ');
-  const city = p.city || p.town || p.village || '';
-  const main = p.name || street || city || '';
-  if(!main) return null;
-  const isCity = type === 'city' || (p.osm_key === 'place' && /^(city|town|village|municipality)$/.test(p.osm_value || ''));
-  const uf = p.countrycode === 'BR' ? (UF[p.state] || p.state || '') : (p.state || '');
-  const parts = [];
-  if(p.name && street && street !== p.name) parts.push(street);
-  if(p.district && p.district !== main && !isCity) parts.push(p.district);
-  if(city && city !== main) parts.push(city);
-  if(uf && uf !== main) parts.push(uf);
-  if(p.country && p.countrycode && p.countrycode !== 'BR') parts.push(p.country);
-  return {label: main, detail: parts.join(', '), kind: isCity ? 'cidade' : type === 'district' ? 'bairro' : '', lat: +c[1], lon: +c[0]};
-}
-
-function searchBias(){
-  /* "minha localização" pode ainda estar sem coordenadas, à espera do GPS: usa o primeiro lugar que já tem */
-  const o = [S.pick && S.pick.from, S.pick && S.pick.to, S.from, S.to, typeof lastFix !== 'undefined' ? lastFix : null].find(q => q && isFinite(q.lat) && isFinite(q.lon));
-  if(o) return {lat: o.lat, lon: o.lon, zoom: 6};
-  return /^pt/i.test(navigator.language || '') ? {lat: -15.8, lon: -47.9, zoom: 4} : null;
-}
-
-async function searchPlaces(q, signal){
-  const u = new URL(API.photon + '/api/');
-  u.searchParams.set('q', q);
-  u.searchParams.set('limit', '6');
-  const b = searchBias();
-  if(b){
-    u.searchParams.set('lat', b.lat.toFixed(4)); u.searchParams.set('lon', b.lon.toFixed(4));
-    u.searchParams.set('zoom', String(b.zoom)); u.searchParams.set('location_bias_scale', '0.5');
-  }
-  let j;
-  try{ j = await getJSON(u, {timeout: 9000, signal}); }
-  catch(e){
-    if(e.status !== 400) throw e;
-    ['lat', 'lon', 'zoom', 'location_bias_scale'].forEach(k => u.searchParams.delete(k));
-    j = await getJSON(u, {timeout: 9000, signal});
-  }
-  const seen = new Set(), out = [];
-  for(const f of (j.features || [])){
-    const p = featureToPlace(f); if(!p) continue;
-    const key = p.label + '|' + p.detail + '|' + p.kind;
-    if(seen.has(key)) continue;
-    seen.add(key); out.push(p);
-  }
-  return out;
-}
-
 const reverseCache = new Map();
 async function reversePlace(lat, lon){
   const key = lat.toFixed(3) + ',' + lon.toFixed(3);

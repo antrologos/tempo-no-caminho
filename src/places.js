@@ -1,0 +1,297 @@
+/* Sugestões no aparelho. O histórico não alimenta a consulta ao Photon.
+   A frequência conta escolhas, nunca teclas, leituras de GPS ou recálculos. */
+const Places = (() => {
+  let pending=new WeakSet();
+  const KEY='tnc-lugares-v1', OFF='tnc-lugares-desativado', LIMIT=40, TTL=90*DAY;
+  const within=p=>p && Number.isFinite(p.lat) && Number.isFinite(p.lon) &&
+    Math.abs(p.lat)<=90 && Math.abs(p.lon)<=180;
+  const distance=(a,b)=>hav([a.lon,a.lat],[b.lon,b.lat]);
+  const str=x=>typeof x==='string' || Number.isFinite(x) ? String(x).trim().slice(0,240) : '';
+  const fold=x=>str(x).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
+    .replace(/\b(\d{5})[- ](\d{3})\b/g,'$1$2').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  const abbr={r:'rua',av:'avenida',avda:'avenida',rod:'rodovia',estr:'estrada',pca:'praca',
+    tv:'travessa',trav:'travessa',dr:'doutor',dra:'doutora',prof:'professor',sta:'santa',sto:'santo'};
+  const codes=new Set(Object.values(UF).map(s=>s.toLowerCase()));
+  const words=s=>fold(s).replace(/\b(?:numero|n|nº) (?=\d)/g,'').split(' ').filter(t=>t && !/^(da|das|de|do|dos|e|cep)$/.test(t))
+    .map(t=>Object.hasOwn(abbr,t) ? abbr[t] : t);
+  const roadTypes=new Set(['rua','avenida','rodovia','estrada','praca','travessa','alameda','largo']);
+  const digits=t=>/^\d+$/.test(t);
+  const usable=p=>within(p) && !p.here && !p.pass && str(p.label) &&
+    !/^(minha localização|ponto (?:no mapa|de partida|de chegada|de parada|de passagem))$/i.test(p.label);
+  function clean(p){
+    if(!usable(p)) return null;
+    return {label:str(p.label),detail:str(p.detail),kind:str(p.kind),street:str(p.street),
+      number:str(p.number),postcode:str(p.postcode),uf:str(p.uf),city:str(p.city),
+      lat:p.lat,lon:p.lon};
+  }
+  function fromPhoton(f){
+    const p=f?.properties, c=f?.geometry?.coordinates;
+    if(!p || !Array.isArray(c) || !within({lon:c[0],lat:c[1]})) return null;
+    const type=p.type || '';
+    if(['state','country','county'].includes(type) ||
+      (p.osm_key==='boundary' && !p.city && !p.state && !type)) return null;
+    const isCity=type==='city' || (p.osm_key==='place' && /^(city|town|village|municipality)$/.test(p.osm_value));
+    const city=str(p.city || p.town || p.village), street=str(p.street), number=str(p.housenumber);
+    const address=[street,number].filter(Boolean).join(', ');
+    const br=str(p.countrycode).toUpperCase()==='BR', state=str(p.state);
+    const uf=br && Object.hasOwn(UF,state) ? UF[state] : state;
+    const postcode=str(p.postcode);
+    let label=str(p.name) || address || city;
+    // Um nome de edifício pode repetir a rua com outro número. O endereço
+    // estruturado prevalece, inclusive depois de salvo e reaberto.
+    if(street && number && words(label).join(' ').startsWith(words(street).join(' ')+' ') &&
+      /\d/.test(label)) label=address;
+    const parts=[address, !isCity && str(p.district || p.locality),city,uf,
+      !isCity && postcode,!br && p.countrycode && str(p.country)];
+    const detail=[...new Set(parts.filter(x=>x && fold(x)!==fold(label)))].join(', ');
+    return clean({label,detail,kind:isCity ? 'cidade' : type==='district' ? 'bairro' : '',
+      street,number,postcode,city:city || (isCity ? label : ''),uf:br ? uf : '',lat:c[1],lon:c[0]});
+  }
+
+  function enabled(){
+    try{ return !!Store && Store.getItem(OFF)!=='1'; }catch(_){return false;}
+  }
+  const numberOf=p=>fold(p.number) || (p.label.match(/,\s*(\d+[a-z]?)$/i)?.[1] || '').toLowerCase();
+  function same(a,b){
+    if(fold(a.label)!==fold(b.label) || numberOf(a)!==numberOf(b)) return false;
+    const metres=distance(a,b);
+    return metres<3 || (metres<35 && fold(a.detail)===fold(b.detail));
+  }
+  function history(){
+    if(!enabled()) return [];
+    try{
+      const raw=JSON.parse(Store.getItem(KEY)||'[]'), now=Date.now();
+      if(!Array.isArray(raw)) return [];
+      const list=[];
+      for(const r of raw.slice(0,LIMIT)){
+        const p=clean(r?.p);
+        if(!p || !Number.isFinite(r.at) || r.at>now || now-r.at>=TTL) continue;
+        list.push({p,at:r.at,uses:Number.isSafeInteger(r.uses) ? clamp(r.uses,1,100) : 1,
+          role:['from','to','via'].includes(r.role) ? r.role : ''});
+      }
+      if(list.length!==raw.length) Store.setItem(KEY,JSON.stringify(list));
+      return list;
+    }catch(_){ return []; }
+  }
+  function remember(place,role){
+    const p=clean(place);
+    if(!p || !enabled()) return;
+    const list=history(), index=list.findIndex(r=>same(r.p,p));
+    const uses=index<0 ? 1 : Math.min(100,list.splice(index,1)[0].uses+1);
+    list.unshift({p,at:Date.now(),uses,role});
+    try{ Store.setItem(KEY,JSON.stringify(list.slice(0,LIMIT))); }catch(_){ /* segue sem gravar */ }
+  }
+  function init(){
+    const toggle=$('#places-remember'), clear=$('#places-clear'), status=$('#places-status');
+    const refresh=()=>{
+      toggle.checked=enabled();
+      toggle.disabled=!Store;
+      clear.disabled=!history().length;
+      status.textContent=!Store ? 'O navegador não permite guardar lugares.' : '';
+    };
+    const erase=()=>{
+      pending=new WeakSet();
+      Store.removeItem(KEY);
+      refresh();
+      status.textContent='Histórico de lugares apagado. As viagens salvas foram mantidas.';
+    };
+    clear.addEventListener('click',()=>{
+      try{ erase(); }catch(_){ status.textContent='Não foi possível apagar o histórico neste navegador.'; }
+    });
+    toggle.addEventListener('change',()=>{
+      try{
+        if(toggle.checked){Store.removeItem(OFF);refresh();}
+        else{Store.setItem(OFF,'1');erase();}
+      }catch(_){ refresh();status.textContent='Não foi possível alterar esta preferência.'; }
+    });
+    $$('[data-menu]').forEach(b=>b.addEventListener('click',refresh));
+    window.addEventListener('storage',e=>{ if(e.key===KEY || e.key===OFF || !e.key) refresh(); });
+    refresh();
+  }
+
+  function anchor(role){
+    const gps=typeof lastFix!=='undefined' && lastFix;
+    const recent=within(gps) && gps.acc>=0 && gps.acc<=100 && Date.now()>=gps.at && Date.now()-gps.at<MIN ? gps : null;
+    const other=role==='from' ? S.pick.to : S.pick.from;
+    const point=p=>within(p) && !p.here ? p : null;
+    if(role==='from') return recent || point(other);
+    return point(other) || recent || (role==='via' ? point(S.pick.to) : null);
+  }
+  function candidates(role,remote){
+    const all=history().map(r=>({...r,preferred:r.role===role}));
+    function add(place,source,preferred,index){
+      const p=clean(place);
+      if(!p) return;
+      let entry=all.find(r=>same(p,r.p));
+      if(!entry){ entry={p}; all.push(entry); }
+      if(source==='saved'){entry.saved=true;if(preferred) entry.preferred=true;}
+      else if(entry.index==null){entry.index=index;entry.p=p;}
+    }
+    for(const trip of savedTrips()){
+      add(trip.from,'saved',role==='from');
+      add(trip.to,'saved',role==='to');
+      if(Array.isArray(trip.via)) trip.via.forEach(p=>add(p,'saved',role==='via'));
+    }
+    remote.forEach((p,i)=>add(p,'remote',false,i));
+    return all;
+  }
+
+  // Antes de contar hábitos, exigir compatibilidade com o texto digitado.
+  // Os pesos são heurísticos. Só a ordem das sugestões é afetada.
+  function match(p,q,terms,remote,known){
+    const name=words(p.label), street=words(p.street || (roadTypes.has(name[0]) ? p.label : p.detail.split(',')[0]));
+    const display=[...name,...words(p.detail)];
+    const addr=[...street,...words(p.city)];
+    // Nunca usar o nome completo do estado como se fosse a cidade.
+    const state=fold(p.uf) || words(p.detail).reverse().find(t=>codes.has(t));
+    const hay=display.concat(addr,words(p.postcode));
+    const number=numberOf(p);
+    const last=terms.at(-1);
+    const explicitUF=terms.length>1 && codes.has(last) &&
+      (q.endsWith(' '+last.toUpperCase()) || /[,/\-]\s*[a-z]{2}$/i.test(q));
+    if(explicitUF && state && last!==state) return null;
+    const nums=terms.filter(digits);
+    let completion=false;
+    for(const n of nums){
+      if(n.length===8){
+        const cep=fold(p.postcode) || words(p.detail).find(t=>/^\d{8}$/.test(t));
+        if(n!==cep) return null;
+      }else if(!hay.includes(n) || (number && n!==number && !street.includes(n))){
+        // Permitir tocar em 321 ao digitar 32, sem jamais assumir que o
+        // número está incompleto durante a resolução automática da rota.
+        if(n!==last || !(number.startsWith(n) || (n.length>=4 && fold(p.postcode).startsWith(n)))) return null;
+        completion=true;
+      }
+    }
+    const fits=t=>digits(t) || hay.some(v=>(explicitUF && t===last) ? v===t : v.startsWith(t));
+    // "Avenida Paulista" deve constar na rua. Um edifício em outra
+    // avenida do bairro Planalto Paulista não atende à consulta.
+    const roadQuery=roadTypes.has(terms[0]) && terms.length>1;
+    const wrongRoad=roadQuery && (street[0]!==terms[0] ||
+      !street.slice(1).some(t=>t.startsWith(terms[1])));
+    if(!terms.length || wrongRoad || !terms.every(fits)){
+      // O provedor também entende grafias alternativas. Não oferecer uma
+      // sugestão imprecisa do histórico ou usá-la ao traçar sem escolher.
+      if(!remote || nums.length || explicitUF || q.includes(',')) return null;
+      if(wrongRoad && (street[0]!==terms[0] || terms[1].length<3 ||
+        !street.slice(1).some(t=>t.startsWith(terms[1].slice(0,3))))) return null;
+      return {score:-40,approx:true};
+    }
+    if(completion) return {score:-15,approx:true,completion:true};
+    // Um estabelecimento na avenida é uma opção para tocar, mas não
+    // representa uma avenida inteira, especialmente se ela for extensa.
+    if(remote && !known && roadQuery && !nums.length && p.street && !roadTypes.has(name[0]))
+      return {score:-10,approx:true,onRoad:true};
+    const target=terms.join(' '), main=name.join(' '), road=street.join(' ');
+    const exact=main===target;
+    // Uma cidade digitada sozinha não deve virar uma rua do histórico
+    // só porque a cidade aparece no subtítulo desse endereço.
+    const cityOnly=p.city ? fold(p.city)===fold(q) :
+      p.detail.split(',').some(part=>fold(part)===fold(q));
+    if(cityOnly && p.kind!=='cidade' && !exact && !roadQuery && !nums.length){
+      return remote ? {score:-20,approx:true} : null;
+    }
+    const address=number && (road===target || main===target+' '+number);
+    let score=exact ? 85 : address ? 80 : main.startsWith(target) || road.startsWith(target) ? 60 :
+      name.some(t=>t.startsWith(terms[0])) || street.some(t=>t.startsWith(terms[0])) ? 48 : 12;
+    if(p.kind==='cidade' && (exact || main.startsWith(target))) score+=12;
+    if(nums.length) score+=20;
+    return {score,approx:false};
+  }
+  function rank(q,role,remote=[]){
+    const centre=anchor(role), terms=words(q), out=[];
+    const other=role==='from' ? S.pick.to : S.pick.from;
+    const list=candidates(role,remote), cities=new Map();
+    const town=p=>p.city && p.uf ? fold(p.city)+' '+fold(p.uf) : '';
+    if(!centre) for(const r of list){
+      const key=town(r.p);
+      if(key && r.uses) cities.set(key,(cities.get(key)||0)+r.uses);
+    }
+    for(const r of list){
+      const p=r.p;
+      if(!q && other && within(other) && !other.here && same(other,p)) continue;
+      const result=q ? match(p,q,terms,r.index!=null,r.saved || r.uses) : {score:0};
+      if(!result) continue;
+      let {score,approx}=result;
+      // Aproximar desempata homônimos sem impor fronteiras à busca.
+      if(!approx){
+        const age=r.at!=null ? Math.max(0,Date.now()-r.at)/DAY : null;
+        if(r.saved) score+=27;
+        if(age!=null) score+=12+14/(1+age/7)+6*Math.log2(Math.min(8,r.uses));
+        if(r.preferred) score+=5;
+        if(centre) score+=16/(1+distance(centre,p)/25000);
+        else if((cities.get(town(p))||0)>=2) score+=6;
+      }
+      if(r.index!=null) score+=6/(1+r.index/3);
+      const badge=result.completion ? 'Completar' : result.onRoad ? 'Na via' : approx ? 'Aproximado' : r.saved ? 'Salvo' : r.uses>=3 ? 'Frequente' : r.uses ? 'Recente' : '';
+      out.push({place:p,score,badge,approx});
+    }
+    return out.sort((a,b)=>b.score-a.score).slice(0,q ? 12 : 5);
+  }
+  // Uma consulta estruturada adicional só para uma rua e cidade indicadas
+  // separadamente, se a busca comum não encontrou o endereço no Brasil.
+  function structured(q){
+    const parts=q.split(',').map(t=>t.trim());
+    const uf=fold(parts.pop());
+    if(!codes.has(uf) || parts.length<2 || parts.length>3) return null;
+    const [street]=parts, city=parts.at(-1), number=parts.length===3 ? parts[1] : '';
+    if(!roadTypes.has(words(street)[0]) || words(street).length<2 || city.length<3 ||
+       (number && !/^\d+[a-z]?$/i.test(number))) return null;
+    const u=new URL(API.photon+'/structured');
+    u.search=new URLSearchParams({street,city,countrycode:'BR',limit:'12'});
+    if(number) u.searchParams.set('housenumber',number);
+    return u;
+  }
+  async function search(q,role,signal){
+    const u=new URL(API.photon+'/api/');
+    u.searchParams.set('q',q);
+    u.searchParams.set('limit','12');
+    const ref=anchor(role);
+    // Respeitar consultas qualificadas. Um viés forte em outra cidade
+    // pode remover todos os candidatos antes de recebermos a resposta.
+    const qualified=/[,/]\s*\p{L}/u.test(q) || words(q).length>=4 ||
+      /\b\d{5}-?\d{3}\b/.test(q) || codes.has(fold(q).split(' ').at(-1));
+    const b=qualified ? null : ref || (/^pt-BR$/i.test(navigator.language || '') ? {lat:-15.8,lon:-47.9} : null);
+    if(b){
+      u.searchParams.set('lat',b.lat.toFixed(2));u.searchParams.set('lon',b.lon.toFixed(2));
+      u.searchParams.set('zoom',ref ? '7' : '4');u.searchParams.set('location_bias_scale','0.5');
+    }
+    const fetchPlaces=()=>getJSON(u,{timeout:9000,signal,cache:'no-store'});
+    let j;
+    try{ j=await fetchPlaces(); }
+    catch(e){
+      if(e.status!==400 || !b || signal?.aborted) throw e;
+      for(const k of ['lat','lon','zoom','location_bias_scale']) u.searchParams.delete(k);
+      j=await fetchPlaces();
+    }
+    if(!Array.isArray(j?.features)) throw new Error('Resposta de lugares inválida');
+    const remote=j.features.map(fromPhoton).filter(Boolean);
+    const list=rank(q,role,remote);
+    const retry=!signal?.aborted && !list.some(x=>!x.approx) && structured(q);
+    if(retry){
+      try{
+        const second=await getJSON(retry,{signal,timeout:5000,cache:'no-store'});
+        if(Array.isArray(second?.features)) return rank(q,role,second.features.map(fromPhoton).filter(Boolean).concat(remote));
+      }catch(e){ if(signal?.aborted) throw e; }
+    }
+    return list;
+  }
+  async function resolve(q,role){
+    let options;
+    try{ options=await search(q,role); }
+    catch(_){
+      options=rank(q,role);
+      if(!options.length) throw new AppError('A busca de lugares não respondeu. Tente de novo em instantes.');
+    }
+    const p=options.find(x=>!x.approx)?.place;
+    if(p && enabled()) pending.add(p);
+    return p;
+  }
+  // Sem toque na lista, só aprender depois que a pessoa confirma a rota.
+  function confirm({from,to,vias}){
+    const commit=(p,role)=>{ if(pending.delete(p)) remember(p,role); };
+    commit(from,'from');commit(to,'to');
+    for(const p of vias||[]) commit(p,'via');
+  }
+  return {init,remember,rank,search,resolve,confirm};
+})();

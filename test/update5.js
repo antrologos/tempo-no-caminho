@@ -10,7 +10,7 @@ const server = http.createServer((req,res) => {
   const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript','.webmanifest':'application/manifest+json','.png':'image/png'};
   res.writeHead(200, {'Content-Type':mime[path.extname(file)],'Cache-Control':'no-cache'});
   if(!latest && !process.env.TNC_OLD && !file.endsWith('png')){
-    res.end(body.toString().replace(/name="app-version" content="[0-9.]+"/,'name="app-version" content="5.7.1"').replace(/tnc-v\d+/g,'tnc-v27'));
+    res.end(body.toString().replace(/name="app-version" content="[0-9.]+"/,'name="app-version" content="5.8"').replace(/tnc-v\d+/g,'tnc-v28'));
   }else res.end(body);
 });
 (async()=>{
@@ -24,20 +24,36 @@ const server = http.createServer((req,res) => {
     await ctx.route('**/*',r=>new URL(r.request().url()).hostname === '127.0.0.1' ? r.continue() : r.abort());
     const url = 'http://127.0.0.1:' + server.address().port + '/';
     const version = () => page.locator('meta[name="app-version"]').getAttribute('content');
-    await page.goto(url); assert.equal(await version(),'5.7.1');
+    await page.goto(url); assert.equal(await version(),'5.8');
     await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
-    await page.evaluate(()=>{
+    const search='https://photon.komoot.io/api/?q=Rua+de+teste&lat=-22.9020&lon=-43.1820';
+    const saved=JSON.stringify([{from:{label:'Rio de Janeiro',detail:'RJ',lat:-22.9,lon:-43.2},
+      to:{label:'São Paulo',detail:'SP',lat:-23.55,lon:-46.63},via:[],mode:'car',slack:0}]);
+    const cached=()=>page.evaluate(async q=>!!await caches.match(q),search);
+    await page.evaluate(async ({search,saved})=>{
+      const old=await caches.open('tnc-v28-lugares');
+      await old.put(search,new Response('{"features":[]}'));
       localStorage.setItem('tnc-gkey','key-test');
-      localStorage.setItem('tempo-no-caminho:viagens','[]');
+      localStorage.setItem('tempo-no-caminho:viagens',saved);
       localStorage.setItem('tnc-conf-v1',JSON.stringify({recs:[{id:'old',made:1,rows:[[1,2,3,0.97,null,null,null,0,0.97,null]]}]}));
-    });
+    },{search,saved});
+    assert.equal(await cached(),true);
     latest = true;
     const check = await page.evaluate(()=>window.__tempoNoCaminho.Updater.check());
-    assert(check.has); assert.equal(check.latest,'5.8');
+    assert(check.has); assert.equal(check.latest,'5.9');
     await page.evaluate(()=>{ void window.__tempoNoCaminho.Updater.apply(); });
     await page.waitForFunction(v=>document.querySelector('meta[name="app-version"]')?.content===v,check.latest);
-    await page.waitForFunction(async()=> (await caches.keys()).includes('tnc-v28-app') && !(await caches.keys()).includes('tnc-v27-app'));
-    assert.deepEqual(await page.evaluate(()=>['tnc-gkey','tempo-no-caminho:viagens','tnc-conf-v1'].map(k=>localStorage.getItem(k))),['key-test','[]',null]);
+    // O documento novo pode abrir antes de o evento activate concluir a limpeza.
+    const deadline=Date.now()+30000;
+    let keys;
+    do{
+      keys=await page.evaluate(()=>caches.keys());
+      if(keys.includes('tnc-v29-app') && !keys.some(k=>k.startsWith('tnc-v28-'))) break;
+      await page.waitForTimeout(100);
+    }while(Date.now()<deadline);
+    assert.ok(keys.includes('tnc-v29-app') && !keys.some(k=>k.startsWith('tnc-v28-')),keys.join(', '));
+    assert.equal(await cached(),false);
+    assert.deepEqual(await page.evaluate(()=>['tnc-gkey','tempo-no-caminho:viagens','tnc-conf-v1'].map(k=>localStorage.getItem(k))),['key-test',saved,null]);
     const link = page.locator('#coverage-sec h3 a');
     assert.equal(await link.textContent(), 'Cobertura das estações');
     assert.equal(await link.getAttribute('href'), 'https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/coverage.md');
@@ -46,7 +62,9 @@ const server = http.createServer((req,res) => {
     await page.reload({waitUntil:'domcontentloaded'});
     assert.equal(await version(),check.latest);
     await page.waitForFunction(()=>window.__tempoNoCaminho?.S.demo);
+    assert.equal(await cached(),false);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('tempo-no-caminho:viagens')),saved);
     assert.deepEqual(errors,[]);
-    console.log('OK · aplicação 5.7.1 → ' + check.latest + ', chave local, migração do histórico e reabertura offline.');
+    console.log('OK · aplicação 5.8 → ' + check.latest + ', descarte de buscas antigas, viagem salva, chave local, migração do diário e reabertura offline.');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.close());

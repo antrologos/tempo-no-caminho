@@ -15,16 +15,23 @@ const st = p => p.evaluate(() => { const { S } = window.__tempoNoCaminho; return
     await p.screenshot({ path: 'shots/v41-peek.png' });
     await p.locator('#sheetbar button[data-sheet=full]').click(); await p.waitForTimeout(400); await p.screenshot({ path: 'shots/v41-full.png' });
     const om0 = n(/open-meteo.*start_date/);
-    await p.locator('#alts .alt').nth(1).click(); await p.waitForTimeout(6000);
+    await p.locator('#alts .alt').nth(1).click();
+    await p.waitForFunction(()=>{const {S}=window.__tempoNoCaminho;return S.alt===1 && !S.busy;});
     s = await st(p); console.log('2ª ROTA', JSON.stringify({ alt: s.alt, dist: s.dist, dur: s.dur, ancoras: s.ancoras, cartoes: s.cartoes, erro: s.erro }), '| consultas de previsão novas:', n(/open-meteo.*start_date/) - om0);
     // trocar a hora com a 2ª rota escolhida: deve continuar nela
     await p.evaluate(() => { const t = document.querySelector('#time'); t.value = '17:10'; t.dispatchEvent(new Event('change', { bubbles: true })); });
-    await p.waitForTimeout(4000); s = await st(p); console.log('NOVA HORA, MESMA ROTA?', JSON.stringify({ alt: s.alt, dist: s.dist, dur: s.dur, alts: s.alts }));
+    await p.waitForFunction(()=>{const {S}=window.__tempoNoCaminho;return S.alt===1 && S.alts[0].stale && !S.busy;});
+    s = await st(p); console.log('NOVA HORA, MESMA ROTA?', JSON.stringify({ alt: s.alt, dist: s.dist, dur: s.dur, alts: s.alts }));
     const om1 = n(/open-meteo.*start_date/);
-    await p.locator('#alts .alt').nth(0).click(); await p.waitForTimeout(2500);
+    // Abrir a edição com a nova consulta ainda em andamento.
+    await p.evaluate(()=>{
+      document.querySelector('#alts .alt').click();
+      if(!window.__tempoNoCaminho.S.busy) throw new Error('A rota deveria estar em recálculo');
+      document.querySelector('#pill').click();
+    });
+    await p.waitForFunction(()=>{const {S}=window.__tempoNoCaminho;return S.alt===0 && !S.busy;});
     s = await st(p); console.log('DE VOLTA À 1ª', JSON.stringify({ alt: s.alt, dist: s.dist, cartoes: s.cartoes }), '| consultas de previsão novas:', n(/open-meteo.*start_date/) - om1);
     // parada
-    await p.locator('#pill').click(); await p.waitForTimeout(300);
     await p.locator('#via-add').click(); await p.waitForTimeout(200);
     await p.keyboard.type('Resende', { delay: 15 }); await p.waitForSelector('#vias .options li', { timeout: 5000 });
     await p.locator('#vias .options li').first().dispatchEvent('click'); await p.waitForTimeout(3000); await p.locator('#draft-go').click(); await p.waitForTimeout(6000);
@@ -36,6 +43,6 @@ const st = p => p.evaluate(() => { const { S } = window.__tempoNoCaminho; return
     await p.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2); await p.mouse.down(); await p.mouse.move(hb.x + hb.width / 2, fb.y - 10, { steps: 8 }); await p.mouse.up();
     await p.waitForTimeout(3000); await p.locator('#draft-go').click(); await p.waitForTimeout(6000);
     s = await st(p); console.log('PARADA ARRASTADA PARA O INÍCIO', JSON.stringify({ de: s.de, paradas: s.paradas, para: s.para, vias: s.vias, pill: s.pill, erro: s.erro }));
-  } catch (e) { console.log('FALHA', e.message.slice(0, 400)); await p.screenshot({ path: 'shots/v41-fail.png' }); }
+  } catch (e) { process.exitCode=1; console.log('FALHA', e.message.slice(0, 400)); await p.screenshot({ path: 'shots/v41-fail.png' }); }
   console.log('erros:', errs(o)); await o.browser.close();
 })();

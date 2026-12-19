@@ -170,15 +170,18 @@ const MapCtl = (() => {
       const {width, height} = m.getElement().getBoundingClientRect();
       const p = gl.project(m.getLngLat());
       if(p.x < 0 || p.x > area.width || p.y < 0 || p.y > area.height) return;
-      const x = clamp(p.x, width / 2 + 5, area.width - width / 2 - 5);
-      const left = area.left + x - width / 2, right = left + width;
-      for(const dy of [0, -1, 1, -2, 2, -3, 3, -4, 4]){
-        const y = initial + dy * (height + 6);
-        const top = area.top + p.y + y - height / 2, bottom = top + height;
-        if(top < area.top || bottom > area.bottom || taken.some(b => left < b.right + 4 && right > b.left - 4 && top < b.bottom + 4 && bottom > b.top - 4)) continue;
-        m.setOffset([x - p.x, y]);
-        taken.push({left, right, top, bottom});
-        return;
+      // Com o resumo aberto, pode só haver espaço ao lado de um aviso.
+      for(const dx of [0, -width*.75, width*.75]){
+        const x = clamp(p.x + dx, width / 2 + 5, area.width - width / 2 - 5);
+        const left = area.left + x - width / 2, right = left + width;
+        for(const dy of [0, -1, 1, -2, 2, -3, 3, -4, 4]){
+          const y = initial + dy * (height + 6);
+          const top = area.top + p.y + y - height / 2, bottom = top + height;
+          if(top < area.top || bottom > area.bottom || taken.some(b => left < b.right + 4 && right > b.left - 4 && top < b.bottom + 4 && bottom > b.top - 4)) continue;
+          m.setOffset([x - p.x, y]);
+          taken.push({left, right, top, bottom});
+          return;
+        }
       }
       m.setOffset([0, initial]);
     };
@@ -210,7 +213,7 @@ const MapCtl = (() => {
       return new maplibregl.Marker({element: e}).setLngLat([p.lon, p.lat]).addTo(gl);
     });
     hazMk.forEach(m => m.remove());
-    if(draft){ hazMk = []; mk.you.remove(); return; }
+    if(draft){ hazMk = []; mk.you.remove(); arrangeLabels(); return; }
     hazMk = hazards().map(h => {
       const chip = mkEl('mk-chip', icon(h.ic) + h.label);
       chip.setAttribute('role', 'button'); chip.setAttribute('aria-label', h.label + ' possível neste trecho');
@@ -220,6 +223,9 @@ const MapCtl = (() => {
     });
     mk.you.setLngLat([s.lon, s.lat]).addTo(gl);
     mk.you.getElement().style.zIndex = '3';
+    // Evita um quadro de sobreposição a cada atualização do mapa. O
+    // próximo quadro ainda confere o enquadramento depois da animação.
+    arrangeLabels();
   }
   /* a pessoa aproximou ou moveu o mapa, e o caminho novo passa pela área à vista: o enquadramento fica como está.
      Assim dá para fazer vários ajustes seguidos no mesmo ponto sem ter de voltar a ele. */
@@ -667,6 +673,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 function setBusy(on, msg = ''){
   S.busy = on;
+  if(!on) S.openedDuringLoad=false;
   els.go.setAttribute('aria-busy', String(on));
   els.go.disabled = on;
   // Evita combinar um endereço digitado durante a consulta com a rota já solicitada.
@@ -791,7 +798,9 @@ function syncChrome(){
   MapCtl.refit(false);
 }
 function minPlan(on){
-  els.plan.classList.toggle('is-min', !!on);
+  // Se a pessoa abriu a edição durante o recálculo, mantenha as paradas
+  // acessíveis quando a resposta chegar e os campos forem reativados.
+  els.plan.classList.toggle('is-min', !!on && !S.openedDuringLoad);
   $('#plan-close').hidden = false;
   if(on) updatePill();
   requestAnimationFrame(syncChrome);
@@ -948,32 +957,16 @@ const Vias = (() => {
     $('#via-add').hidden = rows.length >= MAX || !!S.demo;
   }
   function wire(row){
-    let items = [], timer = null, ctl = null, my = 0;
-    const close = () => { row.list.hidden = true; row.input.setAttribute('aria-expanded', 'false'); };
-    const render = () => {
-      row.list.innerHTML = items.map((p, i) => `<li role="option" data-i="${i}"><span class="o-main">${esc(p.label)}</span>${(p.kind || p.detail) ? `<span class="o-sub">${esc([p.kind, p.detail].filter(Boolean).join(' · '))}</span>` : ''}</li>`).join('');
-      row.list.hidden = !items.length; row.input.setAttribute('aria-expanded', String(!!items.length));
-    };
-    const choose = p => { if(!p) return; ++my; clearTimeout(timer); ctl?.abort(); row.pick = p; row.input.value = text(p); items = []; close(); changed(); };
-    row.input.addEventListener('input', () => {
-      const was = row.pick && row.pick.pass; row.pick = null; if(was) relabel(); clearTimeout(timer); if(ctl) ctl.abort();
-      const q = row.input.value.trim();
-      items = []; close(); ++my;
-      if(q.length < 3) return;
-      const me = ++my;
-      timer = setTimeout(async () => {
-        ctl = new AbortController();
-        try{ const res = await searchPlaces(q, ctl.signal); if(me !== my || document.activeElement !== row.input) return; items = res; render(); }
-        catch(_){ /* a busca é tentada de novo ao enviar */ }
-      }, 320);
+    row.close=placeCombo(row.input,row.list,'via',{
+      selected:()=>row.pick,
+      reset(){
+        const was=row.pick?.pass;
+        row.pick=null;
+        if(was) relabel();
+      },
+      select(p){row.pick=p;row.input.value=text(p);changed();},
+      submit(){plan();}
     });
-    row.input.addEventListener('keydown', e => {
-      if(e.key === 'Enter'){ e.preventDefault(); if(!row.list.hidden && items.length) choose(items[0]); else plan(); }
-      else if(e.key === 'Escape') close();
-    });
-    row.list.addEventListener('mousedown', e => e.preventDefault());
-    row.list.addEventListener('click', e => { const li = e.target.closest('li'); if(li) choose(items[+li.dataset.i]); });
-    row.input.addEventListener('blur', () => setTimeout(close, 160));
     row.el.querySelector('.via-del').addEventListener('click', () => { const had = !!(row.pick || row.input.value.trim()); remove(row); if(had) changed(); });
     /* arrastar pelo ícone de três traços */
     const h = row.el.querySelector('.grab');
@@ -1027,8 +1020,8 @@ const Vias = (() => {
     if(focus) row.input.focus();
     return row;
   }
-  function remove(row){ rows = rows.filter(r => r !== row); row.el.remove(); relabel(); }
-  function set(places){ rows.forEach(r => r.el.remove()); rows = []; (places || []).slice(0, MAX).forEach(p => add(p)); relabel(); }
+  function remove(row){ row.close(); rows = rows.filter(r => r !== row); row.el.remove(); relabel(); }
+  function set(places){ rows.forEach(r => {r.close();r.el.remove();}); rows = []; (places || []).slice(0, MAX).forEach(p => add(p)); relabel(); }
   /* devolve as paradas preenchidas, na ordem, já com coordenadas; campos vazios são ignorados */
   async function resolve(){
     const out = [];
@@ -1037,11 +1030,11 @@ const Vias = (() => {
       if(r.pick && r.pick.here){ const f = await locateNow(); r.pick = Object.assign(hereObj(), {lat: f.lat, lon: f.lon, at: f.at}); out.push(r.pick); continue; }
       if(r.pick){ out.push(r.pick); continue; }
       if(!q) continue;
-      let res;
-      try{ res = await searchPlaces(q); }catch(_){ throw new AppError('A busca de lugares não respondeu. Tente de novo em instantes.'); }
+      const point=typedPoint(q);
+      const place=point ? {label:'Ponto de parada',detail:'',...point} : await Places.resolve(q,'via');
       if(r.input.value.trim()!==q || r.pick) throw new AppError('A parada mudou durante a busca. Confira e trace a rota novamente.');
-      if(!res.length) throw new AppError(`Não encontrei a parada “${q}”. Tente incluir a cidade e o estado.`);
-      r.pick = res[0]; r.input.value = text(res[0]); out.push(res[0]);
+      if(!place) throw new AppError('Não encontrei essa parada. Confira o número e inclua a cidade ou o bairro.');
+      r.pick=place; r.input.value=text(place); out.push(place);
     }
     return out;
   }
@@ -1059,66 +1052,140 @@ const Vias = (() => {
   return {add, set, resolve, reverse, lock, relabel, rename, places, drop, matches, MAX};
 })();
 
-function combo(which){
-  const input = els[which], list = $(`#${which}-list`);
-  let items = [], active = -1, ctl = null, timer = null, seq = 0;
-  const close = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); active = -1; };
-  const render = () => {
-    list.innerHTML = items.map((p, i) => `<li role="option" id="${which}-opt-${i}" data-i="${i}" aria-selected="${i === active}"${p.here ? ' class="o-here"' : ''}><span class="o-main">${esc(p.label)}</span>${(p.kind || p.detail) ? `<span class="o-sub">${esc([p.kind ? cap(p.kind) : '', p.detail].filter(Boolean).join(', '))}</span>` : ''}</li>`).join('');
-    list.hidden = !items.length;
-    input.setAttribute('aria-expanded', String(!!items.length));
-    if(active >= 0) input.setAttribute('aria-activedescendant', `${which}-opt-${active}`); else input.removeAttribute('aria-activedescendant');
-  };
-  /* a primeira sugestão, com o campo vazio, é a própria localização */
-  const offerHere = () => { if(S.demo) return; const o = S.pick[which === 'from' ? 'to' : 'from']; items = (o && o.here || !('geolocation' in navigator) ? [] : [hereObj()]).concat(MapCtl.canPick() ? [{mapPick: true, label: 'Escolher no mapa', detail: '', kind: 'toque no ponto desejado'}] : []); active = -1; render(); };
-  input.addEventListener('focus', () => { if(!input.value.trim() || input.value.trim() === HERE_LABEL) offerHere(); });
-  const pick = p => {
-    if(!p) return;
-    clearTimeout(timer); ctl?.abort(); ++seq;
-    if(p.mapPick){ items = []; close(); input.blur(); startPick(which); return; }
-    if(p.here){ items = []; close(); setHere(which); if(which === 'from' && !els.to.value.trim()) els.to.focus(); return; }
-    S.pick[which] = p;
-    input.value = p.detail ? `${p.label}, ${p.detail}` : p.label;
-    showPending();
-    items = []; close();
-    if(which === 'from' && !els.to.value.trim()) els.to.focus();
-  };
-  input.addEventListener('input', () => {
-    S.pick[which] = null;
-    showPending();
-    clearTimeout(timer); ctl?.abort(); ++seq; items=[]; close();
-    const q = input.value.trim();
-    if(q.length < 3 || S.demo){ if(!q.length) offerHere(); else { items = []; render(); } return; }
-    const my = ++seq;
-    timer = setTimeout(async () => {
-      ctl = new AbortController();
+/* Uma lista por campo. Resultados locais já aparecem enquanto o serviço
+   responde. Uma opção apontada pelo teclado ou pelo toque mantém a posição. */
+function placeCombo(input,list,role,{reset,select,selected,extras=()=>[],submit,chosen}){
+  let items=[], active=-1, timer, blurTimer, ctl, seq=0, touching=false;
+  const notice=document.createElement('div');
+  notice.hidden=true;
+  notice.className='options place-help';
+  notice.setAttribute('role','status');
+  list.after(notice);
+  function hint(message){
+    if(items.length) return;
+    notice.textContent=message;
+    notice.hidden=false;
+  }
+  const cancel=()=>{clearTimeout(timer);ctl?.abort();++seq;};
+  function close(){
+    cancel();
+    items=[];active=-1;touching=false;
+    notice.hidden=true;list.hidden=true;list.replaceChildren();
+    input.setAttribute('aria-expanded','false');
+    input.removeAttribute('aria-activedescendant');
+  }
+  function highlight(){
+    for(const li of list.children) li.setAttribute('aria-selected',String(+li.dataset.i===active));
+    if(active<0){input.removeAttribute('aria-activedescendant');return;}
+    const option=list.children[active];
+    input.setAttribute('aria-activedescendant',option.id);
+    if(option.offsetTop<list.scrollTop) list.scrollTop=option.offsetTop;
+    else if(option.offsetTop+option.offsetHeight>list.scrollTop+list.clientHeight)
+      list.scrollTop=option.offsetTop+option.offsetHeight-list.clientHeight;
+  }
+  function render(next){
+    items=next;
+    active=-1;
+    list.innerHTML=items.map(({place:p,badge},i)=>{
+      const same=items.some((x,j)=>i!==j && x.place.label===p.label && x.place.detail===p.detail);
+      const extra=same && Number.isFinite(p.lat) ? p.lat.toFixed(4)+', '+p.lon.toFixed(4) : '';
+      const sub=[p.kind && cap(p.kind),p.detail,extra].filter(Boolean).join(' · ');
+      return '<li role="option" id="'+input.id+'-opt-'+i+'" data-i="'+i+'"'+(p.here ? ' class="o-here"' : '')+'>'+
+        '<span class="o-title"><span class="o-main">'+esc(p.label)+'</span>'+
+        (badge ? '<span class="o-badge">'+esc(badge)+'</span>' : '')+'</span>'+
+        (sub ? '<span class="o-sub">'+esc(sub)+'</span>' : '')+'</li>';
+    }).join('');
+    list.scrollTop=0; list.hidden=!items.length;
+    input.setAttribute('aria-expanded',String(!!items.length));
+    highlight();
+  }
+  function suggest(){
+    close();
+    if(S.demo || S.busy) return;
+    const q=input.value.trim();
+    if(!q || (role!=='via' && q===HERE_LABEL)){
+      render(extras().map(place=>({place})).concat(Places.rank('',role)));
+      return;
+    }
+    if(typedPoint(q) || /^[+-]?\d{1,2}\.\d*\s*[,;]?\s*-?[\d.]*$/.test(q)) return;
+    if(q.length>=2) render(Places.rank(q,role));
+    if(q.length<3) return;
+    const me=seq;
+    timer=setTimeout(async()=>{
+      ctl=new AbortController();
       try{
-        const res = await searchPlaces(q, ctl.signal);
-        if(my !== seq || document.activeElement !== input) return;
-        items = res; active = -1; render();
-      }catch(_){ /* a busca é tentada de novo ao enviar */ }
-    }, 320);
+        const results=await Places.search(q,role,ctl.signal);
+        if(me!==seq || document.activeElement!==input || input.value.trim()!==q ||
+            active>=0 || touching || S.busy) return;
+        render(results);
+        if(!results.length) hint('Nenhum lugar encontrado. Confira o número ou inclua o bairro e a cidade.');
+      }catch(_){
+        if(me===seq && document.activeElement===input && input.value.trim()===q)
+          hint('Busca online indisponível. Tente de novo ou escolha um ponto no mapa.');
+      }
+    },320);
+  }
+  function pick(option,enter){
+    if(!option || S.busy) return;
+    const p=option.place;
+    close();
+    if(!p.here && !p.mapPick) Places.remember(p,role);
+    select(p);
+    if(enter && chosen && !p.mapPick) chosen();
+  }
+  input.addEventListener('focus',()=>{
+    clearTimeout(blurTimer);
+    if(!input.value.trim() || input.value.trim()===HERE_LABEL || !selected()) suggest();
   });
-  input.addEventListener('keydown', e => {
-    if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){
+  input.addEventListener('input',()=>{reset();suggest();});
+  input.addEventListener('keydown',e=>{
+    if(e.isComposing) return;
+    if(e.key==='ArrowDown' || e.key==='ArrowUp'){
+      if(list.hidden) suggest();
       if(!items.length) return;
       e.preventDefault();
-      active = (active + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; render();
-    } else if(e.key === 'Enter'){
+      const down=e.key==='ArrowDown';
+      active=active<0 ? (down ? 0 : items.length-1) : (active+(down?1:-1)+items.length)%items.length;
+      highlight();
+    }else if(e.key==='Enter'){
       e.preventDefault();
-      if(!list.hidden && items.length){ const option=items[Math.max(0,active)]; pick(option); if(which === 'to' && !option.mapPick) plan(); }
-      else if(which === 'from') els.to.focus();
-      else plan();
-    } else if(e.key === 'Escape') close();
+      if(!list.hidden && items.length && (active>=0 || (input.value.trim() && !items[0].approx))) pick(items[Math.max(0,active)],true);
+      else {close();submit();}
+    }else if(e.key==='Escape'){e.preventDefault();close();}
   });
-  // Aguarde o fim do toque antes de revelar o mapa. Do contrário, o
-  // mesmo gesto pode cair sobre o mapa e escolher um ponto sozinho.
+  list.addEventListener('pointerdown',()=>{touching=true;});
   list.addEventListener('mousedown',e=>e.preventDefault());
-  list.addEventListener('click', e => {
-    const li=e.target.closest('li'); if(li) pick(items[+li.dataset.i]);
+  list.addEventListener('click',e=>{
+    const li=e.target.closest('li');if(li) pick(items[+li.dataset.i]);
   });
-  input.addEventListener('blur', () => setTimeout(close, 160));
-  return {close};
+  input.addEventListener('blur',()=>{cancel();blurTimer=setTimeout(close,160);});
+  return close;
+}
+const placeText=p=>p.detail ? p.label+', '+p.detail : p.label;
+function typedPoint(q){
+  const m=q.match(/^(-?\d{1,2}(?:\.\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:\.\d+)?)$/);
+  if(m && Math.abs(+m[1])<=90 && Math.abs(+m[2])<=180) return {lat:+m[1],lon:+m[2]};
+}
+function combo(which){
+  const input=els[which];
+  placeCombo(input,$('#'+which+'-list'),which,{
+    selected:()=>S.pick[which],
+    reset(){S.pick[which]=null;showPending();},
+    extras(){
+      const other=S.pick[which==='from' ? 'to' : 'from'], out=[];
+      if(!other?.here && 'geolocation' in navigator) out.push(hereObj());
+      if(MapCtl.canPick()) out.push({mapPick:true,label:'Escolher no mapa',kind:'toque no ponto desejado'});
+      return out;
+    },
+    select(p){
+      if(p.mapPick){input.blur();startPick(which);return;}
+      if(p.here) setHere(which);
+      else{S.pick[which]=p;input.value=placeText(p);showPending();}
+      if(which==='from' && !els.to.value.trim()) els.to.focus();
+    },
+    chosen(){if(which==='to') plan();},
+    submit(){if(which==='from') els.to.focus();else plan();}
+  });
 }
 
 async function resolvePlace(which){
@@ -1134,18 +1201,13 @@ async function resolvePlace(which){
   if(S.pick[which]) return S.pick[which];
   const input = els[which], q = input.value.trim();
   if(!q) throw new AppError(which === 'from' ? 'Diga de onde você sai.' : 'Diga para onde você vai.');
-  const m = q.match(/^(-?\d{1,2}(?:\.\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:\.\d+)?)$/);
-  if(m && Math.abs(+m[1]) <= 90 && Math.abs(+m[2]) <= 180){
-    return (S.pick[which] = {label: which === 'from' ? 'Ponto de partida' : 'Ponto de chegada', detail: '', lat: +m[1], lon: +m[2]});
-  }
-  let res;
-  try{ res = await searchPlaces(q); }
-  catch(_){ throw new AppError('A busca de lugares não respondeu. Tente de novo em instantes.'); }
+  const point=typedPoint(q);
+  if(point) return (S.pick[which]={label:which==='from' ? 'Ponto de partida' : 'Ponto de chegada', detail:'',...point});
+  const place=await Places.resolve(q,which);
   if(input.value.trim()!==q || S.pick[which]) throw new AppError('O local mudou durante a busca. Confira e trace a rota novamente.');
-  if(!res.length) throw new AppError(`Não encontrei “${q}”. Tente incluir a cidade e o estado.`);
-  S.pick[which] = res[0];
-  input.value = res[0].detail ? `${res[0].label}, ${res[0].detail}` : res[0].label;
-  return res[0];
+  if(!place) throw new AppError('Não encontrei esse lugar. Confira o número e inclua a cidade ou o bairro.');
+  input.value=placeText(place);
+  return (S.pick[which]=place);
 }
 
 function dataAge(){
@@ -1458,7 +1520,7 @@ async function confirmDraft(){
   hideError();
   let ok = false;
   setBusy(true, 'Buscando a previsão…');
-  try{ await adopt(d.alts, d.i, {from: d.from, to: d.to, vias: d.vias, pins: d.pins, profile: d.profile, hold: d.edit}); writeHash(); ok = true; }
+  try{ await adopt(d.alts, d.i, {from: d.from, to: d.to, vias: d.vias, pins: d.pins, profile: d.profile, hold: d.edit}); Places.confirm(d); writeHash(); ok = true; }
   catch(e){ showError(e); }
   finally{ setBusy(false); settle(ok); }
 }
@@ -1781,7 +1843,7 @@ function initUI(){
   window.addEventListener('focus', checkDeviceClock);
   document.addEventListener('visibilitychange', checkDeviceClock);
   setInterval(checkDeviceClock, MIN);
-  combo('from'); combo('to');
+  Places.init(); combo('from'); combo('to');
   applyMode();
   renderSaved();
 
@@ -1841,7 +1903,7 @@ function initUI(){
   els.locate.addEventListener('click', () => { hideError(); setHere('from'); if(!els.to.value.trim()) els.to.focus(); });
 
   /* barra de viagem e painel (celular) */
-  $('#pill').addEventListener('click', () => { S.folded = false; els.plan.classList.remove('is-min'); $('#plan-close').hidden = false; });
+  $('#pill').addEventListener('click', () => { S.openedDuringLoad=!!S.busy; S.folded = false; minPlan(false); });
   $('#plan-close').addEventListener('click', closeEditor);
   $('#plan-fold').addEventListener('click', closeEditor);
   /* painel em três níveis: os botões dizem o que há em cada um; deslizar para cima ou para baixo também funciona */

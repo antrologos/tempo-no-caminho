@@ -14,6 +14,8 @@ const errs = o => JSON.stringify(o.log.errors.filter(e => !/Failed to load resou
       if(opt.touch){ await p.locator('button[data-sheet="mini"]').tap(); await p.waitForTimeout(1200); }
       await p.screenshot({ path: `shots/v45-${nome}-resultado.png` });
       const livres = await p.evaluate(() => {
+        // Mesmo antes do próximo quadro, a atualização não pode sobrepor as etiquetas.
+        window.__tempoNoCaminho.MapCtl.paint();
         const labels = [...document.querySelectorAll('.mk-alt, .mk-chip')];
         return document.querySelectorAll('.mk-alt').length === 2 && labels.every(e => {
           const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);

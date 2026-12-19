@@ -4,9 +4,16 @@ Previsão do tempo ao longo de um trajeto. Você informa de onde sai, para onde 
 
 É um app de página única, que roda inteiro no navegador. Não tem servidor próprio nem cadastro.
 
-## [Abrir a versão 5.8](https://antrologos.github.io/tempo-no-caminho/)
+## [Abrir a versão 5.9](https://antrologos.github.io/tempo-no-caminho/)
 
 O aplicativo permanece experimental. Considere o trecho, o intervalo de validade, a fonte e a idade dos dados antes de decidir. Consulte também a Defesa Civil e o INMET. Alertas no celular dependem da tela ativa, das permissões, da rede e da cobertura dos serviços.
+
+### O que mudou na versão 5.9
+
+- **Endereços conhecidos primeiro.** Toque no campo de partida, chegada ou parada para ver os lugares sugeridos. A partir de duas letras, o app filtra os lugares das viagens salvas e os que você já escolheu neste navegador. A partir de três caracteres, busca também no Photon. A ordem considera o texto, a frequência e a data das escolhas, o uso como partida, chegada ou parada e a proximidade. Se não há referência geográfica, as cidades mais usadas ajudam no desempate.
+- **Ruas com nomes iguais.** Confira o bairro, a cidade e o número. Se você escrever “Rua das Flores, 321, Curitiba”, as escolhas em São Paulo não devem substituir Curitiba. Sugestões marcadas como **Completar**, **Na via** ou **Aproximado** exigem seleção explícita. A cobertura de números e CEPs depende do cadastro do serviço. Confira o ponto no mapa antes de confirmar a rota.
+- **Controle do histórico.** Em **Menu → Sugestões de lugares**, apague o histórico ou desative a gravação. A opção vem ligada e guarda neste navegador até 40 lugares escolhidos. Após 90 dias sem nova escolha, o app descarta o registro no próximo acesso ao histórico. As viagens salvas continuam disponíveis. No formulário de viagem, as sugestões locais continuam disponíveis se a busca online falhar. Ao abrir o app sem conexão, ele pode entrar no modo de demonstração, que desativa a busca.
+- **Edição da viagem.** O formulário aberto durante um recálculo permanece disponível quando a resposta chega. O mapa reposiciona os avisos e as alternativas no próprio redesenho para reduzir sobreposições.
 
 ### O que mudou na versão 5.8
 
@@ -128,13 +135,14 @@ Com cobertura e rede, o app tenta renovar o trânsito a cada 5 minutos, a previs
 | Previsão do tempo, sem chave ou além de 7 dias | Open-Meteo: simulações (ensembles) do ECMWF, GFS e ICON e modelos detalhados de até nove centros | uso gratuito não comercial, 10.000 chamadas por dia por rede |
 | Tipo de pista, faixas e piso | Overpass API (dados do OpenStreetMap) | lidos em dois pontos por trecho do caminho |
 | Relevo | Terrain Tiles (Mapzen, no programa de dados abertos da Amazon): dados SRTM, com malha de 30 m. Reserva: Open-Meteo Elevation (Copernicus, malha de 90 m) | altitude lida a cada 50 a 300 m do caminho, em até 32 imagens por viagem, sem chave e sem limite de uso; se as imagens não vierem, até 200 pontos no Open-Meteo |
-| Nomes de lugares | Photon (Komoot) | |
+| Nomes de lugares | Photon (Komoot) | A busca de endereços funciona sem a chave do Google. A ordenação das sugestões é feita no aparelho. |
 | Mapa de fundo | Google Map Tiles API quando a rota é do Google; OpenFreeMap nos outros casos. Desenhado com MapLibre GL JS | os termos do Google exigem que a rota dele apareça sobre um mapa dele; se a Map Tiles API não estiver liberada na chave, o app usa mapa e rota do OpenStreetMap e avisa |
 | Chuva observada no laboratório | INMET via WIS2, Cemaden, NOAA GHCNh e importação de arquivos horários do INMET | Somente registros horários válidos. Boletins METAR e SPECI têm outra função e não substituem o pluviômetro. |
 
 ## Privacidade e chaves
 
 - Nada é enviado a um servidor do projeto, porque ele não existe. As consultas saem do seu navegador direto para os serviços acima.
+- A busca online envia ao Photon o texto digitado e pode incluir uma referência geográfica arredondada a duas casas decimais. A referência pode vir do outro campo ou de um GPS recente já autorizado. Digitar não solicita acesso ao GPS. A busca pode fazer uma segunda consulta ao informar rua, cidade e UF separadas por vírgulas. A lista do histórico não é enviada ao Photon. A chave do Google não importa as buscas do Maps.
 - Viagens salvas, preferências, chave e diário permanecem no navegador. Ative o diário se quiser guardar até 40 consultas abertas com horário e coordenadas aproximadas. O diário pode ser apagado na tela de verificação. Consulte também a seção de estatísticas de uso abaixo.
 - **Nunca coloque uma chave no código nem neste repositório.** A chave é digitada na tela e fica só no navegador de quem a digitou. Quem abre o site sem chave usa apenas os serviços gratuitos.
 - Depois de publicar, restrinja a sua chave no Google Cloud ao endereço do site (restrição por site) e às três APIs usadas: Weather API, Routes API e Map Tiles API.
@@ -163,7 +171,7 @@ Lê `src/` e escreve o site em `docs/`: um `index.html` com o CSS, o JavaScript 
 
 ## Testar
 
-A suíte inclui simulações controladas, testes de fronteira de horários e atualização com servidor local efêmero. Use `CHROMIUM_PATH` para selecionar um Chromium instalado. Para reproduzir a migração, indique em `TNC_OLD` a pasta `docs` da versão 5.7.1. Para conferir a alternativa sem mapa interativo em outros navegadores, instale os binários do Playwright e execute `TNC_ENGINE=firefox node test/compat57.js` e `TNC_ENGINE=webkit node test/compat57.js`. A simulação não mede precisão em campo. Para testar a leitura de arquivos Zarr, instale as dependências opcionais em ambiente virtual de Python 3.12.
+A suíte inclui simulações controladas, testes de fronteira de horários e atualização com servidor local efêmero. Use `CHROMIUM_PATH` para selecionar um Chromium instalado. Para reproduzir a migração, indique em `TNC_OLD` a pasta `docs` da versão 5.8. Para conferir a alternativa sem mapa interativo em outros navegadores, instale os binários do Playwright e execute `TNC_ENGINE=firefox node test/compat57.js` e `TNC_ENGINE=webkit node test/compat57.js`. A simulação não mede precisão em campo. Para testar a leitura de arquivos Zarr, instale as dependências opcionais em ambiente virtual de Python 3.12.
 
 ```
 npm install
@@ -193,7 +201,7 @@ O app envia contagens anônimas ao [GoatCounter](https://www.goatcounter.com/), 
 - **Buscas:** um evento por busca, descrito só por faixas, por exemplo `busca: carro, 150 a 400 km, para amanhã, previsão do Google, rota do Google`. No painel, o filtro (por exemplo, "Google" ou "a pé") soma as buscas que têm aquele pedaço.
 - **Cidades e estradas:** `origem: Rio de Janeiro (RJ)`, `destino: São Paulo (SP)` e `rota: Rio de Janeiro (RJ) → São Paulo (SP), pela BR-116`. A cidade vem do serviço de lugares (Photon), consultado com o ponto arredondado para uns 1 km. A rota refeita no acompanhamento não manda cidades (ela parte de onde a pessoa está na estrada). A pessoa pode escolher, no menu, enviar só as contagens, sem as cidades.
 - **Funções e falhas:** `função: ...` e `falha: ...`, uma vez por abertura; `relevo: ...` diz se a altitude veio dos mapas de terreno ou da reserva.
-- **Nunca sai:** endereço, coordenada, ponto exato de partida ou chegada, paradas, horário marcado, texto digitado, chave do Google.
+- **Fora das estatísticas de uso.** O app exclui das contagens o endereço, as coordenadas, os pontos exatos de partida e chegada, as paradas, o horário marcado, o texto digitado e a chave do Google.
 
 O serviço deduz do endereço de internet o país e o estado e não guarda o endereço. Só o site publicado envia; quem pede ao navegador para não ser rastreado (Global Privacy Control ou Do Not Track) começa com o envio desligado, e qualquer pessoa desliga no menu, em "Privacidade e estatísticas de uso". O servidor aceita uns 4 envios por segundo de cada pessoa, então o app manda um a cada 0,3 s.
 
