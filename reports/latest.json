@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "as_of": "2026-12-19T04:05:45.977312+00:00",
+  "as_of": "2026-12-19T04:11:02.712772+00:00",
   "publish_allowed": false,
   "counts": {
     "invalid_quality": 2,
     "outside_metar_tolerance": 6,
-    "observed_site_hours": 89,
+    "observed_site_hours": 331,
     "pending": 17280
   },
   "inventory": {
@@ -67,6 +67,10 @@
     }
   },
   "panel_sha256": "8226c3e632183b429899d7c82d5d62c49ec576eee43793599113b8ee8bd1e06e",
+  "site_hours_by_source": {
+    "NOAA-AWC": 89,
+    "NOAA-GHCNh": 242
+  },
   "forecast_files": 1,
   "scores": [],
   "training_enabled": false,
