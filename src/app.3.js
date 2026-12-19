@@ -739,7 +739,7 @@ function setSheet(s){
   S.sheet = s;
   els.layout.dataset.sheet = s;
   $$('#sheetbar button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sheet === s)));
-  if(s !== 'full') els.layout.scrollTop = 0;
+  els.layout.scrollTop = 0;
   requestAnimationFrame(() => { if(S.trip && s !== 'peek' && s !== 'mini'){ renderRuler(); renderModels(); renderDepart(); } if(!Live.on()) MapCtl.refit(true); });
 }
 /* leva o cursor a um ponto do trajeto e, no celular, abre o gráfico junto do mapa */
@@ -750,6 +750,7 @@ function setTab(t){
   if(S.trip && !isMobile()) requestAnimationFrame(() => { if(t === 'grafico'){ renderRuler(); renderModels(); renderDepart(); } });
 }
 function focusPoint(i){
+  WNChart.show(false);
   setScrub(i, {pan: true, force: true});
   if(isMobile()){ if(S.sheet !== 'half') setSheet('half'); }
   else if(els.layout.dataset.tab === 'resumo') setTab('grafico');      /* a leitura do ponto fica na aba do gráfico */
@@ -1079,7 +1080,6 @@ function recompute(opts = {}){
   S.scrub = clamp(S.scrub, S.trip.first || 0, S.samples.length - 1);
   renderAll();
   dataAge();
-  WeatherNext.sync();
   WNChart.sync(); Radar.sync();
 }
 
@@ -1655,7 +1655,7 @@ function initUI(){
     setSheet(b.dataset.sheet);
   });
   $('#v-alerts').addEventListener('click', e => { const b = e.target.closest('.alert'); if(b){ e.stopPropagation(); focusPoint(+b.dataset.i); } });
-  els.head.addEventListener('click', e => { if(isMobile() && S.sheet === 'peek' && !e.target.closest('button')) setSheet('half'); });
+  els.head.addEventListener('click', e => { if(isMobile() && S.sheet === 'peek' && !e.target.closest('button, a, details')) setSheet('half'); });
   $('#banner').addEventListener('click', e => { if(isMobile() && !e.target.closest('button')) $('#banner').classList.toggle('is-open'); });
 
   $('#save-trip').addEventListener('click', toggleSave);
@@ -2182,7 +2182,6 @@ const Live = (() => {
     Short.render();
     if(typeof Visibility !== 'undefined') Visibility.sync();
     if(typeof Lightning !== 'undefined') Lightning.sync();
-    if(typeof WeatherNext !== 'undefined') WeatherNext.sync();
     if(typeof WNChart !== 'undefined') WNChart.sync();
     const airfield = typeof Visibility !== 'undefined' && Visibility.mini?.();
     const electrical = typeof Lightning !== 'undefined' && Lightning.mini();

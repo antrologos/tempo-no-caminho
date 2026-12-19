@@ -1,129 +1,233 @@
-/* Gráfico de estudo. Não escreve em S, em Calib ou no armazenamento da viagem. */
+/* Dois modos de leitura. A seleção do gráfico nunca muda S.trip, o mapa,
+   os avisos ou o histórico. As coordenadas só saem no botão de consulta. */
 const WNChart = (() => {
-  const panel=$('#wn-chart-panel'), plot=$('#wn-plot'), message=$('#wn-chart-status');
-  const shortcut=$('#wn-chart-open');
-  const one=$('#wn-chart-one'), route=$('#wn-chart-trip'), info=$('#wn-chart-description');
-  const model='google_weathernext3_ensemble_mean', endpoint='https://ensemble-api.open-meteo.com/v1/ensemble?';
-  const fields=['precipitation','precipitation_p10','precipitation_p50','precipitation_p90'];
-  let request=null, signature='', kind='', expiry;
-  function selection(pts, first, size=20){
-    const all=pts.map((p,i)=>i).filter(i=>i>=first&&!pts[i].past);
-    if(all.length<=size) return all;
-    return Array.from({length:size},(_,i)=>all[Math.round(i*(all.length-1)/(size-1))]);
+  const choice=$('#chart-choice'), main=$('#chart-main'), wn=$('#wn-chart-open');
+  const primary=$('#chart-primary'), panel=$('#wn-chart-panel'), plot=$('#wn-plot');
+  const one=$('#wn-chart-one'), route=$('#wn-chart-trip'), place=$('#wn-place');
+  const note=$('#wn-chart-status'), info=$('#wn-chart-description'), run=$('#wn-run');
+  const controls=$('#wn-chart-controls');
+  const vars=[
+    {name:'Chuva', unit:'mm', help:'Chuva acumulada em uma hora. Um milímetro equivale a um litro de água por metro quadrado. A chance de chover é desconhecida nesta consulta.'},
+    {name:'Temperatura', unit:'°C', help:'Temperatura do ar na hora cheia mais próxima da passagem. A sensação térmica pode ser diferente.'},
+    {name:'Vento', unit:'km/h', help:'Velocidade do vento a 10 metros do solo, na hora cheia mais próxima. As rajadas podem ser mais fortes.'}
+  ];
+  let context='', points=[], active=false, cursor=-1, request, expiry, result, metric=0, index=0;
+  const unitVal=(v,unit)=>Number.isFinite(v)?nf(v,1)+' '+unit:'sem dado';
+  const date=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
+  const where=p=>p.label || 'Km '+nf(p.km,1);
+  function selection(list, size=20){
+    return list.length<=size ? list : Array.from({length:size},(_,i)=>list[Math.round(i*(list.length-1)/(size-1))]);
   }
-  function clear(){
-    request?.abort(); request=null; signature=''; kind=''; clearTimeout(expiry);
-    one.disabled=route.disabled=false; plot.replaceChildren(); message.textContent='';
+  function locations(){
+    const {trip,route:r,from,to}=S;
+    if(!r.google) return trip.pts.flatMap((p,i)=>p.past?[]:[{
+      lat:S.samples[i].lat,lon:S.samples[i].lon,t:p.t,km:p.km,i,local:p.med,
+      label:(i===0?'Partida':i===trip.pts.length-1?'Chegada':'') || ''
+    }]);
+    // Rota Google: apenas locais informados pelo próprio usuário. Os horários
+    // estimados ficam no navegador. Não enviar a geometria da estrada.
+    const sites=[{...from,label:'Partida',t:trip.dep,km:0}];
+    (S.vias||[]).forEach((v,i)=>{
+      const d=S.viaDist?.[i];
+      if(!v.pass && Number.isFinite(d)) sites.push({...v,label:'Parada '+sites.length,km:d/1000,t:trip.dep+1000*trip.k*Traf.tAtDist(r,d)});
+    });
+    sites.push({...to,label:'Chegada',t:trip.arr,km:r.dist/1000});
+    return sites.filter(p=>Number.isFinite(p.lat) && Number.isFinite(p.lon) && Number.isFinite(p.t));
   }
-  function id(type){
-    const t=S.trip;
-    return t && [type,S.routeId,t.dep,t.arr,t.first,t.pts.length,S.wx?.fetchedAt,!!S.route?.google,type==='one'?S.scrub:''].join('|');
+  function reset(){
+    clearTimeout(expiry);
+    request?.abort(); request=null; result=null;
+    controls.hidden=false; plot.replaceChildren(); note.textContent=run.textContent='';
+    place.disabled=one.disabled=route.disabled=false;
+  }
+  function show(useWN){
+    active=!!useWN && !choice.hidden;
+    main.setAttribute('aria-pressed',String(!active));
+    wn.setAttribute('aria-pressed',String(active));
+    primary.hidden=active; panel.hidden=!active;
+    $('#layout').classList.toggle('view-wn',active);
+    if(!active && S.trip && primary.clientWidth){ renderRuler(); renderModels(); }
+    if(active && result && Date.now()>=result.until) expired();
   }
   function sync(){
-    const p=S.trip?.pts[S.scrub];
-    panel.hidden=!p || !!p.past || S.demo || Live.on();
-    shortcut.hidden=panel.hidden;
-    if(panel.hidden || signature && signature!==id(kind)) clear();
-    if(panel.hidden) return;
-    one.textContent='Km '+nf(p.km)+' · '+hhmm(p.t);
-    route.hidden=!!S.route?.google;
-    info.textContent='Envia o ponto selecionado ao Open-Meteo para comparar as horas próximas à passagem.'+
-      (route.hidden?' Com rota Google, a comparação é por ponto.':' A opção de trajeto envia até 20 pontos da rota aberta e compara os horários de passagem.');
-  }
-  function rowsFor(items,indices,pts,type){
-    const rows=[];
-    for(let k=0;k<indices.length;k++){
-      const p=pts[indices[k]], stamp=Math.floor(p.t/HOUR)*HOUR;
-      for(let offset=type==='one'?-3:0;offset<=(type==='one'?3:0);offset++){
-        const time=stamp+offset*HOUR;
-        const result=items[k] && WeatherNext.read(items[k],time);
-        rows.push({time,km:p.km,selected:type==='one'&&offset===0,
-          mm:result?.mm || [null,null,null,null],
-          local:offset===0 && Number.isFinite(p.med) ? p.med:null});
-      }
+    const trip=S.trip, p=trip?.pts[S.scrub];
+    const enabled=p && !p.past && !S.demo && !Live.on() && S.route;
+    const key=enabled ? [S.routeId,trip.dep,trip.arr,trip.pts.length,trip.first,!!S.route.google,S.wx?.fetchedAt].join('|'):'';
+    if(key!==context){
+      reset(); context=key; cursor=-1;
+      points=enabled ? locations():[];
+      choice.hidden=!points.length;
+      show(false);
+      if(!enabled) return;
+      place.replaceChildren(...points.map((point,i)=>{
+        const name=point.label ? point.label + (point.i==null?'':' · km '+nf(point.km,1)) : where(point);
+        return new Option(name+' · '+hhmm(point.t),String(i));
+      }));
+      route.textContent=S.route.google?'Comparar locais':'Ver trajeto';
+      route.hidden=points.length<2;
+      info.textContent=S.route.google
+        ? 'Por hora, veja o local escolhido. Para comparar, use partida, paradas e chegada. O traçado do Google não é enviado nesta consulta.'
+        : 'Por hora, veja as três horas antes e depois da passagem. No trajeto, compare até 20 pontos nos horários em que você passa.';
     }
-    return rows;
-  }
-  function draw(rows,type){
-    plot.replaceChildren();
-    const fmt=v=>v==null?'—':nf(v,1);
-    const max=Math.max(1,...rows.flatMap(r=>[...r.mm,r.local]).filter(Number.isFinite));
-    const limit=Math.ceil(max*1.05), W=340, L=32, R=12, Y=v=>123-108*v/limit;
-    const width=(W-L-R)/rows.length, X=i=>L+(i+.5)*width;
-    let svg='<svg viewBox="0 0 340 156" role="img" aria-label="Volume de chuva em milímetros na hora. Valores na tabela abaixo.">';
-    for(const v of [0,limit/2,limit]){
-      svg+='<path stroke="var(--line)" d="M32 '+Y(v)+'H328"/><text x="27" y="'+(Y(v)+4)+'" text-anchor="end">'+nf(v,Number.isInteger(v)?0:1)+'</text>';
-    }
-    const valid=rows.filter(r=>r.mm.some(Number.isFinite)).length;
-    if(!valid){ message.textContent='Sem previsão de volume para o intervalo solicitado.'; return; }
-    let html='<details class="wn-table"><summary>Ver valores em mm</summary><div><table><thead><tr><th>Km</th><th>Início</th><th>Média</th><th>P10</th><th>P50</th><th>P90</th><th>Outros¹</th></tr></thead><tbody>';
-    rows.forEach((r,i)=>{
-      const [mean,low,median,high]=r.mm, x=X(i);
-      if(r.selected) svg+='<rect x="'+(x-width/2)+'" width="'+width+'" y="8" height="123" rx="3" fill="var(--focus)" opacity=".09"/>';
-      if(low!=null && high!=null) svg+='<path stroke="var(--r2)" stroke-opacity=".34" stroke-width="'+Math.min(16,width*.6)+'" d="M'+x+' '+Y(low)+'V'+Y(high)+'"/>';
-      if(mean!=null) svg+='<circle cx="'+x+'" cy="'+Y(mean)+'" fill="var(--focus)" r="3.3"/>';
-      if(median!=null) svg+='<path stroke="var(--ink)" stroke-width="1.6" d="M'+(x-5)+' '+Y(median)+'h10"/>';
-      if(!r.mm.some(Number.isFinite)) svg+='<text x="'+x+'" y="110" text-anchor="middle">×</text>';
-      if(r.local!=null) svg+='<rect x="'+(x-2.8)+'" y="'+(Y(r.local)-2.8)+'" width="5.6" height="5.6" fill="none" stroke="var(--danger)" stroke-width="1.7"/>';
-      if(i===0 || i===rows.length-1 || (i%Math.ceil(rows.length/6)===0 && i<rows.length-1.5))
-        svg+='<text x="'+x+'" y="145" text-anchor="middle">'+(type==='one'?hhmm(r.time):nf(r.km))+'</text>';
-      const date = new Date(r.time).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
-      html+='<tr><th>'+nf(r.km,1)+'</th><td>'+date+' '+hhmm(r.time)+'</td>'+[mean,low,median,high,r.local].map(v=>'<td>'+fmt(v)+'</td>').join('')+'</tr>';
-    });
-    plot.innerHTML=svg+'</svg><p class="wn-key"><b>●</b> Média WN3 &nbsp; ━ Mediana &nbsp; <i>▮</i> P10–P90 &nbsp; <strong>□</strong> Outros¹ &nbsp; × Sem dado WN3</p>'+
-      html+'</tbody></table></div></details><p class="cap">¹ Mediana dos modelos detalhados abertos na hora da passagem, quando disponível. Cada valor corresponde a uma hora completa. Não some os trechos.</p>';
-    message.textContent=(type==='one'?'Km '+nf(rows[0].km,1)+' · início de cada hora no fuso do aparelho. A coluna destacada contém a passagem.':'Distância em km · hora estimada em cada ponto.')+
-      ' Dados WN3 em '+valid+' de '+rows.length+' posições do gráfico. Consulta às '+hhmm(Date.now())+'.';
-  }
-  async function load(type){
-    sync();
-    if(panel.hidden || type==='trip' && route.hidden || request) return;
-    clear(); kind=type; signature=id(type);
-    const trip=S.trip, pts=trip.pts, ids=type==='one'?[S.scrub]:selection(pts,trip.first||0);
-    const last=pts[ids[ids.length-1]].t;
-    const start=isoUTC(pts[ids[0]].t-(type==='one'?3:0)*HOUR), end=isoUTC(last+(type==='one'?4:1)*HOUR);
-    if(last+HOUR>=Date.now()+16*DAY || last< Date.now()-HOUR){ message.textContent='Horário fora do alcance da consulta.'; return; }
-    if(Budget.wait(ids.length)){ message.textContent='Limite local de consultas atingido.'; return; }
-    const ctl=request=new AbortController(), values=[];
-    one.disabled=route.disabled=true; message.textContent='Consultando o WeatherNext 3…';
-    try{
-      for(let base=0;base<ids.length;base+=10){
-        const group=ids.slice(base,base+10), coords=key=>group.map(i=>S.samples[i][key].toFixed(4)).join(',');
-        const q=new URLSearchParams({models:model,hourly:fields.join(','),latitude:coords('lat'),longitude:coords('lon'),
-          timeformat:'unixtime',timezone:'GMT',start_date:start,end_date:end});
-        Budget.spend(group.length);
-        const doc=await getJSON(endpoint+q,{signal:ctl.signal});
-        if(request!==ctl || signature!==id(type)) return;
-        const list=Array.isArray(doc)?doc:[doc];
-        if(list.length!==group.length) throw new Error('Locais divergentes');
-        for(let j=0;j<group.length;j++){
-          const item=list[j], sm=S.samples[group[j]];
-          if(!Number.isFinite(item?.latitude) || !Number.isFinite(item?.longitude) || item.utc_offset_seconds!==0 ||
-             hav([item.longitude,item.latitude],[sm.lon,sm.lat])>60000 || item.location_id!=null && item.location_id!==j)
-            throw new Error('Grade incompatível');
-          values.push(item);
+    if(!key) return;
+    if(cursor!==S.scrub){
+      cursor=S.scrub;
+      const next=S.route.google ? points.reduce((best,x,i)=>Math.abs(x.km-p.km)<Math.abs(points[best].km-p.km)?i:best,0) : points.findIndex(q=>q.i===cursor);
+      if(next>=0 && place.selectedIndex!==next){
+        place.selectedIndex=next;
+        if(request || result?.byHour) reset();
+        else if(result){
+          index=result.rows.reduce((best,r,i)=>Math.abs(r.point.km-p.km)<Math.abs(result.rows[best].point.km-p.km)?i:best,0);
+          draw();
         }
       }
-      if(request===ctl && signature===id(type)) draw(rowsFor(values,ids,pts,type),type);
-    }catch(_){
-      if(request===ctl) message.textContent='WeatherNext 3 indisponível para esta comparação.';
+    }
+    if(result && Date.now()>=result.until) expired();
+  }
+  function expired(){
+    reset(); note.textContent='A consulta expirou. Consulte novamente para ver os gráficos.';
+  }
+  function describeRun(meta){
+    const f=t=>date(t)+' às '+hhmm(t);
+    run.textContent=meta?'Último cálculo informado pelo serviço em '+f(meta.init)+', disponível em '+f(meta.avail)+'.':'O serviço não confirmou a hora do último cálculo.';
+  }
+  async function load(byHour){
+    sync();
+    if(!active || request || !points.length || place.selectedIndex<0) return;
+    const targets=byHour?[points[place.selectedIndex]]:selection(points);
+    reset();
+    const task=request=new AbortController(), started=context;
+    note.textContent='Buscando os gráficos…';
+    place.disabled=one.disabled=route.disabled=true;
+    const meta=WeatherNext.runInfo(task.signal).catch(()=>null);
+    try{
+      const rows=await WeatherNext.query(targets,byHour,task.signal);
+      if(task!==request || context!==started) return;
+      const firstMetric=vars.findIndex((_,i)=>rows.some(row=>row.data?.series[i].some(Number.isFinite)));
+      if(firstMetric<0){note.textContent='Sem dados para esse período. Confira outra hora ou volte à previsão da viagem.'; return;}
+      const now=Date.now();
+      const loaded=result={rows,byHour,at:now,until:now+30*MIN};
+      expiry=setTimeout(expired,30*MIN);
+      meta.then(m=>{ if(loaded===result) describeRun(m); });
+      index=byHour?3:rows.reduce((best,r,i)=>Math.abs(r.point.km-S.trip.pts[S.scrub].km)<Math.abs(rows[best].point.km-S.trip.pts[S.scrub].km)?i:best,0);
+      metric=firstMetric; controls.hidden=true; note.textContent='';
+      draw();
+    }catch(err){
+      if(task!==request) return;
+      reset();
+      note.textContent=err instanceof AppError ? err.message : 'WeatherNext 3 indisponível agora. Tente de novo ou volte à previsão da viagem.';
     }finally{
-      if(request===ctl){
-        request=null; one.disabled=route.disabled=false;
-        expiry=setTimeout(()=>{clear();message.textContent='A consulta expirou. Consulte novamente.';},30*MIN);
+      if(task===request){
+        request=null; place.disabled=one.disabled=route.disabled=false;
       }
     }
   }
-  shortcut.addEventListener('click',()=>{
-    if(panel.hidden) return;
-    setSheet('full');
-    panel.open=true;
-    requestAnimationFrame(()=>{
-      panel.querySelector('summary').focus({preventScroll:true});
-      panel.scrollIntoView({block:'start'});
+  main.addEventListener('click',()=>show(false));
+  wn.addEventListener('click',()=>{sync(); show(true);});
+  one.addEventListener('click',()=>load(true)); route.addEventListener('click',()=>load(false));
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden && result && Date.now()>=result.until) expired(); });
+  function stamp(row){
+    return (metric ? Math.round : Math.floor)(row.time/HOUR)*HOUR;
+  }
+  function axisText(row){
+    if(result.byHour) return hhmm(stamp(row));
+    return S.route.google ? row.point.label : nf(row.point.km);
+  }
+  function graphic(rows, values){
+    const nums=values.flat().filter(Number.isFinite);
+    if(!nums.length) return '<p>Sem dados para esta medida.</p>';
+    const high=Math.max(...nums), low=Math.min(...nums);
+    const span=Math.max(metric===1?2:.2,high-(metric===1?low:0));
+    const unit=10**Math.floor(Math.log10(span/3));
+    const step=[1,2,2.5,5,10].map(x=>x*unit).find(x=>x>=span/3) || 10*unit;
+    const min=metric===1 ? Math.floor((low-.2)/step)*step : 0;
+    const max=Math.max(min+2*step,Math.ceil(high/step)*step);
+    const y=v=>131-111*(v-min)/(max-min);
+    const w=288/rows.length, x=i=>38+w*(i+.5);
+    let svg='<svg viewBox="0 0 344 167" role="img" aria-label="'+vars[metric].name+' em '+vars[metric].unit+'. Valores na tabela abaixo.">';
+    const tick=step<.1?2:step<1 || step%1?1:0;
+    svg+='<rect x="'+(x(index)-w*.5)+'" y="9" width="'+w+'" height="129" fill="var(--focus)" fill-opacity=".09" rx="5"/>';
+    for(let k=0;k<=Math.round((max-min)/step);k++){
+      const v=min+k*step, top=y(v);
+      svg+='<path stroke="var(--line)" d="M37 '+top+'H328"/><text x="31" y="'+(top+4)+'" text-anchor="end">'+nf(v,tick)+'</text>';
+    }
+    const gap=Math.ceil(rows.length/(S.route.google&&!result.byHour?3:5));
+    values.forEach(([mean,lo,med,hi],i)=>{
+      const cx=x(i), color=i===index?'var(--focus)':'var(--r2)';
+      const bar=Math.min(22,w*.64);
+      if(lo!=null && hi!=null){
+        const height=Math.max(1.5,y(lo)-y(hi));
+        svg+='<rect x="'+(cx-bar/2)+'" y="'+(y(hi)-(hi===lo ? .75 : 0))+'" width="'+bar+'" height="'+height+'" rx="2" fill="'+color+'" fill-opacity=".35"/>';
+      }
+      if(mean!=null){
+        if(!metric && mean>0) svg+='<rect x="'+(cx-2)+'" y="'+y(mean)+'" width="4" height="'+(y(0)-y(mean))+'" fill="'+color+'"/>';
+        if(metric && i>0 && result.byHour && values[i-1][0]!=null)
+          svg+='<path d="M'+x(i-1)+' '+y(values[i-1][0])+' L'+cx+' '+y(mean)+'" stroke="var(--focus)" stroke-width="1.8"/>';
+        svg+='<circle cx="'+cx+'" cy="'+y(mean)+'" r="'+(i===index?5:3.5)+'" fill="var(--focus)" stroke="var(--surface)" stroke-width="1"/>';
+      }else svg+='<text x="'+cx+'" y="120" text-anchor="middle">×</text>';
+      const last=rows.length-1;
+      if(i===0 || i===last || (i%gap===0 && last-i>=gap*.8)){
+        const anchor=i===0?'start':i===last?'end':'middle';
+        svg+='<text x="'+(i===0?Math.max(29,cx-15):i===last?Math.min(339,cx+15):cx)+'" y="155" text-anchor="'+anchor+'">'+esc(axisText(rows[i]))+'</text>';
+      }
+      svg+='<rect data-index="'+i+'" x="'+(cx-w/2)+'" y="4" width="'+w+'" height="158" fill="transparent"/>';
     });
+    return svg+'</svg>';
+  }
+  function draw(){
+    const {rows,byHour}=result, row=rows[index];
+    const values=rows.map(r=>r.data?.series[metric] || [null,null,null,null]);
+    const v=vars[metric], [mean,low,,high]=values[index];
+    const when=stamp(row), clock=hhmm(when)+(metric?'':'–'+hhmm(when+HOUR));
+    const count=values.filter(s=>s[0]!=null).length;
+    const at=where(row.point)+' · '+date(when)+' · '+clock;
+    const passage=date(row.point.t)+' às '+hhmm(row.point.t);
+    const range=low==null || high==null ? 'Faixa indisponível.' :
+      (low===high?'Os dois limites da faixa coincidem em '+unitVal(high,v.unit)+'.':'De '+nf(low,1)+' a '+unitVal(high,v.unit)+' na faixa central.');
+    const heading=byHour?'Passagem prevista em '+passage:S.route.google?'Locais indicados na viagem':'Ao longo do caminho';
+    const extra=byHour?'Horas no fuso do aparelho':S.route.google?'Na hora de cada passagem':'Distância em km · uma coluna por local';
+    const navLabel=byHour?'hora':'posição';
+    const activeId=plot.contains(document.activeElement)?document.activeElement.id:'';
+    const opened=plot.querySelector('.wn-table')?.open, help=plot.querySelector('.wn-help')?.open;
+    plot.innerHTML='<div class="wn-top"><b>'+esc(heading)+'</b><button class="link" id="wn-change" type="button">Outra consulta</button></div>'+
+      '<div class="wn-metrics" role="group" aria-label="O que mostrar no gráfico">'+
+      vars.map(({name,unit},i)=>'<button type="button" id="wn-var-'+i+'" data-metric="'+i+'" aria-pressed="'+(metric===i)+'"'+
+        (rows.some(r=>r.data?.series[i].some(Number.isFinite))?'':' disabled')+'>'+name+'<b>'+unitVal(row.data?.series[i][0],unit)+'</b></button>').join('')+'</div>'+
+      '<div class="wn-nav"><button id="wn-prev" aria-label="Ver '+navLabel+' anterior" type="button" '+(!index?'disabled':'')+'>‹</button>'+
+      '<div aria-live="polite"><b>'+esc(at)+'</b><span>'+esc(range)+'</span></div>'+
+      '<button id="wn-next" aria-label="Ver próxima '+navLabel+'" type="button" '+(index===rows.length-1?'disabled':'')+'>›</button></div>'+
+      graphic(rows,values)+'<p class="wn-axis">'+extra+'</p>'+
+      '<p class="wn-key"><span>●</span> Média em '+v.unit+' &nbsp; <i></i> Faixa central'+(count<rows.length?' &nbsp; × Sem média':'')+'</p>'+
+      '<p class="wn-explain">'+v.help+'</p>'+
+      (metric===0 && mean===0?' <p class="wn-explain">Um valor arredondado para zero ainda permite chuva localizada.</p>':'')+
+      (count<rows.length?'<p class="wn-gap">Média disponível em '+count+' de '+rows.length+' pontos. Uma lacuna indica falta de dados.</p>':'')+
+      '<details class="wn-help" '+(help?'open':'')+'><summary>Como ler a faixa azul?</summary><p>O modelo calcula vários cenários. A faixa vai do percentil 10 ao 90 e mostra onde ficam os valores centrais. Quanto mais larga, mais os cenários diferem. Podem ocorrer valores fora dela.</p>'+
+      '<p>A média considera todos os cenários disponíveis. A mediana é o valor do meio quando colocamos os cenários em ordem. A faixa mostra a variação entre cenários, sem garantir o resultado.</p>'+
+      (metric===0?'<p>A quantidade vale para uma hora inteira em cada ponto. Vários trechos podem compartilhar a mesma hora. Evite somar os valores do caminho.</p>':'')+'</details>'+
+      '<details class="wn-table" '+(opened?'open':'')+'><summary>Ver números e horários</summary><div><table><caption>'+v.name+' em '+v.unit+'</caption><thead><tr><th>Local</th><th>'+(metric?'Hora':'Início')+'</th><th>Média</th><th>P10</th><th>Mediana</th><th>P90</th></tr></thead><tbody>'+
+      rows.map((r,i)=>'<tr'+(i===index?' class="selected"':'')+'><th>'+esc(where(r.point))+'</th><td>'+date(stamp(r))+' '+hhmm(stamp(r))+'</td>'+
+        values[i].map(value=>'<td>'+(value==null?'—':nf(value,1))+'</td>').join('')+'</tr>').join('')+
+      '</tbody></table></div><p>O traço indica falta de dados. P10 e P90 são os limites da faixa azul.</p>'+
+      (row.data?'<p>Às '+hhmm(row.data.at)+', a temperatura do ponto de orvalho é '+unitVal(row.data.dew,'°C')+' e a cobertura de nuvens é '+unitVal(row.data.clouds,'%')+'. O ponto de orvalho é a temperatura em que pode começar a condensação.</p>':'')+
+      (!metric && row.passage && Number.isFinite(row.point.local)?'<p>No ponto e na hora da passagem, a mediana das previsões abertas detalhadas foi de '+unitVal(row.point.local,'mm')+'. Esse valor é uma referência separada.</p>':'')+'</details>'+
+      '<p class="wn-when">Consulta às '+hhmm(result.at)+' · horários do aparelho</p>';
+    if(activeId){
+      const b=$('#'+activeId,plot);
+      if(b) (b.disabled ? $(activeId==='wn-prev'?'#wn-next':'#wn-prev',plot) : b).focus({preventScroll:true});
+    }
+  }
+  plot.addEventListener('click',e=>{
+    if(!result) return;
+    if(Date.now()>=result.until){ expired(); return; }
+    const b=e.target.closest('[data-metric],[data-index],button');
+    if(!b) return;
+    if(b.id==='wn-change'){ reset(); place.focus({preventScroll:true}); return; }
+    if(b.dataset.metric!=null) metric=+b.dataset.metric;
+    else if(b.dataset.index!=null) index=+b.dataset.index;
+    else if(b.id==='wn-prev' || b.id==='wn-next') index+=b.id==='wn-prev'?-1:1;
+    index=clamp(index,0,result.rows.length-1);
+    draw();
   });
-  one.addEventListener('click',()=>load('one')); route.addEventListener('click',()=>load('trip'));
-  panel.addEventListener('toggle',()=>{if(!panel.open) clear();});
-  return {sync,selection,rowsFor};
+
+  return {sync,show,selection};
 })();

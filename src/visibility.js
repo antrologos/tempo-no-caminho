@@ -55,7 +55,12 @@ const Visibility = (() => {
       when + ' (há ' + Math.floor((now - o.time) / MIN) + ' min), ' + condition + ', ' + range + '.';
   }
 
-  function display(message){
+  function display(message,brief=message){
+    const line=$('#airport-brief');
+    if(line && line!==output){
+      line.hidden=!brief;
+      if(line.textContent!==brief) line.textContent=brief;
+    }
     output.hidden = !message;
     if(output.textContent !== message) output.textContent = message;
   }
@@ -133,7 +138,11 @@ const Visibility = (() => {
         ' A visibilidade na pista pode ser diferente' + (candidates.some(o=>o.steep) ? ', sobretudo na serra.' : '.')
       : request ? 'Consultando estações…' : failed ? 'Sem observações disponíveis.' :
         'Sem estação próxima com observação recente e altitude compatível.';
-    display(message);
+    const brief = reduced ? 'Perto do km ' + nf(reduced.km,1) + ', o aeroporto registrou ' +
+      (reduced.low ? 'baixa visibilidade' : 'nevoeiro') + ' há ' + Math.floor((now-reduced.time)/MIN) +
+      ' min. A situação na estrada pode ser diferente.' : candidates.length ?
+      'Há medições de visibilidade em aeroportos próximos. A situação na estrada pode ser diferente.' : message;
+    display(message,brief);
     const expires = candidates.map(o => o.expires - now + 1);
     timer = setTimeout(() => sync(Live.on()), Math.max(1, Math.min(MIN, ...expires)));
   }

@@ -10,6 +10,8 @@ PARTS = ('app.1.js', 'app.1b.js', 'app.1c.js', 'snapshots.js', 'nearby.js', 'vis
 font = base64.b64encode((src / 'fonts' / 'overpass-latin-wght-normal.woff2').read_bytes()).decode()
 css = (src / 'styles.css').read_text(encoding='utf-8').replace('__FONT__', font)
 css += (src / 'radar.css').read_text(encoding='utf-8')
+css += (src / 'resumo.css').read_text(encoding='utf-8')
+css += (src / 'wnchart.css').read_text(encoding='utf-8')
 js = ''.join((src / f).read_text(encoding='utf-8') for f in PARTS)
 assert '</script' not in js.lower(), 'o JavaScript não pode conter a marca de fechamento de script'
 html = (src / 'template.html').read_text(encoding='utf-8').replace('/*__CSS__*/', css).replace('/*__JS__*/', js)

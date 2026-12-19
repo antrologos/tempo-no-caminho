@@ -1,0 +1,31 @@
+/* O resumo pode crescer quando há alertas. No celular, mantenha as abas ao alcance. */
+#v-head,#v-alerts .alert,#v-method,#v-notes{overflow-wrap:anywhere}
+#v-sub{font-size:15px;line-height:1.4;margin-top:6px}
+#v-alerts{gap:5px}
+#v-alerts .alert{
+  display:grid;grid-template-columns:20px minmax(0,1fr);align-items:center;gap:8px;
+  width:100%;padding:7px 9px;min-height:44px;border-radius:10px;
+}
+#v-alerts .alert:hover{background:var(--soft)}
+#v-alerts .alert small{display:block;color:var(--muted);font-size:13px;font-weight:500;margin-top:2px}
+#v-notes{margin-top:10px}
+#v-method{margin-top:12px;border-top:1px solid var(--line);font-size:14px;line-height:1.45}
+#v-method summary{cursor:pointer;padding:12px 0;font-weight:650;color:var(--ink)}
+#v-method p{margin:0 0 8px;font-size:14px}
+#v-method h3{font-size:15px;margin:12px 0 4px}
+#v-method .notes{margin:8px 0 10px}
+#v-credit,.google-credit{font-size:12.5px;color:var(--muted);margin-top:10px}
+#v-credit a{color:inherit;text-underline-offset:2px}
+#v-chips{flex-wrap:wrap}
+#v-chips .chipstat{flex:1 1 100px;min-width:min(100%,104px)}
+#v-chips .chipstat b{white-space:normal;overflow-wrap:anywhere}
+@media (max-width:899px){
+  .layout.has-trip[data-sheet="peek"]:not(.drafting){
+    max-height:min(60dvh,max(175px,calc(100dvh - var(--pill-h,64px) - 175px - env(safe-area-inset-top,0px))));
+  }
+  .layout[data-sheet="peek"]{overflow-y:auto;overscroll-behavior:contain;scroll-padding-top:58px}
+  .layout[data-sheet="peek"] #v-sub:not(:empty),
+  .layout[data-sheet="peek"] #airport-brief:not([hidden]),
+  .layout[data-sheet="peek"] #v-facts{display:block}
+  .layout[data-sheet="peek"] #verdict .notes:not(:empty){display:grid}
+}

@@ -59,11 +59,14 @@ const Lightning = (() => {
     if(!gps || last.dist>=S.liveDistance) points.push(last);
     return points;
   }
-  function display(text,hit=false){
+  function display(text,hit=false,brief=text){
     box.hidden = !text;
     box.classList.toggle('active-storm',hit);
+    const detail = $('#lightning-detail');
+    detail.hidden = !text;
     const value = text ? 'GOES-19 · NOAA. ' + text : '';
-    if(value !== box.textContent) box.textContent = value;
+    if(value !== detail.textContent) detail.textContent = value;
+    if(brief !== box.textContent) box.textContent = brief;
   }
   function cancel(){
     if(request){ request.abort(); next=0; }
@@ -98,7 +101,14 @@ const Lightning = (() => {
     const result=analyse(data,points,now);
     if(result?.count) mini='Atividade elétrica perto do trajeto · GOES-19, há ' + Math.floor((now-result.last)/MIN) + ' min.';
     if(request && !data) display('Buscando atividade elétrica nos próximos 30 min de trajeto…');
-    else display((failed ? 'Falha ao atualizar. ' : '') + 'Trecho dos próximos 30 min. ' + describe(result,now),!!result?.count);
+    else {
+      const warning = failed ? 'Falha ao atualizar. ' : '';
+      const brief = !result ? 'Sem informação recente sobre raios.' :
+        (result.count ? 'Relâmpagos a até 20 km do trajeto há ' + Math.floor((now-result.last)/MIN) + ' min. O sinal pode vir de dentro das nuvens.' :
+        'Sem relâmpagos detectados perto do caminho. Ainda pode haver raios.') +
+        (result.partial ? ' Cobertura parcial.' : '');
+      display(warning + 'Trecho dos próximos 30 min. ' + describe(result,now),!!result?.count,warning + brief);
+    }
     timer=setTimeout(()=>{ if(Live.on()) Live.render(); else sync(); },
         Math.max(500,Math.min(MIN,result ? result.expire-now : MIN)));
   }

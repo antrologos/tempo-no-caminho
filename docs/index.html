@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-  <meta name="app-version" content="5.2">
+  <meta name="app-version" content="5.3">
 <title>Tempo no caminho</title>
 <meta name="description" content="Previsão do tempo ao longo de um trajeto: a chance e a força da chuva em cada trecho, na hora em que você passa por ele.">
 <meta name="theme-color" content="#F1F3F4" media="(prefers-color-scheme: light)">
@@ -704,10 +704,10 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
 .livemini .lm-off{display:block;margin-top:6px;font-size:13.5px;line-height:1.35;color:var(--muted)}
 
 /* Consulta adicional e evidências locais */
-#wn-panel,#conf-rows details{margin:12px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.45}
-#wn-panel summary,#conf-rows summary{cursor:pointer;padding:12px 0;font-weight:650;color:var(--ink)}
-#wn-panel p,#wn-panel small,#conf-out{display:block;margin:4px 0 12px;white-space:pre-line;overflow-wrap:anywhere}
-#wn-panel a,#prefs a{color:var(--focus)}
+#conf-rows details{margin:12px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.45}
+#conf-rows summary{cursor:pointer;padding:12px 0;font-weight:650;color:var(--ink)}
+#conf-out{display:block;margin:4px 0 12px;white-space:pre-line;overflow-wrap:anywhere}
+#prefs a{color:var(--focus)}
 #data-age{border-left:4px solid var(--a1);padding:8px 10px;color:var(--ink);background:var(--soft)}
 #gsrc fieldset{min-width:0;border:1px solid var(--line);border-radius:10px;margin:14px 0 0;padding:10px 12px;line-height:1.45}
 #gsrc fieldset label,#prefs label:not(.pref),#conf label{display:flex;align-items:center;gap:8px;min-height:40px;cursor:pointer}
@@ -717,30 +717,10 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
 #conf-out{font-size:14px;line-height:1.5}
 
 .alerts .alert{max-width:100%;height:auto;min-height:36px;white-space:normal;text-align:left;line-height:1.24;overflow-wrap:anywhere}
-#wn-panel small{color:var(--muted);font-size:12.5px}
-#wn-result{padding-top:8px}
-#wn-result:empty{display:none}
-#wn-panel .terms{margin-block:8px;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
-#wn-check{min-height:40px}
 
 /* Observações e comparação experimental de volumes */
 .observation{margin:10px 0;padding:10px 12px;border-left:3px solid var(--line);background:var(--soft);border-radius:6px;font-size:13.5px;line-height:1.4;color:var(--muted)}
 .observation.active-storm{border-left-color:var(--a2);color:var(--ink);font-weight:650}
-#wn-chart-open{display:none}
-#wn-chart-panel{min-width:0;overflow-wrap:anywhere;scroll-margin-top:62px}
-@media (max-width:899px){
-  .layout[data-sheet="half"]{overflow-y:auto;overscroll-behavior:contain}
-  .layout[data-sheet="half"] #wn-chart-open{display:block;font-size:14px;min-height:40px;color:var(--focus)}
-}
-#wn-chart-panel a{color:var(--focus)}
-#wn-chart-panel small{display:block;color:var(--muted);font-size:11.5px;line-height:1.35;margin-top:10px}
-.wn-choices{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
-#wn-plot svg{display:block;width:100%;max-width:540px;margin:0 auto;fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
-#wn-plot .wn-key{font-size:13px;line-height:1.65;color:var(--muted);margin:0 0 9px}
-.wn-key b{color:var(--focus)}.wn-key strong{color:var(--danger)}.wn-key i{font-style:normal;color:var(--r2)}
-.wn-table>div{overflow-x:auto}
-.wn-table table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
-.wn-table th,.wn-table td{text-align:right;white-space:nowrap;border-bottom:1px solid var(--line);padding:5px}
 #radar-panel{margin:12px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.45;min-width:0}
 #radar-panel summary{cursor:pointer;padding:12px 0;font-weight:650;color:var(--ink)}
 #radar-panel p,#radar-panel small{display:block;margin:4px 0 11px;overflow-wrap:anywhere}
@@ -763,6 +743,92 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
 .radar-key span:nth-child(5){background:#ffaa00;color:#142333}
 .radar-key span:nth-child(6){background:#c10000}
 .radar-key span:nth-child(7){background:#ff77ff;color:#142333}
+/* O resumo pode crescer quando há alertas. No celular, mantenha as abas ao alcance. */
+#v-head,#v-alerts .alert,#v-method,#v-notes{overflow-wrap:anywhere}
+#v-sub{font-size:15px;line-height:1.4;margin-top:6px}
+#v-alerts{gap:5px}
+#v-alerts .alert{
+  display:grid;grid-template-columns:20px minmax(0,1fr);align-items:center;gap:8px;
+  width:100%;padding:7px 9px;min-height:44px;border-radius:10px;
+}
+#v-alerts .alert:hover{background:var(--soft)}
+#v-alerts .alert small{display:block;color:var(--muted);font-size:13px;font-weight:500;margin-top:2px}
+#v-notes{margin-top:10px}
+#v-method{margin-top:12px;border-top:1px solid var(--line);font-size:14px;line-height:1.45}
+#v-method summary{cursor:pointer;padding:12px 0;font-weight:650;color:var(--ink)}
+#v-method p{margin:0 0 8px;font-size:14px}
+#v-method h3{font-size:15px;margin:12px 0 4px}
+#v-method .notes{margin:8px 0 10px}
+#v-credit,.google-credit{font-size:12.5px;color:var(--muted);margin-top:10px}
+#v-credit a{color:inherit;text-underline-offset:2px}
+#v-chips{flex-wrap:wrap}
+#v-chips .chipstat{flex:1 1 100px;min-width:min(100%,104px)}
+#v-chips .chipstat b{white-space:normal;overflow-wrap:anywhere}
+@media (max-width:899px){
+  .layout.has-trip[data-sheet="peek"]:not(.drafting){
+    max-height:min(60dvh,max(175px,calc(100dvh - var(--pill-h,64px) - 175px - env(safe-area-inset-top,0px))));
+  }
+  .layout[data-sheet="peek"]{overflow-y:auto;overscroll-behavior:contain;scroll-padding-top:58px}
+  .layout[data-sheet="peek"] #v-sub:not(:empty),
+  .layout[data-sheet="peek"] #airport-brief:not([hidden]),
+  .layout[data-sheet="peek"] #v-facts{display:block}
+  .layout[data-sheet="peek"] #verdict .notes:not(:empty){display:grid}
+}
+/* Alternar o gráfico não altera a fonte da previsão de viagem. */
+.chart-choice,.wn-choices,.wn-metrics,.wn-nav,.wn-top,.wn-key{display:flex;align-items:center;gap:6px}
+.chart-choice{border-radius:12px;background:var(--soft);padding:4px;margin-bottom:14px}
+.chart-choice button,.wn-choices button,.wn-nav button,.wn-metrics button{
+  display:block;flex:1 1 0;min-width:0;background:none;border:1px solid transparent;border-radius:9px;
+  font-size:14px;line-height:1.2;min-height:42px;color:var(--muted);font-weight:650;padding:6px 3px;
+}
+.chart-choice button[aria-pressed="true"]{color:var(--ink);background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+#chart-primary,#wn-chart-panel,.ruler{min-width:0}
+#wn-chart-panel{font-size:14px;line-height:1.42;overflow-wrap:anywhere}
+#wn-chart-panel a,#wn-chart-panel .link{color:var(--focus);text-underline-offset:3px}
+#wn-chart-panel p{margin:7px 0}
+.wn-note{border-left:3px solid var(--yellow);padding:6px 10px;background:var(--bg);color:var(--ink);font-size:13px;border-radius:0 7px 7px 0}
+#wn-chart-controls{margin:15px 0 10px}
+#wn-chart-controls label{font-size:16px;display:block;font-weight:700;margin-bottom:5px}
+#wn-place{font-size:16px;color:var(--ink);font-family:inherit;padding:8px 10px;min-height:44px;width:100%;border-radius:9px;background:var(--surface);border:1px solid var(--line)}
+#wn-chart-controls p,.wn-explain,.wn-when,#wn-plot details p,#wn-about p{color:var(--muted)}
+.wn-choices{margin:12px 0 6px}
+.wn-choices button,.wn-nav button,.wn-metrics button{border-color:var(--line);color:var(--ink)}
+.wn-choices button:first-child{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+#wn-chart-panel button:disabled{opacity:.52}
+.wn-top{justify-content:space-between;margin-block:10px;font-size:14px}
+.wn-top .link{flex:none;font-size:13px;min-height:40px}
+.wn-metrics{align-items:stretch;gap:5px}
+.wn-metrics button{padding:8px 1px;font-size:13px;color:var(--muted);font-weight:500}
+.wn-metrics button b{display:block;font-size:clamp(14px,2vw,17px);font-weight:750;color:var(--ink);margin-top:3px}
+.wn-metrics button[aria-pressed="true"]{border-color:var(--focus);color:var(--focus);box-shadow:inset 0 0 0 1px var(--focus)}
+.wn-metrics button[aria-pressed="true"] b{color:inherit}
+.wn-nav{justify-content:space-between;margin-top:12px;text-align:center}
+.wn-nav button{flex:0 0 40px;font-size:24px;line-height:1;padding-top:4px}
+.wn-nav span{display:block;font-size:13px;color:var(--muted)}
+#wn-plot svg{display:block;width:100%;max-width:500px;margin:0 auto;fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+#wn-plot [data-index]{cursor:pointer}
+.wn-key{justify-content:center;flex-wrap:wrap;gap:5px;color:var(--ink);font-size:13px}
+.wn-key span{color:var(--focus)}.wn-key i{display:inline-block;border-radius:3px;background:var(--r2);opacity:.55;width:12px;height:12px}
+.wn-axis,.wn-when,.wn-attribution{font-size:12px;text-align:center;color:var(--muted)}
+#wn-plot .wn-axis{margin:-2px 0 5px}
+#wn-chart-panel summary{padding:11px 0;font-weight:650;cursor:pointer}
+#wn-chart-panel details{border-top:1px solid var(--line)}
+#wn-chart-panel small{display:block;color:var(--muted);font-size:12px;margin-bottom:8px}
+.wn-table>div{overflow-x:auto}
+.wn-table table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.wn-table th,.wn-table td{text-align:right;white-space:nowrap;border-bottom:1px solid var(--line);padding:6px}
+.wn-table .selected{background:var(--soft)}
+.layout.view-wn #radar-panel,.layout.view-wn #depart{display:none}
+@media (max-width:899px){
+  .layout[data-sheet="half"]{overflow-y:auto;overscroll-behavior:contain}
+  .layout[data-sheet="half"] #radar-panel{display:none}
+  .layout[data-sheet="full"] .pin{margin-top:0}
+  .layout.view-wn[data-sheet="half"]{max-height:calc(100dvh - var(--pill-h,66px) - 12px)}
+}
+@media (max-width:370px){
+  .chart-choice button,.wn-choices button{font-size:13px}
+  .wn-metrics button{font-size:12px}
+}
 
 </style>
 </head>
@@ -908,59 +974,6 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
       <button type="button" role="tab" data-tab="trechos" aria-selected="false">Trecho a trecho</button>
       <button type="button" role="tab" data-tab="ajustes" aria-selected="false">Verificação</button>
     </div>
-    <section class="head" id="head" aria-live="polite">
-      <div class="empty" id="empty">
-        <p class="empty-lead">Diga de onde sai, para onde vai e quando.</p>
-        <p class="empty-sub">A rota aparece colorida pela chuva prevista para a hora em que você passa por cada trecho, com a chance de ela acontecer.</p>
-      </div>
-      <div class="draft" id="draft" hidden>
-        <h2>Caminho traçado</h2>
-        <div class="alts" id="draft-alts" role="group" aria-label="Rotas possíveis"></div>
-        <p class="alts-key" id="draft-key" hidden><i class="k-sel"></i>rota escolhida<i class="k-alt"></i>outras rotas, com o tempo de cada uma</p>
-        <p class="facts" id="draft-facts"></p>
-        <button type="button" class="go" id="draft-go">Ver o tempo neste caminho</button>
-        <p class="hint">A previsão só é buscada quando você confirma. Antes disso, dá para trocar de rota, incluir paradas ou mudar um trecho sem gastar consultas de previsão: no computador, puxe a linha da rota com o mouse; no celular, toque no mapa e escolha “Passar por aqui”.</p>
-        <button type="button" class="linkbtn" id="draft-cancel" hidden>Voltar ao resultado anterior</button>
-      </div>
-      <div class="verdict" id="verdict" hidden>
-        <button type="button" class="livecta" id="live-btn" hidden aria-pressed="false">
-          <svg class="ic" aria-hidden="true"><use href="#i-loc"/></svg>
-          <span><b>Iniciar acompanhamento</b><small>Ao vivo, pelo GPS: onde você está e o que vem pela frente</small></span>
-        </button>
-        <div class="live" id="live" hidden aria-live="polite"></div>
-        <p class="observation" id="lightning" role="status" hidden></p>
-        <div class="live" id="short-live" hidden aria-live="polite"></div>
-        <p id="data-age" class="conf-status" role="status" hidden></p>
-        <div class="alts" id="alts" hidden role="group" aria-label="Rotas possíveis"></div>
-        <p class="alts-key" id="alts-key" hidden><i class="k-sel"></i>rota escolhida<i class="k-alt"></i>outras rotas, com o tempo de cada uma</p>
-        <h2 id="v-head"></h2>
-        <div class="chips" id="v-chips"></div>
-        <div class="alerts" id="v-alerts"></div>
-        <p id="v-sub" class="v-sub"></p>
-        <p id="v-facts" class="facts"></p>
-        <p id="station-visibility" class="v-sub" role="status" hidden></p>
-        <details id="radar-panel" hidden>
-          <summary>Radar de chuva</summary>
-          <div id="radar-content"></div>
-        </details>
-        <details id="wn-panel" hidden>
-          <summary>Comparar com WeatherNext 3</summary>
-          <p>Consulta experimental do trecho selecionado na régua. Envia somente esse ponto ao Open-Meteo. A média e os percentis da hora ajudam a comparar cenários. Não alteram os avisos.</p>
-          <p>Somente para estudo. Não use o resultado experimental para dirigir ou decidir se a viagem é segura. Consulte os avisos das autoridades. Confirme que pode usar o serviço conforme os <a href="https://storage.googleapis.com/weathernext-public/terms-of-use.pdf" target="_blank" rel="noopener noreferrer">termos do Google</a> antes de consultar.</p>
-          <button type="button" id="wn-check" class="btn-conf">Consultar este trecho</button>
-          <p id="wn-result" role="status"></p>
-          <small>Google DeepMind · <a href="https://developers.google.com/weathernext" target="_blank" rel="noopener noreferrer">WeatherNext</a> via <a href="https://open-meteo.com/en/docs/ensemble-api" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. Uso pessoal, sujeito aos <a href="https://storage.googleapis.com/weathernext-public/terms-of-use.pdf" target="_blank" rel="noopener noreferrer">termos experimentais</a>. Consulte os avisos das autoridades locais.</small>
-          <details class="terms"><summary>Licença dos dados experimentais</summary>
-            <p>Google DeepMind WeatherNext 3 via Open-Meteo. © 2024-6 Google LLC, whose machine learning models were used to create the experimental data made available under the following licence terms https://storage.googleapis.com/weathernext-public/terms-of-use.pdf. This data is intended for experimental modelling only and is not intended, validated, or approved for real world use.</p>
-            <p>Consulta feita pelo seu navegador. O aplicativo seleciona o ponto e a hora estimada da passagem e arredonda os valores para uma casa decimal. Não publique os dados em tempo real.</p>
-          </details>
-        </details>
-        <button type="button" class="savebtn" id="save-trip" hidden><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg><span>Salvar esta viagem</span></button>
-        <button type="button" class="savebtn" id="swap-btn" hidden><svg class="ic" aria-hidden="true"><use href="#i-swap"/></svg><span>Inverter origem e destino</span></button>
-        <ul id="v-notes" class="notes"></ul>
-      </div>
-    </section>
-
     <div class="pin" id="pin">
       <div class="mapwrap" id="mapwrap">
         <div id="map" class="map"></div>
@@ -981,32 +994,98 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
         <p class="mapnote" id="mapnote" hidden></p>
       </div>
       <div class="ruler" id="ruler" hidden>
-        <div class="readout" id="readout"></div>
-        <div class="chart" id="ruler-chart" tabindex="0" role="slider" aria-label="Ponto do trajeto" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></div>
-        <div class="legend" id="legend"></div>
-        <p class="cap" id="ruler-cap"></p>
-        <button type="button" class="link" id="wn-chart-open" aria-controls="wn-chart-panel" hidden>Comparar volumes com WeatherNext 3</button>
-        <details class="models" id="wn-chart-panel" hidden>
-          <summary>Gráfico experimental · WeatherNext 3</summary>
-          <p class="lede">Volume de chuva na hora, em mm. A faixa vai do percentil 10 ao 90 dos volumes previstos. Esses valores não indicam a chance de chover.</p>
-          <p class="lede">Só para estudo antes de iniciar o acompanhamento, sem efeito na previsão principal ou nos avisos. Não use para decidir se é seguro viajar. Ao consultar, confirme que pode usar os dados conforme os <a href="https://storage.googleapis.com/weathernext-public/terms-of-use.pdf" target="_blank" rel="noopener noreferrer">termos do Google</a>.</p>
-          <p id="wn-chart-description" class="lede"></p>
-          <div class="wn-choices">
-            <button type="button" class="btn-conf" id="wn-chart-one">Ver este ponto</button>
-            <button type="button" class="btn-conf" id="wn-chart-trip">Comparar o trajeto</button>
+        <div class="chart-choice" id="chart-choice" role="group" aria-label="Escolher gráfico" hidden>
+          <button type="button" id="chart-main" aria-pressed="true" aria-controls="chart-primary">Previsão da viagem</button>
+          <button type="button" id="wn-chart-open" aria-pressed="false" aria-controls="wn-chart-panel">WeatherNext 3</button>
+        </div>
+        <div id="chart-primary">
+          <div class="readout" id="readout"></div>
+          <div class="chart" id="ruler-chart" tabindex="0" role="slider" aria-label="Ponto do trajeto" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></div>
+          <div class="legend" id="legend"></div>
+          <p class="cap" id="ruler-cap"></p>
+          <p class="google-credit" hidden>Source: Includes weather data from Google.</p>
+          <details class="models" id="models" hidden>
+            <summary>Ver as previsões de cada centro</summary>
+            <p class="lede">Cada centro calcula a chuva de um jeito. Escolha um deles para ver onde as estimativas diferem, sem mudar a previsão da viagem. A coluna mais clara indica o maior volume previsto entre os centros.</p>
+            <div class="srcsel" id="srcsel" role="radiogroup" aria-label="Qual modelo detalhado mostrar" hidden></div>
+            <div class="chart" id="models-chart"></div>
+          </details>
+        </div>
+        <section id="wn-chart-panel" aria-label="Gráficos experimentais do WeatherNext 3" hidden>
+          <p class="wn-note"><b>Para estudo.</b> O mapa e os avisos continuam usando a previsão da viagem. Não use estes gráficos para decidir se é seguro viajar.</p>
+          <div id="wn-chart-controls">
+            <label for="wn-place">Onde você quer comparar?</label>
+            <select id="wn-place"></select>
+            <p id="wn-chart-description"></p>
+            <p>Ao consultar, você envia os locais escolhidos ao Open-Meteo para uso pessoal conforme os <a href="https://storage.googleapis.com/weathernext-public/terms-of-use.pdf" target="_blank" rel="noopener noreferrer">termos do Google</a>.</p>
+            <div class="wn-choices">
+              <button type="button" id="wn-chart-one">Ver por hora</button>
+              <button type="button" id="wn-chart-trip">Ver trajeto</button>
+            </div>
           </div>
-          <p id="wn-chart-status" class="cap" role="status"></p>
+          <p id="wn-chart-status" role="status"></p>
           <div id="wn-plot"></div>
+          <details id="wn-about">
+            <summary>De onde vêm os dados?</summary>
+            <p>Seu navegador consulta o WeatherNext 3 do Google DeepMind pelo <a href="https://open-meteo.com/en/docs/google-weathernext3-api" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. A consulta é pessoal, fica na memória por até 30 minutos e não usa sua chave do Google. Não redistribua os dados em tempo real.</p>
+            <p>Os gráficos mostram a previsão para a região do ponto. O tempo na estrada pode ser diferente. Os horários seguem o fuso do aparelho. O horário da consulta indica quando o app recebeu os dados. A previsão pode combinar cálculos de horários diferentes.</p>
+            <p id="wn-run"></p>
           <small>Google DeepMind WeatherNext 3 via Open-Meteo. © 2024-6 Google LLC, whose machine learning models were used to create the experimental data made available under the following licence terms https://storage.googleapis.com/weathernext-public/terms-of-use.pdf. This data is intended for experimental modelling only and is not intended, validated, or approved for real world use.</small>
-        </details>
-        <details class="models" id="models" hidden>
-          <summary>Comparar com os modelos detalhados</summary>
-          <p class="lede">Os quatro modelos de malha mais fina, um de cada centro: europeu (ECMWF), americano (GFS), alemão (ICON) e britânico (UKMO). Cada um é uma previsão só. Eles já entram no conjunto, junto com outros cinco modelos e as simulações.</p>
-          <div class="srcsel" id="srcsel" role="radiogroup" aria-label="Qual modelo detalhado mostrar" hidden></div>
-          <div class="chart" id="models-chart"></div>
+          </details>
+          <p class="wn-attribution">WeatherNext 3 · Google DeepMind via Open-Meteo · © 2024-6 Google LLC</p>
+        </section>
+        <details id="radar-panel" hidden>
+          <summary>Radar de chuva</summary>
+          <div id="radar-content"></div>
         </details>
       </div>
     </div>
+
+    <section class="head" id="head" aria-live="polite">
+      <div class="empty" id="empty">
+        <p class="empty-lead">Diga de onde sai, para onde vai e quando.</p>
+        <p class="empty-sub">A rota aparece colorida pela chuva prevista para a hora em que você passa por cada trecho, com a chance de ela acontecer.</p>
+      </div>
+      <div class="draft" id="draft" hidden>
+        <h2>Caminho traçado</h2>
+        <div class="alts" id="draft-alts" role="group" aria-label="Rotas possíveis"></div>
+        <p class="alts-key" id="draft-key" hidden><i class="k-sel"></i>rota escolhida<i class="k-alt"></i>outras rotas, com o tempo de cada uma</p>
+        <p class="facts" id="draft-facts"></p>
+        <button type="button" class="go" id="draft-go">Ver o tempo neste caminho</button>
+        <p class="hint">A previsão só é buscada quando você confirma. Antes disso, dá para trocar de rota, incluir paradas ou mudar um trecho sem gastar consultas de previsão: no computador, puxe a linha da rota com o mouse; no celular, toque no mapa e escolha “Passar por aqui”.</p>
+        <button type="button" class="linkbtn" id="draft-cancel" hidden>Voltar ao resultado anterior</button>
+      </div>
+      <div class="verdict" id="verdict" hidden>
+        <button type="button" class="livecta" id="live-btn" hidden aria-pressed="false">
+          <svg class="ic" aria-hidden="true"><use href="#i-loc"/></svg>
+          <span><b>Iniciar acompanhamento</b><small>Ao vivo, pelo GPS: onde você está e o que vem pela frente</small></span>
+        </button>
+        <div class="live" id="live" hidden aria-live="polite"></div>
+        <div class="live" id="short-live" hidden aria-live="polite"></div>
+        <p id="data-age" class="conf-status" role="status" hidden></p>
+        <h2 id="v-head"></h2>
+        <p id="v-sub" class="v-sub"></p>
+        <p class="observation" id="lightning" role="status" hidden></p>
+        <ul id="v-warnings" class="notes"></ul>
+        <div class="alerts" id="v-alerts" role="group" aria-label="Avisos da viagem. Selecione para ver o trecho."></div>
+        <div class="chips" id="v-chips"></div>
+        <p id="airport-brief" class="v-sub" role="status" hidden></p>
+        <ul id="v-notes" class="notes"></ul>
+        <div class="alts" id="alts" hidden role="group" aria-label="Rotas possíveis"></div>
+        <p class="alts-key" id="alts-key" hidden><i class="k-sel"></i>rota escolhida<i class="k-alt"></i>outras rotas, com o tempo de cada uma</p>
+        <p id="v-credit"></p>
+        <details id="v-method">
+          <summary>Como chegamos a esta previsão?</summary>
+          <p id="v-facts" class="facts"></p>
+          <p id="lightning-detail" hidden></p>
+          <p id="station-visibility" hidden></p>
+          <div id="v-sources"></div>
+          <ul id="v-details" class="notes"></ul>
+        </details>
+        <button type="button" class="savebtn" id="save-trip" hidden><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg><span>Salvar esta viagem</span></button>
+        <button type="button" class="savebtn" id="swap-btn" hidden><svg class="ic" aria-hidden="true"><use href="#i-swap"/></svg><span>Inverter origem e destino</span></button>
+      </div>
+    </section>
 
     <section class="depart" id="depart" hidden>
       <h3>E se eu sair em outro horário?</h3>
@@ -1018,6 +1097,7 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
     <section class="list" id="list" hidden>
       <h3>Trecho a trecho</h3>
       <ol id="rows" class="rows"></ol>
+      <p class="google-credit" hidden>Source: Includes weather data from Google.</p>
     </section>
 
     <section class="gsrc" id="prefs" hidden>
@@ -1033,8 +1113,8 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
     </section>
 
     <section class="gsrc" id="gsrc" hidden>
-      <h3>Segunda fonte: Google</h3>
-      <p class="lede">Com chave pessoal e mapa Google ativo, o app prioriza a previsão horária da Weather API. O WeatherNext 3 tem uma consulta experimental independente. A chave fica neste aparelho.</p>
+      <h3>Previsão do Google</h3>
+      <p class="lede">Com sua chave e o mapa Google ativo, a previsão horária do Google é a opção padrão. A chave fica neste aparelho. Em Gráfico, você também pode consultar o WeatherNext 3 separadamente, sem chave.</p>
       <div class="conf-btns">
         <input type="password" id="gkey" class="gkey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cole aqui a chave" aria-label="Chave do Google">
         <button type="button" class="btn-conf" id="gkey-save">Salvar e testar</button>
@@ -1101,7 +1181,7 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
           <p><strong>Incerteza.</strong> Os percentis 10 e 90 descrevem a dispersão das estimativas disponíveis de volume. Uma previsão horária não diz por quantos minutos chove.</p>
           <p><strong>Conferência.</strong> O diário local é opcional e exclui rotas e previsões do Google. As antigas observações por imagem ficam separadas porque uma área transparente pode representar informação ausente.</p>
           <p><strong>Teste e ajuste.</strong> O laboratório acompanha pontos públicos nas cinco regiões. Não recebe sua viagem nem sua chave. Só uma mudança validada fora da amostra deve entrar no aplicativo.</p>
-          <p><strong>Google.</strong> A Weather API pode ser a fonte principal com o mapa Google ativo. Campos ausentes recebem dados compatíveis dos modelos abertos quando disponíveis. Com o WeatherNext 3, a comparação é manual e experimental, sem influência nos avisos.</p>
+          <p><strong>Google.</strong> A Weather API pode ser a fonte principal com o mapa Google ativo. Campos ausentes recebem dados compatíveis dos modelos abertos quando disponíveis. O Google <a href="https://blog.google/innovation-and-ai/models-and-research/google-deepmind/introducing-weathernext-3/" target="_blank" rel="noopener noreferrer">anunciou o uso do WeatherNext 3</a> na Weather API. A resposta combina fontes e não revela qual modelo gerou cada número. A consulta experimental em Gráfico e Detalhes é independente e não altera os avisos.</p>
           <p><strong>Modelos principais.</strong> Os quatro modelos de malha mais fina (ECMWF, GFS, ICON e UKMO) aparecem num quadro recolhido, para quem quiser comparar. Quando indicam algo mais forte do que o conjunto, o app avisa.</p>
           <p><strong>De onde vêm os dados.</strong> As medições (estações, balões, aviões, navios, radares e, principalmente, satélites) são trocadas entre os países. Cada centro meteorológico usa essas medições para montar o retrato da atmosfera e rodar o seu modelo. Este app recebe as previsões de até nove centros (europeu, americano, alemão, britânico, coreano, canadense, australiano, chinês e francês) por um único distribuidor, o Open-Meteo. Onde há menos medições e mais chuva isolada, como em boa parte do Brasil, a hora e o lugar exatos da chuva são menos confiáveis.</p>
           <p><strong>No mapa.</strong> Escolha uma camada para ver o risco em cada trecho. Quando faltar informação, consulte as lacunas no resumo. Os ícones assinalam também trovoada, calor, vento, neblina e baixa visibilidade.</p>
@@ -3068,7 +3148,12 @@ const Visibility = (() => {
       when + ' (há ' + Math.floor((now - o.time) / MIN) + ' min), ' + condition + ', ' + range + '.';
   }
 
-  function display(message){
+  function display(message,brief=message){
+    const line=$('#airport-brief');
+    if(line && line!==output){
+      line.hidden=!brief;
+      if(line.textContent!==brief) line.textContent=brief;
+    }
     output.hidden = !message;
     if(output.textContent !== message) output.textContent = message;
   }
@@ -3146,7 +3231,11 @@ const Visibility = (() => {
         ' A visibilidade na pista pode ser diferente' + (candidates.some(o=>o.steep) ? ', sobretudo na serra.' : '.')
       : request ? 'Consultando estações…' : failed ? 'Sem observações disponíveis.' :
         'Sem estação próxima com observação recente e altitude compatível.';
-    display(message);
+    const brief = reduced ? 'Perto do km ' + nf(reduced.km,1) + ', o aeroporto registrou ' +
+      (reduced.low ? 'baixa visibilidade' : 'nevoeiro') + ' há ' + Math.floor((now-reduced.time)/MIN) +
+      ' min. A situação na estrada pode ser diferente.' : candidates.length ?
+      'Há medições de visibilidade em aeroportos próximos. A situação na estrada pode ser diferente.' : message;
+    display(message,brief);
     const expires = candidates.map(o => o.expires - now + 1);
     timer = setTimeout(() => sync(Live.on()), Math.max(1, Math.min(MIN, ...expires)));
   }
@@ -3222,11 +3311,14 @@ const Lightning = (() => {
     if(!gps || last.dist>=S.liveDistance) points.push(last);
     return points;
   }
-  function display(text,hit=false){
+  function display(text,hit=false,brief=text){
     box.hidden = !text;
     box.classList.toggle('active-storm',hit);
+    const detail = $('#lightning-detail');
+    detail.hidden = !text;
     const value = text ? 'GOES-19 · NOAA. ' + text : '';
-    if(value !== box.textContent) box.textContent = value;
+    if(value !== detail.textContent) detail.textContent = value;
+    if(brief !== box.textContent) box.textContent = brief;
   }
   function cancel(){
     if(request){ request.abort(); next=0; }
@@ -3261,7 +3353,14 @@ const Lightning = (() => {
     const result=analyse(data,points,now);
     if(result?.count) mini='Atividade elétrica perto do trajeto · GOES-19, há ' + Math.floor((now-result.last)/MIN) + ' min.';
     if(request && !data) display('Buscando atividade elétrica nos próximos 30 min de trajeto…');
-    else display((failed ? 'Falha ao atualizar. ' : '') + 'Trecho dos próximos 30 min. ' + describe(result,now),!!result?.count);
+    else {
+      const warning = failed ? 'Falha ao atualizar. ' : '';
+      const brief = !result ? 'Sem informação recente sobre raios.' :
+        (result.count ? 'Relâmpagos a até 20 km do trajeto há ' + Math.floor((now-result.last)/MIN) + ' min. O sinal pode vir de dentro das nuvens.' :
+        'Sem relâmpagos detectados perto do caminho. Ainda pode haver raios.') +
+        (result.partial ? ' Cobertura parcial.' : '');
+      display(warning + 'Trecho dos próximos 30 min. ' + describe(result,now),!!result?.count,warning + brief);
+    }
     timer=setTimeout(()=>{ if(Live.on()) Live.render(); else sync(); },
         Math.max(500,Math.min(MIN,result ? result.expire-now : MIN)));
   }
@@ -4394,8 +4493,8 @@ function buildVerdict(trip){
   const max = ahead.reduce((b,p) => p.pop != null && (!b || p.pop > b.pop) ? p : b, null);
   let head, sub = '';
   if(!max){
-    head = 'Sem previsão de chance de chuva.';
-    sub = 'A cobertura deste horário está indisponível.';
+    head = 'Não há estimativa da chance de chuva.';
+    sub = 'Faltam dados para este horário. Ainda pode chover.';
   } else {
     const local = 'a maior chance de chuva em um trecho é de ' + pct(max.pop) + ', ' + perto(pts, max.i) + ', ' + porVolta(max.t) + '.';
     if(known < total){
@@ -4407,16 +4506,23 @@ function buildVerdict(trip){
     } else {
       head = cap(prefix + (max.pop < 0.1 ? 'a chance de chuva é baixa em cada trecho.' :
         'há ' + pct(max.pop) + ' de chance de chuva ' + perto(pts,max.i) + ', ' + porVolta(max.t) + '.'));
-      sub = max.pop < 0.1 ? cap(local) : max.src === 'g' ? 'Probabilidade horária do Google.' : 'Estimativa do conjunto de modelos.';
+      sub = max.pop < 0.1 ? cap(local) : '';
     }
-    if(max.amtSource === 'Google') sub += ' O Google prevê ' + nf(max.amt,1) + ' mm ' + dasAs(max.from,max.to) + '.';
-    else if(max.amt != null && max.klass >= 1) sub += ' Se chover, a mediana dos modelos é de ' + nf(max.amt,1) + ' mm ' + dasAs(max.from,max.to) + '.';
+    if(max.amtSource === 'Google') sub += ' Nesse ponto, a previsão é de ' + nf(max.amt,1) + ' mm ' + dasAs(max.from,max.to) + '.';
+    else if(max.amt != null && max.klass >= 1) sub += ' Se chover nesse ponto, a estimativa é de ' + nf(max.amt,1) + ' mm ' + dasAs(max.from,max.to) + '.';
     if(max.klass > 0 && max.amt == null) sub += ' Volume indisponível.';
   }
   if(partial || firstIdx || trip.prim === 'mix'){
     chips.push({v:known + '/' + total, l:'trechos com chance de chuva disponível'});
-    if(partial) notes.push({ic:'info', sign:true, html:'Cobertura parcial. Faltam dados meteorológicos em parte do caminho.'});
-    if(trip.prim === 'mix') notes.push({ic:'info', html:'A chance de chuva combina trechos do Google e trechos do Open-Meteo. Consulte a fonte em cada ponto.'});
+    if(partial){
+      const missing = [
+        [p => p.pop == null,'chance de chuva'], [p => p.klass > 0 && p.amt == null,'volume de chuva'],
+        [p => p.gust == null,'rajadas'], [p => p.temp == null,'temperatura'],
+        [p => p.vis == null,'visibilidade'], [p => !p.thunderKnown,'trovoadas']
+      ].filter(([test]) => ahead.some(test)).map(([,label]) => label);
+      notes.push({ic:'info', sign:true, warning:true, html:'Há trechos sem dados de ' + joinNames(missing) + '.'});
+    }
+    if(trip.prim === 'mix') notes.push({ic:'info', technical:true, html:'A fonte da chance de chuva varia conforme o trecho. Consulte a fonte em cada ponto.'});
   }
   if(trip.gt){
     const gt = trip.gt;
@@ -4427,7 +4533,7 @@ function buildVerdict(trip){
     chips.push({v:pct(et.pAny), l:'de chance de chuva em algum trecho' + (firstIdx ? ' adiante' : '')});
     chips.push({v:pct(et.pMod), l:'de chance de 2 mm ou mais em uma hora'});
     S.pAnyNow = et.pAny; S.pAnyLabel = 'chuva em algum trecho';
-    if(et.pHeavy >= 0.05) notes.push({ic:'rain-heavy', sign:true, html:'Chance de atingir 6 mm em uma hora em algum trecho: ' + pct(et.pHeavy) + '.'});
+    if(et.pHeavy >= 0.05) notes.push({ic:'rain-heavy', sign:true, html:'Há ' + pct(et.pHeavy) + ' de chance de atingir 6 mm em uma hora em algum trecho.'});
   }
 
   /* rota e trânsito do Google */
@@ -4439,18 +4545,18 @@ function buildVerdict(trip){
     let slow = 0, jam = 0, worst = -1, missing = 0;
     S.samples.forEach((sm, i) => { if(i < firstIdx) return; const c = Traf.at(i); if(c == null) missing++; else if(c === 1) slow += spanOf(i); else if(c === 2) jam += spanOf(i); if(c && (worst < 0 || c > Traf.at(worst))) worst = i; });
     if(missing) notes.push({ic: 'road', html: 'Trânsito sem informação em ' + missing + (missing === 1 ? ' trecho.' : ' trechos.')});
-    if(worst < 0 && !missing) notes.push({ic: 'road', html: 'Trânsito previsto pelo Google: livre em todo o caminho' + (firstIdx ? ' restante.' : '.')});
+    if(worst < 0 && !missing) notes.push({ic: 'road', html: 'Trânsito livre em todo o caminho' + (firstIdx ? ' restante.' : '.')});
     if(worst >= 0){
       const bits = [];
       if(jam > 0) bits.push(`congestionado em cerca de ${kmText(jam)}`);
       if(slow > 0) bits.push(`lento em cerca de ${kmText(slow)}`);
-      notes.push({ic: 'road', sign: jam > 0, html: `Trânsito previsto pelo Google: ${bits.join(' e ')}. O pior trecho fica ${esc(perto(pts, worst))}, ${porVolta(pts[worst].t)}.`});
+      notes.push({ic: 'road', sign: jam > 0, html: `Trânsito ${bits.join(' e ')}. O pior trecho fica ${esc(perto(pts, worst))}, ${porVolta(pts[worst].t)}.`});
       if(jam > 0) alerts.push({ic: 'road', sign: true, i: worst, text: `Trânsito congestionado, ${clock(pts[worst].t)}`});
     }
   }
 
   const dis = ahead.find(p => p.disagreement);
-  if(dis) notes.push({ic:'info', sign:true, html:'Google e Open-Meteo divergem ' + esc(perto(pts,dis.i)) + ', ' + porVolta(dis.t) + '. Os avisos de risco de ambas as fontes foram preservados.'});
+  if(dis) notes.push({ic:'info', sign:true, warning:true, html:'As previsões divergem ' + esc(perto(pts,dis.i)) + ', ' + porVolta(dis.t) + '. Mantivemos os avisos de ambas as fontes.'});
   if(S.goog && S.goog.routeId === S.routeId && S.goog.error) notes.push({ic:'info', html:'A consulta ao Google falhou. Consulte a cobertura e a fonte em cada trecho.'});
   if(S.goog && S.goog.routeId === S.routeId && S.goog.skip === 'longe') notes.push({ic:'info', html:'A previsão do Google só entra para viagens nos próximos ' + Goog.DAYS + ' dias.'});
 
@@ -4458,10 +4564,12 @@ function buildVerdict(trip){
   const hot = ahead.filter(p => p.hrMore).sort((a, b) => (b.hrMore - a.hrMore) || ((b.max || 0) - (a.max || 0)))[0];
   if(hot){
     const cm = Math.max(1, catOf(hot.max));
-    notes.push({ic: 'rain-heavy', sign: true, html: hot.hrMore === 2
+    notes.push({ic: 'rain-heavy', sign: true, technical:true, html: hot.hrMore === 2
       ? `Os modelos principais, de malha mais fina, indicam pico mais forte ${esc(perto(pts, hot.i))}: até ${nf(hot.max, 1)} mm/h (${CATS[cm].label}).`
       : `${hot.wetN} dos ${hot.n} modelos detalhados indicam ${rainPhrase(cm, hot.max)} ${esc(perto(pts, hot.i))}, ${porVolta(hot.t)}, embora o conjunto dê pouca chance.`});
-    alerts.push({ic: 'rain-heavy', sign: true, i: hot.i, text: hot.hrMore === 2 ? 'Pico mais forte possível' : 'Chuva em parte dos modelos'});
+    const text = hot.hrMore === 2 ? 'Pode chover mais forte, até ' + nf(hot.max, 1) + ' mm em uma hora' :
+      'Algumas previsões indicam ' + rainPhrase(cm, hot.max) + ', apesar da baixa probabilidade';
+    alerts.push({ic: 'rain-heavy', sign: true, i: hot.i, text: text + ', ' + hhmm(hot.t)});
   }
 
   const icons = {thunder:'storm', fog:'fog', visibility:'fog', heat:'sun', wind:'wind', rain:'rain-heavy'};
@@ -4471,7 +4579,7 @@ function buildVerdict(trip){
     seen.add(r.kind);
     const ic = icons[r.kind];
     alerts.push({ic, sign:true, i:r.i, text:r.label + ', ' + hhmm(r.t), level:r.level});
-    notes.push({ic, sign:true, html:esc(r.label + ' ' + perto(pts,r.i) + ', ' + porVolta(r.t) + ' (' + r.source + ').')});
+    notes.push({ic, sign:true, technical:true, html:esc(r.label + ' ' + perto(pts,r.i) + ', ' + porVolta(r.t) + ' (' + r.source + ').')});
   }
   const firstNight = ahead.find(p => p.night);
   if(firstNight){
@@ -4512,7 +4620,7 @@ function buildVerdict(trip){
     if(divided) types.push('pista dupla em cerca de ' + length(divided));
     if(one) types.push('sentido único em ' + length(one) + ' (separação física não confirmada)');
     if(unknown) types.push('tipo de pista não confirmado em ' + length(unknown));
-    if(types.length) notes.push({ic: 'road', html: 'Segundo o OpenStreetMap, ' + types.join(', ') + '.'});
+    if(types.length) notes.push({ic: 'road', technical:!unknown, html: cap(types.join(', ')) + '.'});
     if(dirt > 0) notes.push({ic: 'road', sign: true, html: `Pontos sem pavimento em trechos que somam cerca de ${length(dirt)}, segundo o OpenStreetMap.`});
     /* A hora e o botão precisam apontar para a coincidência de cada risco com a pista simples. */
     const bits = [];
@@ -4544,10 +4652,14 @@ function buildVerdict(trip){
   const lead = trip.dep - Date.now();
   if(!firstIdx && trip.dep < Date.now() - 20 * MIN) notes.push({ic: 'info', html: 'Esse horário de saída já passou.'});
   if(lead > 3 * DAY) notes.push({ic: 'info', html: `Faltam ${Math.round(lead / DAY)} dias. A essa distância, a hora e o lugar da chuva ainda mudam bastante; confira de novo perto da saída.`});
-  if(!S.demo && !S.gOnly && known && !trip.gt && (!S.wx.ens || !S.wx.ens.list.length)) notes.push({ic: 'info', html: 'As simulações de probabilidade não responderam agora; a chance mostrada vem só dos modelos detalhados.'});
-  if(S.wx.beyond && S.wx.beyond.length) notes.push({ic: 'info', html: `${joinNames(S.wx.beyond.map(m => m.short))} ainda não ${S.wx.beyond.length > 1 ? 'alcançam' : 'alcança'} essa data.`});
-  if(S.wx.list.length && S.wx.failed && S.wx.failed.length) notes.push({ic: 'info', html: `${joinNames(S.wx.failed.map(m => m.short))} não ${S.wx.failed.length > 1 ? 'responderam' : 'respondeu'} agora; o resumo usa ${S.wx.list[0]?.id === FALLBACK_MODEL.id ? 'a combinação automática do Open-Meteo' : S.wx.list.length > 1 ? 'os outros' : 'o ' + S.wx.list[0].short}.`});
-  if(!S.demo && navigator.onLine === false) notes.push({ic: 'info', html: 'Sem conexão: esta pode ser a última previsão guardada neste aparelho.'});
+  const noSim = !S.demo && !S.gOnly && known && !trip.gt && !S.wx.ens?.list.length;
+  if(noSim || S.wx.beyond?.length || S.wx.failed?.length){
+    notes.push({ic:'info', warning:true, html:'Algumas fontes estão indisponíveis para este horário. A previsão tem mais incerteza.'});
+    if(noSim) notes.push({ic:'info', technical:true, html:'Sem simulações disponíveis. A chance de chuva vem dos modelos detalhados.'});
+    if(S.wx.beyond?.length) notes.push({ic:'info', technical:true, html:'Fora do alcance da previsão de ' + esc(joinNames(S.wx.beyond.map(m => m.short))) + '.'});
+    if(S.wx.failed?.length) notes.push({ic:'info', technical:true, html:'Sem resposta de ' + esc(joinNames(S.wx.failed.map(m => m.short))) + '.'});
+  }
+  if(!S.demo && navigator.onLine === false) notes.push({ic:'info', warning:true, html:'Sem conexão. Esta pode ser a última previsão guardada neste aparelho.'});
   return {head, sub: sub.trim(), notes, chips, alerts};
 }
 
@@ -4604,14 +4716,59 @@ function iconFor(p, v, k){
   return 'cloud';
 }
 
+/* Os números da consulta podem incluir horas e locais fora da viagem. Diferencie
+   o que foi recebido dos cenários completos que de fato entram no risco da rota. */
+function verdictSources(trip){
+  const w = S.wx, ahead = trip.pts.slice(trip.first || 0);
+  const lines = [], credits = [];
+  if(S.demo) return {lines:['Esta viagem é um exemplo.'], credits:[]};
+  const google = ahead.filter(p => p.src === 'g').length;
+  const open = ahead.filter(p => p.src === 'app').length;
+  const modelList = list => list.length + ' (' + joinNames(list.map(m => m.short)) + ')';
+  if(google){
+    lines.push('O Google informa que usa o WeatherNext 3 junto com outras fontes. A combinação exata de cada valor é desconhecida. Na aba Gráfico, o WeatherNext 3 é uma consulta separada para estudo.');
+    lines.push(`A chance horária de chuva vem do Google em ${google} de ${ahead.length} trechos. A maior chance local vale para aquele ponto e horário. Ela não mede a chance de chover em algum momento da viagem.`);
+  }
+  if(google || (S.goog?.routeId === S.routeId && S.goog?.pop)) credits.push('Source: Includes weather data from Google.');
+  if(w.fog?.list.length) lines.push('Modelos adicionais para neblina e visibilidade recebidos do Open-Meteo — ' + modelList(w.fog.list) + '.');
+  if(w.list.length || w.fog?.list.length || w.ens?.list.length) credits.push('<a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0)');
+  if(S.route.google) credits.push('Includes data from Google Maps');
+  if(!S.route.google || S.extra.road) credits.push('© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">colaboradores do OpenStreetMap</a>');
+  if(w.list.length){
+    const parts = ['modelos principais ' + modelList(w.list)];
+    if(w.extra?.list.length) parts.push('extras ' + modelList(w.extra.list));
+    if(w.lag?.n) parts.push('rodadas anteriores ' + w.lag.n);
+    if(w.ens?.list.length) parts.push(w.ens.total + ' simulações de ' + joinNames(w.ens.list.map(m => m.short)));
+    lines.push('Dados recebidos do Open-Meteo — ' + parts.join(' · ') + '. A cobertura varia por hora e por trecho.');
+  }
+  if(open){
+    lines.push('O aplicativo combina as fontes disponíveis. Os testes do laboratório ainda não demonstraram que mudar os pesos melhora a previsão. A comparação com o WeatherNext 3 não muda o resultado.');
+    lines.push(`A chance de chuva vem das previsões abertas em ${open} de ${ahead.length} trechos. O volume estimado para o caso de chover é o valor central entre os cenários com chuva.`);
+    if(trip.et) lines.push(`Para estimar a chance de chuva em algum trecho, contamos só cenários que cobrem todo o percurso avaliado. Entraram ${trip.et.n} simulações e ${trip.et.nDet} previsões detalhadas, incluindo as rodadas disponíveis.`);
+    if(ahead.some(p => p.src === 'app' && p.ens)){
+      lines.push(`Cada simulação tem peso 1. Um modelo principal tem peso ${detWorth(24)} até 24 horas de antecedência. Esse peso cai até ${detWorth(72)} em 72 horas e ${detWorth(120)} em 120 horas. Os extras recebem ${pct(W_EXTRA)} do peso principal e as rodadas anteriores, ${pct(W_LAG)}. São pesos aproximados, ainda sem validação regional.`);
+      lines.push(`Na estimativa de cada trecho, ${pct(NB[0][2])} do peso de cada previsão detalhada vai para o ponto e a hora da passagem. Cada vizinho disponível recebe ${pct(NB[1][2])}, considerando a hora anterior, a seguinte e os dois trechos ao lado.`);
+    }
+    if(ahead.some(p => p.src === 'app' && !p.ens)) lines.push('Onde faltaram cenários para a combinação, usamos a proporção dos modelos principais que indicam chuva.');
+  }
+  return {lines, credits};
+}
+
 function renderVerdict(){
-  const v = buildVerdict(S.trip);
+  const v = buildVerdict(S.trip), sources = verdictSources(S.trip);
   $('#v-head').textContent = v.head;
   $('#v-chips').innerHTML = v.chips.map(c => `<div class="chipstat"><b>${c.v}</b><span>${c.l}</span></div>`).join('');
-  $('#v-alerts').innerHTML = v.alerts.map(a => `<button type="button" class="alert" data-i="${a.i}">${a.sign ? `<span class="mini-sign">${icon(a.ic)}</span>` : icon(a.ic)}${esc(a.text)}</button>`).join('');
+  $('#v-alerts').innerHTML = v.alerts.map(a => `<button type="button" class="alert" data-i="${a.i}">${a.sign ? `<span class="mini-sign">${icon(a.ic)}</span>` : icon(a.ic)}<span>${esc(a.text)}<small>${esc(cap(perto(S.trip.pts,a.i)))}</small></span></button>`).join('');
   $('#v-sub').textContent = v.sub;
   $('#v-facts').textContent = factsText(S.trip);
-  $('#v-notes').innerHTML = v.notes.map(n => `<li>${n.sign ? `<span class="mini-sign">${icon(n.ic)}</span>` : icon(n.ic)}<span>${n.html}</span></li>`).join('');
+  $('#v-credit').innerHTML = sources.credits.join(' · ');
+  const withGoogle = !S.demo && (S.trip.pts.some(p=>p.src==='g') || (S.goog?.routeId===S.routeId && !!S.goog?.pop));
+  $$('.google-credit').forEach(el=>{el.hidden=!withGoogle;});
+  $('#v-sources').innerHTML = sources.lines.map(line => `<p>${esc(line)}</p>`).join('');
+  const notes = filter => v.notes.filter(filter).map(n => `<li>${n.sign ? `<span class="mini-sign">${icon(n.ic)}</span>` : icon(n.ic)}<span>${n.html}</span></li>`).join('');
+  $('#v-warnings').innerHTML = notes(n => n.warning);
+  $('#v-notes').innerHTML = notes(n => !n.warning && !n.technical);
+  $('#v-details').innerHTML = notes(n => n.technical);
   updateSaveBtn();
   Visibility.sync();
   if(typeof Lightning !== "undefined") Lightning.sync();
@@ -4649,7 +4806,6 @@ function histText(p){
 const visText = v => v < 100 ? 'menos de 100 m' : v < 1000 ? `${nf(Math.round(v))} m` : `${nf(v / 1000, (v < 3000 && Math.round(v / 100) % 10) ? 1 : 0)} km`;
 
 function renderReadout(){
-  if(typeof WeatherNext !== 'undefined') WeatherNext.sync();
   if(typeof WNChart !== 'undefined') WNChart.sync();
   if(typeof Radar !== 'undefined') Radar.sync();
   const i = S.scrub, p = S.trip.pts[i], s = S.samples[i], last = S.samples.length - 1;
@@ -4661,10 +4817,10 @@ function renderReadout(){
   const facts = [], gg = !p.past && !S.demo ? Goog.at(i,p.t) : null;
   if(!p.past){
     facts.push(['Hora', hhmm(p.from) + '–' + hhmm(p.to)]);
-    if(p.pop != null) facts.push(['Chance',p.src === 'g' ? 'Google' : 'Open-Meteo']);
+    if(p.pop != null) facts.push(['Fonte da chance',p.src === 'g' ? 'Google' : 'Open-Meteo']);
     if(p.partial) facts.unshift(['Cobertura','parcial']);
     if(p.gqpf != null) facts.push(['Google', nf(p.gqpf,1) + ' mm em uma hora']);
-    if(p.conditional != null) facts.push(['Se chover', 'mediana de ' + nf(p.conditional,1) + ' mm em uma hora nos modelos' + (p.ens && p.ens.wetQ90 != null ? ', P90 de ' + nf(p.ens.wetQ90,1) + ' mm' : '')]);
+    if(p.conditional != null) facts.push(['Se chover', 'em metade dos cenários com chuva, até ' + nf(p.conditional,1) + ' mm em uma hora' + (p.ens && p.ens.wetQ90 != null ? '. Em 9 de cada 10, até ' + nf(p.ens.wetQ90,1) + ' mm.' : '')]);
     if(p.amt == null && p.klass > 0) facts.push(['Volume', 'sem previsão']);
     if(p.src === 'g' && p.popApp != null) facts.push(['Modelos',pct(p.popApp) + ' de chance de chuva']);
     if(p.src !== 'g' && gg && gg.pop != null) facts.push(['Google',pct(gg.pop) + ' de chance de chuva']);
@@ -4830,7 +4986,7 @@ function renderRuler(){
   /* Volumes de uma hora. Barras condicionadas do conjunto e série horária do Google são distintas. */
   g += `<text class="t" x="${L}" y="${titleB}">Volume em uma hora (mm)</text>`;
   const labels = [];
-  if(hasConditional) labels.push([catColor(2), 'mediana'], [catColor(2), 'P90', 0.3]);
+  if(hasConditional) labels.push([catColor(2), 'valor central'], [catColor(2), '9 em 10', 0.3]);
   if(hasVol) labels.push([cssVar('--ink'), 'Google', 'linha']);
   g += legendRow(labels, L, titleB + LEG - 1, pw);
   for(let v = 0; v <= ymax; v += step){
@@ -4958,7 +5114,7 @@ function renderRuler(){
     (hasOpen && nEns ? `<br><span>Open-Meteo, até ${nEns} simulações e ${nDet} previsões detalhadas, incluindo rodadas anteriores.</span>` : '') +
     (hasGoogle && pts.some(p => p.src === 'g' && p.popApp != null) ? '<br><span>A linha tracejada mostra a chance dos modelos.</span>' : '') +
     (!hasGoogle && pts.some((p,i) => !p.past && Goog.at(i,p.t)?.pop != null) ? '<br><span>A linha superior mostra a chance do Google.</span>' : '') +
-    (hasConditional ? '<br><span>As barras de volume mostram a mediana e o percentil 90 (P90) dos cenários com chuva.</span>' : '') +
+    (hasConditional ? '<br><span>Entre os cenários com chuva, a barra escura mostra o valor do meio. A clara mostra o volume que cerca de 9 em cada 10 cenários não ultrapassam.</span>' : '') +
     (hasVol ? '<br><span>A linha de volume mostra o acumulado horário previsto pelo Google.</span>' : '') +
     (Traf.has() ? `<br><span>Trânsito:</span><span>${sw('--muted', 0.5)}livre</span><span>${sw('--a1')}lento</span><span>${sw('--a3')}congestionado</span>` :
       Traf.row() && (S.route.trafficUnavailable || S.route.gErr2) ? '<br><span>Trânsito sem confirmação para este horário.</span>' :
@@ -5181,209 +5337,309 @@ function renderAll(){
   MapCtl.paint();
   updatePill();
 }
-/* Comparação pessoal sob demanda. Sem gravar no histórico, sem combinar com alertas.
-   Um percentil de volume não determina a probabilidade de chuva. */
+/* Consulta pessoal e temporária. Apenas o navegador pede os dados, sem chave
+   ou histórico. Os percentis da hora não identificam a chance de chuva. */
 const WeatherNext = (() => {
   const model = 'google_weathernext3_ensemble_mean';
   const base = 'https://ensemble-api.open-meteo.com/';
-  const fields = ['precipitation','precipitation_p10','precipitation_p50','precipitation_p90','temperature_2m','dew_point_2m','wind_speed_10m','cloud_cover'];
-  let key = '', generation = 0, expiry;
-  const panel = $('#wn-panel'), out = $('#wn-result'), button = $('#wn-check');
-  const point = () => S.trip?.pts[S.scrub];
-  function sync(){
-    const p = point();
-    panel.hidden = !p || S.demo || p.past === true || Live.on();
-    const next = panel.hidden ? '' : [S.routeId, S.scrub, Math.floor(p.t / HOUR), Math.round(p.t / HOUR)].join('/');
-    if(next !== key){
-      clearTimeout(expiry);
-      key = next; generation++; out.textContent = ''; button.disabled = false;
-    }
-    if(p) button.textContent = 'Consultar km ' + nf(Math.round(p.km)) + ' · ' + hhmm(p.t);
-  }
+  const variables = [
+    ['precipitation','mm',0,Infinity],
+    ['temperature_2m','°C',-100,65],
+    ['wind_speed_10m','km/h',0,500]
+  ];
+  const fields = [...variables.flatMap(([v]) => [v,v+'_p10',v+'_p50',v+'_p90']), 'dew_point_2m','cloud_cover'];
+
   function read(j, time){
-    const h = j.hourly, units = j.hourly_units;
-    if(!Array.isArray(h?.time) || units?.time !== 'unixtime') return null;
-    const start = Math.floor(time / HOUR) * HOUR;
-    const end = h.time.indexOf((start + HOUR) / 1000), instant = h.time.indexOf(Math.round(time / HOUR) * 3600);
-    const val = (name, unit, idx, lo = 0, hi = Infinity) => {
+    const h = j?.hourly, units = j?.hourly_units;
+    if(!Number.isFinite(time) || !Array.isArray(h?.time) || units?.time !== 'unixtime') return null;
+    const start = Math.floor(time / HOUR) * HOUR, at = Math.round(time / HOUR) * HOUR;
+    const end = h.time.indexOf((start + HOUR) / 1000), instant = h.time.indexOf(at / 1000);
+    const val = (name, unit, idx, lo, hi) => {
       const v = h[name]?.[idx];
-      return units[name] === unit && Number.isFinite(v) && v >= lo && v <= hi ? v : null;
+      return idx >= 0 && units[name] === unit && Number.isFinite(v) && v >= lo && v <= hi ? v : null;
     };
-    const mm = fields.slice(0,4).map(f => val(f, 'mm', end));
-    const qs = mm.slice(1).filter(x => x !== null);
-    if(qs.some((x,i) => i && x < qs[i-1])) mm.fill(null,1);
-    const aux = [val(fields[4],'°C',instant,-100,65),val(fields[5],'°C',instant,-110,60),val(fields[6],'km/h',instant),val(fields[7],'%',instant,0,100)];
-    if([...mm,...aux].every(x => x === null)) return null;
-    return {start, mm, aux};
-  }
-  async function check(){
-    sync();
-    if(!key || button.disabled) return;
-    const p = point(), sm = S.samples[S.scrub], run = ++generation;
-    const days = Math.floor((p.t + HOUR) / DAY) - Math.floor(Date.now() / DAY) + 1;
-    if(days > 16 || days < 1){ out.textContent = 'Fora do prazo de consulta.'; return; }
-    if(Budget.wait(1)){ out.textContent = 'Limite local de consultas atingido.'; return; }
-    clearTimeout(expiry);
-    button.disabled = true; out.textContent = 'Consultando WeatherNext 3…';
-    try{
-      const params = new URLSearchParams({latitude: sm.lat.toFixed(4), longitude: sm.lon.toFixed(4),
-        hourly: fields.join(','), models: model, forecast_days: days, timeformat: 'unixtime'});
-      const [j, meta] = await Promise.all([getJSON(base + 'v1/ensemble?' + params),
-        getJSON(base + 'data/' + model + '/static/meta.json', {timeout: 6000}).catch(() => null)]);
-      Budget.spend(1);
-      if(run !== generation) return;
-      const r = read(j,p.t);
-      if(!r){ out.textContent = 'Sem dados para essa hora.'; return; }
-      const fmt = (v,u) => v == null ? 'sem dado' : nf(v,1) + u;
-      const lines = ['Km ' + nf(Math.round(p.km)) + ' · ' + new Date(r.start).toLocaleDateString('pt-BR') + ' · ' + hhmm(r.start) + '–' + hhmm(r.start + HOUR),
-        'Chuva na hora · média ' + fmt(r.mm[0], ' mm') + ' · mediana ' + fmt(r.mm[2], ' mm'),
-        'P10 ' + fmt(r.mm[1], ' mm') + ' · P90 ' + fmt(r.mm[3], ' mm') + '. São volumes. A chance de chuva é desconhecida nesta consulta.',
-        'Na hora mais próxima · temperatura ' + fmt(r.aux[0],' °C') + ' · orvalho ' + fmt(r.aux[1],' °C') +
-        ' · vento médio ' + fmt(r.aux[2],' km/h') + ' · nuvens ' + fmt(r.aux[3],'%')];
-      const init = meta?.last_run_initialisation_time * 1000, avail = meta?.last_run_availability_time * 1000;
-      if(init > 0 && init <= avail && avail <= Date.now()){
-        const date = t => new Date(t).toLocaleString('pt-BR', {dateStyle:'short',timeStyle:'short'});
-        lines.push('Última rodada informada pelo serviço · ' + date(init) + ', disponível em ' + date(avail) + '. A série pode combinar rodadas.');
-      } else lines.push('Rodada sem confirmação.');
-      lines.push('Consulta às ' + hhmm(Date.now()) + '.');
-      out.textContent = lines.join('\n');
-      expiry = setTimeout(() => {
-        if(run === generation) out.textContent = 'A consulta expirou. Consulte novamente.';
-      }, HOUR / 2);
-    }catch(_){ if(run === generation) out.textContent = 'WeatherNext 3 indisponível agora. A previsão da viagem segue independente.'; }
-    finally{ if(run === generation) button.disabled = false; }
-  }
-  button.addEventListener('click',check);
-  return {sync, read, check};
-})();
-/* Gráfico de estudo. Não escreve em S, em Calib ou no armazenamento da viagem. */
-const WNChart = (() => {
-  const panel=$('#wn-chart-panel'), plot=$('#wn-plot'), message=$('#wn-chart-status');
-  const shortcut=$('#wn-chart-open');
-  const one=$('#wn-chart-one'), route=$('#wn-chart-trip'), info=$('#wn-chart-description');
-  const model='google_weathernext3_ensemble_mean', endpoint='https://ensemble-api.open-meteo.com/v1/ensemble?';
-  const fields=['precipitation','precipitation_p10','precipitation_p50','precipitation_p90'];
-  let request=null, signature='', kind='', expiry;
-  function selection(pts, first, size=20){
-    const all=pts.map((p,i)=>i).filter(i=>i>=first&&!pts[i].past);
-    if(all.length<=size) return all;
-    return Array.from({length:size},(_,i)=>all[Math.round(i*(all.length-1)/(size-1))]);
-  }
-  function clear(){
-    request?.abort(); request=null; signature=''; kind=''; clearTimeout(expiry);
-    one.disabled=route.disabled=false; plot.replaceChildren(); message.textContent='';
-  }
-  function id(type){
-    const t=S.trip;
-    return t && [type,S.routeId,t.dep,t.arr,t.first,t.pts.length,S.wx?.fetchedAt,!!S.route?.google,type==='one'?S.scrub:''].join('|');
-  }
-  function sync(){
-    const p=S.trip?.pts[S.scrub];
-    panel.hidden=!p || !!p.past || S.demo || Live.on();
-    shortcut.hidden=panel.hidden;
-    if(panel.hidden || signature && signature!==id(kind)) clear();
-    if(panel.hidden) return;
-    one.textContent='Km '+nf(p.km)+' · '+hhmm(p.t);
-    route.hidden=!!S.route?.google;
-    info.textContent='Envia o ponto selecionado ao Open-Meteo para comparar as horas próximas à passagem.'+
-      (route.hidden?' Com rota Google, a comparação é por ponto.':' A opção de trajeto envia até 20 pontos da rota aberta e compara os horários de passagem.');
-  }
-  function rowsFor(items,indices,pts,type){
-    const rows=[];
-    for(let k=0;k<indices.length;k++){
-      const p=pts[indices[k]], stamp=Math.floor(p.t/HOUR)*HOUR;
-      for(let offset=type==='one'?-3:0;offset<=(type==='one'?3:0);offset++){
-        const time=stamp+offset*HOUR;
-        const result=items[k] && WeatherNext.read(items[k],time);
-        rows.push({time,km:p.km,selected:type==='one'&&offset===0,
-          mm:result?.mm || [null,null,null,null],
-          local:offset===0 && Number.isFinite(p.med) ? p.med:null});
-      }
-    }
-    return rows;
-  }
-  function draw(rows,type){
-    plot.replaceChildren();
-    const fmt=v=>v==null?'—':nf(v,1);
-    const max=Math.max(1,...rows.flatMap(r=>[...r.mm,r.local]).filter(Number.isFinite));
-    const limit=Math.ceil(max*1.05), W=340, L=32, R=12, Y=v=>123-108*v/limit;
-    const width=(W-L-R)/rows.length, X=i=>L+(i+.5)*width;
-    let svg='<svg viewBox="0 0 340 156" role="img" aria-label="Volume de chuva em milímetros na hora. Valores na tabela abaixo.">';
-    for(const v of [0,limit/2,limit]){
-      svg+='<path stroke="var(--line)" d="M32 '+Y(v)+'H328"/><text x="27" y="'+(Y(v)+4)+'" text-anchor="end">'+nf(v,Number.isInteger(v)?0:1)+'</text>';
-    }
-    const valid=rows.filter(r=>r.mm.some(Number.isFinite)).length;
-    if(!valid){ message.textContent='Sem previsão de volume para o intervalo solicitado.'; return; }
-    let html='<details class="wn-table"><summary>Ver valores em mm</summary><div><table><thead><tr><th>Km</th><th>Início</th><th>Média</th><th>P10</th><th>P50</th><th>P90</th><th>Outros¹</th></tr></thead><tbody>';
-    rows.forEach((r,i)=>{
-      const [mean,low,median,high]=r.mm, x=X(i);
-      if(r.selected) svg+='<rect x="'+(x-width/2)+'" width="'+width+'" y="8" height="123" rx="3" fill="var(--focus)" opacity=".09"/>';
-      if(low!=null && high!=null) svg+='<path stroke="var(--r2)" stroke-opacity=".34" stroke-width="'+Math.min(16,width*.6)+'" d="M'+x+' '+Y(low)+'V'+Y(high)+'"/>';
-      if(mean!=null) svg+='<circle cx="'+x+'" cy="'+Y(mean)+'" fill="var(--focus)" r="3.3"/>';
-      if(median!=null) svg+='<path stroke="var(--ink)" stroke-width="1.6" d="M'+(x-5)+' '+Y(median)+'h10"/>';
-      if(!r.mm.some(Number.isFinite)) svg+='<text x="'+x+'" y="110" text-anchor="middle">×</text>';
-      if(r.local!=null) svg+='<rect x="'+(x-2.8)+'" y="'+(Y(r.local)-2.8)+'" width="5.6" height="5.6" fill="none" stroke="var(--danger)" stroke-width="1.7"/>';
-      if(i===0 || i===rows.length-1 || (i%Math.ceil(rows.length/6)===0 && i<rows.length-1.5))
-        svg+='<text x="'+x+'" y="145" text-anchor="middle">'+(type==='one'?hhmm(r.time):nf(r.km))+'</text>';
-      const date = new Date(r.time).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
-      html+='<tr><th>'+nf(r.km,1)+'</th><td>'+date+' '+hhmm(r.time)+'</td>'+[mean,low,median,high,r.local].map(v=>'<td>'+fmt(v)+'</td>').join('')+'</tr>';
+    const series = variables.map(([name, unit, lo, hi], i) => {
+      const values = ['','_p10','_p50','_p90'].map(s => val(name+s,unit,i ? instant : end,lo,hi));
+      const qs = values.slice(1).filter(Number.isFinite);
+      if(qs.some((x,k) => k && x < qs[k-1])) values.fill(null,1);
+      return values;
     });
-    plot.innerHTML=svg+'</svg><p class="wn-key"><b>●</b> Média WN3 &nbsp; ━ Mediana &nbsp; <i>▮</i> P10–P90 &nbsp; <strong>□</strong> Outros¹ &nbsp; × Sem dado WN3</p>'+
-      html+'</tbody></table></div></details><p class="cap">¹ Mediana dos modelos detalhados abertos na hora da passagem, quando disponível. Cada valor corresponde a uma hora completa. Não some os trechos.</p>';
-    message.textContent=(type==='one'?'Km '+nf(rows[0].km,1)+' · início de cada hora no fuso do aparelho. A coluna destacada contém a passagem.':'Distância em km · hora estimada em cada ponto.')+
-      ' Dados WN3 em '+valid+' de '+rows.length+' posições do gráfico. Consulta às '+hhmm(Date.now())+'.';
+    const dew = val('dew_point_2m','°C',instant,-110,60), clouds = val('cloud_cover','%',instant,0,100);
+    if(!series.flat().some(Number.isFinite) && dew === null && clouds === null) return null;
+    return {start, at, mm:series[0], series, dew, clouds};
   }
-  async function load(type){
-    sync();
-    if(panel.hidden || type==='trip' && route.hidden || request) return;
-    clear(); kind=type; signature=id(type);
-    const trip=S.trip, pts=trip.pts, ids=type==='one'?[S.scrub]:selection(pts,trip.first||0);
-    const last=pts[ids[ids.length-1]].t;
-    const start=isoUTC(pts[ids[0]].t-(type==='one'?3:0)*HOUR), end=isoUTC(last+(type==='one'?4:1)*HOUR);
-    if(last+HOUR>=Date.now()+16*DAY || last< Date.now()-HOUR){ message.textContent='Horário fora do alcance da consulta.'; return; }
-    if(Budget.wait(ids.length)){ message.textContent='Limite local de consultas atingido.'; return; }
-    const ctl=request=new AbortController(), values=[];
-    one.disabled=route.disabled=true; message.textContent='Consultando o WeatherNext 3…';
-    try{
-      for(let base=0;base<ids.length;base+=10){
-        const group=ids.slice(base,base+10), coords=key=>group.map(i=>S.samples[i][key].toFixed(4)).join(',');
-        const q=new URLSearchParams({models:model,hourly:fields.join(','),latitude:coords('lat'),longitude:coords('lon'),
-          timeformat:'unixtime',timezone:'GMT',start_date:start,end_date:end});
-        Budget.spend(group.length);
-        const doc=await getJSON(endpoint+q,{signal:ctl.signal});
-        if(request!==ctl || signature!==id(type)) return;
-        const list=Array.isArray(doc)?doc:[doc];
-        if(list.length!==group.length) throw new Error('Locais divergentes');
-        for(let j=0;j<group.length;j++){
-          const item=list[j], sm=S.samples[group[j]];
-          if(!Number.isFinite(item?.latitude) || !Number.isFinite(item?.longitude) || item.utc_offset_seconds!==0 ||
-             hav([item.longitude,item.latitude],[sm.lon,sm.lat])>60000 || item.location_id!=null && item.location_id!==j)
-            throw new Error('Grade incompatível');
-          values.push(item);
+
+  async function query(points, byHour, signal){
+    const radius = byHour ? 3 : 0;
+    const first = Math.min(...points.map(p => p.t)), last = Math.max(...points.map(p => p.t));
+    const start = isoUTC(first-radius*HOUR);
+    const limit = Math.floor(Date.now()/DAY)*DAY+15*DAY;
+    if(!Number.isFinite(first) || !Number.isFinite(last) || first+HOUR >= limit || last < Date.now()-HOUR)
+      throw new AppError('Este horário está fora do período disponível. Escolha outra data.');
+    const end = isoUTC(Math.min(limit-1,last+(radius+1)*HOUR));
+    const cost = n => Math.ceil(n*fields.length/10);
+    if(Budget.wait(cost(points.length))) throw new AppError('Limite de consultas atingido. Tente mais tarde.');
+    const values = [];
+    for(let k=0;k<points.length;k+=10){
+      const group=points.slice(k,k+10), coords=key=>group.map(p=>p[key].toFixed(4)).join(',');
+      const q = new URLSearchParams({models:model,hourly:fields.join(','),latitude:coords('lat'),longitude:coords('lon'),
+        timeformat:'unixtime',timezone:'GMT',start_date:start,end_date:end});
+      Budget.spend(cost(group.length));
+      const doc = await getJSON(base+'v1/ensemble?'+q,{signal});
+      const list = Array.isArray(doc) ? doc : [doc];
+      if(list.length !== group.length) throw Error('Locais divergentes');
+      for(const [i,item] of list.entries()){
+        const point=group[i];
+        if(!Number.isFinite(item?.latitude) || !Number.isFinite(item?.longitude) || item.utc_offset_seconds!==0 ||
+           hav([item.longitude,item.latitude],[point.lon,point.lat])>25000 || (item.location_id!=null && item.location_id!==i))
+          throw Error('Grade incompatível');
+        for(let d=-radius;d<=radius;d++){
+          const time=point.t+d*HOUR;
+          values.push({point, time, passage:d===0, data:read(item,time)});
         }
       }
-      if(request===ctl && signature===id(type)) draw(rowsFor(values,ids,pts,type),type);
-    }catch(_){
-      if(request===ctl) message.textContent='WeatherNext 3 indisponível para esta comparação.';
+    }
+    return values;
+  }
+  async function runInfo(signal){
+    const meta=await getJSON(base+'data/'+model+'/static/meta.json',{signal,timeout:6000});
+    const init=meta?.last_run_initialisation_time*1000, avail=meta?.last_run_availability_time*1000;
+    return init>0 && init<=avail && avail<=Date.now() ? {init,avail} : null;
+  }
+  return {read,query,runInfo};
+})();
+/* Dois modos de leitura. A seleção do gráfico nunca muda S.trip, o mapa,
+   os avisos ou o histórico. As coordenadas só saem no botão de consulta. */
+const WNChart = (() => {
+  const choice=$('#chart-choice'), main=$('#chart-main'), wn=$('#wn-chart-open');
+  const primary=$('#chart-primary'), panel=$('#wn-chart-panel'), plot=$('#wn-plot');
+  const one=$('#wn-chart-one'), route=$('#wn-chart-trip'), place=$('#wn-place');
+  const note=$('#wn-chart-status'), info=$('#wn-chart-description'), run=$('#wn-run');
+  const controls=$('#wn-chart-controls');
+  const vars=[
+    {name:'Chuva', unit:'mm', help:'Chuva acumulada em uma hora. Um milímetro equivale a um litro de água por metro quadrado. A chance de chover é desconhecida nesta consulta.'},
+    {name:'Temperatura', unit:'°C', help:'Temperatura do ar na hora cheia mais próxima da passagem. A sensação térmica pode ser diferente.'},
+    {name:'Vento', unit:'km/h', help:'Velocidade do vento a 10 metros do solo, na hora cheia mais próxima. As rajadas podem ser mais fortes.'}
+  ];
+  let context='', points=[], active=false, cursor=-1, request, expiry, result, metric=0, index=0;
+  const unitVal=(v,unit)=>Number.isFinite(v)?nf(v,1)+' '+unit:'sem dado';
+  const date=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
+  const where=p=>p.label || 'Km '+nf(p.km,1);
+  function selection(list, size=20){
+    return list.length<=size ? list : Array.from({length:size},(_,i)=>list[Math.round(i*(list.length-1)/(size-1))]);
+  }
+  function locations(){
+    const {trip,route:r,from,to}=S;
+    if(!r.google) return trip.pts.flatMap((p,i)=>p.past?[]:[{
+      lat:S.samples[i].lat,lon:S.samples[i].lon,t:p.t,km:p.km,i,local:p.med,
+      label:(i===0?'Partida':i===trip.pts.length-1?'Chegada':'') || ''
+    }]);
+    // Rota Google: apenas locais informados pelo próprio usuário. Os horários
+    // estimados ficam no navegador. Não enviar a geometria da estrada.
+    const sites=[{...from,label:'Partida',t:trip.dep,km:0}];
+    (S.vias||[]).forEach((v,i)=>{
+      const d=S.viaDist?.[i];
+      if(!v.pass && Number.isFinite(d)) sites.push({...v,label:'Parada '+sites.length,km:d/1000,t:trip.dep+1000*trip.k*Traf.tAtDist(r,d)});
+    });
+    sites.push({...to,label:'Chegada',t:trip.arr,km:r.dist/1000});
+    return sites.filter(p=>Number.isFinite(p.lat) && Number.isFinite(p.lon) && Number.isFinite(p.t));
+  }
+  function reset(){
+    clearTimeout(expiry);
+    request?.abort(); request=null; result=null;
+    controls.hidden=false; plot.replaceChildren(); note.textContent=run.textContent='';
+    place.disabled=one.disabled=route.disabled=false;
+  }
+  function show(useWN){
+    active=!!useWN && !choice.hidden;
+    main.setAttribute('aria-pressed',String(!active));
+    wn.setAttribute('aria-pressed',String(active));
+    primary.hidden=active; panel.hidden=!active;
+    $('#layout').classList.toggle('view-wn',active);
+    if(!active && S.trip && primary.clientWidth){ renderRuler(); renderModels(); }
+    if(active && result && Date.now()>=result.until) expired();
+  }
+  function sync(){
+    const trip=S.trip, p=trip?.pts[S.scrub];
+    const enabled=p && !p.past && !S.demo && !Live.on() && S.route;
+    const key=enabled ? [S.routeId,trip.dep,trip.arr,trip.pts.length,trip.first,!!S.route.google,S.wx?.fetchedAt].join('|'):'';
+    if(key!==context){
+      reset(); context=key; cursor=-1;
+      points=enabled ? locations():[];
+      choice.hidden=!points.length;
+      show(false);
+      if(!enabled) return;
+      place.replaceChildren(...points.map((point,i)=>{
+        const name=point.label ? point.label + (point.i==null?'':' · km '+nf(point.km,1)) : where(point);
+        return new Option(name+' · '+hhmm(point.t),String(i));
+      }));
+      route.textContent=S.route.google?'Comparar locais':'Ver trajeto';
+      route.hidden=points.length<2;
+      info.textContent=S.route.google
+        ? 'Por hora, veja o local escolhido. Para comparar, use partida, paradas e chegada. O traçado do Google não é enviado nesta consulta.'
+        : 'Por hora, veja as três horas antes e depois da passagem. No trajeto, compare até 20 pontos nos horários em que você passa.';
+    }
+    if(!key) return;
+    if(cursor!==S.scrub){
+      cursor=S.scrub;
+      const next=S.route.google ? points.reduce((best,x,i)=>Math.abs(x.km-p.km)<Math.abs(points[best].km-p.km)?i:best,0) : points.findIndex(q=>q.i===cursor);
+      if(next>=0 && place.selectedIndex!==next){
+        place.selectedIndex=next;
+        if(request || result?.byHour) reset();
+        else if(result){
+          index=result.rows.reduce((best,r,i)=>Math.abs(r.point.km-p.km)<Math.abs(result.rows[best].point.km-p.km)?i:best,0);
+          draw();
+        }
+      }
+    }
+    if(result && Date.now()>=result.until) expired();
+  }
+  function expired(){
+    reset(); note.textContent='A consulta expirou. Consulte novamente para ver os gráficos.';
+  }
+  function describeRun(meta){
+    const f=t=>date(t)+' às '+hhmm(t);
+    run.textContent=meta?'Último cálculo informado pelo serviço em '+f(meta.init)+', disponível em '+f(meta.avail)+'.':'O serviço não confirmou a hora do último cálculo.';
+  }
+  async function load(byHour){
+    sync();
+    if(!active || request || !points.length || place.selectedIndex<0) return;
+    const targets=byHour?[points[place.selectedIndex]]:selection(points);
+    reset();
+    const task=request=new AbortController(), started=context;
+    note.textContent='Buscando os gráficos…';
+    place.disabled=one.disabled=route.disabled=true;
+    const meta=WeatherNext.runInfo(task.signal).catch(()=>null);
+    try{
+      const rows=await WeatherNext.query(targets,byHour,task.signal);
+      if(task!==request || context!==started) return;
+      const firstMetric=vars.findIndex((_,i)=>rows.some(row=>row.data?.series[i].some(Number.isFinite)));
+      if(firstMetric<0){note.textContent='Sem dados para esse período. Confira outra hora ou volte à previsão da viagem.'; return;}
+      const now=Date.now();
+      const loaded=result={rows,byHour,at:now,until:now+30*MIN};
+      expiry=setTimeout(expired,30*MIN);
+      meta.then(m=>{ if(loaded===result) describeRun(m); });
+      index=byHour?3:rows.reduce((best,r,i)=>Math.abs(r.point.km-S.trip.pts[S.scrub].km)<Math.abs(rows[best].point.km-S.trip.pts[S.scrub].km)?i:best,0);
+      metric=firstMetric; controls.hidden=true; note.textContent='';
+      draw();
+    }catch(err){
+      if(task!==request) return;
+      reset();
+      note.textContent=err instanceof AppError ? err.message : 'WeatherNext 3 indisponível agora. Tente de novo ou volte à previsão da viagem.';
     }finally{
-      if(request===ctl){
-        request=null; one.disabled=route.disabled=false;
-        expiry=setTimeout(()=>{clear();message.textContent='A consulta expirou. Consulte novamente.';},30*MIN);
+      if(task===request){
+        request=null; place.disabled=one.disabled=route.disabled=false;
       }
     }
   }
-  shortcut.addEventListener('click',()=>{
-    if(panel.hidden) return;
-    setSheet('full');
-    panel.open=true;
-    requestAnimationFrame(()=>{
-      panel.querySelector('summary').focus({preventScroll:true});
-      panel.scrollIntoView({block:'start'});
+  main.addEventListener('click',()=>show(false));
+  wn.addEventListener('click',()=>{sync(); show(true);});
+  one.addEventListener('click',()=>load(true)); route.addEventListener('click',()=>load(false));
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden && result && Date.now()>=result.until) expired(); });
+  function stamp(row){
+    return (metric ? Math.round : Math.floor)(row.time/HOUR)*HOUR;
+  }
+  function axisText(row){
+    if(result.byHour) return hhmm(stamp(row));
+    return S.route.google ? row.point.label : nf(row.point.km);
+  }
+  function graphic(rows, values){
+    const nums=values.flat().filter(Number.isFinite);
+    if(!nums.length) return '<p>Sem dados para esta medida.</p>';
+    const high=Math.max(...nums), low=Math.min(...nums);
+    const span=Math.max(metric===1?2:.2,high-(metric===1?low:0));
+    const unit=10**Math.floor(Math.log10(span/3));
+    const step=[1,2,2.5,5,10].map(x=>x*unit).find(x=>x>=span/3) || 10*unit;
+    const min=metric===1 ? Math.floor((low-.2)/step)*step : 0;
+    const max=Math.max(min+2*step,Math.ceil(high/step)*step);
+    const y=v=>131-111*(v-min)/(max-min);
+    const w=288/rows.length, x=i=>38+w*(i+.5);
+    let svg='<svg viewBox="0 0 344 167" role="img" aria-label="'+vars[metric].name+' em '+vars[metric].unit+'. Valores na tabela abaixo.">';
+    const tick=step<.1?2:step<1 || step%1?1:0;
+    svg+='<rect x="'+(x(index)-w*.5)+'" y="9" width="'+w+'" height="129" fill="var(--focus)" fill-opacity=".09" rx="5"/>';
+    for(let k=0;k<=Math.round((max-min)/step);k++){
+      const v=min+k*step, top=y(v);
+      svg+='<path stroke="var(--line)" d="M37 '+top+'H328"/><text x="31" y="'+(top+4)+'" text-anchor="end">'+nf(v,tick)+'</text>';
+    }
+    const gap=Math.ceil(rows.length/(S.route.google&&!result.byHour?3:5));
+    values.forEach(([mean,lo,med,hi],i)=>{
+      const cx=x(i), color=i===index?'var(--focus)':'var(--r2)';
+      const bar=Math.min(22,w*.64);
+      if(lo!=null && hi!=null){
+        const height=Math.max(1.5,y(lo)-y(hi));
+        svg+='<rect x="'+(cx-bar/2)+'" y="'+(y(hi)-(hi===lo ? .75 : 0))+'" width="'+bar+'" height="'+height+'" rx="2" fill="'+color+'" fill-opacity=".35"/>';
+      }
+      if(mean!=null){
+        if(!metric && mean>0) svg+='<rect x="'+(cx-2)+'" y="'+y(mean)+'" width="4" height="'+(y(0)-y(mean))+'" fill="'+color+'"/>';
+        if(metric && i>0 && result.byHour && values[i-1][0]!=null)
+          svg+='<path d="M'+x(i-1)+' '+y(values[i-1][0])+' L'+cx+' '+y(mean)+'" stroke="var(--focus)" stroke-width="1.8"/>';
+        svg+='<circle cx="'+cx+'" cy="'+y(mean)+'" r="'+(i===index?5:3.5)+'" fill="var(--focus)" stroke="var(--surface)" stroke-width="1"/>';
+      }else svg+='<text x="'+cx+'" y="120" text-anchor="middle">×</text>';
+      const last=rows.length-1;
+      if(i===0 || i===last || (i%gap===0 && last-i>=gap*.8)){
+        const anchor=i===0?'start':i===last?'end':'middle';
+        svg+='<text x="'+(i===0?Math.max(29,cx-15):i===last?Math.min(339,cx+15):cx)+'" y="155" text-anchor="'+anchor+'">'+esc(axisText(rows[i]))+'</text>';
+      }
+      svg+='<rect data-index="'+i+'" x="'+(cx-w/2)+'" y="4" width="'+w+'" height="158" fill="transparent"/>';
     });
+    return svg+'</svg>';
+  }
+  function draw(){
+    const {rows,byHour}=result, row=rows[index];
+    const values=rows.map(r=>r.data?.series[metric] || [null,null,null,null]);
+    const v=vars[metric], [mean,low,,high]=values[index];
+    const when=stamp(row), clock=hhmm(when)+(metric?'':'–'+hhmm(when+HOUR));
+    const count=values.filter(s=>s[0]!=null).length;
+    const at=where(row.point)+' · '+date(when)+' · '+clock;
+    const passage=date(row.point.t)+' às '+hhmm(row.point.t);
+    const range=low==null || high==null ? 'Faixa indisponível.' :
+      (low===high?'Os dois limites da faixa coincidem em '+unitVal(high,v.unit)+'.':'De '+nf(low,1)+' a '+unitVal(high,v.unit)+' na faixa central.');
+    const heading=byHour?'Passagem prevista em '+passage:S.route.google?'Locais indicados na viagem':'Ao longo do caminho';
+    const extra=byHour?'Horas no fuso do aparelho':S.route.google?'Na hora de cada passagem':'Distância em km · uma coluna por local';
+    const navLabel=byHour?'hora':'posição';
+    const activeId=plot.contains(document.activeElement)?document.activeElement.id:'';
+    const opened=plot.querySelector('.wn-table')?.open, help=plot.querySelector('.wn-help')?.open;
+    plot.innerHTML='<div class="wn-top"><b>'+esc(heading)+'</b><button class="link" id="wn-change" type="button">Outra consulta</button></div>'+
+      '<div class="wn-metrics" role="group" aria-label="O que mostrar no gráfico">'+
+      vars.map(({name,unit},i)=>'<button type="button" id="wn-var-'+i+'" data-metric="'+i+'" aria-pressed="'+(metric===i)+'"'+
+        (rows.some(r=>r.data?.series[i].some(Number.isFinite))?'':' disabled')+'>'+name+'<b>'+unitVal(row.data?.series[i][0],unit)+'</b></button>').join('')+'</div>'+
+      '<div class="wn-nav"><button id="wn-prev" aria-label="Ver '+navLabel+' anterior" type="button" '+(!index?'disabled':'')+'>‹</button>'+
+      '<div aria-live="polite"><b>'+esc(at)+'</b><span>'+esc(range)+'</span></div>'+
+      '<button id="wn-next" aria-label="Ver próxima '+navLabel+'" type="button" '+(index===rows.length-1?'disabled':'')+'>›</button></div>'+
+      graphic(rows,values)+'<p class="wn-axis">'+extra+'</p>'+
+      '<p class="wn-key"><span>●</span> Média em '+v.unit+' &nbsp; <i></i> Faixa central'+(count<rows.length?' &nbsp; × Sem média':'')+'</p>'+
+      '<p class="wn-explain">'+v.help+'</p>'+
+      (metric===0 && mean===0?' <p class="wn-explain">Um valor arredondado para zero ainda permite chuva localizada.</p>':'')+
+      (count<rows.length?'<p class="wn-gap">Média disponível em '+count+' de '+rows.length+' pontos. Uma lacuna indica falta de dados.</p>':'')+
+      '<details class="wn-help" '+(help?'open':'')+'><summary>Como ler a faixa azul?</summary><p>O modelo calcula vários cenários. A faixa vai do percentil 10 ao 90 e mostra onde ficam os valores centrais. Quanto mais larga, mais os cenários diferem. Podem ocorrer valores fora dela.</p>'+
+      '<p>A média considera todos os cenários disponíveis. A mediana é o valor do meio quando colocamos os cenários em ordem. A faixa mostra a variação entre cenários, sem garantir o resultado.</p>'+
+      (metric===0?'<p>A quantidade vale para uma hora inteira em cada ponto. Vários trechos podem compartilhar a mesma hora. Evite somar os valores do caminho.</p>':'')+'</details>'+
+      '<details class="wn-table" '+(opened?'open':'')+'><summary>Ver números e horários</summary><div><table><caption>'+v.name+' em '+v.unit+'</caption><thead><tr><th>Local</th><th>'+(metric?'Hora':'Início')+'</th><th>Média</th><th>P10</th><th>Mediana</th><th>P90</th></tr></thead><tbody>'+
+      rows.map((r,i)=>'<tr'+(i===index?' class="selected"':'')+'><th>'+esc(where(r.point))+'</th><td>'+date(stamp(r))+' '+hhmm(stamp(r))+'</td>'+
+        values[i].map(value=>'<td>'+(value==null?'—':nf(value,1))+'</td>').join('')+'</tr>').join('')+
+      '</tbody></table></div><p>O traço indica falta de dados. P10 e P90 são os limites da faixa azul.</p>'+
+      (row.data?'<p>Às '+hhmm(row.data.at)+', a temperatura do ponto de orvalho é '+unitVal(row.data.dew,'°C')+' e a cobertura de nuvens é '+unitVal(row.data.clouds,'%')+'. O ponto de orvalho é a temperatura em que pode começar a condensação.</p>':'')+
+      (!metric && row.passage && Number.isFinite(row.point.local)?'<p>No ponto e na hora da passagem, a mediana das previsões abertas detalhadas foi de '+unitVal(row.point.local,'mm')+'. Esse valor é uma referência separada.</p>':'')+'</details>'+
+      '<p class="wn-when">Consulta às '+hhmm(result.at)+' · horários do aparelho</p>';
+    if(activeId){
+      const b=$('#'+activeId,plot);
+      if(b) (b.disabled ? $(activeId==='wn-prev'?'#wn-next':'#wn-prev',plot) : b).focus({preventScroll:true});
+    }
+  }
+  plot.addEventListener('click',e=>{
+    if(!result) return;
+    if(Date.now()>=result.until){ expired(); return; }
+    const b=e.target.closest('[data-metric],[data-index],button');
+    if(!b) return;
+    if(b.id==='wn-change'){ reset(); place.focus({preventScroll:true}); return; }
+    if(b.dataset.metric!=null) metric=+b.dataset.metric;
+    else if(b.dataset.index!=null) index=+b.dataset.index;
+    else if(b.id==='wn-prev' || b.id==='wn-next') index+=b.id==='wn-prev'?-1:1;
+    index=clamp(index,0,result.rows.length-1);
+    draw();
   });
-  one.addEventListener('click',()=>load('one')); route.addEventListener('click',()=>load('trip'));
-  panel.addEventListener('toggle',()=>{if(!panel.open) clear();});
-  return {sync,selection,rowsFor};
+
+  return {sync,show,selection};
 })();
 /* Mosaicos de refletividade, só para visualização. A consulta é opcional.
    https://www.rainviewer.com/api/weather-maps-api.html
@@ -6398,7 +6654,7 @@ function setSheet(s){
   S.sheet = s;
   els.layout.dataset.sheet = s;
   $$('#sheetbar button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sheet === s)));
-  if(s !== 'full') els.layout.scrollTop = 0;
+  els.layout.scrollTop = 0;
   requestAnimationFrame(() => { if(S.trip && s !== 'peek' && s !== 'mini'){ renderRuler(); renderModels(); renderDepart(); } if(!Live.on()) MapCtl.refit(true); });
 }
 /* leva o cursor a um ponto do trajeto e, no celular, abre o gráfico junto do mapa */
@@ -6409,6 +6665,7 @@ function setTab(t){
   if(S.trip && !isMobile()) requestAnimationFrame(() => { if(t === 'grafico'){ renderRuler(); renderModels(); renderDepart(); } });
 }
 function focusPoint(i){
+  WNChart.show(false);
   setScrub(i, {pan: true, force: true});
   if(isMobile()){ if(S.sheet !== 'half') setSheet('half'); }
   else if(els.layout.dataset.tab === 'resumo') setTab('grafico');      /* a leitura do ponto fica na aba do gráfico */
@@ -6738,7 +6995,6 @@ function recompute(opts = {}){
   S.scrub = clamp(S.scrub, S.trip.first || 0, S.samples.length - 1);
   renderAll();
   dataAge();
-  WeatherNext.sync();
   WNChart.sync(); Radar.sync();
 }
 
@@ -7314,7 +7570,7 @@ function initUI(){
     setSheet(b.dataset.sheet);
   });
   $('#v-alerts').addEventListener('click', e => { const b = e.target.closest('.alert'); if(b){ e.stopPropagation(); focusPoint(+b.dataset.i); } });
-  els.head.addEventListener('click', e => { if(isMobile() && S.sheet === 'peek' && !e.target.closest('button')) setSheet('half'); });
+  els.head.addEventListener('click', e => { if(isMobile() && S.sheet === 'peek' && !e.target.closest('button, a, details')) setSheet('half'); });
   $('#banner').addEventListener('click', e => { if(isMobile() && !e.target.closest('button')) $('#banner').classList.toggle('is-open'); });
 
   $('#save-trip').addEventListener('click', toggleSave);
@@ -7841,7 +8097,6 @@ const Live = (() => {
     Short.render();
     if(typeof Visibility !== 'undefined') Visibility.sync();
     if(typeof Lightning !== 'undefined') Lightning.sync();
-    if(typeof WeatherNext !== 'undefined') WeatherNext.sync();
     if(typeof WNChart !== 'undefined') WNChart.sync();
     const airfield = typeof Visibility !== 'undefined' && Visibility.mini?.();
     const electrical = typeof Lightning !== 'undefined' && Lightning.mini();

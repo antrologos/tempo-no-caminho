@@ -1,0 +1,55 @@
+/* Alternar o gráfico não altera a fonte da previsão de viagem. */
+.chart-choice,.wn-choices,.wn-metrics,.wn-nav,.wn-top,.wn-key{display:flex;align-items:center;gap:6px}
+.chart-choice{border-radius:12px;background:var(--soft);padding:4px;margin-bottom:14px}
+.chart-choice button,.wn-choices button,.wn-nav button,.wn-metrics button{
+  display:block;flex:1 1 0;min-width:0;background:none;border:1px solid transparent;border-radius:9px;
+  font-size:14px;line-height:1.2;min-height:42px;color:var(--muted);font-weight:650;padding:6px 3px;
+}
+.chart-choice button[aria-pressed="true"]{color:var(--ink);background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+#chart-primary,#wn-chart-panel,.ruler{min-width:0}
+#wn-chart-panel{font-size:14px;line-height:1.42;overflow-wrap:anywhere}
+#wn-chart-panel a,#wn-chart-panel .link{color:var(--focus);text-underline-offset:3px}
+#wn-chart-panel p{margin:7px 0}
+.wn-note{border-left:3px solid var(--yellow);padding:6px 10px;background:var(--bg);color:var(--ink);font-size:13px;border-radius:0 7px 7px 0}
+#wn-chart-controls{margin:15px 0 10px}
+#wn-chart-controls label{font-size:16px;display:block;font-weight:700;margin-bottom:5px}
+#wn-place{font-size:16px;color:var(--ink);font-family:inherit;padding:8px 10px;min-height:44px;width:100%;border-radius:9px;background:var(--surface);border:1px solid var(--line)}
+#wn-chart-controls p,.wn-explain,.wn-when,#wn-plot details p,#wn-about p{color:var(--muted)}
+.wn-choices{margin:12px 0 6px}
+.wn-choices button,.wn-nav button,.wn-metrics button{border-color:var(--line);color:var(--ink)}
+.wn-choices button:first-child{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+#wn-chart-panel button:disabled{opacity:.52}
+.wn-top{justify-content:space-between;margin-block:10px;font-size:14px}
+.wn-top .link{flex:none;font-size:13px;min-height:40px}
+.wn-metrics{align-items:stretch;gap:5px}
+.wn-metrics button{padding:8px 1px;font-size:13px;color:var(--muted);font-weight:500}
+.wn-metrics button b{display:block;font-size:clamp(14px,2vw,17px);font-weight:750;color:var(--ink);margin-top:3px}
+.wn-metrics button[aria-pressed="true"]{border-color:var(--focus);color:var(--focus);box-shadow:inset 0 0 0 1px var(--focus)}
+.wn-metrics button[aria-pressed="true"] b{color:inherit}
+.wn-nav{justify-content:space-between;margin-top:12px;text-align:center}
+.wn-nav button{flex:0 0 40px;font-size:24px;line-height:1;padding-top:4px}
+.wn-nav span{display:block;font-size:13px;color:var(--muted)}
+#wn-plot svg{display:block;width:100%;max-width:500px;margin:0 auto;fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+#wn-plot [data-index]{cursor:pointer}
+.wn-key{justify-content:center;flex-wrap:wrap;gap:5px;color:var(--ink);font-size:13px}
+.wn-key span{color:var(--focus)}.wn-key i{display:inline-block;border-radius:3px;background:var(--r2);opacity:.55;width:12px;height:12px}
+.wn-axis,.wn-when,.wn-attribution{font-size:12px;text-align:center;color:var(--muted)}
+#wn-plot .wn-axis{margin:-2px 0 5px}
+#wn-chart-panel summary{padding:11px 0;font-weight:650;cursor:pointer}
+#wn-chart-panel details{border-top:1px solid var(--line)}
+#wn-chart-panel small{display:block;color:var(--muted);font-size:12px;margin-bottom:8px}
+.wn-table>div{overflow-x:auto}
+.wn-table table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.wn-table th,.wn-table td{text-align:right;white-space:nowrap;border-bottom:1px solid var(--line);padding:6px}
+.wn-table .selected{background:var(--soft)}
+.layout.view-wn #radar-panel,.layout.view-wn #depart{display:none}
+@media (max-width:899px){
+  .layout[data-sheet="half"]{overflow-y:auto;overscroll-behavior:contain}
+  .layout[data-sheet="half"] #radar-panel{display:none}
+  .layout[data-sheet="full"] .pin{margin-top:0}
+  .layout.view-wn[data-sheet="half"]{max-height:calc(100dvh - var(--pill-h,66px) - 12px)}
+}
+@media (max-width:370px){
+  .chart-choice button,.wn-choices button{font-size:13px}
+  .wn-metrics button{font-size:12px}
+}

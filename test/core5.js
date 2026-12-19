@@ -27,6 +27,22 @@ const j = {hourly:{time:[0,3600,7200],precipitation:[5,7,0],precipitation_p90:[6
 assert.deepEqual(WN.read(j,0).mm,[7,null,null,8]); assert.equal(WN.read(j,HOUR).mm[0],0);
 assert.equal(WN.read(j,HOUR-1).mm[0],7); assert.equal(WN.read(j,2*HOUR),null);
 assert.equal(WN.read(j,0).pop,undefined);
+const weather={
+  hourly:{...j.hourly, precipitation_p10:[0,1,0],precipitation_p50:[0,9,0],
+    temperature_2m:[-1,0,1],temperature_2m_p10:[-3,-1,0],temperature_2m_p90:[0,2,5],
+    wind_speed_10m:[10,20,30]},
+  hourly_units:{...j.hourly_units, precipitation_p10:'mm',precipitation_p50:'mm',
+    temperature_2m:'°C',temperature_2m_p10:'°C',temperature_2m_p90:'°C',wind_speed_10m:'km/h'}
+};
+assert.deepEqual(WN.read(weather,HOUR/2-1).series[1],[-1,-3,null,0]);
+assert.deepEqual(WN.read(weather,HOUR/2).series[1],[0,-1,null,2]);
+assert.equal(WN.read(weather,HOUR/2).series[2][0],20);
+assert.deepEqual(WN.read(weather,HOUR-1).mm,[7,null,null,null]);
+assert.equal(WN.read(weather,HOUR-1).at,HOUR);
+assert.equal(WN.read(weather,HOUR).mm[0],0);
+assert.equal(WN.read(weather,HOUR*2).mm[0],null);
+weather.hourly_units.wind_speed_10m='mph';
+assert.equal(WN.read(weather,HOUR/2).series[2][0],null);
 (async()=>{
   const callbacks = {}, map = new Map(), stores = new Set(['outro-site','tnc-v15-dados','tnc-terreno']);
   const self = {location:{origin:'https://localhost'},registration:{scope:'https://localhost/tempo/'},clients:{claim(){}},addEventListener:(n,f)=>callbacks[n]=f};

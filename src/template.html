@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-  <meta name="app-version" content="5.2">
+  <meta name="app-version" content="5.3">
 <title>Tempo no caminho</title>
 <meta name="description" content="Previsão do tempo ao longo de um trajeto: a chance e a força da chuva em cada trecho, na hora em que você passa por ele.">
 <meta name="theme-color" content="#F1F3F4" media="(prefers-color-scheme: light)">
@@ -161,59 +161,6 @@
       <button type="button" role="tab" data-tab="trechos" aria-selected="false">Trecho a trecho</button>
       <button type="button" role="tab" data-tab="ajustes" aria-selected="false">Verificação</button>
     </div>
-    <section class="head" id="head" aria-live="polite">
-      <div class="empty" id="empty">
-        <p class="empty-lead">Diga de onde sai, para onde vai e quando.</p>
-        <p class="empty-sub">A rota aparece colorida pela chuva prevista para a hora em que você passa por cada trecho, com a chance de ela acontecer.</p>
-      </div>
-      <div class="draft" id="draft" hidden>
-        <h2>Caminho traçado</h2>
-        <div class="alts" id="draft-alts" role="group" aria-label="Rotas possíveis"></div>
-        <p class="alts-key" id="draft-key" hidden><i class="k-sel"></i>rota escolhida<i class="k-alt"></i>outras rotas, com o tempo de cada uma</p>
-        <p class="facts" id="draft-facts"></p>
-        <button type="button" class="go" id="draft-go">Ver o tempo neste caminho</button>
-        <p class="hint">A previsão só é buscada quando você confirma. Antes disso, dá para trocar de rota, incluir paradas ou mudar um trecho sem gastar consultas de previsão: no computador, puxe a linha da rota com o mouse; no celular, toque no mapa e escolha “Passar por aqui”.</p>
-        <button type="button" class="linkbtn" id="draft-cancel" hidden>Voltar ao resultado anterior</button>
-      </div>
-      <div class="verdict" id="verdict" hidden>
-        <button type="button" class="livecta" id="live-btn" hidden aria-pressed="false">
-          <svg class="ic" aria-hidden="true"><use href="#i-loc"/></svg>
-          <span><b>Iniciar acompanhamento</b><small>Ao vivo, pelo GPS: onde você está e o que vem pela frente</small></span>
-        </button>
-        <div class="live" id="live" hidden aria-live="polite"></div>
-        <p class="observation" id="lightning" role="status" hidden></p>
-        <div class="live" id="short-live" hidden aria-live="polite"></div>
-        <p id="data-age" class="conf-status" role="status" hidden></p>
-        <div class="alts" id="alts" hidden role="group" aria-label="Rotas possíveis"></div>
-        <p class="alts-key" id="alts-key" hidden><i class="k-sel"></i>rota escolhida<i class="k-alt"></i>outras rotas, com o tempo de cada uma</p>
-        <h2 id="v-head"></h2>
-        <div class="chips" id="v-chips"></div>
-        <div class="alerts" id="v-alerts"></div>
-        <p id="v-sub" class="v-sub"></p>
-        <p id="v-facts" class="facts"></p>
-        <p id="station-visibility" class="v-sub" role="status" hidden></p>
-        <details id="radar-panel" hidden>
-          <summary>Radar de chuva</summary>
-          <div id="radar-content"></div>
-        </details>
-        <details id="wn-panel" hidden>
-          <summary>Comparar com WeatherNext 3</summary>
-          <p>Consulta experimental do trecho selecionado na régua. Envia somente esse ponto ao Open-Meteo. A média e os percentis da hora ajudam a comparar cenários. Não alteram os avisos.</p>
-          <p>Somente para estudo. Não use o resultado experimental para dirigir ou decidir se a viagem é segura. Consulte os avisos das autoridades. Confirme que pode usar o serviço conforme os <a href="https://storage.googleapis.com/weathernext-public/terms-of-use.pdf" target="_blank" rel="noopener noreferrer">termos do Google</a> antes de consultar.</p>
-          <button type="button" id="wn-check" class="btn-conf">Consultar este trecho</button>
-          <p id="wn-result" role="status"></p>
-          <small>Google DeepMind · <a href="https://developers.google.com/weathernext" target="_blank" rel="noopener noreferrer">WeatherNext</a> via <a href="https://open-meteo.com/en/docs/ensemble-api" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. Uso pessoal, sujeito aos <a href="https://storage.googleapis.com/weathernext-public/terms-of-use.pdf" target="_blank" rel="noopener noreferrer">termos experimentais</a>. Consulte os avisos das autoridades locais.</small>
-          <details class="terms"><summary>Licença dos dados experimentais</summary>
-            <p>Google DeepMind WeatherNext 3 via Open-Meteo. © 2024-6 Google LLC, whose machine learning models were used to create the experimental data made available under the following licence terms https://storage.googleapis.com/weathernext-public/terms-of-use.pdf. This data is intended for experimental modelling only and is not intended, validated, or approved for real world use.</p>
-            <p>Consulta feita pelo seu navegador. O aplicativo seleciona o ponto e a hora estimada da passagem e arredonda os valores para uma casa decimal. Não publique os dados em tempo real.</p>
-          </details>
-        </details>
-        <button type="button" class="savebtn" id="save-trip" hidden><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg><span>Salvar esta viagem</span></button>
-        <button type="button" class="savebtn" id="swap-btn" hidden><svg class="ic" aria-hidden="true"><use href="#i-swap"/></svg><span>Inverter origem e destino</span></button>
-        <ul id="v-notes" class="notes"></ul>
-      </div>
-    </section>
-
     <div class="pin" id="pin">
       <div class="mapwrap" id="mapwrap">
         <div id="map" class="map"></div>
@@ -234,32 +181,98 @@
         <p class="mapnote" id="mapnote" hidden></p>
       </div>
       <div class="ruler" id="ruler" hidden>
-        <div class="readout" id="readout"></div>
-        <div class="chart" id="ruler-chart" tabindex="0" role="slider" aria-label="Ponto do trajeto" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></div>
-        <div class="legend" id="legend"></div>
-        <p class="cap" id="ruler-cap"></p>
-        <button type="button" class="link" id="wn-chart-open" aria-controls="wn-chart-panel" hidden>Comparar volumes com WeatherNext 3</button>
-        <details class="models" id="wn-chart-panel" hidden>
-          <summary>Gráfico experimental · WeatherNext 3</summary>
-          <p class="lede">Volume de chuva na hora, em mm. A faixa vai do percentil 10 ao 90 dos volumes previstos. Esses valores não indicam a chance de chover.</p>
-          <p class="lede">Só para estudo antes de iniciar o acompanhamento, sem efeito na previsão principal ou nos avisos. Não use para decidir se é seguro viajar. Ao consultar, confirme que pode usar os dados conforme os <a href="https://storage.googleapis.com/weathernext-public/terms-of-use.pdf" target="_blank" rel="noopener noreferrer">termos do Google</a>.</p>
-          <p id="wn-chart-description" class="lede"></p>
-          <div class="wn-choices">
-            <button type="button" class="btn-conf" id="wn-chart-one">Ver este ponto</button>
-            <button type="button" class="btn-conf" id="wn-chart-trip">Comparar o trajeto</button>
+        <div class="chart-choice" id="chart-choice" role="group" aria-label="Escolher gráfico" hidden>
+          <button type="button" id="chart-main" aria-pressed="true" aria-controls="chart-primary">Previsão da viagem</button>
+          <button type="button" id="wn-chart-open" aria-pressed="false" aria-controls="wn-chart-panel">WeatherNext 3</button>
+        </div>
+        <div id="chart-primary">
+          <div class="readout" id="readout"></div>
+          <div class="chart" id="ruler-chart" tabindex="0" role="slider" aria-label="Ponto do trajeto" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></div>
+          <div class="legend" id="legend"></div>
+          <p class="cap" id="ruler-cap"></p>
+          <p class="google-credit" hidden>Source: Includes weather data from Google.</p>
+          <details class="models" id="models" hidden>
+            <summary>Ver as previsões de cada centro</summary>
+            <p class="lede">Cada centro calcula a chuva de um jeito. Escolha um deles para ver onde as estimativas diferem, sem mudar a previsão da viagem. A coluna mais clara indica o maior volume previsto entre os centros.</p>
+            <div class="srcsel" id="srcsel" role="radiogroup" aria-label="Qual modelo detalhado mostrar" hidden></div>
+            <div class="chart" id="models-chart"></div>
+          </details>
+        </div>
+        <section id="wn-chart-panel" aria-label="Gráficos experimentais do WeatherNext 3" hidden>
+          <p class="wn-note"><b>Para estudo.</b> O mapa e os avisos continuam usando a previsão da viagem. Não use estes gráficos para decidir se é seguro viajar.</p>
+          <div id="wn-chart-controls">
+            <label for="wn-place">Onde você quer comparar?</label>
+            <select id="wn-place"></select>
+            <p id="wn-chart-description"></p>
+            <p>Ao consultar, você envia os locais escolhidos ao Open-Meteo para uso pessoal conforme os <a href="https://storage.googleapis.com/weathernext-public/terms-of-use.pdf" target="_blank" rel="noopener noreferrer">termos do Google</a>.</p>
+            <div class="wn-choices">
+              <button type="button" id="wn-chart-one">Ver por hora</button>
+              <button type="button" id="wn-chart-trip">Ver trajeto</button>
+            </div>
           </div>
-          <p id="wn-chart-status" class="cap" role="status"></p>
+          <p id="wn-chart-status" role="status"></p>
           <div id="wn-plot"></div>
+          <details id="wn-about">
+            <summary>De onde vêm os dados?</summary>
+            <p>Seu navegador consulta o WeatherNext 3 do Google DeepMind pelo <a href="https://open-meteo.com/en/docs/google-weathernext3-api" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. A consulta é pessoal, fica na memória por até 30 minutos e não usa sua chave do Google. Não redistribua os dados em tempo real.</p>
+            <p>Os gráficos mostram a previsão para a região do ponto. O tempo na estrada pode ser diferente. Os horários seguem o fuso do aparelho. O horário da consulta indica quando o app recebeu os dados. A previsão pode combinar cálculos de horários diferentes.</p>
+            <p id="wn-run"></p>
           <small>Google DeepMind WeatherNext 3 via Open-Meteo. © 2024-6 Google LLC, whose machine learning models were used to create the experimental data made available under the following licence terms https://storage.googleapis.com/weathernext-public/terms-of-use.pdf. This data is intended for experimental modelling only and is not intended, validated, or approved for real world use.</small>
-        </details>
-        <details class="models" id="models" hidden>
-          <summary>Comparar com os modelos detalhados</summary>
-          <p class="lede">Os quatro modelos de malha mais fina, um de cada centro: europeu (ECMWF), americano (GFS), alemão (ICON) e britânico (UKMO). Cada um é uma previsão só. Eles já entram no conjunto, junto com outros cinco modelos e as simulações.</p>
-          <div class="srcsel" id="srcsel" role="radiogroup" aria-label="Qual modelo detalhado mostrar" hidden></div>
-          <div class="chart" id="models-chart"></div>
+          </details>
+          <p class="wn-attribution">WeatherNext 3 · Google DeepMind via Open-Meteo · © 2024-6 Google LLC</p>
+        </section>
+        <details id="radar-panel" hidden>
+          <summary>Radar de chuva</summary>
+          <div id="radar-content"></div>
         </details>
       </div>
     </div>
+
+    <section class="head" id="head" aria-live="polite">
+      <div class="empty" id="empty">
+        <p class="empty-lead">Diga de onde sai, para onde vai e quando.</p>
+        <p class="empty-sub">A rota aparece colorida pela chuva prevista para a hora em que você passa por cada trecho, com a chance de ela acontecer.</p>
+      </div>
+      <div class="draft" id="draft" hidden>
+        <h2>Caminho traçado</h2>
+        <div class="alts" id="draft-alts" role="group" aria-label="Rotas possíveis"></div>
+        <p class="alts-key" id="draft-key" hidden><i class="k-sel"></i>rota escolhida<i class="k-alt"></i>outras rotas, com o tempo de cada uma</p>
+        <p class="facts" id="draft-facts"></p>
+        <button type="button" class="go" id="draft-go">Ver o tempo neste caminho</button>
+        <p class="hint">A previsão só é buscada quando você confirma. Antes disso, dá para trocar de rota, incluir paradas ou mudar um trecho sem gastar consultas de previsão: no computador, puxe a linha da rota com o mouse; no celular, toque no mapa e escolha “Passar por aqui”.</p>
+        <button type="button" class="linkbtn" id="draft-cancel" hidden>Voltar ao resultado anterior</button>
+      </div>
+      <div class="verdict" id="verdict" hidden>
+        <button type="button" class="livecta" id="live-btn" hidden aria-pressed="false">
+          <svg class="ic" aria-hidden="true"><use href="#i-loc"/></svg>
+          <span><b>Iniciar acompanhamento</b><small>Ao vivo, pelo GPS: onde você está e o que vem pela frente</small></span>
+        </button>
+        <div class="live" id="live" hidden aria-live="polite"></div>
+        <div class="live" id="short-live" hidden aria-live="polite"></div>
+        <p id="data-age" class="conf-status" role="status" hidden></p>
+        <h2 id="v-head"></h2>
+        <p id="v-sub" class="v-sub"></p>
+        <p class="observation" id="lightning" role="status" hidden></p>
+        <ul id="v-warnings" class="notes"></ul>
+        <div class="alerts" id="v-alerts" role="group" aria-label="Avisos da viagem. Selecione para ver o trecho."></div>
+        <div class="chips" id="v-chips"></div>
+        <p id="airport-brief" class="v-sub" role="status" hidden></p>
+        <ul id="v-notes" class="notes"></ul>
+        <div class="alts" id="alts" hidden role="group" aria-label="Rotas possíveis"></div>
+        <p class="alts-key" id="alts-key" hidden><i class="k-sel"></i>rota escolhida<i class="k-alt"></i>outras rotas, com o tempo de cada uma</p>
+        <p id="v-credit"></p>
+        <details id="v-method">
+          <summary>Como chegamos a esta previsão?</summary>
+          <p id="v-facts" class="facts"></p>
+          <p id="lightning-detail" hidden></p>
+          <p id="station-visibility" hidden></p>
+          <div id="v-sources"></div>
+          <ul id="v-details" class="notes"></ul>
+        </details>
+        <button type="button" class="savebtn" id="save-trip" hidden><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg><span>Salvar esta viagem</span></button>
+        <button type="button" class="savebtn" id="swap-btn" hidden><svg class="ic" aria-hidden="true"><use href="#i-swap"/></svg><span>Inverter origem e destino</span></button>
+      </div>
+    </section>
 
     <section class="depart" id="depart" hidden>
       <h3>E se eu sair em outro horário?</h3>
@@ -271,6 +284,7 @@
     <section class="list" id="list" hidden>
       <h3>Trecho a trecho</h3>
       <ol id="rows" class="rows"></ol>
+      <p class="google-credit" hidden>Source: Includes weather data from Google.</p>
     </section>
 
     <section class="gsrc" id="prefs" hidden>
@@ -286,8 +300,8 @@
     </section>
 
     <section class="gsrc" id="gsrc" hidden>
-      <h3>Segunda fonte: Google</h3>
-      <p class="lede">Com chave pessoal e mapa Google ativo, o app prioriza a previsão horária da Weather API. O WeatherNext 3 tem uma consulta experimental independente. A chave fica neste aparelho.</p>
+      <h3>Previsão do Google</h3>
+      <p class="lede">Com sua chave e o mapa Google ativo, a previsão horária do Google é a opção padrão. A chave fica neste aparelho. Em Gráfico, você também pode consultar o WeatherNext 3 separadamente, sem chave.</p>
       <div class="conf-btns">
         <input type="password" id="gkey" class="gkey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cole aqui a chave" aria-label="Chave do Google">
         <button type="button" class="btn-conf" id="gkey-save">Salvar e testar</button>
@@ -354,7 +368,7 @@
           <p><strong>Incerteza.</strong> Os percentis 10 e 90 descrevem a dispersão das estimativas disponíveis de volume. Uma previsão horária não diz por quantos minutos chove.</p>
           <p><strong>Conferência.</strong> O diário local é opcional e exclui rotas e previsões do Google. As antigas observações por imagem ficam separadas porque uma área transparente pode representar informação ausente.</p>
           <p><strong>Teste e ajuste.</strong> O laboratório acompanha pontos públicos nas cinco regiões. Não recebe sua viagem nem sua chave. Só uma mudança validada fora da amostra deve entrar no aplicativo.</p>
-          <p><strong>Google.</strong> A Weather API pode ser a fonte principal com o mapa Google ativo. Campos ausentes recebem dados compatíveis dos modelos abertos quando disponíveis. Com o WeatherNext 3, a comparação é manual e experimental, sem influência nos avisos.</p>
+          <p><strong>Google.</strong> A Weather API pode ser a fonte principal com o mapa Google ativo. Campos ausentes recebem dados compatíveis dos modelos abertos quando disponíveis. O Google <a href="https://blog.google/innovation-and-ai/models-and-research/google-deepmind/introducing-weathernext-3/" target="_blank" rel="noopener noreferrer">anunciou o uso do WeatherNext 3</a> na Weather API. A resposta combina fontes e não revela qual modelo gerou cada número. A consulta experimental em Gráfico e Detalhes é independente e não altera os avisos.</p>
           <p><strong>Modelos principais.</strong> Os quatro modelos de malha mais fina (ECMWF, GFS, ICON e UKMO) aparecem num quadro recolhido, para quem quiser comparar. Quando indicam algo mais forte do que o conjunto, o app avisa.</p>
           <p><strong>De onde vêm os dados.</strong> As medições (estações, balões, aviões, navios, radares e, principalmente, satélites) são trocadas entre os países. Cada centro meteorológico usa essas medições para montar o retrato da atmosfera e rodar o seu modelo. Este app recebe as previsões de até nove centros (europeu, americano, alemão, britânico, coreano, canadense, australiano, chinês e francês) por um único distribuidor, o Open-Meteo. Onde há menos medições e mais chuva isolada, como em boa parte do Brasil, a hora e o lugar exatos da chuva são menos confiáveis.</p>
           <p><strong>No mapa.</strong> Escolha uma camada para ver o risco em cada trecho. Quando faltar informação, consulte as lacunas no resumo. Os ícones assinalam também trovoada, calor, vento, neblina e baixa visibilidade.</p>
