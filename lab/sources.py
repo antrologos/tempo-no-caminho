@@ -14,6 +14,8 @@ from urllib.request import Request, urlopen
 
 UTC = timezone.utc
 POINTS = Path(__file__).with_name("points.csv")
+STATIONS = Path(__file__).with_name("stations.csv")
+CEMADEN = Path(__file__).with_name("cemaden.csv")
 OM = "https://api.open-meteo.com/v1/forecast"
 ENSEMBLE = "https://ensemble-api.open-meteo.com/v1/ensemble"
 AWC = "https://aviationweather.gov/api/data/metar"
@@ -57,13 +59,33 @@ def digest(payload):
     return hashlib.sha256(payload).hexdigest()
 
 
-def points():
-    with POINTS.open(encoding="utf8") as src:
+def read_panel(panel):
+    with panel.open(encoding="utf8") as src:
         pts = list(csv.DictReader(src))
     for p in pts:
         for k in ("latitude", "longitude", "altitude_m"):
             p[k] = float(p[k])
-    if len(pts) != 30 or len({p["point_id"] for p in pts}) != 30:
+        if not (-90 <= p["latitude"] <= 90 and -180 <= p["longitude"] <= 180 and -500 <= p["altitude_m"] < 9000):
+            raise ValueError("local ou altitude inválida no painel")
+    if not pts or len({p["point_id"] for p in pts}) != len(pts):
+        raise ValueError("painel vazio ou identificadores de ponto duplicados")
+    return pts
+
+
+def stations():
+    pts = read_panel(STATIONS)
+    ids = [p["wmo_id"] for p in pts]
+    if len(set(ids)) != len(ids) or not all(re.fullmatch(r"8[0-9]{4}", x) for x in ids):
+        raise ValueError("cadastro de estações WMO inválido")
+    for p in pts:
+        if p["archive_id"] and p["archive_id"] != "BRM000" + p["wmo_id"]:
+            raise ValueError("código de estação divergente entre NOAA e WMO")
+    return pts
+
+
+def points():
+    pts = read_panel(POINTS)
+    if len(pts) != 30:
         raise ValueError("painel v1 requer 30 pontos distintos")
     return pts
 

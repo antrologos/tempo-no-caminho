@@ -7,7 +7,7 @@ from unittest import TestCase
 
 from .. import collect, sources
 from .metrics import crps, evaluate, pinball
-from .models import Example, experiment
+from .models import Example, balance, experiment
 from .report import UTC, evaluate_archive, horizon, utc
 
 END = datetime(2026, 1, 11, 12, tzinfo=UTC)
@@ -29,7 +29,8 @@ def observation(inmet=False, **values):
 
 
 def get(report, target, key="n"):
-    rows = [s for s in report["scores"] if s["target"] == target]
+    model = "ensemble_gfs_seamless" if target.startswith("ensemble") or "crps" in target else "ecmwf_ifs"
+    rows = [s for s in report["scores"] if s["target"] == target and s["model"] == model]
     if len(rows) != 1:
         raise AssertionError(rows)
     return rows[0][key]
@@ -59,7 +60,7 @@ class MetricsTests(TestCase):
         with self.assertRaises(ValueError):
             utc("2026-01-11T09:00:00")
         self.assertEqual([horizon(h) for h in (0, 1, 6, 24, 72, 168)],
-                         ["0-1h", "1-6h", "6-24h", "24-72h", "72-168h", "168h+"])
+                         ["0-1h", "1-6h", "6-12h", "24-42h", "72-168h", "168h+"])
 
 
 class ArchiveTests(TestCase):
@@ -68,9 +69,11 @@ class ArchiveTests(TestCase):
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
 
-    def save(self, name, rows, decision=None, ident="10"):
-        collect.save(self.root/f"{name}-{ident}.json", name, rows, [], [],
-                     decision or (END-7*H if name == "forecasts" else END+3*H))
+    def save(self, name, rows, decision=None, ident="10", panel=sources.POINTS):
+        path = self.root/f"{name}-{ident}.json"
+        collect.save(path, name, rows, [], [],
+                     decision or (END-7*H if name == "forecasts" else END+3*H), panel=panel)
+        return path
 
     def score(self):
         report = evaluate_archive(self.root, CUTOFF, train=True)
@@ -81,9 +84,9 @@ class ArchiveTests(TestCase):
         return report
 
     def test_timing_and_duplicates(self):
-        self.save("observations", [observation(visibility_m=850),
-                                    dict(observation(visibility_m=10001), retrieved_at=sources.iso(END+2*H)),
-                                    observation(True, precipitation_mm=1.5)])
+        self.save("observations", [observation(visibility_m=850)], decision=END+H)
+        self.save("observations", [dict(observation(visibility_m=10001), retrieved_at=sources.iso(END+2*H)),
+                                    observation(True, precipitation_mm=1.5)], ident="11")
         f = forecast(visibility_m=890, precipitation_mm=3)
         self.save("forecasts", [f, f.copy(), dict(f, source="Weather API"),
                                 dict(f, model="google-maps"),
@@ -137,8 +140,97 @@ class ArchiveTests(TestCase):
                              for r in report["scores"]))
         self.assertEqual({r["source"]: r["mean_pinball_mm"] for r in report["retrospective_only"]},
                          {"INMET": 2.5, "NOAA-GHCNh": 0})
-        for key in ("rain_ge_0.2mm", "NOAA-GHCNh/rain_ge_0.2mm"):
-            self.assertEqual(report["experiments"][key]["windows"]["test"]["n"], 1)
+        trials = report["experiments"]
+        self.assertEqual(trials["rain_ge_0.2mm"]["windows"]["test"]["n"], 1)
+        self.assertEqual(trials["NOAA-GHCNh/rain_ge_0.2mm"]["windows"]["test"]["n"], 0)
+        self.assertEqual(report["counts"]["training_overlap_inmet"], 1)
+
+    def test_open_batch_and_late_revision(self):
+        self.save("forecasts", [forecast(m, precipitation_mm=1) for m in sources.MODELS])
+        self.save("observations", [observation(True, precipitation_mm=1)])
+        self.assertEqual(get(evaluate_archive(self.root, END+2*H), "rain_mm"), 0)
+        self.save("observations", [observation(True, precipitation_mm=0)], ident="rev",
+                  decision=END+timedelta(days=31))
+        result = evaluate_archive(self.root, END+timedelta(days=150), train=True)
+        fit = result["experiments"]["rain_ge_0.2mm"]["windows"]["fit"]
+        self.assertEqual(fit["event_days"], 1)
+        # O diagnóstico atual já conhece a revisão. O treino histórico não.
+        self.assertEqual(get(result, "rain_mm", "mae"), 1)
+        with self.assertRaises(ValueError):
+            evaluate_archive(self.root, CUTOFF, train=True, days=30)
+
+    def test_overlap_within_horizon_and_model_coverage(self):
+        self.save("observations", [observation(True, precipitation_mm=2)])
+        early = dict(forecast(precipitation_mm=0), retrieved_at=sources.iso(END-8*H))
+        self.save("forecasts", [early], decision=END-8*H, ident="01")
+        self.save("forecasts", [forecast(precipitation_mm=2), forecast("gfs_seamless", precipitation_mm=2)])
+        report = self.score()
+        self.assertEqual(get(report, "rain_mm"), 1)
+        self.assertEqual(get(report, "rain_mm", "mae"), 2)
+        gfs = next(s for s in report["scores"] if s["model"] == "gfs_seamless" and s["target"] == "rain_mm")
+        self.assertEqual((gfs["opportunities"], gfs["observations"], gfs["forecast_coverage"]), (1, 1, 0))
+        self.assertEqual(get(report, "crps_mm", "coverage"), 0)
+        self.assertIsNone(get(report, "crps_mm", "mean_crps"))
+
+    def test_historical_stations_and_wis2_quality(self):
+        gauge = dict(observation(True, precipitation_mm=3), source="NOAA-GHCNh", model="GHCNh",
+                     station_id="BRM00081682", interval_start=sources.iso(END-H))
+        self.save("ghcnh", [gauge, dict(gauge, station_id="BRM00086705", point_id="CO2A"),
+                            dict(gauge, station_id="BRM00086734", point_id="CO1C")])
+        self.save("inmet", [dict(observation(True, precipitation_mm=99), station_id="A202",
+                                 point_id="other", quality_flags={"status": 1})])
+        self.save("forecasts", [forecast(precipitation_mm=2)])
+        report = self.score()
+        self.assertEqual(report["counts"]["diagnostic_station"], 2)
+        self.assertEqual(report["counts"]["quality_overlap_inmet"], 1)
+        self.assertFalse(any(s["n"] for s in report["scores"]))
+
+    def test_old_and_new_panel_same_decision(self):
+        extra = next(p for p in sources.stations() if not p["archive_id"])
+        key = extra["point_id"]
+        old = self.save("forecasts", [forecast(precipitation_mm=1)])
+        legacy = json.loads(old.read_bytes())
+        legacy.pop("panel_file", None)
+        old.write_bytes(collect.encode(legacy))
+        later = dict(forecast(precipitation_mm=4, gust_kmh=51, wind_speed_kmh=20,
+                             temperature_c=27, dew_point_c=18), point_id=key)
+        self.save("forecasts", [later], ident="gauges-00", panel=sources.STATIONS)
+        obs = dict(observation(True, precipitation_mm=4, temperature_c=26, dew_point_c=20,
+                               wind_speed_kmh=26, gust_kmh=40), point_id=key, distance_km=0,
+                   wind_average_minutes=10, station_id="A202", wmo_id=extra["wmo_id"])
+        self.save("inmet", [obs], ident="wis2-10", panel=sources.STATIONS)
+        self.save("observations", [dict(observation(True, precipitation_mm=1), station_id="A202")])
+        report = self.score()
+        self.assertEqual(report["site_hours_by_source"]["INMET"], 1)
+        rows = {s["target"]: s for s in report["scores"]
+                if s["panel"] == "stations.csv" and s["model"] == "ecmwf_ifs"}
+        self.assertEqual(rows["gust_ge_45kmh"]["false_alarms"], 1)
+        self.assertEqual(rows["gust_kmh"]["bias"], 11)
+        self.assertEqual(rows["wind_speed_10min_kmh"]["bias"], -6)
+        self.assertEqual(rows["temperature_c"]["mae"], 1)
+        self.assertEqual(rows["dew_point_c"]["mae"], 2)
+        self.assertEqual(rows["rain_mm"]["n"], 1)
+        self.assertFalse(any(s["source"] == "NOAA-GHCNh" for s in rows.values()))
+        legacy["panel_sha256"] = "invalid"
+        old.write_bytes(collect.encode(legacy))
+        with self.assertRaisesRegex(ValueError, "Painel desconhecido"):
+            self.score()
+
+    def test_provisional_cemaden_never_trains(self):
+        site = sources.read_panel(sources.CEMADEN)[0]
+        key = site["point_id"]
+        self.save("forecasts", [dict(forecast(m, precipitation_mm=1), point_id=key)
+                                for m in sources.MODELS], ident="cemaden-01", panel=sources.CEMADEN)
+        rain = dict(observation(True, precipitation_mm=2), source="CEMADEN", model="pluviometro",
+                    provisional=True, point_id=key, distance_km=0, elevation_delta_m=None,
+                    interval_start=sources.iso(END-H), latitude=site["latitude"], longitude=site["longitude"],
+                    station_lat=site["latitude"], station_lon=site["longitude"])
+        self.save("cemaden", [rain, dict(rain, station_lat=0)], panel=sources.CEMADEN)
+        report = self.score()
+        self.assertEqual(get(report, "rain_mm", "mae"), 1)
+        self.assertTrue(all(s["source"] == "CEMADEN" and s["provisional"] for s in report["scores"]))
+        self.assertEqual(report["counts"]["station_unmatched"], 1)
+        self.assertNotIn("CEMADEN", json.dumps(report["experiments"]))
 
     def test_present_rain_is_separate_from_accumulations(self):
         self.save("observations", [observation(rain=True)])
@@ -147,6 +239,14 @@ class ArchiveTests(TestCase):
         self.assertEqual(get(report, "rain_present_wmo", "hits"), 1)
         self.assertEqual(get(report, "rain_ge_0.2mm"), 0)
         self.assertNotIn("rain_present_wmo", report["experiments"])
+
+    def test_unknown_weather_code_is_not_a_negative_prediction(self):
+        self.save("observations", [observation(thunder=True, fog=True, rain=True)])
+        self.save("forecasts", [forecast(weather_code=999)])
+        report = self.score()
+        for target in ("thunder", "fog", "rain_present_wmo"):
+            self.assertEqual(get(report, target, "forecasts"), 0)
+            self.assertIsNone(get(report, target, "brier"))
 
     def test_missing_is_not_dry(self):
         self.save("observations", [dict(observation(visibility_m=2000), distance_km=6),
@@ -205,7 +305,7 @@ class TrainingTests(TestCase):
             for j in range(12):
                 x = (int((i+j)%4 < 2), int((i+j)%3 == 0))
                 y = x[0] if (i+j)%5 else 1-x[0]
-                yield Example(t, t+H, t+2*H, "Sul", "A" if j<6 else "B", "0-1h", x, y, "P"+str(j))
+                yield Example(t, t+H, t+2*H, "Sul" if j%6<3 else "Norte", "A" if j<6 else "B", "0-1h", x, y, "P"+str(j))
 
     def test_temporal_holdout_and_no_test_in_training(self):
         rows = list(self.generated())
@@ -224,6 +324,18 @@ class TrainingTests(TestCase):
         self.assertEqual(second["posterior"], trial["posterior"])
         self.assertEqual(second["calibration"], trial["calibration"])
         self.assertNotEqual(second["scores"], trial["scores"])
+
+    def test_single_station_and_regional_balance(self):
+        from dataclasses import replace
+        rows = list(self.generated())
+        one = [replace(r, station="Castanhal", region="Norte") for r in rows]
+        trial = experiment(one, ("a", "b"), CUTOFF)
+        self.assertEqual(trial["status"], "insufficient_support")
+        self.assertFalse(trial["windows"]["fit"]["geographical_support"])
+        # Uma cópia em outro horizonte não deve duplicar a massa da estação.
+        weights = balance(rows + [replace(rows[0], horizon="6-12h")])
+        self.assertAlmostEqual(weights[0]+weights[-1], weights[1])
+        self.assertTrue(all(w > 0 for w in weights))
 
     def test_guard_for_missing_days_and_late_observations(self):
         from dataclasses import replace

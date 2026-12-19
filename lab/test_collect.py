@@ -127,7 +127,7 @@ class TestCollect(TestCase):
 
     def test_budget(self):
         with TemporaryDirectory() as tmp:
-            c.atomic(Path(tmp) / "quota.json", c.encode([{"cost": 2999, "time": 0}]))
+            c.atomic(Path(tmp) / "quota.json", c.encode([{"cost": c.BUDGET - 1, "time": 0}]))
             with self.assertRaises(RuntimeError):
                 c.quota(Path(tmp), 2, NOW)
 

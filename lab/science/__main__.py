@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from .report import UTC, evaluate_archive, utc
+from ..collect import atomic
 
 
 def main():
@@ -12,18 +13,18 @@ def main():
     cli.add_argument("--data", type=Path, default=Path("lab/data"))
     cli.add_argument("--output", type=Path, default=Path("lab/reports/latest.json"))
     cli.add_argument("--as-of", type=utc, help="instante UTC exclusivo em ISO 8601")
+    cli.add_argument("--days", type=int, help="janela de decisões, em dias. 0 para todo o arquivo")
     cli.add_argument("--train", action="store_true", help="ensaio em janelas temporais separadas")
     cli.add_argument("--holdout-corridor", help="corredor reservado só para o teste temporal")
     args = cli.parse_args()
     if args.holdout_corridor and not args.train:
         cli.error("--holdout-corridor exige --train")
+    if args.days is not None and (args.days < 0 or args.train and 0 < args.days < 240):
+        cli.error("--days aceita 0 para o arquivo completo ou ao menos 240 dias para treino")
     report = evaluate_archive(args.data, args.as_of or datetime.now(UTC),
-                              args.train, args.holdout_corridor)
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    tmp = args.output.with_suffix(".tmp")
-    tmp.write_text(json.dumps(report, ensure_ascii=False, allow_nan=False, indent=2),
-                   encoding="utf-8")
-    tmp.replace(args.output)
+                              args.train, args.holdout_corridor, args.days)
+    atomic(args.output, json.dumps(report, ensure_ascii=False, allow_nan=False,
+                                   separators=(",", ":")).encode("utf-8"))
     print(f"{len(report['scores'])} grupos. Relatório experimental salvo em {args.output}.")
 
 

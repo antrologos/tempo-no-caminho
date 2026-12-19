@@ -5,7 +5,7 @@ on:
       - '.github/workflows/laboratorio.yml'
   workflow_dispatch:
   schedule:
-    - cron: '17 1,7,13,19 * * *'
+    - cron: '37 1,7,13,19 * * *'
 
 permissions:
   contents: write
@@ -17,15 +17,20 @@ jobs:
   avaliar:
     if: github.ref_name == github.event.repository.default_branch && vars.LAB_DISABLED != 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Preparar ecCodes para BUFR e DuckDB para Parquet
+        run: |
+          python3 -m venv "$RUNNER_TEMP/lab"
+          "$RUNNER_TEMP/lab/bin/python" -m pip install --only-binary=:all: -r lab/requirements.txt
+          echo "$RUNNER_TEMP/lab/bin" >> "$GITHUB_PATH"
       - name: Validar regras e coleta sem fazer consultas externas
         run: |
           echo "DATABASE=$RUNNER_TEMP/painel" >> "$GITHUB_ENV"
-          python3 -m unittest lab.test_collect lab.science.test_science lab.direct.test_adapter
+          python3 -m unittest discover -s lab -t .
       - name: Abrir o ramo de dados sem misturar seu conteúdo ao código
         run: |
           if git ls-remote --exit-code --heads origin refs/heads/lab-open-data; then
@@ -39,30 +44,45 @@ jobs:
       - name: Coletar previsões, METAR e chuva medida nos pontos do painel
         id: capture
         continue-on-error: true
-        run: python3 -m lab.collect pilot --data "$DATABASE/data" --compact
+        timeout-minutes: 25
+        run: python3 -m lab.collect network --data "$DATABASE/data"
+      - name: Verificar disponibilidade por rede, região, UF e instrumento
+        id: coverage
+        continue-on-error: true
+        run: |
+          python3 -m lab.coverage --data "$DATABASE/data" --output "$DATABASE/reports"
+          head -n 22 "$DATABASE/reports/coverage.md" >> "$GITHUB_STEP_SUMMARY"
       - name: Verificar os manifestos e avaliar o software
         id: score
         continue-on-error: true
         run: |
-          python3 -m lab.collect verify --data "$DATABASE/data"
+          python3 -m lab.collect verify --data "$DATABASE/data" --recent-days 2
           python3 -m lab.science --data "$DATABASE/data" --output "$DATABASE/reports/latest.json"
-          if [ "$(date -u +%d)" = 01 ] && [ "$(date -u +%H)" -ge 7 ]; then
+      - name: Reavaliar candidatos uma vez por mês
+        id: training
+        continue-on-error: true
+        timeout-minutes: 65
+        run: |
+          if [ "$(date -u +%d)" = 01 ] && [ "$(date -u +%H)" -ge 7 ] &&
+             [ "$(cat "$DATABASE/reports/training-month.txt" 2>/dev/null || true)" != "$(date -u +%Y-%m)" ]; then
             python3 -m lab.science --data "$DATABASE/data" --train --output "$DATABASE/reports/training.json"
+            date -u +%Y-%m > "$DATABASE/reports/training-month.txt"
           fi
       - name: Guardar fotografias, falhas e métricas experimentais
         run: |
-          cp lab/points.csv lab/README.md "$DATABASE/"
+          cp lab/points.csv lab/stations.csv lab/cemaden.csv lab/README.md "$DATABASE/"
           cd "$DATABASE"
-          git add -- README.md points.csv
+          git add -- README.md points.csv stations.csv cemaden.csv
           if [ -d data ]; then
             git add -- 'data/20??/??/??/*.json*'
           fi
-          if [ -f reports/latest.json ]; then git add -- reports/latest.json; fi
-          if [ -f reports/training.json ]; then git add -- reports/training.json; fi
+          for file in latest.json coverage.md coverage.json training.json training-month.txt; do
+            if [ -f "reports/$file" ]; then git add -- "reports/$file"; fi
+          done
           if ! git diff --cached --quiet; then
             git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Ensaio do laboratório $(date -u +%FT%TZ)"
             git push origin HEAD:refs/heads/lab-open-data
           fi
       - name: Sinalizar interrupções e lacunas
-        if: steps.capture.outcome != 'success' || steps.score.outcome != 'success'
+        if: steps.capture.outcome != 'success' || steps.coverage.outcome != 'success' || steps.score.outcome != 'success' || steps.training.outcome != 'success'
         run: exit 1

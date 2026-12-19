@@ -1,6 +1,6 @@
 """Experimento temporal fechado. Pesos nunca são lidos pelo aplicativo."""
 
-from collections import defaultdict
+from collections import defaultdict, Counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from math import exp, log
@@ -9,7 +9,7 @@ from random import Random
 from .metrics import Scores, evaluate, ratio
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Example:
     decision: datetime
     valid: datetime
@@ -20,6 +20,11 @@ class Example:
     x: tuple
     y: int
     point: str
+    station: str = ""
+
+    @property
+    def site(self):
+        return self.station or self.point
 
     @property
     def context(self):
@@ -35,18 +40,22 @@ def predict(coef, x):
     return 1 / (1 + exp(-max(-35, min(35, a + b * x))))
 
 
-def calibrate(pairs, penalty=2.0):
-    """Regressão logística univariada com penalização L2. Newton em 2 dimensões."""
-    a = b = 0.0
+def calibrate(pairs, penalty=2.0, center=(0.0, 0.0)):
+    """Logística ponderada L2, agrupada por valor (membros têm grade discreta)."""
+    grouped = defaultdict(lambda: [0.0, 0.0])
+    for x, y, weight in pairs:
+        grouped[x][0] += weight
+        grouped[x][1] += weight*y
+    a, b = center
     for _ in range(40):
-        ga, gb = penalty * a, penalty * b
+        ga, gb = penalty * (a-center[0]), penalty * (b-center[1])
         aa = bb = penalty
         ab = 0.0
-        for x, y in pairs:
+        for x, (mass, events) in grouped.items():
             p = predict((a, b), x)
-            v = p * (1-p)
-            ga += p - y
-            gb += (p - y) * x
+            v = mass * p * (1-p)
+            ga += mass*p - events
+            gb += (mass*p - events) * x
             aa += v
             ab += v * x
             bb += v * x * x
@@ -84,15 +93,18 @@ def hierarchical_stack(rows, features):
     prior = [0.5] + [0.5/(2*n)] * (2*n)
     conditional = [[0.7*(i == j) + 0.3*p for j, p in enumerate(prior)]
                    for i in range(len(grid))]
-    by_day = defaultdict(list)
+    by_day = defaultdict(lambda: defaultdict(list))
     for row in rows:
-        by_day[row.context, row.valid.date()].append((features(row), row.y))
+        by_day[row.context, row.valid.date()][row.site].append((features(row), row.y))
+    # Para cada região e dia, uma unidade de evidência repartida entre
+    # horizontes. Dentro de cada horizonte, as estações têm a mesma massa.
+    repeats = Counter((context[0], day) for context, day in by_day)
     evidence = defaultdict(lambda: [0.0]*len(grid))
-    for (context, _), pairs in by_day.items():
+    for (context, day), sites in by_day.items():
         for j, weights in enumerate(grid):
-            evidence[context][j] += mean([
-                log(dot(weights, x) if y else 1 - dot(weights, x)) for x, y in pairs
-            ])
+            evidence[context][j] += mean([mean([
+                log(max(1e-15, dot(weights, x) if y else 1 - dot(weights, x))) for x, y in pairs
+            ]) for pairs in sites.values()]) / repeats[context[0], day]
 
     # Marginalização dos pesos regionais em cada hipótese nacional.
     joint = [log(p) for p in prior]
@@ -153,10 +165,57 @@ def paired_blocks(rows, reference, candidate, threshold, repetitions=1000):
 
 
 def support(rows):
-    return dict(n=len(rows), unique_site_hours=len({(r.point, r.valid) for r in rows}),
+    sites = Counter()
+    regions = Counter()
+    seen = set()
+    positives = set()
+    for r in rows:
+        key = (r.site, r.valid)
+        if key in seen:
+            continue
+        seen.add(key)
+        sites[r.site] += 1
+        regions[r.region] += 1
+        if r.y:
+            positives.add(r.site)
+    return dict(n=len(rows), unique_site_hours=len(seen), stations=len(sites),
+                hours_by_region=dict(regions), stations_with_events=len(positives),
+                largest_station_share=ratio(max(sites.values(), default=0), len(seen)),
                 days=len({r.valid.date() for r in rows}),
                 event_days=len({r.valid.date() for r in rows if r.y}),
                 negative_days=len({r.valid.date() for r in rows if not r.y}))
+
+
+def regional_support(rows):
+    n = support(rows)
+    return (n["unique_site_hours"] >= 100 and n["stations"] >= 2 and n["days"] >= 20
+            and n["largest_station_share"] <= .80 and min(n["event_days"], n["negative_days"]) >= 4)
+
+
+def balance(rows):
+    """Massa dividida por região, estação, hora e horizontes repetidos.
+
+    Uma estação com menos de 60 horas recebe massa proporcional às horas.
+    A soma é o tamanho efetivo dos pesos por estação-hora, antes de considerar
+    correlação meteorológica. Ele apenas escala a penalização da regressão.
+    """
+    repeats = Counter((r.site, r.valid) for r in rows)
+    hours = Counter(station for station, _ in repeats)
+    region = {r.site: r.region for r in rows}
+    mass = Counter()
+    for station, n in hours.items():
+        mass[region[station]] += min(1, n/60)
+    weights = {s: 1 / (max(60, n)*max(1.0, mass[region[s]])) for s, n in hours.items()}
+    total = sum(hours[s]*w for s, w in weights.items())
+    scale = total / sum(hours[s]*w*w for s, w in weights.items())
+    return [scale*weights[r.site]/repeats[r.site, r.valid] for r in rows]
+
+
+def split_context(rows):
+    result = defaultdict(list)
+    for row in rows:
+        result["/".join(row.context)].append(row)
+    return result
 
 
 def experiment(rows, names, cutoff, holdout=None, threshold=0.30):
@@ -164,6 +223,7 @@ def experiment(rows, names, cutoff, holdout=None, threshold=0.30):
     windows = {}
     meta = {}
     enough = True
+    reserved = {r.site for r in rows if r.corridor == holdout} if holdout else set()
     for name, days_back, span in (("fit", 240, 120), ("stack", 120, 60), ("test", 60, 60)):
         start = cutoff - timedelta(days=days_back)
         end = start + timedelta(days=span)
@@ -171,38 +231,53 @@ def experiment(rows, names, cutoff, holdout=None, threshold=0.30):
         sample = [r for r in rows
                   if start <= r.decision < r.valid <= r.known < end
                   and r.valid < end - timedelta(days=2)
-                  and (not holdout or (r.corridor == holdout) == test)]
+                  and (not holdout or (r.corridor == holdout if test else r.site not in reserved))]
         windows[name] = sample
         n = support(sample)
-        meta[name] = dict(n, start=start.isoformat(), end_exclusive=end.isoformat())
-        enough &= n["unique_site_hours"] >= 300 and n["days"] >= 42 and min(n["event_days"], n["negative_days"]) >= 12
+        temporal = (n["unique_site_hours"] >= 300 and n["days"] >= 42
+                    and min(n["event_days"], n["negative_days"]) >= 12)
+        diverse = (sum(v >= 60 for v in n["hours_by_region"].values()) >= 2
+                   and n["stations"] >= 3 and n["stations_with_events"] >= 2
+                   and n["largest_station_share"] <= .60)
+        meta[name] = dict(n, start=start.isoformat(), end_exclusive=end.isoformat(),
+                          temporal_support=temporal, geographical_support=diverse)
+        enough &= temporal and (diverse or bool(holdout and test))
     out = dict(status="insufficient_support", windows=meta, families=names, holdout=holdout)
     if not enough:
         return out
     fit, stack, test = (windows[k] for k in ("fit", "stack", "test"))
-    coef = [calibrate([(r.x[j], r.y) for r in fit]) for j in range(len(names))]
-    pooled = calibrate([(mean(r.x), r.y) for r in fit])
+    weights = balance(fit)
+    coef = [calibrate((r.x[j], r.y, w) for r, w in zip(fit, weights)) for j in range(len(names))]
+    pooled = calibrate((mean(r.x), r.y, w) for r, w in zip(fit, weights))
+    local = {}
+    for group, subset in split_context(fit).items():
+        if regional_support(subset):
+            adjusted = balance(subset)
+            local[group] = [calibrate(((r.x[j], r.y, w) for r, w in zip(subset, adjusted)),
+                                      penalty=20.0, center=c) for j, c in enumerate(coef)]
 
     def features(row):
-        return tuple(predict(c, x) for c, x in zip(coef, row.x, strict=True))
+        params = local.get("/".join(row.context), coef)
+        return tuple(predict(c, x) for c, x in zip(params, row.x, strict=True))
 
     posterior = hierarchical_stack(stack, features)
+    for group, subset in split_context(stack).items():
+        if group not in local or not regional_support(subset):
+            posterior["contexts"].pop(group, None)
 
     def bayes(row):
         w = posterior["contexts"].get("/".join(row.context), posterior["national"])
         return dot(w["mean"], features(row))
 
-    base_rate = mean([r.y for r in fit])
-    # Frequência por local e hora UTC com suavização para o padrão do ajuste.
-    # Colapsar as várias emissões para uma só ocorrência por ponto e hora.
+    base_rate = sum(w*r.y for r, w in zip(fit, weights))/sum(weights)
     site_hours = defaultdict(dict)
     for r in fit:
-        site_hours[r.point, r.valid.hour][r.valid] = r.y
+        site_hours[r.site, r.valid.hour][r.valid] = r.y
     climate = {key: (sum(hours.values()) + 30*base_rate)/(len(hours)+30)
                for key, hours in site_hours.items()}
     pred = {
         "R0_climatology": [base_rate]*len(test),
-        "R0_site_hour": [climate.get((r.point, r.valid.hour), base_rate) for r in test],
+        "R0_site_hour": [climate.get((r.site, r.valid.hour), base_rate) for r in test],
         "R2_equal_calibrated": [mean(features(r)) for r in test],
         "R3_logistic": [predict(pooled, mean(r.x)) for r in test],
         "R4_hierarchical": [bayes(r) for r in test],
@@ -210,21 +285,29 @@ def experiment(rows, names, cutoff, holdout=None, threshold=0.30):
     for j, name in enumerate(names):
         pred["R1_" + name] = [r.x[j] for r in test]
         pred["R2_without_" + name] = [
-            (p*len(names) - predict(coef[j], r.x[j])) / (len(names)-1)
-            for p, r in zip(pred["R2_equal_calibrated"], test, strict=True)
+            mean([x for i, x in enumerate(features(r)) if i != j]) for r in test
         ]
     y = [r.y for r in test]
     scores = {k: evaluate(zip(p, y), threshold) for k, p in pred.items()}
     ref = scores["R2_equal_calibrated"]["brier"]
-    for v in scores.values():
+    test_weights = balance(test)
+    mass = sum(test_weights)
+    for k, v in scores.items():
         v["skill_vs_R2"] = ratio(ref-v["brier"], ref)
+        v["balanced_brier"] = sum(w*(p-z)**2 for p, z, w in zip(pred[k], y, test_weights))/mass
     ci = paired_blocks(test, pred["R2_equal_calibrated"], pred["R4_hierarchical"], threshold)
     regions = defaultdict(dict)
     for i, row in enumerate(test):
         context = "/".join(row.context)
-        for name in ("R2_equal_calibrated", "R4_hierarchical"):
-            regions[context].setdefault(name, Scores(threshold)).add(pred[name][i], row.y)
+        for name in ("R2_equal_calibrated", "R3_logistic", "R4_hierarchical"):
+            group = regions[context]
+            if name not in group:
+                group[name] = Scores(threshold)
+            group[name].add(pred[name][i], row.y)
     paired = {k: {m: z.summary() for m, z in group.items()} for k, group in regions.items()}
+    flags = {k: dict(support(subset), eligible=regional_support(subset),
+                     local_calibration=k in local, local_weights=k in posterior["contexts"])
+             for k, subset in split_context(test).items()}
     return dict(out, status="exploratory_only", scores=scores, posterior=posterior,
-                paired_by_region_horizon=paired,
-                paired_R4_vs_R2=ci, calibration=coef, pooled=pooled)
+                paired_by_region_horizon=paired, regional_test_support=flags,
+                paired_R4_vs_R2=ci, calibration=coef, pooled=pooled, local_calibration=local)

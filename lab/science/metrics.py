@@ -63,18 +63,23 @@ class Scores:
 
     def summary(self):
         out = dict(opportunities=self.potential, forecasts=self.forecasts,
-                   observations=self.observed, n=self.n, coverage=ratio(self.n, self.potential))
+                   observations=self.observed, n=self.n, coverage=ratio(self.n, self.potential),
+                   forecast_coverage=ratio(self.forecasts, self.potential),
+                   observation_coverage=ratio(self.observed, self.potential),
+                   missing_both=self.potential-self.forecasts-self.observed+self.n)
         if self.threshold is None:
             return dict(out, mae=ratio(self.ae, self.n), bias=ratio(self.error, self.n))
         a, b, c, d = self.tp, self.fp, self.fn, self.tn
-        resolution = reliability_error = None
+        resolution = reliability_error = gap = None
         if self.n:
             frequency = (a+c)/self.n
             resolution = sum(n*(sy/n-frequency)**2 for n, _, sy in self.bins if n)/self.n
             reliability_error = sum((sp-sy)**2/n for n, sp, sy in self.bins if n)/self.n
+            gap = sum(abs(sp-sy) for n, sp, sy in self.bins if n)/self.n
         return dict(out, brier=ratio(self.se, self.n), threshold=self.threshold,
                     binned_resolution=resolution, binned_reliability_error=reliability_error,
-                    hits=a, false_alarms=b, misses=c, correct_negatives=d,
+                    mean_probability_bias=ratio(self.error, self.n), absolute_calibration_gap=gap,
+                    hits=a, false_alarms=b, misses=c, correct_negatives=d, precision=ratio(a, a+b),
                     pod=ratio(a, a+c), far=ratio(b, a+b), csi=ratio(a, a+b+c),
                     reliability=[dict(lower=i/10, n=n, mean_prediction=sp/n, frequency=sy/n)
                                  for i, (n, sp, sy) in enumerate(self.bins) if n])

@@ -7,16 +7,21 @@ import json
 import os
 import time
 from collections import Counter
-from datetime import timedelta
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.error import HTTPError, URLError
 
 from . import sources as s
 
+HOUR = timedelta(hours=1)
+# Janelas de horas inteiras. Emissões sucessivas a cada seis horas cobrem o dia.
+ENDS = (*range(1,13), *range(19,25), *range(43,49), *range(67,73))
+
 # Unidades conservadoras estimadas por lote de dez pontos, por produto.
 COST = {"forecast": 45, "ensemble": 122, "history": 10, "awc": 0}
-BUDGET = 3000
+BUDGET = 8600
 PRODUCTS = {"forecasts": ("forecast", "ensemble"),
             "observations": ("awc",), "hindcasts": ("history",)}
 LICENSE = {
@@ -25,6 +30,8 @@ LICENSE = {
     "hindcasts": "Google DeepMind WeatherNext 3 via Open-Meteo, somente passado ≥1 h. CC BY 4.0.",
     "ghcnh": "NOAA NCEI GHCNh via AWS. CC0 1.0. Chuva horária em mm, sem endosso oficial.",
     "inmet": "INMET. Uso local conforme autorização do arquivo de origem.",
+    "cemaden": "Cemaden/MCTI, pluviômetros automáticos. Dados provisórios de chuva horária. "
+               "Decreto 8.777/2016, art. 4º. Cota de terreno Copernicus DEM GLO-90 via Open-Meteo.",
 }
 
 
@@ -56,7 +63,13 @@ def verify(path):
     return manifest
 
 
-def save(path, name, rows, requests, errors, decision):
+def code_digest():
+    return s.digest(b"".join(p.name.encode() + b"\0" + p.read_bytes()
+                            for p in sorted(Path(__file__).parent.glob("*.py"))
+                            if not p.name.startswith("test")))
+
+
+def save(path, name, rows, requests, errors, decision, *, panel=s.POINTS, license_text=None):
     if path.exists():
         return verify(path)
     for row in rows:
@@ -68,10 +81,9 @@ def save(path, name, rows, requests, errors, decision):
     atomic(data, payload)
     if sum(1 for _ in read(data)) != len(rows):
         raise ValueError("contagem divergente ao gravar")
-    manifest = {"schema": 1, "data_type": name, "license": LICENSE[name],
-                "panel_sha256": s.digest(s.POINTS.read_bytes()), "decision_at": s.iso(decision),
-                "code_sha256": s.digest(Path(__file__).read_bytes() + Path(s.__file__).read_bytes() +
-                                        Path(__file__).with_name("ghcnh.py").read_bytes()),
+    manifest = {"schema": 1, "data_type": name, "license": license_text or LICENSE[name],
+                "panel_sha256": s.digest(panel.read_bytes()), "panel_file": panel.name, "decision_at": s.iso(decision),
+                "code_sha256": code_digest(),
                 "records": len(rows), "quality": Counter(r["quality"] for r in rows),
                 "points": len({r["point_id"] for r in rows}), "models": Counter(r["model"] for r in rows),
                 "sha256": s.digest(payload), "requests": requests, "errors": errors}
@@ -86,21 +98,37 @@ def quota(directory, cost, now, pause=time.sleep):
     ledger = json.loads(path.read_bytes()) if path.exists() else []
     if sum(a["cost"] for a in ledger) + cost > BUDGET:
         raise RuntimeError("cota diária do laboratório atingida")
-    fresh = [a for a in ledger if now.timestamp() - a["time"] < 60]
+    history = ledger
+    # Cotas por janela móvel, inclusive na virada UTC.
+    prev = directory.parent.parent.parent / (now - timedelta(days=1)).strftime("%Y/%m/%d/quota.json")
+    if prev.is_file():
+        history = json.loads(prev.read_bytes()) + ledger
+    recent = lambda seconds: [a for a in history if now.timestamp() - a["time"] < seconds]
+    if sum(a["cost"] for a in recent(86400)) + cost > BUDGET:
+        raise RuntimeError("cota móvel de 24 horas atingida")
+    if sum(a["cost"] for a in recent(3600)) + cost > 4700:
+        raise RuntimeError("cota horária do laboratório atingida")
+    fresh = recent(60)
     if sum(a["cost"] for a in fresh) + cost > 500:
-        pause(max(0, 61 - (now.timestamp() - fresh[-1]["time"])))
-    ledger.append({"time": int(s.now().timestamp()), "cost": cost})
+        pause(max(0, 61 - (now.timestamp() - max(a["time"] for a in fresh))))
+    ledger.append({"time": int(max(now, s.now()).timestamp()), "cost": cost})
     atomic(path, encode(ledger))
 
 
-def collect(root, name, hours, fetch=s.get, clock=s.now, compact=False):
+def collect(root, name, hours, fetch=s.get, clock=s.now, compact=False, *, panel=s.POINTS):
     """Uma fotografia por produto e hora UTC. Não substituir a primeira observação."""
     started = clock()
     directory = root / started.strftime("%Y/%m/%d")
-    path = directory / f"{name}-{started.hour:02d}.json"
+    extra = panel != s.POINTS
+    if extra and (name != "forecasts" or panel not in (s.STATIONS, s.CEMADEN)):
+        raise ValueError("painel de previsão incompatível")
+    suffix = "-gauges" if panel == s.STATIONS else "-cemaden" if extra else ""
+    path = directory / f"{name}{suffix}-{started.hour:02d}.json"
     if path.exists():
         return verify(path)
-    pts = s.points()
+    pts = s.stations() if panel == s.STATIONS else s.read_panel(panel) if extra else s.points()
+    target = started.replace(minute=0, second=0, microsecond=0)
+    selected = {s.iso(target + h * HOUR) for h in ENDS}
     rows, requests, errors = [], [], []
     throttled = False
     for product in PRODUCTS[name]:
@@ -109,7 +137,8 @@ def collect(root, name, hours, fetch=s.get, clock=s.now, compact=False):
             if throttled:
                 break
             url = s.url_for(product, batch, hours)
-            quota(directory, COST[product], clock())
+            check = clock()
+            quota(root / check.strftime("%Y/%m/%d"), COST[product], check)
             try:
                 result, sha, received = fetch(url)
                 if product == "awc":
@@ -133,19 +162,83 @@ def collect(root, name, hours, fetch=s.get, clock=s.now, compact=False):
     if name == "forecasts":
         # Um lote pode cruzar a hora cheia. Não incluir previsões já vencidas.
         rows = [row for row in rows if row["valid_at"] > s.iso(decision)]
-    return save(path, name, rows, requests, errors, decision)
+        if extra:
+            rows = [row for row in rows if row["valid_at"] in selected]
+    return save(path, name, rows, requests, errors, decision, panel=panel)
+
+
+def recovery_hours(root, clock=s.now):
+    """Repor lacunas entre rodadas onde a retenção da rede permitir."""
+    now = clock()
+    for day in (now, now - 24*HOUR):
+        for file in sorted((root / day.strftime("%Y/%m/%d")).glob("inmet-wis2-??.json"), reverse=True):
+            manifest = verify(file)
+            if manifest["errors"] or not manifest["records"]:
+                continue
+            last = max(datetime.fromisoformat(item["valid_at"].replace("Z", "+00:00"))
+                       for item in manifest["requests"] if item.get("records"))
+            return min(26, max(9, int((now-last)/HOUR)+3))
+    return 26
+
+
+def run_panel(root, hours=72, compact=True):
+    """O provedor de previsão tem uma fila. As observações independem da cota dele."""
+    from . import ghcnh, ghcnh_fill, inmet_live, cemaden
+    failed = []
+    def record(task, operation, allow_empty=False):
+        try:
+            m = operation()
+            print(task, m["records"], "registros,", m["points"], "locais,", dict(m["quality"]),
+                  "erros", len(m["errors"]), flush=True)
+            if m["errors"] or not (allow_empty or m["records"]):
+                failed.append(task)
+                for e in m["errors"][:4]:
+                    print("  ", task, e.get("reason","ausente"), e.get("wmo_id", e.get("station_id","")), flush=True)
+            return not any(e.get("reason") in ("HTTP 401","HTTP 403","HTTP 429") for e in m["errors"])
+        except Exception as e:
+            failed.append(task)
+            print(task, "falhou", type(e).__name__, flush=True)
+            return False
+
+    def weather():
+        for panel in (s.POINTS, s.STATIONS, s.CEMADEN):
+            if not record("previsões " + panel.name, lambda: collect(root,"forecasts",hours,panel=panel)):
+                return
+        record("WeatherNext histórico", lambda: collect(root,"hindcasts",6))
+
+    def inmet():
+        record("INMET por WIS2", lambda: inmet_live.capture(root, s.stations(), recovery_hours(root)))
+        record("NOAA para lacunas", lambda: ghcnh_fill.capture(root, s.stations()), allow_empty=True)
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        jobs = [pool.submit(weather), pool.submit(inmet),
+                pool.submit(record, "Cemaden", lambda: cemaden.capture(root))]
+        record("Aeroportos", lambda: collect(root,"observations",8,compact=compact))
+        record("GHCNh corredores", lambda: ghcnh.capture(root))
+        for job in jobs:
+            job.result()
+    if failed:
+        raise SystemExit("Produtos com lacunas ou falhas: " + ", ".join(sorted(failed)))
 
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("task", choices=["pilot", "ghcnh", "observations", "forecasts", "hindcasts", "verify", "inmet"])
+    cli.add_argument("task", choices=["pilot", "network", "ghcnh", "observations", "forecasts", "hindcasts", "verify", "inmet"])
     cli.add_argument("--data", type=Path, default=Path("lab/data"))
     cli.add_argument("--compact", action="store_true", help="omitir texto e campos originais do METAR")
     cli.add_argument("--hours", type=int, choices=range(1, 169), metavar="1..168", default=72)
+    cli.add_argument("--recent-days", type=int, help="restringir verificação aos últimos N dias UTC")
     cli.add_argument("--file", type=Path, help="CSV anual oficial de uma estação automática INMET")
     args = cli.parse_args()
+    if args.task == "network":
+        return run_panel(args.data, args.hours, compact=True)
     if args.task == "verify":
         paths = list(args.data.glob("*/*/*/*-*.json"))
+        if args.recent_days is not None:
+            if args.recent_days < 1:
+                cli.error("--recent-days deve ser positivo")
+            earliest = (s.now()-timedelta(days=args.recent_days-1)).strftime("%Y/%m/%d")
+            paths = [p for p in paths if "/".join(p.parts[-4:-1]) >= earliest]
         if not paths:
             cli.error("nenhum manifesto encontrado")
         for path in paths:
