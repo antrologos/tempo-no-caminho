@@ -9,7 +9,7 @@ O [Geostationary Lightning Mapper](https://www.goes-r.gov/spacesegment/glm.html)
 Em ambiente virtual Python 3.11 ou 3.12, na raiz do projeto, sem credenciais ou GPS pessoal.
 
 ```sh
-python3 -m pip install h5py==3.14.0
+python3 -m pip install h5py==3.16.0
 python3 -m unittest lab.test_lightning
 python3 -m lab.lightning --output /tmp/relampagos.json
 ```

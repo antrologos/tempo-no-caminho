@@ -27,7 +27,7 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/agora"
           echo "$RUNNER_TEMP/agora/bin" >> "$GITHUB_PATH"
-          "$RUNNER_TEMP/agora/bin/python" -m pip install --only-binary=:all: h5py==3.14.0
+          "$RUNNER_TEMP/agora/bin/python" -m pip install --only-binary=:all: h5py==3.16.0
           mkdir -p "$RUNNER_TEMP/atual"
       - name: Validar leitores e baixar observações em paralelo
         id: coleta
