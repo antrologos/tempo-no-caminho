@@ -1,6 +1,6 @@
 # Previsão do aplicativo nos instrumentos
 
-Corte das observações em 2026-12-19T22:19:10Z. Foram lidos 8 lotes. 7510 previsões de ponto e hora ainda aguardam a validade.
+Corte das observações em 2026-12-19T22:27:05Z. Foram lidos 8 lotes. 7510 previsões de ponto e hora ainda aguardam a validade.
 
 O cálculo usa o código do aplicativo em uma estação por vez. Inclui quatro modelos detalhados e três conjuntos. Ficam de fora deslocamento, pontos vizinhos, modelos extras, rodadas anteriores e a API do Google. A série do Cemaden é provisória.
 

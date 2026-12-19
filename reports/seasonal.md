@@ -1,6 +1,6 @@
 # Avaliação por trimestre meteorológico
 
-Previsões coletadas desde 2026-11-19T22:19:12.240678+00:00 até 2026-12-19T22:19:12.240678+00:00 (corte exclusivo).
+Previsões coletadas desde 2026-11-19T22:27:07.817300+00:00 até 2026-12-19T22:27:07.817300+00:00 (corte exclusivo).
 
 **0 de 371 grupos** com suporte para comparação descritiva. Os demais continuam em observação. Não há mudança automática de pesos.
 

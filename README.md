@@ -1,5 +1,7 @@
 # Laboratório meteorológico do Tempo no Caminho
 
+[Avaliação mundial do GFS em aeródromos](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/world.md) · [Método e custos da amostra mundial](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/WORLD.md)
+
 [Cobertura de chuva por região, UF e estação](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/coverage.md) · [Última avaliação](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/latest.json) · [Por que Castanhal concentrou o primeiro lote](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/AUDITORIA.md)
 
 [Placar sazonal e critérios mínimos](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/seasonal.md) · [Seleção e ampliação da rede](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/REDE.md)
