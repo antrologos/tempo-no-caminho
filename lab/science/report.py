@@ -16,8 +16,10 @@ HOUR = timedelta(hours=1)
 CORE = tuple(name for name in MODELS if name != "best_match")
 ENSEMBLES = tuple("ensemble_" + name for name in MEMBERS)
 RAIN_CUTS = (0.2, 2, 6, 15)
+GAUGES = ("INMET", "NOAA-GHCNh")
 ALLOWED = {"open-meteo": (*CORE, *ENSEMBLES, "best_match"),
-           "NOAA-AWC": ("METAR", "SPECI"), "INMET": ("INMET", "automatic")}
+           "NOAA-AWC": ("METAR", "SPECI"), "INMET": ("INMET", "automatic"),
+           "NOAA-GHCNh": ("GHCNh",)}
 # Famílias predefinidas. Nunca misturar o mesmo centro nas versões determinística
 # e ensemble nem usar o agregador best_match na calibração de pesos.
 # O painel de 30 locais veio sem visibilidade do ICON. Mantê-lo no relatório
@@ -54,7 +56,7 @@ def read_batch(path, forecast, counts, historical=False):
         counts["uncommitted_files"] += 1
         return
     info = json.loads(manifest.read_bytes())
-    allowed = ("hindcasts",) if historical else ("forecasts",) if forecast else ("observations", "inmet")
+    allowed = ("hindcasts",) if historical else ("forecasts",) if forecast else ("observations", "inmet", "ghcnh")
     if info["schema"] != 1 or info["data_type"] not in allowed:
         raise ValueError(f"Manifesto incompatível em {manifest}")
     if info["sha256"] != digest(path.read_bytes()):
@@ -64,12 +66,15 @@ def read_batch(path, forecast, counts, historical=False):
     total = 0
     for row in read(path):
         total += 1
+        if row.get("decision_at") != info["decision_at"]:
+            raise ValueError(f"Instante de decisão divergente em {manifest}")
         source, model = row.get("source"), row.get("model")
         if historical:
             if (source != "open-meteo" or model != WN3 or row.get("kind") != "hindcast"):
                 counts["excluded_provenance"] += 1
                 continue
         elif ((source == "open-meteo") != forecast
+                or (source == "NOAA-GHCNh") != (info["data_type"] == "ghcnh")
                 or model not in ALLOWED.get(source, ())
                 or row.get("kind") != ("forecast" if forecast else "observation")):
             counts["excluded_provenance"] += 1
@@ -108,8 +113,11 @@ def load_observations(files, cutoff, counts):
                 continue
             values = row["values"]
             end = (t + HOUR/2).replace(minute=0, second=0, microsecond=0)
-            if row["source"] == "INMET":
-                if (end != t or row.get("duration_minutes", values.get("duration_minutes")) != 60):
+            if row["source"] in GAUGES:
+                if (end != t or utc(row["valid_at"]) != t
+                        or row.get("duration_minutes", values.get("duration_minutes")) != 60
+                        or row["source"] == "NOAA-GHCNh" and not row.get("interval_start")
+                        or row.get("interval_start") and utc(row["interval_start"]) != t-HOUR):
                     counts["interval_incompatible"] += 1
                     continue
             elif abs(end-t) > timedelta(minutes=10):
@@ -137,7 +145,7 @@ def exceed(x, threshold):
 
 def labels(f, obs, source, model):
     """(alvo, previsto, observado, corte de aviso). None mantém o denominador."""
-    if source == "INMET":
+    if source in GAUGES:
         y = numeric(obs.get("precipitation_mm"), 0)
         if model in ENSEMBLES:
             mm = f.get("members_mm") or []
@@ -148,11 +156,16 @@ def labels(f, obs, source, model):
                 yield f"ensemble_ge_{amount}mm", p, exceed(y, amount), 0.30
             if valid and y is not None:
                 yield "crps_mm", crps(mm, y), 0, None
+                # twCRPS com peso indicador para a cauda a partir de 6 mm/h.
+                # Mantém também as horas secas, penalizando falsos extremos.
+                yield "twcrps_ge_6mm", crps([max(x, 6) for x in mm], max(y, 6)), 0, None
             return
         x = numeric(f.get("precipitation_mm"), 0)
         yield "rain_mm", x, y, None
         for amount in RAIN_CUTS:
             yield f"rain_ge_{amount}mm", exceed(x, amount), exceed(y, amount), 0.30
+        if source != "INMET":
+            return
         for amount in (35, 45, 60):
             yield (f"gust_ge_{amount}kmh", exceed(numeric(f.get("gust_kmh"), 0), amount),
                    exceed(numeric(obs.get("gust_kmh"), 0), amount), 0.30)
@@ -171,6 +184,10 @@ def labels(f, obs, source, model):
         truth = None if y is None or censored_below else int(y < limit)
         yield f"visibility_lt_{limit}m", pred, truth, 0.30
     code = numeric(f.get("weather_code"), 0)
+    # RA é tempo presente. Códigos de trovoada não dizem se há chuva no ponto.
+    rain = obs.get("rain")
+    rain_pred = None if code in (None, 95, 96, 99) else int(code in (61, 63, 65, 66, 67, 80, 81, 82))
+    yield "rain_present_wmo", rain_pred, rain if isinstance(rain, bool) else None, 0.30
     for name, codes in (("fog", (45, 48)), ("thunder", (95, 96, 99))):
         pred = None if code is None else int(code in codes)
         truth = obs.get(name)
@@ -185,11 +202,11 @@ def historical_quantiles(root, obs, cutoff, counts):
         for row in read_batch(path, True, counts, historical=True):
             end, fetched = utc(row["valid_at"]), utc(row["retrieved_at"])
             point = row["point_id"]
-            if fetched >= cutoff or fetched - end < HOUR or (point, end) in seen:
+            if (row.get("duration_minutes") != 60 or
+                    row.get("interval_start") and utc(row["interval_start"]) != end-HOUR):
+                counts["historical_interval_incompatible"] += 1
                 continue
-            _, _, values = select(obs, point, "INMET", end, cutoff)
-            y = numeric(values.get("precipitation_mm"), 0)
-            if y is None:
+            if fetched >= cutoff or fetched - end < HOUR or (point, end) in seen:
                 continue
             qs = [(q, numeric(row["values"].get(f"p{q}_mm"), 0)) for q in (10, 25, 50, 75, 90)]
             present = [(q, x) for q, x in qs if x is not None]
@@ -197,10 +214,14 @@ def historical_quantiles(root, obs, cutoff, counts):
                 counts["invalid_quantiles"] += 1
                 continue
             seen.add((point, end))
-            for q, x in present:
-                groups[row["region"], q].append(pinball(q/100, x, y))
-    return [dict(region=r, quantile=q/100, n=len(xs), mean_pinball_mm=sum(xs)/len(xs))
-            for (r, q), xs in sorted(groups.items())]
+            for source in GAUGES:
+                _, _, values = select(obs, point, source, end, cutoff)
+                y = numeric(values.get("precipitation_mm"), 0)
+                if y is not None:
+                    for q, x in present:
+                        groups[source, row["region"], q].append(pinball(q/100, x, y))
+    return [dict(source=s, region=r, quantile=q/100, n=len(xs), mean_pinball_mm=sum(xs)/len(xs))
+            for (s, r, q), xs in sorted(groups.items())]
 
 
 def evaluate_archive(data, cutoff, train=False, holdout=None):
@@ -209,15 +230,29 @@ def evaluate_archive(data, cutoff, train=False, holdout=None):
     root = Path(data)
     files = sorted(root.rglob("forecasts-*.jsonl.gz"))
     inventory = defaultdict(Counter)
-    obs = load_observations(sorted(root.rglob("observations-*.jsonl.gz")), cutoff, counts)
+    ghcnh = sorted(root.rglob("ghcnh-*.jsonl.gz"))
+    obs = load_observations([*sorted(root.rglob("observations-*.jsonl.gz")), *ghcnh], cutoff, counts)
+    # As duas redes podem retransmitir o mesmo pluviômetro. Separar cada
+    # diagnóstico e experimento evita dobrar o tamanho aparente da amostra.
+    gauges = GAUGES if ghcnh else ("INMET",)
+    sources = (*gauges, "NOAA-AWC")
     summaries = {}
     training = defaultdict(list)
+    decisions = set()
     for path in files:
+        # O coletor grava um arquivo de previsão por decisão. Recusar cópias
+        # evita contar duas vezes o mesmo lote de várias dezenas de milhares de linhas.
+        manifest = path.with_suffix("").with_suffix(".json")
+        if manifest.exists():
+            decision = utc(json.loads(manifest.read_bytes())["decision_at"])
+            if decision in decisions:
+                raise ValueError(f"Decisão repetida no arquivo {manifest}")
+            decisions.add(decision)
         panels = defaultdict(dict)
         seen = set()
         for row in read_batch(path, True, counts):
             end, fetched = utc(row["valid_at"]), utc(row["retrieved_at"])
-            decision = utc(row.get("decision_at") or row["retrieved_at"])
+            decision = utc(row["decision_at"])
             if fetched > decision or any(row.get(k) and utc(row[k]) > fetched
                                          for k in ("issued_at", "available_at")):
                 counts["future_source"] += 1
@@ -244,8 +279,8 @@ def evaluate_archive(data, cutoff, train=False, holdout=None):
                 counts["pending"] += 1
                 continue
             ensemble = model in ENSEMBLES
-            for source in ("INMET", "NOAA-AWC"):
-                start = end - HOUR if source == "INMET" else end
+            for source in sources:
+                start = end - HOUR if source in GAUGES else end
                 if decision > start or (source == "NOAA-AWC" and ensemble):
                     continue
                 lead = horizon((start-decision)/HOUR)
@@ -259,14 +294,13 @@ def evaluate_archive(data, cutoff, train=False, holdout=None):
                         summaries[k] = Scores(alarm)
                     summaries[k].add(x, y)
                     if train and x is not None and model in PANELS.get(target, ()):
-                        panels[target, point, decision, end, region, road, lead][model] = x
+                        panels[source, target, point, decision, end, region, road, lead][model] = x
 
-        for (target, point, decision, end, region, road, lead), measures in panels.items():
+        for (source, target, point, decision, end, region, road, lead), measures in panels.items():
             names = PANELS[target]
             if len(measures) < len(names):
                 counts["incomplete_panel"] += 1
                 continue
-            source = "NOAA-AWC" if target.startswith("visibility") else "INMET"
             # Uma revisão tardia não deve substituir uma observação disponível no treino.
             window_end = next(cutoff - timedelta(days=k) for k in (120, 60, 0)
                               if decision < cutoff - timedelta(days=k))
@@ -277,23 +311,26 @@ def evaluate_archive(data, cutoff, train=False, holdout=None):
                      if target == name)
             if y is not None:
                 x = tuple(measures[n] for n in names)
-                training[target].append(Example(decision, end, known, region, road, lead, x, y, point))
+                training[source, target].append(Example(decision, end, known, region, road, lead, x, y, point))
 
     rows = []
     for (s, t, r, h, m), scores in sorted(summaries.items()):
         summary = scores.summary()
-        if t == "crps_mm":
+        if t in ("crps_mm", "twcrps_ge_6mm"):
             # A perda foi acumulada contra zero por ser sempre não negativa.
             summary = {"n": scores.n, "mean_crps": summary["mae"]}
         rows.append(dict(source=s, target=t, region=r, lead=h, model=m, **summary))
     hindcasts = historical_quantiles(root, obs, cutoff, counts)
     report = dict(schema=1, as_of=cutoff.isoformat(), publish_allowed=False, counts=dict(counts),
                   inventory=dict(inventory), panel_sha256=digest(POINTS.read_bytes()),
+                  site_hours_by_source=dict(Counter(source for _, source, _ in obs)),
                   forecast_files=len(files), scores=rows, training_enabled=train,
                   retrospective_only=hindcasts)
     if train:
-        report["experiments"] = {
-            target: experiment(training[target], names, cutoff, holdout)
-            for target, names in PANELS.items()
-        }
+        report["experiments"] = {}
+        for target, names in PANELS.items():
+            for source in (("NOAA-AWC",) if target.startswith("visibility") else gauges):
+                key = f"{source}/{target}" if source == "NOAA-GHCNh" else target
+                trial = experiment(training[source, target], names, cutoff, holdout)
+                report["experiments"][key] = dict(source=source, target=target, **trial)
     return report

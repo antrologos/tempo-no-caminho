@@ -193,14 +193,26 @@ def experiment(rows, names, cutoff, holdout=None, threshold=0.30):
         return dot(w["mean"], features(row))
 
     base_rate = mean([r.y for r in fit])
+    # Frequência por local e hora UTC com suavização para o padrão do ajuste.
+    # Colapsar as várias emissões para uma só ocorrência por ponto e hora.
+    site_hours = defaultdict(dict)
+    for r in fit:
+        site_hours[r.point, r.valid.hour][r.valid] = r.y
+    climate = {key: (sum(hours.values()) + 30*base_rate)/(len(hours)+30)
+               for key, hours in site_hours.items()}
     pred = {
         "R0_climatology": [base_rate]*len(test),
+        "R0_site_hour": [climate.get((r.point, r.valid.hour), base_rate) for r in test],
         "R2_equal_calibrated": [mean(features(r)) for r in test],
         "R3_logistic": [predict(pooled, mean(r.x)) for r in test],
         "R4_hierarchical": [bayes(r) for r in test],
     }
     for j, name in enumerate(names):
         pred["R1_" + name] = [r.x[j] for r in test]
+        pred["R2_without_" + name] = [
+            (p*len(names) - predict(coef[j], r.x[j])) / (len(names)-1)
+            for p, r in zip(pred["R2_equal_calibrated"], test, strict=True)
+        ]
     y = [r.y for r in test]
     scores = {k: evaluate(zip(p, y), threshold) for k, p in pred.items()}
     ref = scores["R2_equal_calibrated"]["brier"]

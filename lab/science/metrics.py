@@ -67,7 +67,13 @@ class Scores:
         if self.threshold is None:
             return dict(out, mae=ratio(self.ae, self.n), bias=ratio(self.error, self.n))
         a, b, c, d = self.tp, self.fp, self.fn, self.tn
+        resolution = reliability_error = None
+        if self.n:
+            frequency = (a+c)/self.n
+            resolution = sum(n*(sy/n-frequency)**2 for n, _, sy in self.bins if n)/self.n
+            reliability_error = sum((sp-sy)**2/n for n, sp, sy in self.bins if n)/self.n
         return dict(out, brier=ratio(self.se, self.n), threshold=self.threshold,
+                    binned_resolution=resolution, binned_reliability_error=reliability_error,
                     hits=a, false_alarms=b, misses=c, correct_negatives=d,
                     pod=ratio(a, a+c), far=ratio(b, a+b), csi=ratio(a, a+b+c),
                     reliability=[dict(lower=i/10, n=n, mean_prediction=sp/n, frequency=sy/n)

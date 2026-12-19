@@ -21,9 +21,9 @@ def forecast(model="ecmwf_ifs", **values):
                 retrieved_at=sources.iso(END - 7*H), quality="ok", values=values)
 
 
-def observation(rain=False, **values):
-    return dict(point_id="X", source="INMET" if rain else "NOAA-AWC", station_id="S",
-                model="automatic" if rain else "METAR", valid_at=sources.iso(END),
+def observation(inmet=False, **values):
+    return dict(point_id="X", source="INMET" if inmet else "NOAA-AWC", station_id="S",
+                model="automatic" if inmet else "METAR", valid_at=sources.iso(END),
                 distance_km=2.5, elevation_delta_m=-5, duration_minutes=60,
                 retrieved_at=sources.iso(END+H), quality="ok", kind="observation", values=values)
 
@@ -100,6 +100,54 @@ class ArchiveTests(TestCase):
         earlier = evaluate_archive(self.root, END+1.5*H)
         self.assertEqual(get(earlier, "visibility_lt_1000m", "hits"), 1)
 
+    def test_manifest_integrity_and_duplicate_batch(self):
+        self.save("forecasts", [forecast(precipitation_mm=2)])
+        self.save("forecasts", [forecast(precipitation_mm=2)], ident="11")
+        with self.assertRaisesRegex(ValueError, "Decisão repetida"):
+            self.score()
+        (self.root/"forecasts-10.jsonl.gz").write_bytes(b"truncated")
+        with self.assertRaisesRegex(ValueError, "manifesto"):
+            self.score()
+
+    def test_ghcnh_is_separate_from_inmet(self):
+        gauge = dict(observation(True, precipitation_mm=5), source="NOAA-GHCNh", model="GHCNh",
+                     station_id="BRM00081682", interval_start=sources.iso(END-H),
+                     observed_at=sources.iso(END))
+        self.save("ghcnh", [gauge, dict(gauge, distance_km=6), dict(gauge, elevation_delta_m=-101),
+                            dict(gauge, duration_minutes=360), dict(gauge, interval_start=None),
+                            dict(gauge, valid_at=sources.iso(END-H))])
+        # Outra janela de 30 dias contém a mesma hora. Somente um rótulo.
+        self.save("ghcnh", [dict(gauge, retrieved_at=sources.iso(END+25*H))],
+                  decision=END+26*H, ident="11")
+        self.save("observations", [observation(True, precipitation_mm=0)])
+        self.save("forecasts", [forecast(m, precipitation_mm=5) for m in sources.MODELS])
+        self.save("hindcasts", [dict(forecast(sources.WN3, p50_mm=5), kind="hindcast",
+                                      retrieved_at=sources.iso(END+2*H))])
+        # Três dias depois a observação pertence à amostra de teste.
+        report = evaluate_archive(self.root, END+72*H, train=True)
+        scores = {s["source"]: s for s in report["scores"]
+                  if s["target"] == "rain_mm" and s["model"] == "ecmwf_ifs"}
+        self.assertEqual(report["counts"]["observed_site_hours"], 2)
+        self.assertEqual(scores["NOAA-GHCNh"]["n"], 1)
+        self.assertEqual(scores["NOAA-GHCNh"]["mae"], 0)
+        self.assertEqual(scores["INMET"]["mae"], 5)
+        self.assertEqual(report["counts"]["station_unmatched"], 2)
+        self.assertEqual(report["counts"]["interval_incompatible"], 3)
+        self.assertFalse(any(r["source"] == "NOAA-GHCNh" and r["target"].startswith("gust")
+                             for r in report["scores"]))
+        self.assertEqual({r["source"]: r["mean_pinball_mm"] for r in report["retrospective_only"]},
+                         {"INMET": 2.5, "NOAA-GHCNh": 0})
+        for key in ("rain_ge_0.2mm", "NOAA-GHCNh/rain_ge_0.2mm"):
+            self.assertEqual(report["experiments"][key]["windows"]["test"]["n"], 1)
+
+    def test_present_rain_is_separate_from_accumulations(self):
+        self.save("observations", [observation(rain=True)])
+        self.save("forecasts", [forecast(weather_code=63, precipitation_mm=2)])
+        report = self.score()
+        self.assertEqual(get(report, "rain_present_wmo", "hits"), 1)
+        self.assertEqual(get(report, "rain_ge_0.2mm"), 0)
+        self.assertNotIn("rain_present_wmo", report["experiments"])
+
     def test_missing_is_not_dry(self):
         self.save("observations", [dict(observation(visibility_m=2000), distance_km=6),
                                      dict(observation(visibility_m=500), elevation_delta_m=-200),
@@ -138,6 +186,7 @@ class ArchiveTests(TestCase):
         self.assertEqual(get(report, "ensemble_ge_0.2mm", "misses"), 1)
         self.assertAlmostEqual(get(report, "ensemble_ge_6mm", "brier"), (1/31)**2)
         self.assertAlmostEqual(get(report, "crps_mm", "mean_crps"), crps([0]*30+[10], 3))
+        self.assertAlmostEqual(get(report, "twcrps_ge_6mm", "mean_crps"), crps([6]*30+[10], 6))
         self.assertEqual([r["mean_pinball_mm"] for r in report["retrospective_only"]], [.2, .5])
         self.assertNotIn(sources.WN3, json.dumps(report["experiments"]))
 

@@ -23,6 +23,7 @@ LICENSE = {
     "forecasts": "Open-Meteo / ECMWF, NOAA, DWD, Met Office. CC BY 4.0. Séries normalizadas.",
     "observations": "NOAA Aviation Weather Center. Dados de aeródromos normalizados, sem endosso oficial.",
     "hindcasts": "Google DeepMind WeatherNext 3 via Open-Meteo, somente passado ≥1 h. CC BY 4.0.",
+    "ghcnh": "NOAA NCEI GHCNh via AWS. CC0 1.0. Chuva horária em mm, sem endosso oficial.",
     "inmet": "INMET. Uso local conforme autorização do arquivo de origem.",
 }
 
@@ -69,7 +70,8 @@ def save(path, name, rows, requests, errors, decision):
         raise ValueError("contagem divergente ao gravar")
     manifest = {"schema": 1, "data_type": name, "license": LICENSE[name],
                 "panel_sha256": s.digest(s.POINTS.read_bytes()), "decision_at": s.iso(decision),
-                "code_sha256": s.digest(Path(__file__).read_bytes() + Path(s.__file__).read_bytes()),
+                "code_sha256": s.digest(Path(__file__).read_bytes() + Path(s.__file__).read_bytes() +
+                                        Path(__file__).with_name("ghcnh.py").read_bytes()),
                 "records": len(rows), "quality": Counter(r["quality"] for r in rows),
                 "points": len({r["point_id"] for r in rows}), "models": Counter(r["model"] for r in rows),
                 "sha256": s.digest(payload), "requests": requests, "errors": errors}
@@ -136,7 +138,7 @@ def collect(root, name, hours, fetch=s.get, clock=s.now, compact=False):
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("task", choices=["pilot", "observations", "forecasts", "hindcasts", "verify", "inmet"])
+    cli.add_argument("task", choices=["pilot", "ghcnh", "observations", "forecasts", "hindcasts", "verify", "inmet"])
     cli.add_argument("--data", type=Path, default=Path("lab/data"))
     cli.add_argument("--compact", action="store_true", help="omitir texto e campos originais do METAR")
     cli.add_argument("--hours", type=int, choices=range(1, 169), metavar="1..168", default=72)
@@ -157,11 +159,19 @@ def main():
         print(ingest(args.file, args.data))
         return
     failed = False
-    for name in (["observations", "forecasts", "hindcasts"] if args.task == "pilot" else [args.task]):
+    for name in (["observations", "ghcnh", "forecasts", "hindcasts"] if args.task == "pilot" else [args.task]):
         hours = {"observations": 8, "hindcasts": 6}.get(name, args.hours)
-        m = collect(args.data, name, hours, compact=args.compact)
+        if name == "ghcnh":
+            from .ghcnh import capture
+            m = capture(args.data)
+        else:
+            m = collect(args.data, name, hours, compact=args.compact)
         print(name, m["records"], "registros", m["points"], "locais", dict(m["quality"]), m["errors"], flush=True)
         failed |= bool(m["errors"]) or m["records"] == 0
+        if name == "forecasts" and any(error["reason"] in ("HTTP 401", "HTTP 403", "HTTP 429")
+                                       for error in m["errors"]):
+            print("Consultas Open-Meteo suspensas até a próxima execução.", flush=True)
+            break
     if failed:
         raise SystemExit(1)
 

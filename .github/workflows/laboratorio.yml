@@ -25,7 +25,7 @@ jobs:
       - name: Validar regras e coleta sem fazer consultas externas
         run: |
           echo "DATABASE=$RUNNER_TEMP/painel" >> "$GITHUB_ENV"
-          python3 -m unittest lab.test_collect lab.science.test_science
+          python3 -m unittest lab.test_collect lab.science.test_science lab.direct.test_adapter
       - name: Abrir o ramo de dados sem misturar seu conteúdo ao código
         run: |
           if git ls-remote --exit-code --heads origin refs/heads/lab-open-data; then
@@ -36,7 +36,7 @@ jobs:
             git worktree add --detach "$DATABASE" HEAD
             git -C "$DATABASE" switch --orphan lab-open-data
           fi
-      - name: Verificar APIs com 30 pontos fixos e arquivar o ensaio
+      - name: Coletar previsões, METAR e chuva medida nos pontos do painel
         id: capture
         continue-on-error: true
         run: python3 -m lab.collect pilot --data "$DATABASE/data" --compact
@@ -46,7 +46,7 @@ jobs:
         run: |
           python3 -m lab.collect verify --data "$DATABASE/data"
           python3 -m lab.science --data "$DATABASE/data" --output "$DATABASE/reports/latest.json"
-          if [ "$(date -u +%d-%H)" = 01-07 ]; then
+          if [ "$(date -u +%d)" = 01 ] && [ "$(date -u +%H)" -ge 7 ]; then
             python3 -m lab.science --data "$DATABASE/data" --train --output "$DATABASE/reports/training.json"
           fi
       - name: Guardar fotografias, falhas e métricas experimentais

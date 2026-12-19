@@ -148,3 +148,43 @@ Data;Hora UTC;PRECIPITAÇÃO TOTAL, HORÁRIO (mm);VENTO, RAJADA MAXIMA (m/s)
         self.assertEqual(rows[0]["valid_at"], rows[1]["interval_start"])
         with self.assertRaises(ValueError):
             list(inmet.parse(sample, s.points(), NOW - timedelta(days=7)))
+
+    def test_ghcnh_only_explicit_hourly_measurements(self):
+        from .ghcnh import parse
+
+        head = ("STATION|DATE|LATITUDE|LONGITUDE|ELEVATION|precipitation|precipitation_Measurement_Code|"
+                "precipitation_Quality_Code|precipitation_Report_Type|precipitation_Source_Code|"
+                "precipitation_Source_Station_ID|precipitation_6_hour\n")
+        row = "BRM00081682|2025-12-31T23:00:00|-1.3|-47.95|66.5|0.0|||FM94_1|412|WMO-81682|4.0\n"
+        point = next(p for p in s.points() if p["point_id"] == "N2C")
+
+        def read(lines):
+            return list(parse((head + lines).encode(), point, "BRM00081682", NOW - timedelta(days=1), NOW))
+
+        dry = read(row)[0]
+        self.assertEqual(dry["duration_minutes"], 60)
+        self.assertEqual(dry["values"]["precipitation_mm"], 0)
+        self.assertEqual(dry["interval_start"], "2025-12-31T22:00:00Z")
+        self.assertEqual(read(row.replace("0.0", "1.8"))[0]["values"]["precipitation_mm"], 1.8)
+        for value in ("||", "0.0|T|", "0.0||Q", "-1||", "NaN||"):
+            self.assertEqual(read(row.replace("0.0||", value)), [])
+        for old, new in [("23:00", "23:30"), ("FM94_1", "FM15"), ("66.5", "155"), ("WMO-81682", "WMO-00000")]:
+            self.assertEqual(read(row.replace(old, new)), [])
+        with self.assertRaises(ValueError):
+            read(row + row)
+
+    def test_ghcnh_new_year_and_daily_reuse(self):
+        from .ghcnh import capture
+        with TemporaryDirectory() as tmp:
+            urls = []
+
+            def fetch(url):
+                urls.append(url)
+                return b"STATION|DATE\n", "unused", NOW
+
+            summary = capture(Path(tmp), fetch, lambda: NOW)
+            self.assertEqual(len(urls), 6)
+            self.assertIn("/2025/", urls[0])
+            self.assertIn("/2026/", urls[1])
+            self.assertEqual(summary, capture(Path(tmp), fetch, lambda: NOW + timedelta(hours=7)))
+            self.assertEqual(len(urls), 6)

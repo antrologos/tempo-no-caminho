@@ -72,13 +72,18 @@ def location(p):
     return {k: v for k, v in p.items() if k not in ("station_id", "inmet_id")}
 
 
-def get(url):
+def download(url):
     req = Request(url, headers={"User-Agent": "TempoNoCaminho/1.0 (https://github.com/antrologos/tempo-no-caminho)"})
     with urlopen(req, timeout=40, context=ssl.create_default_context()) as response:
         data = response.read(12_000_001)
     if len(data) > 12_000_000:
         raise ValueError("resposta grande demais")
-    return json.loads(data or b"[]"), digest(data), now()
+    return data, digest(data), now()
+
+
+def get(url):
+    data, sha, received = download(url)
+    return json.loads(data or b"[]"), sha, received
 
 
 def url_for(product, pts, hours):
@@ -216,7 +221,7 @@ def awc_records(pts, reports, received):
         if station not in by_station or r["metarType"] not in ("METAR", "SPECI"):
             continue
         raw = r["rawOb"]
-        if "NIL" in raw.split():
+        if not raw or "NIL" in raw.split() or not raw.strip():
             continue
         obs = datetime.fromtimestamp(r["obsTime"], UTC)
         row = station_record(by_station[station], "NOAA-AWC", station, r["lat"], r["lon"],
