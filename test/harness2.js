@@ -221,7 +221,7 @@ function openMeteo(u, opt) {
             case 'precipitation': return p;
             case 'showers': return Math.round(p * (hl >= 11 && hl < 23 ? 0.85 : 0.15) * 10) / 10;
             case 'cape': return Math.round(300 + 1500 * g(hl, 15.5, 3));
-            case 'weather_code': return p >= 6 ? 95 : p >= 2 ? 63 : p >= 0.2 ? 61 : fog ? 45 : (hl > 11 && hl < 19 ? 2 : 1);
+            case 'weather_code': return opt.storm ? 95 : p >= 6 ? 95 : p >= 2 ? 63 : p >= 0.2 ? 61 : fog ? 45 : (hl > 11 && hl < 19 ? 2 : 1);
             case 'temperature_2m': return Math.round((22 + 7 * Math.cos((hl - 15) / 24 * 2 * Math.PI) - 3.5 * g(uu, 0.2, 0.07)) * 10) / 10;
             case 'wind_gusts_10m': return Math.round((16 + 9 * Math.max(0, Math.sin((hl - 9) / 12 * Math.PI)) + (p > 3 ? 30 * Math.min(1, p / 9) : 0) + tune.w) * 10) / 10;
             case 'visibility': return m === 'ukmo_seamless' ? null : (fog ? 400 : 24140);
@@ -384,6 +384,12 @@ async function open(opt = {}) {
           const og = body.origin && body.origin.location && body.origin.location.latLng;
           if (og) { let k0 = 0, bd = Infinity; pts.forEach((c, q) => { const d = Math.hypot((c[0] - og.longitude) * 102000, (c[1] - og.latitude) * 110540); if (d < bd) { bd = d; k0 = q; } });
             if (k0 > 3) { const hv = (a, b) => Math.hypot((a[0] - b[0]) * 102000, (a[1] - b[1]) * 110540); let tot = 0, rest = 0; for (let q = 1; q < pts.length; q++) { const d = hv(pts[q - 1], pts[q]); tot += d; if (q > k0) rest += d; } frac = rest / tot; pts.splice(0, k0); steps.length = 0; steps.push({ distanceMeters: Math.round(base.distance * frac), staticDuration: Math.round(base.duration * frac) + 's', navigationInstruction: { instructions: 'Continue na BR-116' } }); }
+            // O retorno pela estrada secundária começa onde está o veículo.
+            if (opt.liveConnector && k0 > 3 && bd > 100) {
+              pts.unshift([og.longitude,og.latitude]);
+              frac += bd / base.distance;
+              steps.unshift({distanceMeters:Math.round(bd),staticDuration:Math.round(base.duration*bd/base.distance)+'s'});
+            }
             if (opt.liveDetour && k0 > 3) frac *= 1.3; }
           const r = { distanceMeters: Math.round((opt.routesDist || base.distance) * frac), duration: Math.round(base.duration * frac * k * (opt.liveJam && k0s(og) ? 1.5 : 1)) + 's', staticDuration: Math.round(base.duration * frac) + 's', polyline: { encodedPolyline: encodePolyline(pts, 5) }, legs: [{ distanceMeters: 0, steps }] };
           if ((body.extraComputations || []).includes('TRAFFIC_ON_POLYLINE')) {
@@ -477,4 +483,4 @@ async function planTrip(page, { from = 'Rio de Jan', to = 'São Paulo', time = '
   await page.waitForSelector('#layout.has-trip', { timeout: 20000, state: 'attached' });
 }
 
-module.exports = { open, planTrip, WP, profAlt, terrainAlt, TERR, tileLonLat, terrainTile };
+module.exports = { open, planTrip, encodePolyline, WP, profAlt, terrainAlt, TERR, tileLonLat, terrainTile };

@@ -134,8 +134,12 @@ const Budget = (() => {
     spend(w){ try{ const log = read(); log.push([Date.now(), Math.round(w)]); localStorage.setItem(KEY, JSON.stringify(log.slice(-300))); }catch(_){ /* sem armazenamento */ } },
     used(){ const log = read(); return {hour: sum(log, HOUR), day: sum(log, DAY)}; },
     /* quanto falta esperar (ms) para caber um gasto w; 0 se já cabe */
-    wait(w){
+    wait(w,live=false){
       const log = read(), h = sum(log, HOUR), d = sum(log, DAY);
+      if(live && sum(log,MIN)+w>590){
+        const recent = log.filter(x=>Date.now()-x[0]<MIN);
+        return recent.length ? Math.max(1000,recent[0][0]+MIN-Date.now()) : MIN;
+      }
       if(d + w > 9500) return log.length ? Math.max(MIN, log[0][0] + DAY - Date.now()) : HOUR;
       if(h + w > 4700){ const inH = log.filter(x => Date.now() - x[0] < HOUR); return inH.length ? Math.max(MIN, inH[0][0] + HOUR - Date.now()) : MIN; }
       return 0;
@@ -143,10 +147,10 @@ const Budget = (() => {
   };
 })();
 const memo = new Map();
-async function cachedJSON(url, {timeout = 30000, cost = 0, ttl = 40 * MIN} = {}){
+async function cachedJSON(url, {timeout = 30000, cost = 0, ttl = 40 * MIN, signal} = {}){
   const hit = memo.get(url);
   if(hit && hit.at <= Date.now() && Date.now() - hit.at < ttl) return hit.body;
-  const body = await getJSON(url, {timeout});
+  const body = await getJSON(url, {timeout,signal});
   if(!body.__cached) memo.set(url, {at: body.__fetchedAt || Date.now(), body});
   if(memo.size > 14) memo.delete(memo.keys().next().value);
   if(cost) Budget.spend(cost);
@@ -348,13 +352,13 @@ function routeDesc(route){
   return top.length ? 'pela ' + top.join(' e ') : '';
 }
 /* devolve uma lista de rotas (a primeira é a recomendada); vias são as paradas, na ordem */
-async function fetchRoute(a, b, profile, vias = [], alts = false){
+async function fetchRoute(a, b, profile, vias = [], alts = false, {signal,live=false} = {}){
   let lastErr = null;
   const pts = [a].concat(vias, [b]).map(p => `${p.lon.toFixed(6)},${p.lat.toFixed(6)}`).join(';');
   for(const base of API.osrm[profile]){
     const url = `${base}/route/v1/driving/${pts}?overview=false&geometries=polyline6&steps=true${alts && !vias.length ? '&alternatives=true' : ''}`;
     try{
-      const j = await getJSON(url, {timeout: 30000});
+      const j = await getJSON(url, {timeout: live ? 7000 : 30000, signal});
       if(j.code !== 'Ok' || !j.routes || !j.routes[0]){ const e = new Error(j.message || j.code || 'sem rota'); e.code = j.code; throw e; }
       return j.routes.slice(0, 3).map(r => {
         const built = buildRoute(r); built.base = base;
@@ -363,7 +367,7 @@ async function fetchRoute(a, b, profile, vias = [], alts = false){
         return built;
       });
     }catch(e){
-      if(e.user) throw e;
+      if(e.user || signal?.aborted) throw e;
       lastErr = e;
       const code = e.code || (e.body && e.body.code);
       if(code === 'NoRoute' || code === 'NoSegment') throw new AppError('Não encontrei um caminho por terra entre esses pontos.');

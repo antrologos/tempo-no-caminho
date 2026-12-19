@@ -2,12 +2,14 @@ package br.com.temponocaminho.auto;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -17,8 +19,11 @@ public final class RouteActivity extends Activity {
     private static final int INK = 0xff151a20;
     private static final int BLUE = 0xff1a466e;
     private final Handler timer = new Handler(Looper.getMainLooper());
-    private LinearLayout body;
     private RoutePlan incoming;
+    private final SharedPreferences.OnSharedPreferenceChangeListener updates = (prefs, key) -> {
+        if (incoming == null) timer.post(this::render);
+    };
+    private LinearLayout body;
     private String notice = "";
 
     @Override protected void onCreate(Bundle state) {
@@ -52,10 +57,12 @@ public final class RouteActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        RoutePlan.store(this).registerOnSharedPreferenceChangeListener(updates);
         render();
     }
 
     @Override protected void onPause() {
+        RoutePlan.store(this).unregisterOnSharedPreferenceChangeListener(updates);
         timer.removeCallbacksAndMessages(null);
         super.onPause();
     }
@@ -96,15 +103,36 @@ public final class RouteActivity extends Activity {
         }
         boolean traced = !plan.path.isEmpty();
         text(traced ? "Inclui o traçado da viagem" : "Resumo sem coordenadas", 19, true);
+        CheckBox consent = new CheckBox(this);
         if (traced) {
             text("O traçado inclui " + plan.path.size() + " pontos com coordenadas, inclusive a partida e a chegada. "
-                    + "O app usa o traçado no mapa da central, sem enviá-lo ao serviço de previsão. "
                     + "Salvar não ativa o GPS.", 16, false);
+            if (incoming != null) {
+                consent.setText("Permitir atualização automática no mapa desta viagem");
+                consent.setTextSize(17);
+                consent.setTextColor(INK);
+                consent.setMinHeight(dp(52));
+                body.addView(consent);
+                text("Com o mapa da central aberto e GPS ativo, o app envia sua posição precisa e o destino "
+                        + "ao roteador público routing.openstreetmap.de ao detectar um desvio. "
+                        + "O novo trecho vai direto ao destino, sem preservar paradas. "
+                        + "Para renovar o clima, envia ao Open-Meteo até 12 pontos do caminho arredondados a duas casas decimais. "
+                        + "Ambos recebem seu IP. As consultas usam internet e substituem o plano neste aparelho. "
+                        + "Você pode desativar em Previsão da viagem.", 16, false);
+            } else if (plan.automatic) {
+                text("Atualização automática permitida para este plano no mapa da central.", 16, true);
+                button("Desativar atualização automática", false, v -> {
+                    RoutePlan.disableAuto(this);
+                    render();
+                });
+            } else {
+                text("Plano fixo. Compartilhe novamente para autorizar atualizações.", 16, false);
+            }
         }
-        text("Estes horários são fixos e seguem o fuso do celular. A previsão salva não acompanha trânsito ou alertas.", 16, false);
+        text("Horários estimados no fuso do celular. O piloto não acompanha trânsito ou alertas oficiais.", 16, false);
         text("Consulta de " + RoutePlan.local(plan.at, "dd/MM HH:mm") + " · expira em "
                 + RoutePlan.local(plan.expiresAt, "dd/MM HH:mm"), 17, true);
-        text("O plano vale até a chegada ou por três horas após a consulta, o que ocorrer primeiro. "
+        text("O plano expira até o horário original da chegada ou três horas após a consulta inicial, o que ocorrer primeiro. A atualização pode antecipar esse limite. "
                 + "Você pode excluí-lo em Previsão da viagem. O app remove os dados vencidos na próxima leitura.", 16, false);
         if (incoming != null) {
             String what = traced ? "o resumo e o traçado" : "o resumo da previsão";
@@ -112,7 +140,9 @@ public final class RouteActivity extends Activity {
                     + (saved == null ? "" : " O plano anterior será substituído."), 16, false);
         }
         int first = plan.next(now);
-        for (int i = first; i < plan.rows.size(); i++) {
+        if (plan.away) text("Fora do trajeto na última posição. Previsão em pausa.", 17, true);
+        else if (plan.pending) text("Traçado atualizado. Previsão indisponível.", 17, true);
+        else for (int i = first; i < plan.rows.size(); i++) {
             RoutePlan.Point point = plan.rows.get(i);
             text(point.title() + " · " + point.rain(), 17, true);
             if (point.risks != 0) text(point.hazards(), 16, false);
@@ -123,7 +153,7 @@ public final class RouteActivity extends Activity {
             String saveLabel = traced ? "Salvar plano com traçado" : "Salvar resumo neste celular";
             button(saveLabel, true, v -> {
                 if (incoming != plan) return;
-                notice = plan.save(this) ? "Plano salvo para consulta no Android Auto."
+                notice = plan.save(this, traced && consent.isChecked()) ? "Plano salvo para consulta no Android Auto."
                         : "O plano venceu antes da confirmação.";
                 forgetShare();
                 render();
@@ -141,7 +171,7 @@ public final class RouteActivity extends Activity {
             button("Voltar", true, v -> finish());
         }
         long refresh = plan.expiresAt;
-        if (first < plan.rows.size()) refresh = Math.min(refresh, plan.rows.get(first).time + 1);
+        if (incoming == null && first < plan.rows.size()) refresh = Math.min(refresh, plan.rows.get(first).time + 1);
         timer.postDelayed(this::render, Math.max(1L, refresh - System.currentTimeMillis()));
     }
 

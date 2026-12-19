@@ -89,7 +89,7 @@ const Goog = (() => {
     return instant(h?.interval?.endTime) === a + HOUR ? a : NaN;
   }
   const globalError = e => /HTTP (401|403|429)|limite mensal|contador indisponível|sem chave/.test(e.message);
-  async function fetchPoint(lat, lon, hours, key, valid){
+  async function fetchPoint(lat, lon, hours, key, valid, signal, firstPage){
     const out = [], seen = new Set();
     let token = '', pages = 0;
     do{
@@ -98,13 +98,14 @@ const Goog = (() => {
       if(key !== getKey() || (valid && !valid())) throw new Error('consulta cancelada');
       let j;
       try{
-        j = await request('hours', u);
+        j = await request('hours', u, signal);
         if(!Array.isArray(j?.forecastHours)) throw new Error('resposta fora do formato');
       }catch(e){
         if(!out.length || globalError(e)) throw e;
         break; // manter horas já obtidas, sem preencher lacunas da página perdida
       }
       out.push(...j.forecastHours);
+      if(!pages && firstPage) firstPage(j.forecastHours);
       token = j.nextPageToken || ''; pages++;
       if(seen.has(token)) break;
       seen.add(token);
@@ -126,7 +127,8 @@ const Goog = (() => {
      opt.from: no acompanhamento, só os trechos à frente; opt.reuse: uma previsão recente que ainda serve. */
   async function build(ctx, opt = {}){
     const key = getKey(), version = sourceVersion, now = Date.now(), H0 = Math.floor(now / HOUR) * HOUR, rid = ctx.rid;
-    const valid = () => version === sourceVersion && (!opt.valid || opt.valid());
+    const valid = () => !opt.signal?.aborted && version === sourceVersion && (!opt.valid || opt.valid());
+    if(!valid()) return null;
     if(!allowed()) return {routeId: rid, skip: 'mapa'};
     if(ctx.arr < now) return {routeId: rid, skip: 'passada'};
     const need = Math.ceil((ctx.arr - H0) / HOUR) + (opt.from != null ? 2 : 6);
@@ -141,15 +143,34 @@ const Goog = (() => {
     for(let q = 0; q < nPts; q++){ const i = i0 + Math.round(q * (M - 1) / Math.max(1, nPts - 1)); if(idx[idx.length - 1] !== i) idx.push(i); }
     if(usage() == null) throw new Error('contador indisponível');
     if(usage() + idx.length * pages > U.stop) throw new Error('o app atingiu o limite mensal que ele mesmo adota para o Google; volta no mês que vem');
-    const res = new Array(idx.length);
-    let next = 0, failed = null;
+    // Preserve todos os índices previstos. Comprimir uma série incompleta
+    // deslocaria os dados já recebidos para centenas de km à frente.
+    const res = Array.from(idx, () => []);
+    const meta = {rid, version, i0, now, hours, idx, u0, full:U.full};
+    let next = 0, failed = null, previewed = false;
+    const preview = (q, page) => {
+      if(!valid() || failed || !allowed() || getKey() !== key) return;
+      res[q] = page;
+      // No máximo dois desenhos intermediários. A primeira página costuma
+      // bastar para o primeiro trecho, mesmo nas viagens com vários dias.
+      const ready = r => r.some(h => start(h) + HOUR > now);
+      if(!ready(page) || q >= 4) return;
+      const first = res.slice(0, Math.min(4, idx.length));
+      if(!first.every(ready) && (previewed || q !== 0)) return;
+      if(!previewed) setTimeout(() => expire(), Math.max(0, now + HOUR - Date.now()));
+      previewed = true;
+      opt.onPartial({...assemble(res,meta), partial:true, progressive:true});
+    };
     const worker = async () => {
       for(;;){
         if(failed || !valid()) return;
         const q = next++;
         if(q >= idx.length) return;
         const sm = samples[idx[q]];
-        try{ res[q] = await fetchPoint(sm.lat, sm.lon, hours, key, () => !failed && valid()); }
+        try{
+          res[q] = await fetchPoint(sm.lat, sm.lon, hours, key, () => !failed && valid(),
+            opt.signal, opt.onPartial ? page => preview(q, page) : null);
+        }
         catch(e){
           res[q] = [];
           if(globalError(e)) failed = e;
@@ -159,6 +180,11 @@ const Goog = (() => {
     await Promise.all([worker(), worker(), worker(), worker()]);
     if(!valid() || !allowed() || getKey() !== key) return null;
     if(failed) throw failed;
+    const result = assemble(res, meta);
+    if(!previewed) setTimeout(() => expire(), Math.max(0, now + HOUR - Date.now()));
+    return result;
+  }
+  function assemble(res, {rid, version, i0, now, hours, idx, u0, full}){
     // O ponto seguinte pode começar em outra hora, até com defasagem de meia hora.
     // Intervalos inválidos ou já vencidos não podem deslocar a série inteira.
     const starts = res.map(r => Math.min(...r.map(start).filter(t => t + HOUR > now)));
@@ -185,8 +211,7 @@ const Goog = (() => {
     const speed = w => scaled(w?.value, w?.unit, {KILOMETERS_PER_HOUR: 1, MILES_PER_HOUR: 1.609344, METERS_PER_SECOND: 3.6});
     const mm = {MILLIMETERS: 1, INCHES: 25.4};
     const quantity = q => scaled(q?.quantity, q?.unit, mm);
-    setTimeout(() => expire(), Math.max(0, now + HOUR - Date.now()));
-    return {routeId: rid, sourceVersion: version, from: i0, when: now, t0, starts, partial, hours, idx, calls: usage('hours') - u0, full: U.full,
+    return {routeId: rid, sourceVersion: version, from: i0, when: now, t0, starts, partial, hours, idx, calls: usage('hours') - u0, full,
       pop: mk(h => { const p = range(h.precipitation?.probability?.percent, 100); return p == null ? null : p / 100; }),
       precipType: mk(h => typeof h.precipitation?.probability?.type === 'string' ? h.precipitation.probability.type : null, true),
       // QPF é o equivalente em água de toda a precipitação. Neve e gelo são espessuras, nunca somadas ao QPF.
@@ -245,17 +270,24 @@ const Goog = (() => {
 
 /* Limitar também a espera do corpo da resposta: a navegação e a previsão não podem
    ficar indefinidamente presas à inicialização do mapa ou ao recálculo do trânsito. */
-async function googlePost(url, body, headers = {}){
-  const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 15000);
+async function googlePost(url, body, headers = {}, {signal, live} = {}){
+  if(signal?.aborted) throw new Error('consulta cancelada');
+  const controller = new AbortController(), cancel = () => controller.abort();
+  const timer = setTimeout(cancel, live ? 7000 : 15000);
+  signal?.addEventListener('abort', cancel, {once:true});
   try{
     const res = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json', ...headers},
       body:JSON.stringify(body), cache:'no-store', redirect:'error', signal:controller.signal});
     if(!res.ok) throw new Error('HTTP ' + res.status);
     return await res.json();
   }catch(e){
+    if(signal?.aborted) throw new Error('consulta cancelada');
     if(controller.signal.aborted) throw new Error('tempo de espera esgotado');
     throw new Error(/^HTTP [0-9]{3}$/.test(e.message) ? e.message : 'Google indisponível');
-  }finally{ clearTimeout(timer); }
+  }finally{
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', cancel);
+  }
 }
 
 /* ================= mapa de fundo do Google (Map Tiles API) =================
@@ -449,8 +481,10 @@ const Traf = (() => {
       body.routingPreference = 'TRAFFIC_AWARE'; body.departureTime = new Date(when).toISOString();
       if(md === 2){ body.extraComputations = ['TRAFFIC_ON_POLYLINE']; mask += ',routes.travelAdvisory.speedReadingIntervals'; }
     }
+    if(opt.signal?.aborted) throw new Error('consulta cancelada');
     spend(sku);
-    const j = await googlePost(API.groutes, body, {'X-Goog-Api-Key': key, 'X-Goog-FieldMask': mask});
+    const j = await googlePost(API.groutes, body, {'X-Goog-Api-Key': key, 'X-Goog-FieldMask': mask}, opt);
+    if(opt.signal?.aborted) throw new Error('consulta cancelada');
     if(key !== Goog.getKey() || md !== mode()) return null;
     const list = ((j && j.routes) || []).filter(r => r && r.polyline && r.polyline.encodedPolyline).slice(0, 3);
     if(!list.length) throw new Error('o Google não encontrou um caminho');

@@ -49,8 +49,8 @@ public final class MainActivity extends Activity {
         status = text("", 17, true);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         text("Ao ativar, o celular usa sua localização só no clima local e no mapa do plano "
-                + "da central. Só a consulta de clima local envia ao Open-Meteo a posição arredondada a duas casas decimais. "
-                + "O serviço também recebe seu endereço IP.", 16, false);
+                + "da central. O clima local envia ao Open-Meteo a posição arredondada a duas casas decimais. "
+                + "O serviço recebe seu IP. Se você autorizou a atualização automática do plano, o mapa da central também pode enviar posição precisa e destino ao roteador e pontos aproximados da viagem ao Open-Meteo.", 16, false);
         activate = button("", v -> {
             if (LocationSession.enabled()) LocationSession.end();
             else ask();

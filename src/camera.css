@@ -57,3 +57,9 @@
 #vehicle-share{margin:8px 0}
 #vehicle-consent{display:block;margin-block:12px;font-weight:700;padding:10px;background:var(--bg);border-radius:10px}
 #vehicle-consent small{display:block;margin-top:6px;color:var(--muted);font-size:13px;font-weight:450}
+
+/* Não atribuir avisos da rota anterior à posição atual. */
+.live-deviation .mk-chip,
+.live-deviation #verdict > :not(#live-btn):not(#live),
+.live-pending #verdict > :not(#live-btn):not(#live),
+.live-deviation :is(#ruler,#depart,#list){ display:none !important }

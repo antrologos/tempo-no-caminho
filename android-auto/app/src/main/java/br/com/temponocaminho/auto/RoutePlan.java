@@ -23,6 +23,11 @@ final class RoutePlan {
     /** [latitude E5, longitude E5, distância acumulada em metros]. Vazio no TNC1. */
     final List<int[]> path;
     private final String text;
+    private static final String AUTO = "auto", UNTIL = "until", PENDING = "pending", AWAY = "away";
+    static final String REVISION = "revision";
+    final boolean automatic, pending;
+    boolean away;
+    final long revision;
 
     static final class Point {
         final long time;
@@ -57,10 +62,19 @@ final class RoutePlan {
     }
 
     private RoutePlan(long at, List<Point> rows, List<int[]> path, String text) {
+        this(at, rows, path, text, Long.MAX_VALUE, 0, false, false, false);
+    }
+
+    private RoutePlan(long at, List<Point> rows, List<int[]> path, String text,
+                      long until, long revision, boolean automatic, boolean pending, boolean away) {
+        this.revision = revision;
+        this.automatic = automatic && !path.isEmpty();
+        this.pending = pending;
+        this.away = away;
         this.at = at;
         this.rows = Collections.unmodifiableList(rows);
         this.path = Collections.unmodifiableList(path);
-        expiresAt = Math.min(at + 3 * HOUR, rows.get(rows.size() - 1).time);
+        expiresAt = Math.min(until, Math.min(at + 3 * HOUR, rows.get(rows.size() - 1).time));
         this.text = text;
     }
 
@@ -253,18 +267,66 @@ final class RoutePlan {
         SharedPreferences prefs = store(context);
         String raw = prefs.getString(KEY, null);
         if (raw == null) return null;
-        RoutePlan plan = parse(raw, System.currentTimeMillis());
-        if (plan == null) clear(context);
-        return plan;
+        long now = System.currentTimeMillis();
+        RoutePlan parsed = parse(raw, now);
+        if (parsed == null || prefs.getLong(UNTIL, Long.MAX_VALUE) <= now) {
+            clear(context);
+            return null;
+        }
+        return parsed.withMetadata(
+                prefs.getLong(UNTIL, parsed.expiresAt), prefs.getLong(REVISION, 0),
+                prefs.getBoolean(AUTO, false), prefs.getBoolean(PENDING, false),
+                prefs.getBoolean(AWAY, false));
     }
 
-    boolean save(Context context) {
+    RoutePlan withMetadata(long until, long revision, boolean automatic, boolean pending, boolean away) {
+        return new RoutePlan(at, rows, path, text, until, revision, automatic, pending, away);
+    }
+
+    boolean save(Context context) { return save(context, false); }
+
+    boolean save(Context context, boolean consent) {
         if (!valid(System.currentTimeMillis())) return false;
-        store(context).edit().putString(KEY, text).apply();
+        SharedPreferences prefs = store(context);
+        prefs.edit().putString(KEY, text).putBoolean(AUTO, consent && !path.isEmpty())
+                .putLong(UNTIL, expiresAt).putBoolean(PENDING, false).putBoolean(AWAY, false)
+                .putLong(REVISION, prefs.getLong(REVISION, 0) + 1).apply();
         return true;
     }
 
+    // Todas as alterações do plano passam pela thread principal. A revisão
+    // invalida inclusive operações com o mesmo texto salvo novamente.
+    boolean currentRevision(SharedPreferences prefs) {
+        return revision == prefs.getLong(REVISION, 0) && text.equals(prefs.getString(KEY, null));
+    }
+
+    boolean replace(Context context, RoutePlan next, boolean needsWeather) {
+        SharedPreferences prefs = store(context);
+        long now = System.currentTimeMillis();
+        if (!automatic || !currentRevision(prefs) || !valid(now) || next == null
+                || !next.valid(now) || next.path.isEmpty()) return false;
+        prefs.edit().putString(KEY, next.text).putBoolean(PENDING, needsWeather)
+                .putBoolean(AWAY, false).putLong(REVISION, revision+1)
+                .putLong(UNTIL, Math.min(expiresAt, next.expiresAt)).apply();
+        return true;
+    }
+
+    void suspendForecast(Context context, boolean off) {
+        SharedPreferences prefs = store(context);
+        if (off != away && currentRevision(prefs)) {
+            away = off;
+            prefs.edit().putBoolean(AWAY, off).apply();
+        }
+    }
+
+    static void disableAuto(Context context) {
+        SharedPreferences prefs = store(context);
+        prefs.edit().remove(AUTO).putLong(REVISION, prefs.getLong(REVISION, 0)+1).apply();
+    }
+
     static void clear(Context context) {
-        store(context).edit().remove(KEY).apply();
+        SharedPreferences prefs = store(context);
+        prefs.edit().remove(KEY).remove(AUTO).remove(UNTIL).remove(PENDING).remove(AWAY)
+                .putLong(REVISION, prefs.getLong(REVISION, 0)+1).apply();
     }
 }

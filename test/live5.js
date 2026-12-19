@@ -2,7 +2,7 @@
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict'), vm = require('node:vm');
 const src = fs.readFileSync(path.join(__dirname, '../src/app.3.js'), 'utf8');
 const core = fs.readFileSync(path.join(__dirname,'../src/app.1.js'),'utf8');
-const live = core.slice(core.indexOf('function wrapLon('),core.indexOf('const measureCtx')) +
+const live = fs.readFileSync(path.join(__dirname,'../src/deviation.js'),'utf8') + core.slice(core.indexOf('function wrapLon('),core.indexOf('const measureCtx')) +
   src.slice(src.indexOf('const Live ='), src.indexOf('/* acesso para testes'));
 const t0 = Date.UTC(2026, 10, 3, 12), MIN = 60000, HOUR = 60 * MIN;
 let time = t0, fix, fail, tick, visibility, plans = 0, attempts = 0, cleared = 0;
@@ -17,6 +17,7 @@ const S = {
   trip: {arr: t0 + 3 * HOUR, pts}
 };
 const ctx = {
+  AbortController,
   S, $, MIN, HOUR, Date: class extends Date {static now(){ return time; }},
   setInterval(f){ tick = f; return 1; }, clearInterval(){ cleared++; }, location: {protocol:'https:'}, window: {},
   navigator: {geolocation:{watchPosition(f, e){ fix = f; fail = e; return 1; }, clearWatch(){ cleared++; }}},
@@ -40,7 +41,7 @@ const mini = () => $('#live-mini').innerHTML;
   assert.equal(L.etaPaused(),false);
   assert.match(panel(),/Sem previsão/); assert.match(panel(),/Trovoadas/); assert.match(panel(),/97 km/);
   assert.match(mini(),/Trovoadas/); assert.doesNotMatch(panel(),/Nenhum aviso|Sem chuva/);
-  pos(0,.01,150); assert.match(panel(),/imprecis/i); assert.doesNotMatch(mini(),/Chegada prevista/);
+  time+=1;pos(0,.01,150); assert.match(panel(),/imprecis/i); assert.doesNotMatch(mini(),/Chegada prevista/);
   assert.equal(L.etaPaused(),true);
   pos(0,.01); await tick(); fail({code:2}); time+=4*MIN; await tick();
   assert.equal(plans,0); assert.match(mini(),/GPS sem sinal/); assert.doesNotMatch(panel(),/Chegada prevista|em 10 min/);
@@ -48,10 +49,13 @@ const mini = () => $('#live-mini').innerHTML;
   pos(0,.01); time+=61000; await tick(); assert.match(panel(),/GPS sem sinal/);
   S.pins = [{d: 0}, {d: 305}, {d: 90000}];
   pos(0,.01); await tick(); assert.equal(plans,0);
-  for(let i=0;i<5;i++){ time+=40000; pos(0,.01); await tick(); }
+  for(let i=0;i<2;i++){ time+=4000; pos(0,.01); await tick(); }
+  await new Promise(resolve=>setImmediate(resolve));
   assert.equal(plans,1); assert.match(panel(),/rota anterior/); assert.doesNotMatch(panel(),/Rota refeita/);
   assert.deepEqual(ctx.planned.pins.map(p=>p.d), [305,90000]);
-  pos(.6); assert.equal(S.liveFrom,6); assert.ok(Math.abs(S.liveDistance-60000)<.01);
+  time+=4999;pos(0,.01);await tick();assert.equal(plans,1);
+  time+=1;pos(0,.01);await new Promise(resolve=>setImmediate(resolve));assert.equal(plans,2);
+  time+=1000;pos(.6); assert.equal(S.liveFrom,6); assert.ok(Math.abs(S.liveDistance-60000)<.01);
   ctx.document.visibilityState='hidden'; visibility();
   ctx.document.visibilityState='visible'; visibility();
   assert.doesNotMatch(mini(),/Chegada prevista/);
@@ -60,7 +64,7 @@ const mini = () => $('#live-mini').innerHTML;
   assert.doesNotMatch(mini(),/Chegada prevista/);
   time+=4*HOUR; pos(.6); await tick(); await tick();
   assert.equal(S.wxAt,t0); assert.equal(attempts,1);
-  pos(1.79); S.trip.arr=time+2*MIN; L.render(); assert.match(panel(),/chegada/i); assert.doesNotMatch(panel(),/em 10 min/);
+  time+=1000;pos(1.79); S.trip.arr=time+2*MIN; L.render(); assert.match(panel(),/chegada/i); assert.doesNotMatch(panel(),/em 10 min/);
   const oldFix=fix; L.stop(); assert.ok(cleared>=2); assert.equal(S.liveFrom,0);
   L.start(); oldFix( {coords:{longitude:1.8,latitude:0,accuracy:5}, timestamp:time} );
   assert.doesNotMatch(mini(),/Chegada prevista/); L.stop();

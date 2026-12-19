@@ -4,9 +4,15 @@ Previsão do tempo ao longo de um trajeto. Você informa de onde sai, para onde 
 
 É um app de página única, que roda inteiro no navegador. Não tem servidor próprio nem cadastro.
 
-## [Abrir a versão 5.7.1](https://antrologos.github.io/tempo-no-caminho/)
+## [Abrir a versão 5.8](https://antrologos.github.io/tempo-no-caminho/)
 
 O aplicativo permanece experimental. Considere o trecho, o intervalo de validade, a fonte e a idade dos dados antes de decidir. Consulte também a Defesa Civil e o INMET. Alertas no celular dependem da tela ativa, das permissões, da rede e da cobertura dos serviços.
+
+### O que mudou na versão 5.8
+
+- **Mudou de caminho?** Durante o acompanhamento, o aplicativo confere o desvio pelo GPS, recalcula o trajeto e atualiza a previsão automaticamente. O mapa mostra a nova rota assim que ela chega. O GPS continua acompanhando o carro enquanto as fontes meteorológicas respondem.
+- **Avisos.** O app suspende os avisos do percurso anterior quando há indícios de desvio. Se você voltar, ele cancela o recálculo. Se o serviço devolver um caminho que já ficou longe do carro, o app descarta a resposta e tenta novamente. Quando só a previsão falha, o novo trajeto permanece na tela.
+- **Android Auto.** O [piloto 0.2.0](android-auto/README.md) oferece recálculo no mapa com autorização por viagem. Ele usa OSRM e Open-Meteo, sem a chave do site. Recalcula até o destino final, sem conservar paradas intermediárias. A distribuição para centrais reais ainda depende de validação e de um canal de testes aceito pelo Android Auto.
 
 ### O que mudou na versão 5.7.1
 
@@ -98,7 +104,11 @@ Para pesquisa com os 64 cenários do DeepMind, consulte o [adaptador histórico]
 
 ## Acompanhar a viagem
 
-Toque em **Iniciar acompanhamento** com a tela ligada. O GPS corrige o horário de passagem à frente. Na perda de posição ou com baixa precisão, a atualização de posição é suspensa. Um desvio persistente requer mais de uma posição confiável para refazer a rota. O app conserva a rota anterior se o recálculo falhar.
+Antes de dirigir, toque em **Iniciar acompanhamento**. Mantenha o app aberto e a tela ligada. O GPS corrige o horário de passagem à frente. Um desvio confirmado dispara o recálculo nas duas vistas do mapa, sem pedir confirmação. No site, o app usa a posição atual e mantém o destino e as paradas que ainda estão à frente segundo a projeção na rota. Confira o planejamento com o veículo parado. O aplicativo não dá instruções de conversão.
+
+A distância é medida até o traçado. Com um bom sinal, o site começa a conferir por volta de 50 m. São necessárias pelo menos três posições distintas fora da rota. Uma saída clara pode ser confirmada a partir de 100 m de afastamento. Para uma via paralela, a referência é 160 m de afastamento ou 200 m de deslocamento mantendo uma separação de pelo menos 60 m ao confirmar, com GPS preciso. Um retorno pelo mesmo caminho pode ser reconhecido após recuar 110 m. Ao retomar a viagem já a 300 m ou mais da rota, o app também pode confirmar a posição parada com várias leituras precisas ao longo de seis segundos. Erros do GPS, curvas, cruzamentos, vias muito próximas e frequência das leituras alteram a detecção. Não há distância ou tempo máximo garantido.
+
+A verificação de desvio é local. Cada recálculo pode enviar a posição, pontos de passagem e destino ao Google Routes ou ao OSRM e gerar novas consultas de previsão. Para poupar a cota, o app pede um único trajeto, evita requisições simultâneas de recálculo e pode começar apenas pelos modelos principais. Se a rota falhar, o site repete a tentativa após 5, 10, 20, 40 e depois 60 segundos, enquanto houver GPS recente e o desvio persistir. Uma rota recebida com sucesso tem uma proteção de oito segundos contra recálculos sucessivos. Cada chamada já enviada pode contar para a cota, mesmo quando cancelada. A latência depende da conexão e dos serviços.
 
 Com cobertura e rede, o app tenta renovar o trânsito a cada 5 minutos, a previsão horária do Google a cada 15 minutos e as fontes abertas a cada 3 horas. Os relógios das tentativas e dos dados são separados. Alertas oficiais e chuva por minuto são opções independentes, desligadas inicialmente, consultadas em até quatro pontos por produto a cada 10 minutos. Cada página pode gerar custo. O sinal sonoro é opcional. O navegador ou o sistema pode suspender a execução em segundo plano. Não interaja com a tela ao dirigir.
 
@@ -153,7 +163,7 @@ Lê `src/` e escreve o site em `docs/`: um `index.html` com o CSS, o JavaScript 
 
 ## Testar
 
-A suíte inclui simulações controladas, testes de fronteira de horários e atualização com servidor local efêmero. Use `CHROMIUM_PATH` para selecionar um Chromium instalado. Para reproduzir a migração, indique em `TNC_OLD` a pasta `docs` da versão 5.7. Para conferir a alternativa sem mapa interativo em outros navegadores, instale os binários do Playwright e execute `TNC_ENGINE=firefox node test/compat57.js` e `TNC_ENGINE=webkit node test/compat57.js`. A simulação não mede precisão em campo. Para testar a leitura de arquivos Zarr, instale as dependências opcionais em ambiente virtual de Python 3.12.
+A suíte inclui simulações controladas, testes de fronteira de horários e atualização com servidor local efêmero. Use `CHROMIUM_PATH` para selecionar um Chromium instalado. Para reproduzir a migração, indique em `TNC_OLD` a pasta `docs` da versão 5.7.1. Para conferir a alternativa sem mapa interativo em outros navegadores, instale os binários do Playwright e execute `TNC_ENGINE=firefox node test/compat57.js` e `TNC_ENGINE=webkit node test/compat57.js`. A simulação não mede precisão em campo. Para testar a leitura de arquivos Zarr, instale as dependências opcionais em ambiente virtual de Python 3.12.
 
 ```
 npm install

@@ -49,7 +49,7 @@ final class RouteScreen extends Screen implements DefaultLifecycleObserver,
     }
 
     @Override public void onSharedPreferenceChanged(SharedPreferences prefs, String key) {
-        if (key == null || key.equals(RoutePlan.KEY)) {
+        if (key == null || key.equals(RoutePlan.KEY) || key.equals(RoutePlan.REVISION)) {
             timer.post(() -> {
                 if (first >= 0) CarHost.close(this);
                 else CarHost.redraw(this);
@@ -63,11 +63,15 @@ final class RouteScreen extends Screen implements DefaultLifecycleObserver,
         RoutePlan plan = RoutePlan.current(context);
         long now = System.currentTimeMillis();
         Pane.Builder pane = new Pane.Builder();
-        String title = "Plano fixo · sem GPS";
+        String title = "Viagem · sem GPS";
         if (plan == null || !plan.valid(now)) {
             pane.addRow(new Row.Builder().setTitle("Nenhum plano válido")
                     .setImage(CarIcons.status(context))
                     .addText("Com o carro parado, compartilhe a previsão pelo site no celular.").build());
+        } else if (plan.away || plan.pending) {
+            pane.addRow(new Row.Builder().setTitle("Previsão em pausa")
+                    .addText(plan.away ? "Última posição fora da rota." : "Novo trajeto ainda sem previsão.")
+                    .addText("Confira a situação no mapa da central.").build());
         } else {
             title += " · consulta " + RoutePlan.local(plan.at, "HH:mm");
             int count = Math.min(3, CarHost.paneLimit(context));

@@ -23,7 +23,7 @@ final class WeatherMap implements SurfaceCallback {
     private final Runnable changed;
     private final Rect area=new Rect(), stable=new Rect();
     private Surface surface;
-    private boolean running, wantCar, perspective, error;
+    private boolean running, wantCar, perspective, error, paused;
     private RoutePlan plan;
     private Location fix;
     private float density=1f;
@@ -44,6 +44,10 @@ final class WeatherMap implements SurfaceCallback {
         car.getCarService(AppManager.class).setSurfaceCallback(null);
     }
     void update(RoutePlan plan,Location fix,boolean carMode){
+        update(plan,fix,carMode,false);
+    }
+    void update(RoutePlan plan,Location fix,boolean carMode,boolean paused){
+        this.paused=paused;
         this.plan=plan;
         this.fix=fix==null?null:new Location(fix);
         wantCar=carMode;
@@ -114,7 +118,7 @@ final class WeatherMap implements SurfaceCallback {
         }
         c.clipRect(0,0,w,h);
         long age=fix==null?-1:SystemClock.elapsedRealtimeNanos()-fix.getElapsedRealtimeNanos();
-        boolean fresh=age>=0 && age<60_000_000_000L && fix.hasAccuracy();
+        boolean fresh=age>=0 && age<10_000_000_000L && fix.hasAccuracy();
         MapProjection m=new MapProjection(plan.path,w,h,fresh?fix.getLatitude():0,fresh?fix.getLongitude():0,
                 fresh?fix.getAccuracy():Double.NaN,
                 fresh && fix.hasSpeed() && fix.getSpeed()>1.5 && fix.hasBearing()?fix.getBearing():Double.NaN,wantCar);
@@ -140,6 +144,7 @@ final class WeatherMap implements SurfaceCallback {
         List<RectF> taken=new ArrayList<>();
         int count=0;
         for(RoutePlan.Point point:plan.rows){
+            if(paused || plan.away || plan.pending) break;
             if(point.time<now || (perspective && point.km+.5<m.km)) continue;
             float[] p=m.forecastPosition(point.km,point==plan.rows.get(plan.rows.size()-1));
             if(p==null || p[0]<0 || p[0]>w || p[1]<0 || p[1]>h) continue;

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname,'../src/app.3.js'),'utf8');
 const core = fs.readFileSync(path.join(__dirname,'../src/app.1.js'),'utf8');
-const live = core.slice(core.indexOf('function wrapLon('),core.indexOf('const measureCtx')) +
+const live = fs.readFileSync(path.join(__dirname,'../src/deviation.js'),'utf8') + core.slice(core.indexOf('function wrapLon('),core.indexOf('const measureCtx')) +
   source.slice(source.indexOf('const Live ='), source.indexOf('/* acesso para testes'));
 const MIN=60000, HOUR=60*MIN, t0=Date.UTC(2026,4,5,13), noop=()=>{};
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
@@ -18,7 +18,7 @@ function setup(){
   const S={routeId:1,mode:'car',routeMode:'car',slack:0,departMs:time,samples,
     wxAt:time,wx:{},pick:{},route:{dist:20000,dur:1200,coords:[[0,0],[.2,0]],cumDist:[0,20000],cumDur:[0,1200]},
     trip:{first:0,arr:time+20*MIN,pts:samples.map(s=>({t:time+s.t*1000,pop:0,risks:[]}))}};
-  const ctx={S,$,MIN,HOUR,Date:class extends Date{static now(){return time;}},
+  const ctx={AbortController,S,$,MIN,HOUR,Date:class extends Date{static now(){return time;}},
     navigator:{geolocation:{watchPosition(f,e){fix=f;fail=e;return 1;},clearWatch:noop}},
     document:{visibilityState:'visible',addEventListener:noop},window:{},
     setInterval(fn){tick=fn;return 1;},clearInterval:noop, isMobile:()=>false,
@@ -119,7 +119,7 @@ async function recalculate(){
   let request, done;
   ctx.plan=options=>new Promise(resolve=>{S.busy=true;request=options;done=()=>{S.busy=false; resolve(false);};});
   L.start(); pos(.01);
-  for(let n=0;n<5;n++){advance(40000);pos(.01);}
+  for(let n=0;n<7;n++){advance(1000);pos(.01);}
   const replan=tick();
   assert.ok(request.valid());
   advance(1000);pos(0);assert.equal(request.valid(),false);

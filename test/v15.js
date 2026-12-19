@@ -1,7 +1,8 @@
+const assert = require('node:assert/strict');
 const { open, planTrip } = require('./harness2');
 const errs = o => JSON.stringify(o.log.errors.filter(e => !/Failed to load resource/.test(e)).slice(0, 5));
 (async () => {
-  const o = await open({ viewport: { width: 390, height: 844 }, dpr: 2, touch: true });
+  const o = await open({ viewport: { width: 390, height: 844 }, dpr: 2, touch: true, liveConnector: true });
   await o.page.addInitScript(() => { try { localStorage.setItem('tnc-gkey', 'AIza-x'); } catch (e) {} });
   await o.page.reload();
   const ctx = o.page.context(); await ctx.grantPermissions(['geolocation']);
@@ -25,7 +26,7 @@ const errs = o => JSON.stringify(o.log.errors.filter(e => !/Failed to load resou
     await o.page.locator('#live-btn').scrollIntoViewIfNeeded(); await o.page.locator('#live-btn').click();
     // O sensor precisa emitir uma posição nova depois de iniciar a escuta.
     await ctx.setGeolocation(await at(14));
-    await o.page.evaluate(() => window.__tempoNoCaminho.Live._every({ tick: 700, traf: 1500, goog: 2500, off: 1500, replan: 4000 }));
+    await o.page.evaluate(() => window.__tempoNoCaminho.Live._every({ tick: 700, traf: 1500, goog: 2500 }));
     await o.page.waitForTimeout(6000);
     let s = await state();
     console.log('ACOMPANHANDO (trecho 14)', JSON.stringify({ painel: s.painel.slice(0, 80) + ' … ' + s.painel.slice(-170), dur: s.dur, googPts: s.googPts, mono: s.mono, g: s.g, dist: s.dist }));
@@ -36,10 +37,18 @@ const errs = o => JSON.stringify(o.log.errors.filter(e => !/Failed to load resou
     // Acompanhamento exige nova leitura confirmando que o desvio continua.
     await o.page.waitForTimeout(2500);
     await o.page.evaluate(coords => window.emitFix(coords), { latitude: p.latitude + 0.031, longitude: p.longitude, accuracy: 15 });
-    await o.page.waitForTimeout(6500);
+    await o.page.waitForTimeout(1500);
+    await o.page.evaluate(coords => window.emitFix(coords), { latitude: p.latitude + 0.0315, longitude: p.longitude, accuracy: 15 });
+    await o.page.waitForFunction(() => {
+      const { S }=window.__tempoNoCaminho;
+      return S.from.here && !S.liveWeatherPending && S.goog?.pop && !S.goog.progressive;
+    },null,{timeout:30000});
     s = await state();
+    assert.equal(s.de,'Minha localização');
+    assert.ok(s.mono && s.dist<446);
+    assert.ok(count(/routes\.googleapis/)>lastRoute);
     console.log('FORA DO CAMINHO', JSON.stringify({ de: s.de, dist: s.dist, n: s.n, painel: s.painel.slice(-230) }), '| Open-Meteo depois:', count(/open-meteo.*start_date/) - c0.om);
     await o.page.locator('#lm-stop').click(); await o.page.waitForTimeout(300);
-  } catch (e) { console.log('FALHA', e.message.slice(0, 300)); await o.page.screenshot({ path: 'shots/v39-fail.png' }); }
+  } catch (e) { process.exitCode=1; console.log('FALHA', e.message.slice(0, 300)); await o.page.screenshot({ path: 'shots/v39-fail.png' }); }
   console.log('erros:', errs(o)); await o.browser.close();
 })();

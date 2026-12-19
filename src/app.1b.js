@@ -143,13 +143,13 @@ function hourlyGrid(arr){
   return {t0:start * 1000,n,row};
 }
 
-async function fetchEnsemble(modelId, grid, startDate, endDate){
+async function fetchEnsemble(modelId, grid, startDate, endDate, signal){
   const u = API.ens +
     '?latitude=' + grid.cells.map(c => c.lat.toFixed(2)).join(',') +
     '&longitude=' + grid.cells.map(c => c.lon.toFixed(2)).join(',') +
     '&hourly=precipitation&models=' + modelId +
     '&timeformat=unixtime&start_date=' + startDate + '&end_date=' + endDate;
-  const j = await cachedJSON(u, {timeout: 45000, cost: grid.cells.length * ({ecmwf_ifs025: 5.1, gfs_seamless: 3.1, icon_seamless: 4}[modelId] || 4)});
+  const j = await cachedJSON(u, {signal, timeout: 45000, cost: grid.cells.length * ({ecmwf_ifs025: 5.1, gfs_seamless: 3.1, icon_seamless: 4}[modelId] || 4)});
   const arr = locationsOf(j, grid.cells.length);
   /* um vetor por membro: "precipitation" (controle) e "precipitation_member01", "…02", … */
   const keys = [...new Set(arr.flatMap(loc => Object.keys(loc?.hourly || {})))].filter(k => /^precipitation(?:_member\d+)?$/.test(k));
@@ -161,14 +161,14 @@ async function fetchEnsemble(modelId, grid, startDate, endDate){
 }
 
 /* vários modelos numa consulta só: menos pedidos simultâneos e menos peso no limite gratuito */
-async function fetchModels(models, vars, samples, startDate, endDate, base){
+async function fetchModels(models, vars, samples, startDate, endDate, base, signal){
   const u = (base || API.meteo) +
     '?latitude=' + samples.map(s => s.lat.toFixed(4)).join(',') +
     '&longitude=' + samples.map(s => s.lon.toFixed(4)).join(',') +
     '&hourly=' + vars.join(',') +
     '&models=' + models.map(m => m.id).join(',') +
     '&timeformat=unixtime&start_date=' + startDate + '&end_date=' + endDate;
-  const j = await cachedJSON(u, {timeout: 40000, cost: samples.length * Math.max(1, vars.length * models.length / 10)});
+  const j = await cachedJSON(u, {signal, timeout: 40000, cost: samples.length * Math.max(1, vars.length * models.length / 10)});
   const arr = locationsOf(j, samples.length);
   const {t0,n,row} = hourlyGrid(arr), out = {};
   for(const m of models){
@@ -220,7 +220,9 @@ function expandDet(d, map){
 const emptyWx = () => ({models: {}, list: [], failed: [], beyond: [], extra: {list: [], data: {}}, lag: {data: {}, n: 0},
   ens: {list: [], data: {}, total: 0}, cells: 0, cost: 0, detPts: 0, span: [0, 0], none: true});
 
-async function loadWeather(samples, dep, routeDur){
+async function loadWeather(samples, dep, routeDur, {valid = () => true, onPartial, signal, live = false, quick = false} = {}){
+  const current = () => !signal?.aborted && valid();
+  if(!current()) return null;
   const day0 = startOfDay(dep);
   /* pede o dia da saída e mais dois: mudar a data ou a hora dentro dessa janela não gasta nova consulta */
   const need1 = day0 + 2 * DAY + routeDur * 1000 * 1.3 + HOUR;
@@ -229,19 +231,32 @@ async function loadWeather(samples, dep, routeDur){
   if(day0 > lastDay) throw new AppError('Só existe previsão para os próximos 15 dias.');
   const startDate = isoUTC(day0), endDate = isoUTC(Math.min(need1, lastDay));
   const grid = ensCells(samples), sub = detSubset(samples), Q = sub.pts, N = Q.length, ex = d => expandDet(d, sub.map);
-  const est = Math.round(N * Math.max(1, VARS.length * MODELS.length / 10) + N * 2 + grid.cells.length * 12.2);
-  const wait = Budget.wait(est);
-  if(wait) throw new AppError(`O limite gratuito de consultas deste aparelho foi atingido por agora. Tente de novo em ${minText(wait / MIN)}.`);
+  // Em viagem, uma mudança de estrada pode consumir a franquia do minuto.
+  // Antes de recusar tudo, tente manter a consulta com os riscos essenciais.
+  const estCore = Math.round(N * Math.max(1, VARS.length * MODELS.length / 10));
+  const estAll = Math.round(estCore + N * 2 + grid.cells.length * 12.2);
+  const coreOnly = quick || (live && Budget.wait(estAll, live) > 0);
+  const est = coreOnly ? estCore : estAll;
+  const wait = Budget.wait(est, live);
+  if(wait){
+    const err = new AppError(`O limite gratuito de consultas deste aparelho foi atingido por agora. Tente de novo em ${minText(wait / MIN)}.`);
+    err.retryAfterMs = wait;
+    throw err;
+  }
 
   const single = async id => {
-    const d = (await fetchModels([{id}], VARS, Q, startDate, endDate))[id];
+    if(!current()) throw new Error('consulta cancelada');
+    const d = (await fetchModels([{id}], VARS, Q, startDate, endDate, undefined, signal))[id];
     if(!d) throw Object.assign(new Error('Modelo sem dados para esse período'), {empty:true});
     return d;
   };
+  // Durante uma pane, separar o mesmo pedido em até cinco chamadas só
+  // atrasa o aviso de indisponibilidade e pressiona ainda mais o serviço.
+  const outage = e => live && (e?.status >= 500 || e?.name === 'AbortError' || e?.name === 'TypeError');
   const core = async () => {
-    try{ return await fetchModels(MODELS, VARS, Q, startDate, endDate); }
+    try{ return await fetchModels(MODELS, VARS, Q, startDate, endDate, undefined, signal); }
     catch(e){
-      if(e.status === 429) throw e;
+      if(!current() || e.status === 429 || outage(e)) throw e;
       /* a consulta conjunta falhou (por exemplo, um modelo recusado): tenta um por um */
       const rs = await Promise.allSettled(MODELS.map(async m => {
         try{ return await single(m.id); }
@@ -253,41 +268,63 @@ async function loadWeather(samples, dep, routeDur){
       return out;
     }
   };
-  const [coreR, extraR, lagR, ...eres] = await Promise.allSettled([
-    core(),
-    fetchModels(EXTRA, ['precipitation'], Q, startDate, endDate),
-    fetchModels(MODELS, ['precipitation_previous_day1'], Q, startDate, endDate, API.prev),
-    ...ENS.map(e => fetchEnsemble(e.id, grid, startDate, endDate))
-  ]);
-  const wx = {models: {}, list: [], failed: [], beyond: [], extra: {list: [], data: {}}, lag: {data: {}, n: 0},
-    ens: {list: [], data: {}, total: 0}, cells: grid.cells.length, cost: est, detPts: N,
-    span: [Date.parse(startDate + 'T00:00:00Z'), Date.parse(endDate + 'T23:00:00Z')]};
-  if(coreR.status === 'fulfilled'){
+  // A mesma consulta alimenta a prévia e o resultado completo. Não esperar
+  // rodadas antigas para informar os primeiros riscos ao mudar de caminho.
+  const primary = core();
+  const others = coreOnly ? [] : [
+    fetchModels(EXTRA, ['precipitation'], Q, startDate, endDate, undefined, signal),
+    fetchModels(MODELS, ['precipitation_previous_day1'], Q, startDate, endDate, API.prev, signal),
+    ...ENS.map(e => fetchEnsemble(e.id, grid, startDate, endDate, signal))
+  ];
+  const all = Promise.allSettled([primary, ...others]);
+  function baseWeather(data){
+    const wx = {models: {}, list: [], failed: [], beyond: [], extra: {list: [], data: {}}, lag: {data: {}, n: 0},
+      ens: {list: [], data: {}, total: 0}, cells: grid.cells.length, cost: est, detPts: N,
+      span: [Date.parse(startDate + 'T00:00:00Z'), Date.parse(endDate + 'T23:00:00Z')]};
     MODELS.forEach(m => {
-      const d = coreR.value[m.id];
+      const d = data?.[m.id];
       if(d){ wx.models[m.id] = ex(d); wx.list.push(m); }
       else if(d === null) wx.beyond.push(m);
       else wx.failed.push(m);
     });
-    const elev = coreR.value.elev;
+    const elev = data?.elev;
     wx.elev = elev && sub.map ? sub.map.map(k => elev[k]) : elev || null;
-  } else MODELS.forEach(m => wx.failed.push(m));
-  if(extraR.status === 'fulfilled') EXTRA.forEach(m => { const d = extraR.value[m.id]; if(d){ wx.extra.list.push(m); wx.extra.data[m.id] = ex(d); } });
-  if(lagR.status === 'fulfilled') MODELS.forEach(m => { const d = lagR.value[m.id]; if(d){ wx.lag.data[m.id] = ex(d); wx.lag.n++; } });
+    return wx;
+  }
+  if(onPartial && !coreOnly){
+    const data = await primary.catch(() => null);
+    if(!current()) return null;
+    if(data){
+      const early = baseWeather(data);
+      if(early.list.length) onPartial({...early, ...weatherAge([early.models]), progressive:true});
+    }
+  }
+  const [coreR, extraR, lagR, ...eres] = await all;
+  if(!current()) return null;
+  const wx = baseWeather(coreR.value);
+  if(coreOnly) wx.coreOnly = true;
+  if(extraR?.status === 'fulfilled') EXTRA.forEach(m => { const d = extraR.value[m.id]; if(d){ wx.extra.list.push(m); wx.extra.data[m.id] = ex(d); } });
+  if(lagR?.status === 'fulfilled') MODELS.forEach(m => { const d = lagR.value[m.id]; if(d){ wx.lag.data[m.id] = ex(d); wx.lag.n++; } });
   eres.forEach((r, k) => {
     if(r.status !== 'fulfilled') return;
     wx.ens.list.push(ENS[k]); wx.ens.data[ENS[k].id] = r.value; wx.ens.total += r.value.m;
   });
   if(!wx.list.length){
     try{
+      if((live && coreR.reason?.status === 429) || outage(coreR.reason)) throw coreR.reason;
       wx.models[FALLBACK_MODEL.id] = ex(await single(FALLBACK_MODEL.id));
       wx.list.push(FALLBACK_MODEL); wx.failed = [];
     }catch(e){
+      if(!current()) return null;
       const why = (coreR.reason && coreR.reason.status === 429) || e.status === 429 ? ' O limite gratuito de consultas foi atingido; espere um pouco.' : '';
-      if(wx.ens.total < 10 && (!wx.extra.list.length || wx.extra.list.length + wx.lag.n < 2))
-        throw new AppError('O serviço de previsão não respondeu.' + why + ' Tente de novo em instantes.');
+      if(wx.ens.total < 10 && (!wx.extra.list.length || wx.extra.list.length + wx.lag.n < 2)){
+        const err = new AppError('O serviço de previsão não respondeu.' + why + ' Tente de novo em instantes.');
+        if(why) err.retryAfterMs = MIN;
+        throw err;
+      }
     }
   }
+  if(!current()) return null;
   return Object.assign(wx, weatherAge([wx.models, wx.extra.data, wx.lag.data, wx.ens.data]));
 }
 /* Sinais complementares de risco, mesmo quando toda a chance de precipitação vem do Google. */
@@ -617,7 +654,7 @@ function computeTrip(dep){
     const googleFrom = gq?.start ?? passStart(t), googleTo = gq?.end ?? (googleFrom + HOUR);
     const googlePeriod = usePop || (popApp == null && gq != null);
     const from = googlePeriod ? googleFrom : passStart(t), to = googlePeriod ? googleTo : from + HOUR;
-    const partial = pop == null || gust == null || temp == null || vis == null ||
+    const partial = !!(S.wx.progressive || S.goog?.progressive) || pop == null || gust == null || temp == null || vis == null ||
       (!codeKnown && th == null && !thunderG) || (klass > 0 && amt == null);
     const p = {
       i, t, from, to, partial, km: s.dist / 1000, w: s.w * k, per, n, med, max, min, wetN: wetHR.length, cat: catOf(med),

@@ -17,6 +17,7 @@ final class CarPosition implements LocationListener {
     private final Context context;
     private final LocationManager manager;
     private final Runnable changed;
+    private final long interval;
     private Location fix;
     private final Providers providers = new Providers();
 
@@ -41,6 +42,11 @@ final class CarPosition implements LocationListener {
     }
 
     CarPosition(Context context, Runnable changed) {
+        this(context, changed, 15_000);
+    }
+
+    CarPosition(Context context, Runnable changed, long interval) {
+        this.interval = interval;
         this.context = context;
         this.changed = changed;
         manager = (LocationManager) context.getSystemService(Context.LOCATION_SERVICE);
@@ -64,7 +70,7 @@ final class CarPosition implements LocationListener {
         if (!precise && providers.gps) stop();
         providers.connect(precise, provider -> {
             if (!manager.isProviderEnabled(provider)) return false;
-            manager.requestLocationUpdates(provider, 15_000, 0, this, Looper.getMainLooper());
+            manager.requestLocationUpdates(provider, interval, 0, this, Looper.getMainLooper());
             return true;
         });
     }
@@ -108,6 +114,9 @@ final class CarPosition implements LocationListener {
         if (fix != null && location.getElapsedRealtimeNanos() <= fix.getElapsedRealtimeNanos()) return;
         // Uma posição de rede pouco precisa não substitui um GPS recente.
         if (valid(fix) && fix.getAccuracy() <= 100 && location.getAccuracy() > 100) return;
+        if (fix != null && interval <= 1000 && fix.getAccuracy() <= 30
+                && location.getAccuracy() > 30
+                && location.getElapsedRealtimeNanos() - fix.getElapsedRealtimeNanos() < 3_000_000_000L) return;
         fix = new Location(location);
         changed.run();
     }
