@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">Tempo no Caminho</string>
+    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">#F6F7F9</item>
+        <item name="android:colorPrimary">#1A466E</item>
+        <item name="android:colorAccent">#1A466E</item>
+        <item name="android:textColorPrimary">#151A20</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#F6F7F9</item>
+    </style>
+</resources>

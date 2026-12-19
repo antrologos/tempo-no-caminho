@@ -1,0 +1,38 @@
+name: Piloto Android Auto
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android-auto/**'
+      - '.github/workflows/android-auto.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: piloto-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: android-auto
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - name: Compilar o aplicativo e executar os testes de unidade
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          ./gradlew --no-daemon testDebugUnitTest assembleDebug
+      - name: Arquivar o APK de testes para uso no simulador
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: tempo-no-caminho-auto-teste
+          path: android-auto/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
