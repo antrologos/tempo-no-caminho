@@ -1,0 +1,68 @@
+name: Laboratório meteorológico
+on:
+  push:
+    paths:
+      - '.github/workflows/laboratorio.yml'
+  workflow_dispatch:
+  schedule:
+    - cron: '17 1,7,13,19 * * *'
+
+permissions:
+  contents: write
+concurrency:
+  group: laboratorio-tempo-no-caminho
+  cancel-in-progress: false
+
+jobs:
+  avaliar:
+    if: github.ref_name == github.event.repository.default_branch && vars.LAB_DISABLED != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Validar regras e coleta sem fazer consultas externas
+        run: |
+          echo "DATABASE=$RUNNER_TEMP/painel" >> "$GITHUB_ENV"
+          python3 -m unittest lab.test_collect lab.science.test_science
+      - name: Abrir o ramo de dados sem misturar seu conteúdo ao código
+        run: |
+          if git ls-remote --exit-code --heads origin refs/heads/lab-open-data; then
+            git fetch --depth=1 origin refs/heads/lab-open-data
+            git worktree add --detach "$DATABASE" FETCH_HEAD
+          else
+            if [ "$?" != 2 ]; then exit 1; fi
+            git worktree add --detach "$DATABASE" HEAD
+            git -C "$DATABASE" switch --orphan lab-open-data
+          fi
+      - name: Verificar APIs com 30 pontos fixos e arquivar o ensaio
+        id: capture
+        continue-on-error: true
+        run: python3 -m lab.collect pilot --data "$DATABASE/data" --compact
+      - name: Verificar os manifestos e avaliar o software
+        id: score
+        continue-on-error: true
+        run: |
+          python3 -m lab.collect verify --data "$DATABASE/data"
+          python3 -m lab.science --data "$DATABASE/data" --output "$DATABASE/reports/latest.json"
+          if [ "$(date -u +%d-%H)" = 01-07 ]; then
+            python3 -m lab.science --data "$DATABASE/data" --train --output "$DATABASE/reports/training.json"
+          fi
+      - name: Guardar fotografias, falhas e métricas experimentais
+        run: |
+          cp lab/points.csv lab/README.md "$DATABASE/"
+          cd "$DATABASE"
+          git add -- README.md points.csv
+          if [ -d data ]; then
+            git add -- 'data/20??/??/??/*.json*'
+          fi
+          if [ -f reports/latest.json ]; then git add -- reports/latest.json; fi
+          if [ -f reports/training.json ]; then git add -- reports/training.json; fi
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Ensaio do laboratório $(date -u +%FT%TZ)"
+            git push origin HEAD:refs/heads/lab-open-data
+          fi
+      - name: Sinalizar interrupções e lacunas
+        if: steps.capture.outcome != 'success' || steps.score.outcome != 'success'
+        run: exit 1
