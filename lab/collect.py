@@ -156,6 +156,7 @@ def collect(root, name, hours, fetch=s.get, clock=s.now, compact=False, *, panel
             url = s.url_for(product, batch, hours)
             check = clock()
             quota(root / check.strftime("%Y/%m/%d"), COST[product], check)
+            requested = clock()
             try:
                 result, sha, received = fetch(url)
                 if product == "awc":
@@ -172,8 +173,11 @@ def collect(root, name, hours, fetch=s.get, clock=s.now, compact=False, *, panel
                 rows.extend(part)
             except (HTTPError, URLError, OSError, KeyError, TypeError, IndexError, ValueError) as exc:
                 status = getattr(exc, "code", None)
-                errors.append({"product": product, "points": [p["point_id"] for p in batch],
-                               "reason": f"HTTP {status}" if status else type(exc).__name__})
+                error = {"product": product, "points": [p["point_id"] for p in batch],
+                         "reason": f"HTTP {status}" if status else type(exc).__name__}
+                if product == "history":
+                    error.update(requested_at=s.iso(requested), hours=hours)
+                errors.append(error)
                 throttled = status in (401, 403, 429)
     decision = clock()
     if name == "forecasts":
@@ -198,17 +202,39 @@ def recovery_hours(root, clock=s.now):
     return 26
 
 
-def run_panel(root, hours=72, compact=True):
+def history_hours(root, panel, clock=s.now):
+    """Cobrir atrasos do agendador sem criar previsões retroativas."""
+    now = clock()
+    hour = now.replace(minute=0, second=0, microsecond=0)
+    prefix = {s.POINTS: "hindcasts", s.STATIONS: "hindcasts-gauges", s.CEMADEN: "hindcasts-cemaden"}[panel]
+    for day in (now, now-24*HOUR):
+        for path in sorted((root/day.strftime("%Y/%m/%d")).glob(f"{prefix}-??.json"), reverse=True):
+            m = verify(path)
+            if not m["records"] or m["panel_sha256"] != s.digest(panel.read_bytes()):
+                continue
+            last = max(row["valid_at"] for row in read(path.with_suffix(".jsonl.gz")))
+            end = datetime.fromisoformat(last.replace("Z", "+00:00"))
+            return min(24, max(6, (hour-end)//HOUR-1))
+    return 6
+
+
+def run_panel(root, hours=72, compact=True, pending_history=None):
     """O provedor de previsão tem uma fila. As observações independem da cota dele."""
-    from . import ghcnh, ghcnh_fill, inmet_live, cemaden
-    failed = []
+    from . import ghcnh, ghcnh_fill, inmet_live, cemaden, recover
+    failed, pending = [], []
     def record(task, operation, allow_empty=False):
         try:
             m = operation()
             print(task, m["records"], "registros,", m["points"], "locais,", dict(m["quality"]),
                   "erros", len(m["errors"]), flush=True)
             if m["errors"] or not (allow_empty or m["records"]):
-                failed.append(task)
+                # Só adiar o diagnóstico quando o fluxo exigir a conferência
+                # posterior. Na CLI avulsa um lote incompleto segue falhando.
+                if pending_history is not None and recover.retriable(m):
+                    pending.append(m)
+                    print(task, "aguardando recuperação e conferência por ponto e hora", flush=True)
+                else:
+                    failed.append(task)
                 for e in m["errors"][:4]:
                     print("  ", task, e.get("reason","ausente"), e.get("wmo_id", e.get("station_id","")), flush=True)
             return not any(e.get("reason") in ("HTTP 401","HTTP 403","HTTP 429") for e in m["errors"])
@@ -223,7 +249,7 @@ def run_panel(root, hours=72, compact=True):
                 return
         for panel in (s.POINTS, s.STATIONS, s.CEMADEN):
             if not record("WeatherNext histórico " + panel.name,
-                          lambda: collect(root, "hindcasts", 6, panel=panel)):
+                          lambda: collect(root, "hindcasts", history_hours(root, panel), panel=panel)):
                 return
 
     def inmet():
@@ -237,6 +263,8 @@ def run_panel(root, hours=72, compact=True):
         record("GHCNh corredores", lambda: ghcnh.capture(root))
         for job in jobs:
             job.result()
+    if pending_history is not None:
+        atomic(pending_history, encode(pending))
     if failed:
         raise SystemExit("Produtos com lacunas ou falhas: " + ", ".join(sorted(failed)))
 
@@ -245,13 +273,14 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("task", choices=["pilot", "network", "ghcnh", "observations", "forecasts", "hindcasts", "verify", "inmet"])
     cli.add_argument("--data", type=Path, default=Path("lab/data"))
+    cli.add_argument("--pending-history", type=Path, help="pendências a conferir em lab.recover no mesmo fluxo")
     cli.add_argument("--compact", action="store_true", help="omitir texto e campos originais do METAR")
     cli.add_argument("--hours", type=int, choices=range(1, 169), metavar="1..168", default=72)
     cli.add_argument("--recent-days", type=int, help="restringir verificação aos últimos N dias UTC")
     cli.add_argument("--file", type=Path, help="CSV anual oficial de uma estação automática INMET")
     args = cli.parse_args()
     if args.task == "network":
-        return run_panel(args.data, args.hours, compact=True)
+        return run_panel(args.data, args.hours, compact=True, pending_history=args.pending_history)
     if args.task == "verify":
         paths = list(args.data.glob("*/*/*/*-*.json"))
         if args.recent_days is not None:

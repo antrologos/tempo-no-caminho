@@ -49,11 +49,18 @@ jobs:
         id: capture
         continue-on-error: true
         timeout-minutes: 25
-        run: python3 -m lab.collect network --data "$DATABASE/data"
-      - name: Recuperar somente dados históricos do WeatherNext após falhas de transporte
+        run: python3 -m lab.collect network --data "$DATABASE/data" --pending-history "$RUNNER_TEMP/wn3-pending.json"
+      - name: Recuperar e conferir o histórico do WeatherNext por ponto e hora
         id: recovery
         continue-on-error: true
-        run: python3 -m lab.recover --data "$DATABASE/data" --output "$GITHUB_OUTPUT"
+        env:
+          CAPTURE_STATUS: ${{ steps.capture.outcome }}
+        run: |
+          args=()
+          if [ "$CAPTURE_STATUS" = success ]; then
+            args+=(--pending-history "$RUNNER_TEMP/wn3-pending.json")
+          fi
+          python3 -m lab.recover --data "$DATABASE/data" --output "$GITHUB_OUTPUT" "${args[@]}"
       - name: Medir o cálculo do aplicativo com insumos abertos
         id: operational
         if: steps.rotation.outputs.capture == 'true' || steps.recovery.outputs.changed == 'true' || github.event_name == 'push' || github.event_name == 'workflow_dispatch'
@@ -113,4 +120,17 @@ jobs:
           steps.recovery.outcome == 'failure' || steps.score.outcome == 'failure' ||
           steps.capture.outcome == 'failure' || steps.coverage.outcome == 'failure' ||
           steps.training.outcome == 'failure' || steps.operational.outcome == 'failure'
-        run: exit 1
+        env:
+          CAPTURE: ${{ steps.capture.outcome }}
+          RECOVERY: ${{ steps.recovery.outcome }}
+          OPERATIONAL: ${{ steps.operational.outcome }}
+          COVERAGE: ${{ steps.coverage.outcome }}
+          SCORE: ${{ steps.score.outcome }}
+          TRAINING: ${{ steps.training.outcome }}
+        run: |
+          for stage in CAPTURE RECOVERY OPERATIONAL COVERAGE SCORE TRAINING; do
+            if [ "${!stage}" = failure ]; then
+              echo "::error::Falha na etapa $stage. Consulte o registro dessa etapa."
+            fi
+          done
+          exit 1

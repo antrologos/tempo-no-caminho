@@ -33,6 +33,10 @@ O fluxo `.github/workflows/laboratorio.yml` executa no ramo padrão quando o arq
 
 O ramo de dados guarda os lotes públicos em `data/`, os relatórios em `reports/` e a versão atual do painel. Para analisar uma cópia use `--data` apontando para o diretório `data` daquele ramo. Os relatórios são recalculados em cada execução. No dia 1 a partir das 07h UTC o fluxo também tenta treinar candidatos, com bloqueio de amostra insuficiente. Não publica coeficientes no aplicativo. Quando uma consulta histórica do WeatherNext falha por transporte ou erro temporário do provedor, `lab.recover` verifica as últimas 24 horas. Recupera somente valores ainda ausentes em um suplemento com o horário de recebimento real e vínculo ao manifesto inicial. Bloqueio de acesso ou cota do provedor interrompe a recuperação. A rotina preserva a falha original e não retroage a disponibilidade de nenhuma previsão.
 
+Na automação, só uma falha transitória de transporte do histórico do WeatherNext pode ficar pendente até a etapa de recuperação. O fluxo exige um suplemento do mesmo painel vinculado ao manifesto original. Confere o arquivo, o modelo, a qualidade e cada par de ponto e hora. Só a reposição completa gera aviso de recuperação em vez de falha. Outra fonte com erro, acesso recusado, cota excedida, dados incompletos no suplemento ou verificação indisponível continuam gerando falha. Na execução manual de `lab.collect network` sem o arquivo de pendências, um lote com erros sempre falha.
+
+A consulta histórica normalmente busca as últimas seis horas encerradas há pelo menos uma hora. Se o agendamento atrasar, a consulta pode abranger até 24 horas para cobrir o intervalo desde o último lote do painel. O horário da requisição e o tamanho da janela ficam registrados nos erros mesmo quando a resposta cruza a hora cheia. Para ser pontuado, um valor histórico ainda depende de observação disponível. Esses dados não entram na avaliação prospectiva.
+
 Uma rodada inicial não tem previsões vencidas a pontuar. O relatório sai vazio até haver pares elegíveis.
 
 ## Fontes, permissões e escalas
