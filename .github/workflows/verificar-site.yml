@@ -1,0 +1,55 @@
+name: Verificar instalação pública
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - '.github/workflows/verificar-site.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: verificar-site-publicado
+  cancel-in-progress: true
+
+jobs:
+  conferir:
+    if: github.repository == 'antrologos/tempo-no-caminho' && github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - name: Comparar o site e o instalador servidos pelo Pages com os arquivos desta versão
+        run: |
+          python3 - <<'PY'
+          import json, os, time
+          from pathlib import Path
+          from urllib.request import Request, urlopen
+
+          root = 'https://antrologos.github.io/tempo-no-caminho/'
+          release = json.loads(Path('package.json').read_bytes())['version']
+          expected = {p.name: p.read_bytes() for p in Path('docs').iterdir() if p.is_file()}
+          expected[''] = expected['index.html']
+          # O Pages publica em paralelo com este teste. Aceitar somente uma rodada
+          # completa com todos os recursos da mesma versão, inclusive a página inicial.
+          for attempt in range(12):
+              try:
+                  for name, body in expected.items():
+                      request = Request(root + name + '?release=' + os.environ['GITHUB_SHA'],
+                                        headers={'Cache-Control': 'no-cache'})
+                      with urlopen(request, timeout=15) as response:
+                          if response.status != 200 or response.read(len(body)+1) != body:
+                              raise ValueError('versão diferente')
+                          if name == 'sw.js' and 'javascript' not in response.headers.get_content_type():
+                              raise ValueError('tipo de conteúdo incorreto para o service worker')
+                  print('Versão', release, 'confirmada em', root, 'com', len(expected), 'respostas idênticas.')
+                  break
+              except (OSError, ValueError) as exc:
+                  if attempt == 11:
+                      raise
+                  print('Aguardando publicação de', name or '/', str(exc), flush=True)
+                  time.sleep(25)
+          PY
