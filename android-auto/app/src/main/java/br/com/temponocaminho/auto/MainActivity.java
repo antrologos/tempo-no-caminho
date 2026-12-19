@@ -45,8 +45,8 @@ public final class MainActivity extends Activity {
         text("Configure com o veículo estacionado. Ao dirigir, use apenas a central.", 17, false);
         status = text("", 17, true);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        text("Ao ativar, o celular usa sua localização só enquanto o painel de clima local "
-                + "estiver aberto na central. Envia ao Open-Meteo a posição arredondada a duas casas decimais. "
+        text("Ao ativar, o celular usa sua localização só no clima local e no mapa do plano "
+                + "da central. Só a consulta de clima local envia ao Open-Meteo a posição arredondada a duas casas decimais. "
                 + "O serviço também recebe seu endereço IP.", 16, false);
         activate = button("", v -> {
             if (LocationSession.enabled()) LocationSession.end();
@@ -54,10 +54,10 @@ public final class MainActivity extends Activity {
         });
         button("Previsão da viagem", v -> startActivity(new Intent(this, RouteActivity.class)));
         text("Como funciona", 20, true);
-        text("Abra o clima local no Android Auto em até 10 minutos. A leitura para ao sair da tela. "
-                + "A sessão termina após 2 minutos fora dela ou 12 horas no total. "
+        text("Abra o clima local ou o mapa no Android Auto em até 10 minutos. A leitura para ao sair dessas telas. "
+                + "A sessão termina após 30 minutos fora delas ou 12 horas no total. "
                 + "Para encerrar antes, use o botão acima ou a notificação.", 16, false);
-        text("As três horas de previsão valem para sua posição atual, no relógio do celular. "
+        text("Até três horas de previsão valem para sua posição atual, no relógio do celular. "
                 + "A fonte é o Open-Meteo em seleção automática. A previsão do site pode usar outras fontes, "
                 + "inclusive o Google. Um traço indica dado ausente.", 16, false);
         text("Privacidade", 20, true);

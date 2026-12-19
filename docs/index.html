@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-  <meta name="app-version" content="5.5">
+  <meta name="app-version" content="5.6">
 <title>Tempo no caminho</title>
 <meta name="description" content="Previsão do tempo ao longo de um trajeto: a chance e a força da chuva em cada trecho, na hora em que você passa por ele.">
 <meta name="theme-color" content="#F1F3F4" media="(prefers-color-scheme: light)">
@@ -808,6 +808,64 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
   #device-zone{margin-top:-3px}
   .seg span{font-size:13px}
 }
+/* O controle não ocupa a área de toque da estrada. */
+.camera-mode,#camera-resume{
+  position:absolute;z-index:6;display:flex;align-items:center;background:var(--surface);color:var(--ink);
+  border:1px solid var(--line);border-radius:16px;box-shadow:0 3px 12px #14233826;
+}
+.camera-mode{left:12px;bottom:44px;padding:3px;gap:2px}
+.camera-mode button,#camera-resume{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;
+  font-weight:700;font-size:15px;padding:0 12px;white-space:nowrap;
+}
+.camera-mode button{border:0;background:transparent;color:var(--ink);border-radius:12px}
+.camera-mode button[aria-pressed="true"]{background:var(--ink);color:var(--surface)}
+.camera-mode .ic,#camera-resume .ic{width:21px;height:21px}
+#camera-resume{bottom:106px;left:12px}
+.mk-me{z-index:4;pointer-events:none}
+.mk-me svg{display:none}
+.mk-me.is-car{border:0;width:56px;height:65px;background:transparent;box-shadow:none}
+.mk-me.is-car svg{display:block;filter:drop-shadow(0 2px 3px #061f4877)}
+.driving .mk-you,.driving .mk-alt{display:none}
+.driving .mk-a,.driving .mk-b{pointer-events:none}
+@media(max-width:899px){
+  .driving .camera-mode{left:10px;bottom:auto;top:calc(var(--pill-h,64px) + env(safe-area-inset-top,0px) + 8px)}
+  .driving .layers{top:calc(var(--pill-h,64px) + env(safe-area-inset-top,0px) + 66px);right:62px}
+  .driving #camera-resume{left:10px;bottom:calc(var(--nav-inset,190px) + 10px)}
+  .driving:not(.driving-map) .camera-mode,.driving:not(.driving-map) #camera-resume{display:none}
+  .driving-map .layout[data-sheet="mini"]{max-height:36dvh;overflow-y:auto;overscroll-behavior:contain}
+  .driving-map .livemini .lm-stop{height:44px;min-width:64px;border-radius:12px;font-size:15px;background:var(--ink);color:var(--surface)}
+  .driving-map .sheetbar button{height:42px}
+  .driving-map .sheetbar{padding:8px 12px}
+  .driving-map .livemini{line-height:1.38}
+  .driving-map.has-banner .camera-mode{top:calc(var(--pill-h,64px) + env(safe-area-inset-top,0px) + 52px)}
+  .driving-map.has-banner .layers{top:calc(var(--pill-h,64px) + env(safe-area-inset-top,0px) + 110px)}
+  .driving-map .mk-me.is-car{filter:none}
+}
+@media(max-width:899px) and (max-height:650px){
+  .driving-map .layer-key{display:none}
+  .driving-map .layout[data-sheet="mini"]{max-height:34dvh}
+}
+@media(max-width:899px) and (max-height:510px) and (min-width:570px) and (orientation:landscape){
+  .driving-map{--rail:clamp(268px,36vw,324px)}
+  .driving-map #plan.is-min{right:auto;width:var(--rail);padding:6px}
+  .driving-map #layout[data-sheet="mini"]{width:var(--rail);max-height:none;top:var(--pill-h,72px);right:auto;padding:0 10px 8px;overflow-y:auto;border-radius:0;border-right:1px solid var(--line)}
+  .driving-map #sheetbar{margin:0 -10px;padding:6px;gap:3px}
+  .driving-map #sheetbar button{font-size:12px;padding:0 2px}
+  .driving-map #mapwrap{left:var(--rail);width:auto}
+  .driving-map:not(.has-banner) .camera-mode{top:7px}
+  .driving-map:not(.has-banner) .layers{top:66px}
+  .driving-map #camera-resume{bottom:10px}
+  .driving-map #recenter{top:64px}
+  .driving-map #fitall{top:116px}
+  .driving-map .maplibregl-ctrl-top-right{margin-top:2px}
+}
+
+#vehicle .btn-conf{display:inline-flex;align-items:center;justify-content:center;min-height:44px;font-size:15px;text-decoration:none}
+#vehicle .conf-btns + p + p{margin-top:12px}
+#vehicle-share{margin:8px 0}
+#vehicle-consent{display:block;margin-block:12px;font-weight:700;padding:10px;background:var(--bg);border-radius:10px}
+#vehicle-consent small{display:block;margin-top:6px;color:var(--muted);font-size:13px;font-weight:450}
 /* Alternar o gráfico não altera a fonte da previsão de viagem. */
 .chart-choice,.wn-choices,.wn-metrics,.wn-nav,.wn-top,.wn-key{display:flex;align-items:center;gap:6px}
 .chart-choice{border-radius:12px;background:var(--soft);padding:4px;margin-bottom:14px}
@@ -1020,6 +1078,29 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
         <div id="map" class="map"></div>
         <button type="button" class="mapbtn" id="recenter" aria-label="Centralizar o mapa na minha posição" title="Centralizar o mapa na minha posição"><svg class="ic" aria-hidden="true"><use href="#i-loc"/></svg></button>
         <button type="button" class="mapbtn" id="fitall" aria-label="Enquadrar a rota inteira" title="Enquadrar a rota inteira" hidden><svg class="ic" aria-hidden="true"><use href="#i-fit"/></svg></button>
+        <div class="camera-mode" id="camera-mode" role="group" aria-label="Visão durante a viagem" hidden>
+          <button type="button" data-camera="top" aria-pressed="true" title="Mapa visto de cima, norte para cima">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg>De cima
+          </button>
+          <button type="button" data-camera="car" aria-pressed="false" title="Ver a estrada por trás do carro">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 12 2-6q.5-1 2-1h10q1.5 0 2 1l2 6v6H3Zm0 0h18M6 15h2m8 0h2M5 18v2m14-2v2"/></svg>Carro
+          </button>
+        </div>
+        <button id="camera-resume" type="button" hidden><svg class="ic" aria-hidden="true"><use href="#i-loc"/></svg>Voltar ao GPS</button>
+        <template id="camera-vehicle">
+          <svg aria-hidden="true" viewBox="0 0 64 74" width="56" height="65">
+            <path d="M20 12 32 2l12 10-12-4Z" fill="#1665de" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/>
+            <ellipse cx="32" cy="63" rx="26" ry="6" fill="#10243d" opacity=".28"/>
+            <path d="M10 49h10v16H10zm34 0h10v16H44z" stroke="#172337" stroke-width="3" stroke-linejoin="round"/>
+            <path d="M10 34 15 18Q16 14 22 14H42Q48 14 49 18L54 34 58 40V55Q58 61 53 61H11Q6 61 6 55V40Z" fill="#196fe8" stroke="#fff" stroke-width="3"/>
+            <path d="M14 35 18 20Q19 17 23 17H41Q45 17 46 20L50 35Z" fill="#85caff"/>
+            <path d="M17 30h30l5 11H12Z" fill="#112949" stroke="#0f4ab1" stroke-width="2"/>
+            <path d="M9 45h46v10H9z" fill="#0652ba"/>
+            <path d="m9 45 12 1 2 4H10zm46 0-12 1-2 4h13z" fill="#ff493d" stroke="#ffe5db" stroke-width="1.3"/>
+            <rect x="26" y="50" width="12" height="5" rx="1" fill="#f4fbff"/>
+            <path d="m11 56 42 0" stroke="#132d50" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+        </template>
         <div class="glogo" id="glogo" hidden><img id="glogo-img" alt="Google" height="22"><span id="glogo-text"></span></div>
         <div class="pickbar" id="pickbar" hidden><span id="pickbar-text"></span><button type="button" id="pick-cancel">Cancelar</button></div>
         <div class="mapmenu" id="mapmenu" hidden role="menu" aria-label="Usar este ponto">
@@ -1114,6 +1195,23 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
         <ul id="v-notes" class="notes"></ul>
         <div class="alts" id="alts" hidden role="group" aria-label="Rotas possíveis"></div>
         <p class="alts-key" id="alts-key" hidden><i class="k-sel"></i>rota escolhida<i class="k-alt"></i>outras rotas, com o tempo de cada uma</p>
+        <details id="vehicle" class="route-info" hidden>
+          <summary>Usar no carro · Waze, Maps e Android Auto</summary>
+          <p>Com o carro parado, abra o destino no aplicativo que preferir. Só o destino será enviado. O outro aplicativo escolhe o caminho e pode ignorar paradas. O acompanhamento do tempo pausa quando esta tela fica em segundo plano.</p>
+          <div id="vehicle-links" class="conf-btns" hidden>
+            <a class="btn-conf" id="vehicle-waze" rel="noreferrer noopener" target="_blank">Abrir no Waze ↗</a>
+            <a class="btn-conf" id="vehicle-maps" rel="noreferrer noopener" target="_blank">Google Maps ↗</a>
+          </div>
+          <p id="vehicle-stopped" hidden>Confirme o trajeto e encerre o acompanhamento para abrir outro aplicativo ou enviar o resumo.</p>
+          <p><b>Android Auto em teste</b></p>
+          <p>A central precisa do aplicativo Android separado, ainda sem distribuição pública. Instalar este site no celular não cria o ícone no Android Auto ou no CarPlay.</p>
+          <p>Se você já tem o piloto, escolha <b>Tempo no Caminho</b> ao compartilhar. O resumo fixo tem até 12 horários, distâncias e previsões. Por padrão, não inclui coordenadas. O endereço digitado e sua chave nunca são enviados. Vence em até 3 horas e pode omitir avisos entre os pontos.</p>
+          <label id="vehicle-consent" hidden><input type="checkbox" id="vehicle-path"> Incluir o traçado no mapa da central
+            <small>O app que você escolher receberá as coordenadas aproximadas da rota, inclusive partida e chegada. Selecione apenas o piloto no seu celular.</small>
+          </label>
+          <button type="button" class="btn-conf" id="vehicle-share" hidden>Compartilhar resumo com o piloto</button>
+          <p role="status" id="vehicle-status"></p>
+        </details>
         <details id="v-sun" class="route-info">
           <summary>Sol e horários locais</summary>
           <div id="sun-times"></div>
@@ -6848,6 +6946,250 @@ const Radar = (() => {
   });
   return {sync,timeline,region};
 })();
+/* A câmera só apresenta uma posição validada por Live. Não estima o progresso
+   da viagem, nem escreve no relógio ou nos dados meteorológicos. */
+const TripCamera = (() => {
+  const key='tnc-camera-v1', RAD=Math.PI/180;
+  let mode='top';
+  try{ if(localStorage.getItem(key)==='car') mode='car'; }catch(_){}
+  let map, marker, position, anchor, course=null, active=false, paused=false, overview=false;
+  let resumeTimer, resizeFrame, initialZoom=null, planZoom=null;
+  const shortest = (a,b) => ((b-a+540)%360+360)%360-180;
+  function direction(p){
+    const coords=[p.lon,p.lat];
+    if(!anchor || p.at-anchor.at>30000 || p.at<anchor.at) anchor=p;
+    const meters=hav([anchor.lon,anchor.lat],coords);
+    const moved=meters>Math.max(8,anchor.acc,p.acc) && p.at>anchor.at;
+    let value=null;
+    // O rumo do receptor durante o movimento é preferível à tangente do
+    // itinerário, inclusive ao retornar ou desviar para outra via.
+    if(Number.isFinite(p.heading) && p.heading>=0 && p.heading<360 &&
+       (p.speed==null || (Number.isFinite(p.speed) && p.speed>=1.5))) value=p.heading;
+    else if(moved){
+      value=Math.atan2(shortest(anchor.lon,p.lon)*Math.cos(p.lat*RAD),p.lat-anchor.lat)/RAD;
+    } else if(course==null && p.sp?.off<=Math.max(35,p.acc) && S.route?.cumDist?.length>1){
+      value=pointAtDist(S.route,p.sp.d).brg;
+    }
+    if(moved) anchor=p;
+    if(!Number.isFinite(value)) return;
+    const delta=course==null ? 0 : shortest(course,value);
+    if(course==null || Math.abs(delta)>=3) course=course==null ? value : course+delta;
+    course=(course+360)%360;
+  }
+  const perspective=()=>active && mode==='car' && !overview && course!=null;
+  function paint(){
+    const control=$('#camera-mode');
+    control.hidden=!active || !map;
+    for(const btn of control.querySelectorAll('[data-camera]')){
+      btn.setAttribute('aria-pressed',String(btn.dataset.camera===mode));
+    }
+    const following=!!position && !paused;
+    $('#recenter').setAttribute('aria-pressed',String(following));
+    $('#camera-resume').hidden=!(active && position && paused);
+    document.body.classList.toggle('driving',active);
+    document.body.classList.toggle('driving-map',active && $('#layout').dataset.sheet==='mini');
+    $('#mapwrap').classList.toggle('camera-car',perspective());
+    if(marker){
+      const el=marker.getElement();
+      el.classList.toggle('is-car',perspective());
+      el.setAttribute('aria-label',perspective() ? 'Sua posição na estrada' : 'Sua posição');
+    }
+  }
+  function frame(force=false,resize=false){
+    if(!map || !position || paused) return;
+    const {lon,lat}=position, car=perspective(), box=map.getContainer().getBoundingClientRect();
+    if(!box.width || !box.height) return;
+    const small=isMobile();
+    const panel=$('#layout').getBoundingClientRect();
+    let top=0, bottom=box.height;
+    if(small && active){
+      if(panel.left<=box.left && panel.right>box.left+box.width/2) bottom=clamp(panel.top-box.top,0,box.height);
+      $('#mapwrap').style.setProperty('--nav-inset',(box.height-bottom)+'px');
+      top=Math.max(0,...['#plan','#layers','#glogo'].map(id=>{
+        const r=$(id).getBoundingClientRect();
+        return r.width && r.right>box.left && r.bottom<box.bottom ? r.bottom-box.top : 0;
+      }));
+      if(bottom-top<65) return;
+    }
+    const offset=top+(bottom-top)*(car ? .69 : .50)-box.height/2;
+    if(car && planZoom==null) planZoom=map.getZoom();
+    const zoom=car ? Math.max(15.8,map.getZoom()) :
+      (force ? Math.max(13,planZoom ?? map.getZoom()) : Math.max(10.5,map.getZoom()));
+    if(!car) planZoom=null;
+    const cfg={center:[lon,lat], zoom, bearing:car ? course : 0, pitch:car ? 54 : 0,
+      padding:{top:0,bottom:0,left:0,right:0},offset:[0,offset],
+      duration:resize || reduceMotion() ? 0 : force ? 550 : 430};
+    map.easeTo(cfg);
+  }
+  function refresh(){
+    if(!active || !map) return;
+    paint();
+    cancelAnimationFrame(resizeFrame);
+    resizeFrame=requestAnimationFrame(()=>{ if(active && map){ map.resize(); frame(false,true); } });
+  }
+  function pause(all=false){
+    if(!active || !position) return;
+    clearTimeout(resumeTimer);
+    paused=true; overview=all || overview;
+    paint();
+    if(!overview) resumeTimer=setTimeout(()=>{
+      if(active && Live.hasFix() && position && !map.isMoving()) follow();
+    },20000);
+  }
+  function follow(){
+    if(!map || !position || (active && !Live.hasFix())) return false;
+    clearTimeout(resumeTimer); paused=overview=false;
+    paint(); frame(true); return true;
+  }
+  function select(choice){
+    if(!active || !map || !['car','top'].includes(choice)) return;
+    mode=choice;
+    try{ localStorage.setItem(key,mode); }catch(_){}
+    paint(); follow();
+  }
+  function clear(){
+    clearTimeout(resumeTimer); cancelAnimationFrame(resizeFrame);
+    if(active && map) map.stop();
+    if(marker){ marker.remove(); marker=null; }
+    course=position=anchor=null; paused=overview=false;
+    paint();
+  }
+  function session(on){
+    if(active===on) return;
+    clear();
+    active=on;
+    if(on) initialZoom=map?.getZoom() ?? null;
+    paint();
+    if(!on && map){
+      map.jumpTo({pitch:0,bearing:0,zoom:initialZoom ?? map.getZoom()});
+      initialZoom=planZoom=null;
+    }
+  }
+  function setPosition(lon,lat,force,p){
+    if(!map || (active && !p)) return;
+    position=p || {lon,lat};
+    if(active) direction(position);
+    if(!marker){
+      const el=document.createElement('div');
+      el.className='mk mk-me';
+      el.setAttribute('role','img');
+      el.appendChild($('#camera-vehicle').content.cloneNode(true));
+      marker=new maplibregl.Marker({element:el,pitchAlignment:'viewport',rotationAlignment:'viewport'})
+        .setLngLat([lon,lat]).addTo(map);
+    } else marker.setLngLat([lon,lat]);
+    paint(); frame(force);
+  }
+  function init(gl){
+    map=gl;
+    gl.on('dragstart',()=>pause());
+    gl.on('zoomstart',e=>{ if(e.originalEvent) pause(); });
+    gl.on('dragend',()=>{if(paused) pause();});
+    gl.on('zoomend',e=>{if(e.originalEvent && paused) pause();});
+    $('#camera-mode').addEventListener('click',e=>{
+      const button=e.target.closest('[data-camera]');
+      if(button) select(button.dataset.camera);
+    });
+    $('#camera-resume').addEventListener('click',follow);
+    if('ResizeObserver' in window){
+      const observer=new ResizeObserver(refresh);
+      for(const id of ['#layout','#layers','#plan']) observer.observe($(id));
+    }
+    paint();
+  }
+  return {init,session,refresh,setPosition,clear,follow,pause,active:()=>active};
+})();
+/* Somente ações explícitas. O link para outro navegador leva exclusivamente
+   o destino informado. Só incluir o traçado no resumo quando a pessoa optar por ele. */
+const Vehicle = (() => {
+  const panel=$('#vehicle'), status=$('#vehicle-status'), share=$('#vehicle-share');
+  const eligible=()=>S.trip && !S.demo && !S.draft && S.mode==='car';
+  let trip;
+  function geometry(route){
+    const length=Math.round(route.cumDist.at(-1));
+    if(!Number.isSafeInteger(length) || length<=0 || length>50000000) return null;
+    const count=Math.min(420,Math.ceil(length/80)+1);
+    // Não enviar a polilinha original nem qualquer campo de identificação.
+    return Array.from({length:count},(_,i)=>{
+      const d=Math.round(i*length/(count-1));
+      const p=pointAtDist(route,d);
+      return [Math.round(p.lat*1e5),Math.round(p.lon*1e5),d];
+    });
+  }
+  function plan(now,withPath=false){
+    if(!eligible() || S.busy || Live.on()) return {reason:'Prepare a viagem antes de iniciar o acompanhamento.'};
+    const pts=S.trip.pts, at=Math.floor(S.wx?.fetchedAt || S.wxAt);
+    if(S.route.google || S.gOnly || pts.some(p=>p.src==='g' || p.googleAt!=null))
+      return {reason:'O resumo do piloto usa apenas rotas e previsões abertas. Os dados do Google ficam no celular.'};
+    if(!Number.isSafeInteger(at) || at>now || now-at>=3*HOUR || S.wx?.cached)
+      return {reason:'Atualize a previsão antes de enviar um resumo.'};
+    if(S.trip.arr<=now || S.trip.dep>=at+3*HOUR)
+      return {reason:'Envie o resumo perto da saída. Ele vence três horas após a consulta ou na chegada, o que vier antes.'};
+    const rows=pts.filter(p=>!p.past && p.t>now).map(p=>{
+      const strong=p.risks?.some(r=>r.kind==='rain' && r.level===3);
+      const mask=(p.thunder?1:0)|(p.wind?2:0)|(p.fog?4:0)|(p.lowVis?8:0)|(strong?16:0);
+      return [Math.round(p.t),Math.round(p.km),validPop(p.popApp)?Math.round(p.popApp*100):-1,mask];
+    });
+    if(!rows.length || !rows.some(r=>r[2]>=0 || r[3]))
+      return {reason:'Não há previsão aberta suficiente para o trecho restante.'};
+    // Até 12 instantes. Em cada intervalo, priorize riscos sobre tempo calmo.
+    const score=r=>(r[3]?200:0)+r[2];
+    const chosen=[];
+    for(let i=0;i<Math.min(11,rows.length-1);i++){
+      const bound=n=>Math.floor(n*(rows.length-1)/Math.min(11,rows.length-1));
+      const section=rows.slice(bound(i),bound(i+1));
+      chosen.push(section.reduce((a,b)=>score(a)>=score(b)?a:b));
+    }
+    chosen.push(rows.at(-1));
+    if(withPath){
+      const path=geometry(S.route);
+      if(!path) return {reason:'Traçado inválido. Envie apenas o resumo.'};
+      chosen.at(-1)[1]=Math.round(path.at(-1)[2]/1000);
+      return {text:'TNC2:'+JSON.stringify({at,rows:chosen,path})};
+    }
+    return {text:'TNC1:'+JSON.stringify({at,rows:chosen})};
+  }
+  function render(){
+    if(trip!==S.trip || !panel.open) $('#vehicle-path').checked=false;
+    trip=S.trip;
+    panel.hidden=!eligible();
+    if(panel.hidden || !panel.open) return;
+    const lat=S.to?.lat, lon=S.to?.lon;
+    const ready=!S.busy && !Live.on() && !locationsEdited() && Number.isFinite(lat) && Number.isFinite(lon);
+    $('#vehicle-links').hidden=!ready;
+    $('#vehicle-stopped').hidden=ready;
+    if(ready){
+      const coords=encodeURIComponent(lat.toFixed(5)+','+lon.toFixed(5));
+      $('#vehicle-waze').href='https://www.waze.com/ul?ll='+coords+'&navigate=yes';
+      $('#vehicle-maps').href='https://www.google.com/maps/dir/?api=1&destination='+coords+'&travelmode=driving&dir_action=navigate';
+    }
+    const result=plan(Date.now());
+    share.hidden=!ready || !result.text || typeof navigator.share!=='function';
+    $('#vehicle-consent').hidden=share.hidden;
+    if(share.hidden) $('#vehicle-path').checked=false;
+    status.textContent=!ready ? '' : result.reason || (share.hidden ? 'Este navegador não oferece o compartilhamento do Android.' : '');
+  }
+  function init(){
+    panel.addEventListener('toggle',render);
+    $('#vehicle-links').addEventListener('click',e=>{
+      render();
+      if($('#vehicle-links').hidden) e.preventDefault();
+    });
+    share.addEventListener('click',async()=>{
+      render();
+      const data=plan(Date.now(),$('#vehicle-path').checked);
+      $('#vehicle-path').checked=false;
+      if(share.hidden) return;
+      if(!data.text){status.textContent=data.reason;return;}
+      try{
+        await navigator.share({text:data.text});
+        status.textContent='Confirme o resumo no aplicativo Android antes de conectar a central.';
+      }catch(e){
+        status.textContent=e.name==='AbortError' ? 'Envio cancelado.' : 'Não foi possível abrir o compartilhamento deste aparelho.';
+      }
+    });
+  }
+  return {init,render};
+})();
 
 /* ================= mapa ================= */
 const mqMobile = matchMedia('(max-width: 899px)');
@@ -7007,7 +7349,7 @@ const MapCtl = (() => {
   function arrangeLabels(){
     if(!glReady || !(hazMk.length || altMk.length)) return;
     const area = el.getBoundingClientRect();
-    const taken = [...el.querySelectorAll('.mk:not(.mk-alt):not(.mk-chip)'), $('#layers'), $('#glogo'), isMobile() && $('#layout'), $('#plan')]
+    const taken = [...el.querySelectorAll('.mk:not(.mk-alt):not(.mk-chip)'), $('#layers'), $('#glogo'), isMobile() && $('#layout'), $('#plan'), $('#camera-mode'), $('#camera-resume')]
       .filter(e => e && e.offsetWidth).map(e => e.getBoundingClientRect());
     const place = (m, initial) => {
       const {width, height} = m.getElement().getBoundingClientRect();
@@ -7084,6 +7426,7 @@ const MapCtl = (() => {
     box.style.top = Math.round(y) + 'px';
   }
   function fitGL(animate = true){
+    if(TripCamera.active() && glReady) gl.jumpTo({pitch:0,bearing:0});
     const R = draft ? draft.alts[draft.i].route : S.route;
     if(!glReady || !R) { needFit = true; return; }
     needFit = false;
@@ -7122,6 +7465,7 @@ const MapCtl = (() => {
       }
     });
     kind = 'gl';
+    TripCamera.init(gl);
     try{
       gl.touchZoomRotate.disableRotation();
       gl.addControl(new maplibregl.AttributionControl({compact: true}), isMobile() ? 'top-right' : 'bottom-right');
@@ -7135,7 +7479,7 @@ const MapCtl = (() => {
     gl.on('style.load', () => {
       glReady = true; clearTimeout(styleTimer); gCredit();
       ensureLayers(); pushGL(); markersGL();
-      if(needFit) fitGL();
+      if(TripCamera.active()) TripCamera.refresh(); else if(needFit) fitGL();
     });
     gl.on('click', e => {
       const menuOpen = !$('#mapmenu').hidden;
@@ -7200,7 +7544,7 @@ const MapCtl = (() => {
     ['dragstart', 'zoomstart'].forEach(t => gl.on(t, e => { if(e && e.originalEvent) userMoved = true; }));
     if('ResizeObserver' in window) new ResizeObserver(() => {
       clearTimeout(fitTimer);
-      fitTimer = setTimeout(() => { if(kind === 'gl' && S.route && !userMoved) fitGL(false); }, 160);
+      fitTimer = setTimeout(() => { if(TripCamera.active()) TripCamera.refresh(); else if(kind === 'gl' && S.route && !userMoved) fitGL(false); }, 160);
     }).observe(el);
     styleTimer = setTimeout(() => {
       if(glReady) return;
@@ -7295,21 +7639,13 @@ const MapCtl = (() => {
       } else initSketch(isMobile() ? '' : 'Esquema da rota de exemplo');
       if(S.samples) this.setTrip();
     },
-    /* a posição do aparelho no mapa; o mapa acompanha, a menos que a pessoa tenha mexido nele há pouco */
-    /* force: centraliza já (botão de mira), mesmo que a pessoa tenha mexido no mapa há pouco */
-    me(lon, lat, force){
-      if(kind !== 'gl' || !glReady) return;
-      if(!mk.me){ mk.me = new maplibregl.Marker({element: mkEl('mk-me')}); gl.on('dragstart', () => { mk.meTouch = Date.now(); $('#recenter').setAttribute('aria-pressed', 'false'); }); }
-      mk.me.setLngLat([lon, lat]).addTo(gl);
-      if(force){ mk.meTouch = 0; gl.easeTo({center: [lon, lat], zoom: Math.max(gl.getZoom(), 13), duration: 700}); $('#recenter').setAttribute('aria-pressed', 'true'); }
-      else if(!gl.isMoving() && Date.now() - (mk.meTouch || 0) > 20000) gl.easeTo({center: [lon, lat], zoom: Math.max(gl.getZoom(), 10.5), duration: 700});
-    },
-    meOff(){ if(mk.me){ mk.me.remove(); mk.me = null; } $('#recenter').setAttribute('aria-pressed', 'false'); },
-    /* volta a acompanhar a posição já marcada no mapa */
-    follow(){ if(kind !== 'gl' || !glReady || !mk.me) return false; const p = mk.me.getLngLat(); this.me(p.lng, p.lat, true); return true; },
+    me(lon,lat,force,fix){ if(kind==='gl') TripCamera.setPosition(lon,lat,force,fix); },
+    meOff(){ TripCamera.clear(); },
+    follow(){ return TripCamera.follow(); },
+    camera(active){ TripCamera.session(active); },
     _gl(){ return gl; },
     /* botão de enquadrar: volta a mostrar a rota inteira */
-    fitAll(){ if(kind !== 'gl' || !(draft || S.route)) return; userMoved = false; fitGL(true); },
+    fitAll(){ if(kind !== 'gl' || !(draft || S.route)) return; TripCamera.pause(true); userMoved = false; fitGL(true); },
     credit(){ placeCredit(); },                       /* para os testes */
     say(t){ note(t); clearTimeout(this._sayT); this._sayT = setTimeout(() => note(''), 6000); },
     /* troca o fundo do mapa (Google ou OpenStreetMap) quando a chave ou a escolha da rota muda */
@@ -7331,7 +7667,7 @@ const MapCtl = (() => {
     },
     setTrip(refit){
       $('#fitall').hidden = !S.route;
-      if(kind === 'gl'){ pushGL(); if(glReady) markersGL(); if(refit || !holds(S.route)){ userMoved = false; requestAnimationFrame(() => fitGL(true)); } }
+      if(kind === 'gl'){ pushGL(); if(glReady) markersGL(); if(TripCamera.active()) TripCamera.refresh(); else if(refit || !holds(S.route)){ userMoved = false; requestAnimationFrame(() => { if(!TripCamera.active()) fitGL(true); }); } }
       else if(kind === 'sketch') drawSketch();
     },
     paint(){
@@ -7340,10 +7676,12 @@ const MapCtl = (() => {
     },
     /* o espaço livre mudou (painel subiu ou desceu, tela girou): reenquadra se a pessoa não mexeu no mapa */
     refit(animate){
+      if(TripCamera.active()){ TripCamera.refresh(); return; }
       if(kind === 'gl'){ if(S.route && !userMoved) fitGL(!!animate); }
       else if(kind === 'sketch') drawSketch();
     },
     resized(){
+      if(TripCamera.active()){ TripCamera.refresh(); return; }
       if(kind === 'gl'){ try{ gl.resize(); }catch(_){ /* nada */ } if(S.route && !userMoved) fitGL(false); }
       else if(kind === 'sketch') drawSketch();
     },
@@ -7352,7 +7690,7 @@ const MapCtl = (() => {
       const s = S.samples[S.scrub];
       if(kind === 'gl' && mk.you){
         mk.you.setLngLat([s.lon, s.lat]);
-        if(pan && glReady){
+        if(pan && glReady && !TripCamera.active()){
           const p = gl.project([s.lon, s.lat]), c = gl.getContainer(), pd = pad();
           if(p.x < 24 || p.y < pd.top - 10 || p.x > c.clientWidth - 24 || p.y > c.clientHeight - pd.bottom + 10) gl.easeTo({center: [s.lon, s.lat], padding: pd, duration: reduceMotion() ? 0 : 350});
         }
@@ -7653,7 +7991,7 @@ function setSheet(s){
   els.layout.dataset.sheet = s;
   $$('#sheetbar button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sheet === s)));
   els.layout.scrollTop = 0;
-  requestAnimationFrame(() => { if(S.trip && s !== 'peek' && s !== 'mini'){ renderRuler(); renderModels(); renderDepart(); } if(!Live.on()) MapCtl.refit(true); });
+  requestAnimationFrame(() => { if(S.trip && s !== 'peek' && s !== 'mini'){ renderRuler(); renderModels(); renderDepart(); } MapCtl.refit(true); });
 }
 /* leva o cursor a um ponto do trajeto e, no celular, abre o gráfico junto do mapa */
 /* computador: as abas do painel da direita */
@@ -8595,6 +8933,7 @@ function initWhen(){
 }
 
 function initUI(){
+  Vehicle.init();
   Object.assign(els, {
     from: $('#from'), to: $('#to'), date: $('#date'), time: $('#time'), go: $('#go'), status: $('#status'), error: $('#error'),
     locate: $('#locate'), swap: $('#swap'), head: $('#head'), layout: $('#layout'), plan: $('#plan')
@@ -8734,6 +9073,7 @@ function initUI(){
   /* botão de mira: volta o mapa para a posição da pessoa (e, no acompanhamento, retoma o seguir) */
   $('#recenter').addEventListener('click', async () => {
     if(MapCtl.follow()) return;
+    if(Live.on()){ MapCtl.say("Aguardando uma nova posição do GPS."); return; }
     try{ const f = await locateNow(0); MapCtl.me(f.lon, f.lat, true); }
     catch(e){ MapCtl.say((e && e.message) || 'Não consegui obter a sua localização agora.'); }
   });
@@ -9232,6 +9572,7 @@ const Live = (() => {
     btn.querySelector('b').textContent = on() ? 'Parar o acompanhamento' : 'Iniciar acompanhamento';
     btn.querySelector('small').textContent = on() ? 'Mantenha o app aberto e a tela ligada' : 'Ao vivo, pelo GPS: onde você está e o que vem pela frente';
     Short.render();
+    if(typeof Vehicle!=='undefined') Vehicle.render();
     if(typeof Visibility !== 'undefined') Visibility.sync();
     if(typeof Lightning !== 'undefined') Lightning.sync();
     if(typeof WNChart !== 'undefined') WNChart.sync();
@@ -9388,11 +9729,11 @@ const Live = (() => {
     if(last && ((first && !msg) || (!tooFar() && sp.off > EVERY.etaRadius))) interruptPosition();
     if(first || sp.off <= EVERY.far) offSince = 0;
     if(sp.off > EVERY.far && !offSince){ offSince = now; firstOffReading = at; }
-    last = {lon, lat, acc, sp, at, received: now, routeId: S.routeId};
+    last = {lon, lat, acc, sp, at, received: now, routeId: S.routeId, heading:pos.coords.heading, speed:pos.coords.speed};
     lastFix = {lon, lat, acc, at}; msg = '';
     const returning = resumeClock && !tooFar();
     if(tooFar() || (first && S.busy)) resumeClock = true;
-    MapCtl.me(lon, lat, first);
+    MapCtl.me(lon, lat, first, last);
     const expired = expireTraffic(now);
     align(first || expired); render();
     if(first || returning) tick();
@@ -9586,12 +9927,13 @@ const Live = (() => {
     const weather = S.goog && S.goog.routeId === S.routeId && S.goog.pop && S.goog.when;
     due = {traf: 0, goog: weather && weather <= Date.now() ? weather + EVERY.goog : 0, wx: 0, replan: 0};
     timer = setInterval(tick, EVERY.tick);
+    MapCtl.camera?.(true);
     enableSound(); listen();
     if(isMobile()) setSheet('mini');
     render();
   }
   function stop(keepMsg){
-    suspend();
+    suspend(); MapCtl.camera?.(false);
     if(timer != null){ clearInterval(timer); timer = null; }
     Short.stop(); silence();
     if(!keepMsg) msg = '';

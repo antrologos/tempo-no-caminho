@@ -1,10 +1,27 @@
 package br.com.temponocaminho.auto;
 
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
+
 /** Intervalos UTC, com o relógio monotônico para a idade da localização e as tentativas. */
 final class ForecastPolicy {
     static final long MIN = 60_000L;
     static final long HOUR = 60 * MIN;
     private ForecastPolicy() {}
+    private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT);
+    private static final DateTimeFormatter OFFSET = DateTimeFormatter.ofPattern("HH:mm 'UTC'xxx", Locale.ROOT);
+
+    static String interval(long start, ZoneId zone) {
+        ZonedDateTime a = Instant.ofEpochMilli(start).atZone(zone), b = a.plusHours(1);
+        if (!a.getOffset().equals(b.getOffset())) {
+            // Uma hora real pode começar e terminar com os mesmos dígitos no relógio.
+            return OFFSET.format(a) + "–" + OFFSET.format(b);
+        }
+        return CLOCK.format(a) + "–" + CLOCK.format(b);
+    }
 
     static boolean validFix(long age, float accuracy, double lat, double lon) {
         return age >= 0 && age < 2 * MIN && accuracy >= 0 && accuracy <= 5000

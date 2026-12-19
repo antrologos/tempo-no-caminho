@@ -42,6 +42,8 @@ public class ForecastPolicyTest {
     @Test public void repeatedLocalHourNeverReusesEarlierWeather() throws IOException {
         ZoneId zone = ZoneId.of("America/New_York");
         long first = start(T, 0), second = start(T, 1);
+        assertEquals("01:00 UTC-04:00–01:00 UTC-05:00", interval(first, zone));
+        assertEquals("01:00–02:00", interval(second, zone));
         assertEquals(Instant.ofEpochMilli(first).atZone(zone).toLocalTime(),
                 Instant.ofEpochMilli(second).atZone(zone).toLocalTime());
         String json = "{\"hourly\":{\"time\":[" + first / 1000 + "," + second / 1000 + ","

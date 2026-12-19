@@ -1,19 +1,13 @@
 package br.com.temponocaminho.auto;
 
-import android.Manifest;
-import android.annotation.SuppressLint;
-import android.content.Context;
-import android.content.pm.PackageManager;
 import android.location.Location;
-import android.location.LocationListener;
-import android.location.LocationManager;
-import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 
 import androidx.car.app.CarContext;
 import androidx.car.app.Screen;
+import androidx.car.app.constraints.ConstraintManager;
 import androidx.car.app.model.Action;
 import androidx.car.app.model.Header;
 import androidx.car.app.model.Pane;
@@ -24,34 +18,30 @@ import androidx.lifecycle.DefaultLifecycleObserver;
 import androidx.lifecycle.LifecycleOwner;
 
 import java.io.IOException;
-import java.time.Instant;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
-import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 import static br.com.temponocaminho.auto.ForecastPolicy.MIN;
-import static br.com.temponocaminho.auto.ForecastPolicy.HOUR;
 
-/** O telefone autoriza uma sessão. Só esta tela visível solicita as coordenadas. */
-final class WeatherScreen extends Screen implements DefaultLifecycleObserver, LocationListener {
+/** O telefone autoriza a sessão. Só esta tela visível consulta o Open-Meteo. */
+final class WeatherScreen extends Screen implements DefaultLifecycleObserver {
     private static final String[] TITLES = {"Hora atual", "Próxima hora", "Hora seguinte"};
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService network = Executors.newSingleThreadExecutor();
-    private final LocationManager manager;
+    private final CarPosition position;
     private final Runnable sessionChange = this::sessionChanged;
     private final Runnable timer = this::refresh;
-    private boolean visible, listening, failed;
-    private Location fix, origin;
+    private boolean visible, failed;
+    private Location origin;
     private Weather data;
     private Future<?> task;
     private long revision, nextRequest, fetchedElapsed;
 
     WeatherScreen(CarContext context) {
         super(context);
-        manager = (LocationManager) context.getSystemService(Context.LOCATION_SERVICE);
+        position = new CarPosition(context, this::refresh);
         getLifecycle().addObserver(this);
     }
 
@@ -74,7 +64,7 @@ final class WeatherScreen extends Screen implements DefaultLifecycleObserver, Lo
     }
 
     private boolean authorized() {
-        return visible && LocationSession.enabled() && LocationSession.permitted(getCarContext());
+        return visible && position.authorized();
     }
 
     private void clear() {
@@ -82,12 +72,10 @@ final class WeatherScreen extends Screen implements DefaultLifecycleObserver, Lo
         revision++;
         if (task != null) task.cancel(true);
         task = null;
-        if (manager != null && listening) {
-            try { manager.removeUpdates(this); } catch (SecurityException ignored) { }
-        }
-        listening = failed = false;
+        position.stop();
+        failed = false;
         nextRequest = 0;
-        fix = origin = null;
+        origin = null;
         data = null;
     }
 
@@ -96,44 +84,9 @@ final class WeatherScreen extends Screen implements DefaultLifecycleObserver, Lo
         refresh();
     }
 
-    @SuppressLint("MissingPermission") // FGS iniciado pelo usuário e verificação antes da assinatura
-    private void subscribe() {
-        if (manager == null || !authorized()) return;
-        for (String provider : new String[]{LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER}) {
-            if (LocationManager.GPS_PROVIDER.equals(provider) &&
-                    getCarContext().checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
-                            != PackageManager.PERMISSION_GRANTED) continue;
-            try {
-                if (!manager.isProviderEnabled(provider)) continue;
-                manager.requestLocationUpdates(provider, 15_000, 0, this, Looper.getMainLooper());
-                listening = true;
-            } catch (SecurityException | IllegalArgumentException ignored) {
-                // O outro provedor pode existir e ter permissão.
-            }
-        }
-    }
-
-    private boolean valid(Location p) {
-        return p != null && p.hasAccuracy() && ForecastPolicy.validFix(
-                SystemClock.elapsedRealtime() - p.getElapsedRealtimeNanos() / 1_000_000,
-                p.getAccuracy(), p.getLatitude(), p.getLongitude());
-    }
-
-    @Override public void onLocationChanged(Location location) {
-        if (!authorized() || !valid(location)) return;
-        if (fix != null && location.getElapsedRealtimeNanos() <= fix.getElapsedRealtimeNanos()) return;
-        fix = new Location(location);
-        refresh();
-    }
-
-    @Override public void onProviderDisabled(String provider) {
-        if (visible) sessionChanged();
-    }
-    @Override public void onProviderEnabled(String provider) { if (visible) refresh(); }
-    @Override public void onStatusChanged(String provider, int status, Bundle extras) { }
-
     private boolean usable(long now) {
-        return authorized() && valid(fix) && data != null && origin != null
+        Location fix = position.current();
+        return fix != null && data != null && origin != null
                 && ForecastPolicy.usable(now - data.fetchedAt,
                 SystemClock.elapsedRealtime() - fetchedElapsed, fix.distanceTo(origin));
     }
@@ -144,16 +97,18 @@ final class WeatherScreen extends Screen implements DefaultLifecycleObserver, Lo
         if (!authorized()) {
             clear();
         } else {
-            if (!listening) subscribe();
+            position.start();
+            Location fix = position.current();
             long now = System.currentTimeMillis();
             long elapsed = SystemClock.elapsedRealtime();
-            if (valid(fix) && task == null && elapsed >= nextRequest &&
+            if (fix != null && task == null && elapsed >= nextRequest &&
                     (!usable(now) || ForecastPolicy.needsUpdate(now, data.fetchedAt, fix.distanceTo(origin)))) {
                 fetch(new Location(fix));
             }
         }
         invalidate();
-        main.postDelayed(timer, 15_000);
+        long untilMinute = MIN - System.currentTimeMillis() % MIN;
+        main.postDelayed(timer, position.checkAfter(Math.min(15_000, untilMinute)));
     }
 
     private void fetch(Location point) {
@@ -187,8 +142,8 @@ final class WeatherScreen extends Screen implements DefaultLifecycleObserver, Lo
 
     private String status(long now) {
         if (!authorized()) return "Ative no celular só com o carro estacionado.";
-        if (!listening) return "Localização indisponível. Confira o celular estacionado.";
-        if (!valid(fix)) return "Aguardando posição recente do celular.";
+        if (!position.listening()) return "Sem localização. Confira o celular só com o carro parado.";
+        if (position.current() == null) return "Aguardando posição recente do celular.";
         if (!usable(now)) {
             if (failed) return "Consulta falhou. Tentaremos de novo.";
             return task == null ? "Sem previsão recente para esta posição." : "Consultando previsão local…";
@@ -202,27 +157,36 @@ final class WeatherScreen extends Screen implements DefaultLifecycleObserver, Lo
         CarContext car = getCarContext();
         long now = System.currentTimeMillis();
         Weather shown = usable(now) ? data : null;
-        DateTimeFormatter clock = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
-                .withZone(ZoneId.systemDefault());
+        ZoneId zone = ZoneId.systemDefault();
+        int limit = car.getCarService(ConstraintManager.class)
+                .getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_PANE);
         Pane.Builder pane = new Pane.Builder();
         // Quantidade e títulos fixos: mudar hora, posição ou estado é um refresh do PaneTemplate.
-        pane.addRow(new Row.Builder().setTitle("Clima local")
-                .setImage(CarIcons.status(car)).addText(status(now))
-                .addText("Open-Meteo · horário do celular").build());
-        for (int i = 0; i < TITLES.length; i++) {
+        if (limit > 1) {
+            pane.addRow(new Row.Builder().setTitle("Clima local")
+                    .setImage(CarIcons.status(car)).addText(status(now))
+                    .addText("Open-Meteo · horário do celular").build());
+        }
+        int count = Math.max(1, Math.min(TITLES.length, limit - 1));
+        for (int i = 0; i < count; i++) {
             long start = ForecastPolicy.start(now, i);
             Weather.Hour hour = ForecastPolicy.find(shown, start);
-            String interval = clock.format(Instant.ofEpochMilli(start)) + "–"
-                    + clock.format(Instant.ofEpochMilli(start + HOUR));
+            String interval = ForecastPolicy.interval(start, zone);
             String summary = hour == null ? "Sem previsão" : hour.headline;
             Row.Builder row = new Row.Builder().setTitle(TITLES[i])
                     .setImage(CarIcons.weather(car, summary)).addText(interval + " · " + summary);
-            if (hour != null) row.addText(hour.details);
+            if (limit <= 1) row.addText(status(now) + " · Open-Meteo");
+            else if (hour != null) row.addText(hour.details);
             pane.addRow(row.build());
         }
-        if (RoutePlan.current(car) != null) {
+        RoutePlan plan = RoutePlan.current(car);
+        if (plan != null) {
             pane.addAction(new Action.Builder().setTitle("Viagem").setOnClickListener(
                     () -> getScreenManager().push(new RouteScreen(car))).build());
+            if (!plan.path.isEmpty()) {
+                pane.addAction(new Action.Builder().setTitle("Mapa").setOnClickListener(
+                        () -> getScreenManager().push(new WeatherMapScreen(car))).build());
+            }
         }
         return new PaneTemplate.Builder(pane.build())
                 .setHeader(new Header.Builder().setTitle("Tempo no Caminho")

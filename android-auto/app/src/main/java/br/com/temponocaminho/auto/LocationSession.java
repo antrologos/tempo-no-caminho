@@ -14,6 +14,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.SystemClock;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
@@ -32,13 +33,21 @@ public final class LocationSession extends Service {
     private static int visibleScreens;
     private final Handler timer = new Handler(Looper.getMainLooper());
     private final Runnable expire = this::finishSession;
+    private long idleLimit, sessionLimit;
 
     static boolean permitted(Context context) {
         return context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
                 == PackageManager.PERMISSION_GRANTED;
     }
 
-    static boolean enabled() { return active != null; }
+    static boolean enabled() {
+        // Handler não conta o sono profundo. Confira o prazo também ao acordar.
+        if (active == null) return false;
+        long now = SystemClock.elapsedRealtime();
+        if (now < active.sessionLimit && now < active.idleLimit && permitted(active)) return true;
+        active.timer.post(active.expire);
+        return false;
+    }
 
     static void listen(Runnable observer) { listeners.add(observer); }
     static void remove(Runnable observer) { listeners.remove(observer); }
@@ -49,9 +58,10 @@ public final class LocationSession extends Service {
 
     static void screenVisible(boolean visible) {
         visibleScreens += visible ? 1 : -1;
-        if (active == null) return;
+        if (!enabled()) return;
         active.timer.removeCallbacks(active.expire);
-        if (visibleScreens == 0) active.timer.postDelayed(active.expire, 2 * MINUTE);
+        active.idleLimit = visibleScreens > 0 ? Long.MAX_VALUE : SystemClock.elapsedRealtime() + 30 * MINUTE;
+        if (visibleScreens == 0) active.timer.postDelayed(active.expire, 30 * MINUTE);
     }
 
     static void end() {
@@ -84,7 +94,7 @@ public final class LocationSession extends Service {
         Notification notification = new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_cloud)
                 .setContentTitle("Clima local ativado")
-                .setContentText("Localização em uso somente na tela de clima do carro.")
+                .setContentText("Localização só no clima e no mapa da central.")
                 .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
                 .addAction(new Notification.Action.Builder(null, "Encerrar", stop).build()).build();
         try {
@@ -100,6 +110,8 @@ public final class LocationSession extends Service {
         }
         active = this;
         timer.removeCallbacksAndMessages(null);
+        sessionLimit = SystemClock.elapsedRealtime() + 12 * 60 * MINUTE;
+        idleLimit = visibleScreens > 0 ? Long.MAX_VALUE : SystemClock.elapsedRealtime() + 10 * MINUTE;
         if (visibleScreens == 0) timer.postDelayed(expire, 10 * MINUTE);
         timer.postDelayed(this::finishSession, 12 * 60 * MINUTE);
         changed();

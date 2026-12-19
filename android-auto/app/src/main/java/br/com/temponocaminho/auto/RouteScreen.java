@@ -23,6 +23,8 @@ final class RouteScreen extends Screen implements DefaultLifecycleObserver,
     private final Handler timer = new Handler(Looper.getMainLooper());
     private final int offset;
     private final int page;
+    private int first = -1;
+    private long shownAt;
 
     RouteScreen(CarContext context) {
         this(context, 0, 1);
@@ -46,7 +48,12 @@ final class RouteScreen extends Screen implements DefaultLifecycleObserver,
     }
 
     @Override public void onSharedPreferenceChanged(SharedPreferences prefs, String key) {
-        if (key == null || key.equals(RoutePlan.KEY)) timer.post(this::invalidate);
+        if (key == null || key.equals(RoutePlan.KEY)) {
+            timer.post(() -> {
+                if (first >= 0) finish();
+                else invalidate();
+            });
+        }
     }
 
     @NonNull @Override public Template onGetTemplate() {
@@ -65,8 +72,13 @@ final class RouteScreen extends Screen implements DefaultLifecycleObserver,
             int limit = context.getCarService(ConstraintManager.class)
                     .getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_PANE);
             int count = Math.max(1, Math.min(3, limit));
-            int next = plan.next(now);
-            int first = Math.max(offset, next);
+            // O host só considera a atualização do mesmo PaneTemplate se a quantidade
+            // e os títulos das linhas não mudarem. Cada página fixa os seus pontos.
+            if (first < 0 || plan.at != shownAt) {
+                first = Math.max(offset, plan.next(now));
+                shownAt = plan.at;
+            }
+            long refresh = plan.expiresAt;
             int end = Math.min(plan.rows.size(), first + count);
             if (first >= end) {
                 pane.addRow(new Row.Builder().setTitle("Plano alterado")
@@ -74,9 +86,15 @@ final class RouteScreen extends Screen implements DefaultLifecycleObserver,
             }
             for (int i = first; i < end; i++) {
                 RoutePlan.Point point = plan.rows.get(i);
+                if (point.time < now) {
+                    pane.addRow(new Row.Builder().setTitle(point.title())
+                            .setImage(CarIcons.status(context)).addText("Horário já passou").build());
+                    continue;
+                }
+                refresh = Math.min(refresh, point.time + 1);
                 String hazards = point.hazards();
                 String icon = hazards.isEmpty() && point.chance > 0 ? "chuva" : hazards;
-                Row.Builder row = new Row.Builder().setTitle(point.title() + " · " + point.rain())
+                Row.Builder row = new Row.Builder().setTitle(point.title()).addText(point.rain())
                         .setImage(CarIcons.weather(context, icon));
                 if (!hazards.isEmpty()) row.addText(hazards);
                 pane.addRow(row.build());
@@ -87,9 +105,10 @@ final class RouteScreen extends Screen implements DefaultLifecycleObserver,
                         .setOnClickListener(() -> getScreenManager().push(
                                 new RouteScreen(context, end, page + 1))).build());
             }
-            long refresh = plan.expiresAt;
-            if (first < end) refresh = Math.min(refresh, plan.rows.get(first).time + 1);
-            timer.postDelayed(this::invalidate, Math.max(1L, refresh - now));
+            timer.postDelayed(() -> {
+                if (RoutePlan.current(context) == null) finish();
+                else invalidate();
+            }, Math.max(1L, refresh - now));
         }
         Header header = new Header.Builder().setTitle(title).setStartHeaderAction(Action.BACK).build();
         return new PaneTemplate.Builder(pane.build()).setHeader(header).build();

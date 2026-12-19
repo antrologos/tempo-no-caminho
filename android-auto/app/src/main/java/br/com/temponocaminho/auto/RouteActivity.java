@@ -91,12 +91,21 @@ public final class RouteActivity extends Activity {
             button("Voltar", false, v -> finish());
             return;
         }
-        text("Plano fixo, sem GPS, trânsito ou alertas. Os horários seguem o fuso deste aparelho.", 16, false);
+        boolean traced = !plan.path.isEmpty();
+        text(traced ? "Inclui o traçado da viagem" : "Resumo sem coordenadas", 19, true);
+        if (traced) {
+            text("O traçado inclui " + plan.path.size() + " pontos com coordenadas, inclusive a partida e a chegada. "
+                    + "O app usa o traçado no mapa da central, sem enviá-lo ao serviço de previsão. "
+                    + "Salvar não ativa o GPS.", 16, false);
+        }
+        text("Estes horários são fixos e seguem o fuso do celular. A previsão salva não acompanha trânsito ou alertas.", 16, false);
         text("Consulta de " + RoutePlan.local(plan.at, "dd/MM HH:mm") + " · expira em "
                 + RoutePlan.local(plan.expiresAt, "dd/MM HH:mm"), 17, true);
+        text("O plano vale até a chegada ou por três horas após a consulta, o que ocorrer primeiro. "
+                + "Você pode excluí-lo em Previsão da viagem. O app remove os dados vencidos na próxima leitura.", 16, false);
         if (incoming != null) {
-            text("Salve somente se você reconhece esta viagem. O resumo contém horários, "
-                    + "quilômetros, chance de chuva e riscos. Fica neste aparelho por até 3 horas."
+            String what = traced ? "o resumo e o traçado" : "o resumo da previsão";
+            text("Confirme se reconhece esta viagem e deseja salvar " + what + " neste celular."
                     + (saved == null ? "" : " O plano anterior será substituído."), 16, false);
         }
         for (int i = plan.next(now); i < plan.rows.size(); i++) {
@@ -105,8 +114,10 @@ public final class RouteActivity extends Activity {
             if (point.risks != 0) text(point.hazards(), 16, false);
         }
         text("Dados meteorológicos do Open-Meteo. Síntese do Tempo no Caminho.", 14, false);
+        if (traced) text("Traçado com dados © colaboradores do OpenStreetMap.", 14, false);
         if (incoming != null) {
-            button(saved == null ? "Salvar neste aparelho" : "Substituir plano salvo", true, v -> {
+            String saveLabel = traced ? "Salvar plano com traçado" : "Salvar resumo neste celular";
+            button(saveLabel, true, v -> {
                 notice = plan.save(this) ? "Plano salvo para consulta no Android Auto."
                         : "O plano venceu antes da confirmação.";
                 forgetShare();

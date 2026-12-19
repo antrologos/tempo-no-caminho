@@ -4,9 +4,15 @@ Previsão do tempo ao longo de um trajeto. Você informa de onde sai, para onde 
 
 É um app de página única, que roda inteiro no navegador. Não tem servidor próprio nem cadastro.
 
-## [Abrir a versão 5.5](https://antrologos.github.io/tempo-no-caminho/)
+## [Abrir a versão 5.6](https://antrologos.github.io/tempo-no-caminho/)
 
 O aplicativo permanece experimental. Considere o trecho, o intervalo de validade, a fonte e a idade dos dados antes de decidir. Consulte também a Defesa Civil e o INMET. Alertas no celular dependem da tela ativa, das permissões, da rede e da cobertura dos serviços.
+
+### O que mudou na versão 5.6
+
+- **Câmera de viagem.** Toque em **Iniciar acompanhamento** e, no celular, em **Mapa**. Escolha **De cima** para manter o norte acima ou **Carro** para ver mais da estrada à frente. O aplicativo guarda a escolha no aparelho. Arraste para explorar o mapa. A mira volta a seguir o GPS. O botão de enquadrar mostra a rota inteira até você retomar o acompanhamento pela mira. Em telas pequenas na horizontal, o painel fica ao lado do mapa.
+- **Usar no carro.** Com o veículo parado, abra essa seção no resumo e encaminhe somente o destino ao Waze ou Google Maps. O outro navegador pode traçar outro caminho. Quando a página fica em segundo plano, o acompanhamento do site pausa.
+- **Android Auto.** Há um [piloto nativo separado](android-auto/README.md) em desenvolvimento, sem publicação na loja. Ele oferece clima local e um plano meteorológico temporário que o usuário pode compartilhar, com traçado opcional. Instalar a página no celular não adiciona o app à central.
 
 ### O que mudou na versão 5.5
 
@@ -136,7 +142,7 @@ Lê `src/` e escreve o site em `docs/`: um `index.html` com o CSS, o JavaScript 
 
 ## Testar
 
-A suíte inclui simulações controladas, testes de fronteira de horários e atualização com servidor local efêmero. Use `CHROMIUM_PATH` para selecionar um Chromium instalado. Para reproduzir a migração, indique em `TNC_OLD` a pasta `docs` da versão 5.4. A simulação não mede precisão em campo. Para testar a leitura de arquivos Zarr, instale as dependências opcionais em ambiente virtual de Python 3.12.
+A suíte inclui simulações controladas, testes de fronteira de horários e atualização com servidor local efêmero. Use `CHROMIUM_PATH` para selecionar um Chromium instalado. Para reproduzir a migração, indique em `TNC_OLD` a pasta `docs` da versão 5.5. A simulação não mede precisão em campo. Para testar a leitura de arquivos Zarr, instale as dependências opcionais em ambiente virtual de Python 3.12.
 
 ```
 npm install

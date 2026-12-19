@@ -26,11 +26,11 @@ public class RoutePlanTest {
         RoutePlan.Point p = plan.rows.get(1);
         assertEquals(35, p.km);
         assertEquals("Chuva 70%", p.rain());
-        assertEquals("Trovoada · Vento · Neblina · Visão reduzida · Chuva forte", p.hazards());
+        assertEquals("Trovoada · Vento · Neblina · Baixa visibilidade · Chuva forte", p.hazards());
         assertEquals("Trovoada", new RoutePlan.Point(END, 2, 0, 1).hazards());
         assertEquals("Vento", new RoutePlan.Point(END, 2, 0, 2).hazards());
         assertEquals("Neblina", new RoutePlan.Point(END, 2, 0, 4).hazards());
-        assertEquals("Visão reduzida", new RoutePlan.Point(END, 2, 0, 8).hazards());
+        assertEquals("Baixa visibilidade", new RoutePlan.Point(END, 2, 0, 8).hazards());
         assertEquals("Chuva forte", new RoutePlan.Point(END, 2, 0, 16).hazards());
     }
 
@@ -89,5 +89,68 @@ public class RoutePlanTest {
                 good.replace("" + NOW, "\"" + NOW + "\""), "TNC1:" + "[".repeat(4000)}) {
             assertNull(invalid, RoutePlan.parse(invalid, NOW));
         }
+    }
+
+    private static String traced(String rows, String path) {
+        return "TNC2:{\"at\":" + NOW + ",\"rows\":[" + rows + "],\"path\":[" + path + "]}";
+    }
+
+    @Test public void coordinatesRequireSecondFormatAndExpireWithTheSummary() {
+        assertTrue(read(ROW).path.isEmpty());
+        String path = "[-2355060,-4663330,0],[-2343010,-4650000,35000]";
+        String body = traced(ROW, path);
+        RoutePlan plan = RoutePlan.parse(body, NOW);
+        assertNotNull(plan);
+        assertEquals(2, plan.path.size());
+        assertArrayEquals(new int[]{-2355060,-4663330,0}, plan.path.get(0));
+        assertArrayEquals(new int[]{-2343010,-4650000,35000}, plan.path.get(1));
+        assertNull(RoutePlan.parse(body, END));
+        assertNull(RoutePlan.parse(body.replace("TNC2", "TNC1"), NOW));
+        assertNull(RoutePlan.parse(message(NOW, ROW).replace("TNC1", "TNC2"), NOW));
+        assertNull(RoutePlan.parse(body.replace("}", ",\"path\":[" + path + "]}"), NOW));
+        assertNull(RoutePlan.parse(body.replace("}", ",\"name\":123}"), NOW));
+        assertNull(RoutePlan.parse(body.replace("TNC2", "TNC3"), NOW));
+        assertNull(RoutePlan.parse(body + " ", NOW));
+        assertNull(RoutePlan.parse(body + "x".repeat(RoutePlan.MAX_LENGTH), NOW));
+        assertNotNull(RoutePlan.parse("TNC2:{\"path\":[" + path + "],\"rows\":[" + ROW
+                + "],\"at\":" + NOW + "}", NOW));
+    }
+
+    @Test public void rejectsInvalidShapeCoordinatesDistancesAndMismatchedEnds() {
+        String head = "[1,2,0],";
+        for (String path : new String[]{"", "[0,0,0]", "[0,0,1],[1,1,35000]",
+                "[1,2,0],[3,4,0],[5,6,35000]", head + "[2,3,36000],[5,6,35000]",
+                head + "[0,0,34999],[0,0,34999]", head + "[5,6,35501]", head + "[5,6,34499]",
+                head + "[9000001,1,35000]", head + "[-9000001,1,35000]",
+                head + "[0,-18000001,35000]", head + "[0,18000001,35000]",
+                head + "[0,0,4295002296]", head + "[0,0,-35000]", head + "[0,0,3.5e4]",
+                head + "[0,0,\"35000\"]", head + "[0,0,35000,5]", head + "[0,35000]",
+                head + "[0,0,35000],", head + "[".repeat(15_000)}) {
+            assertNull(RoutePlan.parse(traced(ROW, path), NOW));
+        }
+        for (int length : new int[]{34500,35500}) {
+            assertNotNull(RoutePlan.parse(traced(ROW, head + "[1,1," + length + "]"), NOW));
+        }
+        String far = "[" + END + ",50000,70,0]";
+        String path = "[9000000,-18000000,0],[-9000000,18000000,50000000]";
+        assertNotNull(RoutePlan.parse(traced(far, path), NOW));
+        assertNull(RoutePlan.parse(traced(far, path.replace("50000000", "50000001")), NOW));
+    }
+
+    @Test public void fullSizePlanParsesIterativelyWithUpTo420Vertices() {
+        String rows = ROW + ("," + ROW).repeat(11);
+        org.json.JSONArray path = new org.json.JSONArray();
+        for (int i = 0; i < 420; i++) {
+            path.put(new org.json.JSONArray().put(-2355060 + i).put(-4663330 + i).put(i * 35000 / 419));
+        }
+        String vertices = path.toString();
+        String raw = traced(rows, vertices.substring(1, vertices.length() - 1));
+        RoutePlan plan = RoutePlan.parse(raw, NOW);
+        assertNotNull(plan);
+        assertEquals(420, plan.path.size());
+        assertEquals(12, plan.rows.size());
+        assertNull(RoutePlan.parse(raw.replace(",35000]]", ",34999],[0,0,35000]]"), NOW));
+        assertNull(RoutePlan.parse(raw.replace(",35000]]", ",35000],[0,0,35001]]"), NOW));
+        for (int size = 0; size < 200; size++) assertNull(RoutePlan.parse(raw.substring(0, size), NOW));
     }
 }

@@ -157,7 +157,7 @@ const MapCtl = (() => {
   function arrangeLabels(){
     if(!glReady || !(hazMk.length || altMk.length)) return;
     const area = el.getBoundingClientRect();
-    const taken = [...el.querySelectorAll('.mk:not(.mk-alt):not(.mk-chip)'), $('#layers'), $('#glogo'), isMobile() && $('#layout'), $('#plan')]
+    const taken = [...el.querySelectorAll('.mk:not(.mk-alt):not(.mk-chip)'), $('#layers'), $('#glogo'), isMobile() && $('#layout'), $('#plan'), $('#camera-mode'), $('#camera-resume')]
       .filter(e => e && e.offsetWidth).map(e => e.getBoundingClientRect());
     const place = (m, initial) => {
       const {width, height} = m.getElement().getBoundingClientRect();
@@ -234,6 +234,7 @@ const MapCtl = (() => {
     box.style.top = Math.round(y) + 'px';
   }
   function fitGL(animate = true){
+    if(TripCamera.active() && glReady) gl.jumpTo({pitch:0,bearing:0});
     const R = draft ? draft.alts[draft.i].route : S.route;
     if(!glReady || !R) { needFit = true; return; }
     needFit = false;
@@ -272,6 +273,7 @@ const MapCtl = (() => {
       }
     });
     kind = 'gl';
+    TripCamera.init(gl);
     try{
       gl.touchZoomRotate.disableRotation();
       gl.addControl(new maplibregl.AttributionControl({compact: true}), isMobile() ? 'top-right' : 'bottom-right');
@@ -285,7 +287,7 @@ const MapCtl = (() => {
     gl.on('style.load', () => {
       glReady = true; clearTimeout(styleTimer); gCredit();
       ensureLayers(); pushGL(); markersGL();
-      if(needFit) fitGL();
+      if(TripCamera.active()) TripCamera.refresh(); else if(needFit) fitGL();
     });
     gl.on('click', e => {
       const menuOpen = !$('#mapmenu').hidden;
@@ -350,7 +352,7 @@ const MapCtl = (() => {
     ['dragstart', 'zoomstart'].forEach(t => gl.on(t, e => { if(e && e.originalEvent) userMoved = true; }));
     if('ResizeObserver' in window) new ResizeObserver(() => {
       clearTimeout(fitTimer);
-      fitTimer = setTimeout(() => { if(kind === 'gl' && S.route && !userMoved) fitGL(false); }, 160);
+      fitTimer = setTimeout(() => { if(TripCamera.active()) TripCamera.refresh(); else if(kind === 'gl' && S.route && !userMoved) fitGL(false); }, 160);
     }).observe(el);
     styleTimer = setTimeout(() => {
       if(glReady) return;
@@ -445,21 +447,13 @@ const MapCtl = (() => {
       } else initSketch(isMobile() ? '' : 'Esquema da rota de exemplo');
       if(S.samples) this.setTrip();
     },
-    /* a posição do aparelho no mapa; o mapa acompanha, a menos que a pessoa tenha mexido nele há pouco */
-    /* force: centraliza já (botão de mira), mesmo que a pessoa tenha mexido no mapa há pouco */
-    me(lon, lat, force){
-      if(kind !== 'gl' || !glReady) return;
-      if(!mk.me){ mk.me = new maplibregl.Marker({element: mkEl('mk-me')}); gl.on('dragstart', () => { mk.meTouch = Date.now(); $('#recenter').setAttribute('aria-pressed', 'false'); }); }
-      mk.me.setLngLat([lon, lat]).addTo(gl);
-      if(force){ mk.meTouch = 0; gl.easeTo({center: [lon, lat], zoom: Math.max(gl.getZoom(), 13), duration: 700}); $('#recenter').setAttribute('aria-pressed', 'true'); }
-      else if(!gl.isMoving() && Date.now() - (mk.meTouch || 0) > 20000) gl.easeTo({center: [lon, lat], zoom: Math.max(gl.getZoom(), 10.5), duration: 700});
-    },
-    meOff(){ if(mk.me){ mk.me.remove(); mk.me = null; } $('#recenter').setAttribute('aria-pressed', 'false'); },
-    /* volta a acompanhar a posição já marcada no mapa */
-    follow(){ if(kind !== 'gl' || !glReady || !mk.me) return false; const p = mk.me.getLngLat(); this.me(p.lng, p.lat, true); return true; },
+    me(lon,lat,force,fix){ if(kind==='gl') TripCamera.setPosition(lon,lat,force,fix); },
+    meOff(){ TripCamera.clear(); },
+    follow(){ return TripCamera.follow(); },
+    camera(active){ TripCamera.session(active); },
     _gl(){ return gl; },
     /* botão de enquadrar: volta a mostrar a rota inteira */
-    fitAll(){ if(kind !== 'gl' || !(draft || S.route)) return; userMoved = false; fitGL(true); },
+    fitAll(){ if(kind !== 'gl' || !(draft || S.route)) return; TripCamera.pause(true); userMoved = false; fitGL(true); },
     credit(){ placeCredit(); },                       /* para os testes */
     say(t){ note(t); clearTimeout(this._sayT); this._sayT = setTimeout(() => note(''), 6000); },
     /* troca o fundo do mapa (Google ou OpenStreetMap) quando a chave ou a escolha da rota muda */
@@ -481,7 +475,7 @@ const MapCtl = (() => {
     },
     setTrip(refit){
       $('#fitall').hidden = !S.route;
-      if(kind === 'gl'){ pushGL(); if(glReady) markersGL(); if(refit || !holds(S.route)){ userMoved = false; requestAnimationFrame(() => fitGL(true)); } }
+      if(kind === 'gl'){ pushGL(); if(glReady) markersGL(); if(TripCamera.active()) TripCamera.refresh(); else if(refit || !holds(S.route)){ userMoved = false; requestAnimationFrame(() => { if(!TripCamera.active()) fitGL(true); }); } }
       else if(kind === 'sketch') drawSketch();
     },
     paint(){
@@ -490,10 +484,12 @@ const MapCtl = (() => {
     },
     /* o espaço livre mudou (painel subiu ou desceu, tela girou): reenquadra se a pessoa não mexeu no mapa */
     refit(animate){
+      if(TripCamera.active()){ TripCamera.refresh(); return; }
       if(kind === 'gl'){ if(S.route && !userMoved) fitGL(!!animate); }
       else if(kind === 'sketch') drawSketch();
     },
     resized(){
+      if(TripCamera.active()){ TripCamera.refresh(); return; }
       if(kind === 'gl'){ try{ gl.resize(); }catch(_){ /* nada */ } if(S.route && !userMoved) fitGL(false); }
       else if(kind === 'sketch') drawSketch();
     },
@@ -502,7 +498,7 @@ const MapCtl = (() => {
       const s = S.samples[S.scrub];
       if(kind === 'gl' && mk.you){
         mk.you.setLngLat([s.lon, s.lat]);
-        if(pan && glReady){
+        if(pan && glReady && !TripCamera.active()){
           const p = gl.project([s.lon, s.lat]), c = gl.getContainer(), pd = pad();
           if(p.x < 24 || p.y < pd.top - 10 || p.x > c.clientWidth - 24 || p.y > c.clientHeight - pd.bottom + 10) gl.easeTo({center: [s.lon, s.lat], padding: pd, duration: reduceMotion() ? 0 : 350});
         }
@@ -803,7 +799,7 @@ function setSheet(s){
   els.layout.dataset.sheet = s;
   $$('#sheetbar button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sheet === s)));
   els.layout.scrollTop = 0;
-  requestAnimationFrame(() => { if(S.trip && s !== 'peek' && s !== 'mini'){ renderRuler(); renderModels(); renderDepart(); } if(!Live.on()) MapCtl.refit(true); });
+  requestAnimationFrame(() => { if(S.trip && s !== 'peek' && s !== 'mini'){ renderRuler(); renderModels(); renderDepart(); } MapCtl.refit(true); });
 }
 /* leva o cursor a um ponto do trajeto e, no celular, abre o gráfico junto do mapa */
 /* computador: as abas do painel da direita */
@@ -1745,6 +1741,7 @@ function initWhen(){
 }
 
 function initUI(){
+  Vehicle.init();
   Object.assign(els, {
     from: $('#from'), to: $('#to'), date: $('#date'), time: $('#time'), go: $('#go'), status: $('#status'), error: $('#error'),
     locate: $('#locate'), swap: $('#swap'), head: $('#head'), layout: $('#layout'), plan: $('#plan')
@@ -1884,6 +1881,7 @@ function initUI(){
   /* botão de mira: volta o mapa para a posição da pessoa (e, no acompanhamento, retoma o seguir) */
   $('#recenter').addEventListener('click', async () => {
     if(MapCtl.follow()) return;
+    if(Live.on()){ MapCtl.say("Aguardando uma nova posição do GPS."); return; }
     try{ const f = await locateNow(0); MapCtl.me(f.lon, f.lat, true); }
     catch(e){ MapCtl.say((e && e.message) || 'Não consegui obter a sua localização agora.'); }
   });
@@ -2382,6 +2380,7 @@ const Live = (() => {
     btn.querySelector('b').textContent = on() ? 'Parar o acompanhamento' : 'Iniciar acompanhamento';
     btn.querySelector('small').textContent = on() ? 'Mantenha o app aberto e a tela ligada' : 'Ao vivo, pelo GPS: onde você está e o que vem pela frente';
     Short.render();
+    if(typeof Vehicle!=='undefined') Vehicle.render();
     if(typeof Visibility !== 'undefined') Visibility.sync();
     if(typeof Lightning !== 'undefined') Lightning.sync();
     if(typeof WNChart !== 'undefined') WNChart.sync();
@@ -2538,11 +2537,11 @@ const Live = (() => {
     if(last && ((first && !msg) || (!tooFar() && sp.off > EVERY.etaRadius))) interruptPosition();
     if(first || sp.off <= EVERY.far) offSince = 0;
     if(sp.off > EVERY.far && !offSince){ offSince = now; firstOffReading = at; }
-    last = {lon, lat, acc, sp, at, received: now, routeId: S.routeId};
+    last = {lon, lat, acc, sp, at, received: now, routeId: S.routeId, heading:pos.coords.heading, speed:pos.coords.speed};
     lastFix = {lon, lat, acc, at}; msg = '';
     const returning = resumeClock && !tooFar();
     if(tooFar() || (first && S.busy)) resumeClock = true;
-    MapCtl.me(lon, lat, first);
+    MapCtl.me(lon, lat, first, last);
     const expired = expireTraffic(now);
     align(first || expired); render();
     if(first || returning) tick();
@@ -2736,12 +2735,13 @@ const Live = (() => {
     const weather = S.goog && S.goog.routeId === S.routeId && S.goog.pop && S.goog.when;
     due = {traf: 0, goog: weather && weather <= Date.now() ? weather + EVERY.goog : 0, wx: 0, replan: 0};
     timer = setInterval(tick, EVERY.tick);
+    MapCtl.camera?.(true);
     enableSound(); listen();
     if(isMobile()) setSheet('mini');
     render();
   }
   function stop(keepMsg){
-    suspend();
+    suspend(); MapCtl.camera?.(false);
     if(timer != null){ clearInterval(timer); timer = null; }
     Short.stop(); silence();
     if(!keepMsg) msg = '';
