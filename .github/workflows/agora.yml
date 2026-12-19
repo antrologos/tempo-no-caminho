@@ -1,0 +1,75 @@
+name: Observações recentes do Brasil
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/agora.yml'
+      - 'lab/lightning.py'
+      - 'lab/visibility.py'
+  workflow_dispatch:
+  schedule:
+    - cron: '4,14,24,34,44,54 * * * *'
+
+permissions:
+  contents: write
+concurrency:
+  group: observacoes-agora
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    if: github.ref_name == 'main' && vars.LAB_DISABLED != 'true' && vars.AGORA_DISABLED != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - name: Preparar leitores
+        run: |
+          python3 -m venv "$RUNNER_TEMP/agora"
+          echo "$RUNNER_TEMP/agora/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/agora/bin/python" -m pip install --only-binary=:all: h5py==3.14.0
+          mkdir -p "$RUNNER_TEMP/atual"
+      - name: Validar leitores e baixar observações em paralelo
+        id: coleta
+        continue-on-error: true
+        run: |
+          python3 -m unittest lab.test_lightning lab.test_visibility
+          python3 -m lab.visibility --output "$RUNNER_TEMP/atual/visibility.json" &
+          metar=$!
+          python3 -m lab.lightning --output "$RUNNER_TEMP/atual/lightning.json" &
+          glm=$!
+          status=0
+          wait "$metar" || status=1
+          wait "$glm" || status=1
+          exit "$status"
+      - name: Atualizar somente o cache descartável do aplicativo
+        run: |
+          # Este ramo exclusivo mantém um único instantâneo, sem acumular
+          # dezenas de gigabytes. Nunca substituir contribuições manuais.
+          ref=refs/heads/meteo-agora
+          marker=tempo-no-caminho-public-cache-v1
+          remote=$(git ls-remote --heads origin "$ref")
+          old=$(printf '%s' "$remote" | cut -f1)
+          if [ -n "$old" ]; then
+            git fetch --depth=1 origin "$ref"
+            test "$(git rev-parse FETCH_HEAD)" = "$old"
+            test "$(git show "$old":.cache-id)" = "$marker"
+            test "$(git show -s --format=%ae "$old")" = "41898282+github-actions[bot]@users.noreply.github.com"
+            test "$(git ls-tree --name-only "$old" | paste -sd, -)" = ".cache-id,README.md,lightning.json,visibility.json"
+          fi
+          cd "$RUNNER_TEMP/atual"
+          test -s lightning.json && test -s visibility.json || exit 1
+          echo "$marker" > .cache-id
+          echo "Observações experimentais NOAA GOES-19 GLM e NOAA Aviation Weather Center. Horários UTC. Ausência de dados não indica segurança. Cache automático descartável. Não editar. https://github.com/antrologos/tempo-no-caminho/tree/main/lab" > README.md
+          cd "$GITHUB_WORKSPACE"
+          export GIT_INDEX_FILE="$RUNNER_TEMP/instant.index"
+          for file in .cache-id README.md lightning.json visibility.json; do
+            oid=$(git hash-object -w "$RUNNER_TEMP/atual/$file")
+            git update-index --add --cacheinfo "100644,$oid,$file"
+          done
+          tree=$(git write-tree)
+          new=$(git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit-tree "$tree" -m "Observações NOAA $(date -u +%FT%TZ)")
+          git push --force-with-lease="$ref:$old" origin "$new:$ref"
+      - name: Sinalizar indisponibilidade de uma das fontes
+        if: steps.coleta.outcome != 'success'
+        run: exit 1

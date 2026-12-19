@@ -7,8 +7,8 @@ O relatório mede previsões recebidas para os painéis de corredores (`lab/poin
 Use Python 3.10 ou posterior, na raiz do repositório, com os lotes coletados e seus manifestos. A análise funciona sem rede ou chave.
 
 ```sh
-python3 -m unittest lab.science.test_science -v
-python3 -m lab.science --data lab/data --output lab/reports/latest.json
+python3 -m unittest discover -s lab/science -t .
+python3 -m lab.science --data lab/data --output lab/reports/latest.json --seasonal-output lab/reports/seasonal.md
 python3 -m lab.science --data lab/data --train --as-of 2026-12-01T00:00:00Z \
   --holdout-corridor "Manaus–Presidente Figueiredo" --output lab/reports/reservado.json
 ```
@@ -38,6 +38,22 @@ Por padrão o relatório usa os últimos 30 dias de decisões e o treino usa 240
 
 Cortes de chuva de 0,2, 2, 6 e 15 mm na hora, visibilidade abaixo de 1 e 2 km e rajadas de pelo menos 35, 45 e 60 km/h. Para os conjuntos completos calcula-se a fração dos membros que alcança cada limiar. A probabilidade avulsa do fornecedor usa outra definição e fica de fora. Para uma previsão determinística, 0 e 1 indicam simples classificação. O corte experimental de aviso é 30%. Todos esses cortes são hipóteses pré-fixadas para teste. O aplicativo não recebe nenhuma configuração deste módulo.
 
+## Comparação por trimestre meteorológico
+
+[Relatório sazonal](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/seasonal.md) · [Dados por modelo](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/latest.json)
+
+O campo `seasonal` separa ano, trimestre, painel, fonte da observação, região, antecedência e alvo. DJF 2027 inclui dezembro de 2026 e janeiro e fevereiro de 2027. MAM, JJA e SON completam o calendário. Usamos o fuso do instrumento na validade nominal da previsão pontual e no centro do intervalo de precipitação ou rajada. O intervalo das 23h até a meia-noite pertence ao dia anterior à virada. Esses trimestres facilitam a comparação, mas não descrevem sozinhos o regime seco ou chuvoso de cada parte do Brasil.
+
+A comparação exige a observação e todas as famílias previstas para o mesmo local e hora de decisão. A referência `equal` dá a cada família a mesma massa. A frequência dos membros de um conjunto é uma previsão de uma família. Uma saída determinística contribui com um indicador binário, de modo que a média é uma fração de classificações positivas. A referência externa `best_match` recebe o mesmo limiar físico aplicado às demais previsões. Assim, a comparação de um conjunto com o produto automático compara uma probabilidade contra uma classificação 0 ou 1. O percentual de chuva sem limiar compatível fica de fora.
+
+* Em chuva de pelo menos 0,2 e 6 mm na hora, as três famílias de conjuntos e as quatro saídas determinísticas ficam em grupos separados.
+* Rajada a partir de 45 km/h, trovoada e nevoeiro comparam as quatro saídas determinísticas. Visibilidade abaixo de 1 km usa as três fontes elegíveis do treino. Trovoada e nevoeiro por código WMO continuam sendo indicadores indiretos.
+* `opportunities` conta as horas previstas vencidas, `observations` as que têm medição para o alvo e `complete_forecasts` as que têm todos os concorrentes. `n` é a interseção. Há contagens de eventos, alarmes falsos e perdas, Brier, viés e desvio absoluto de calibração por faixas. Os mesmos eventos podem servir a várias antecedências. Não some amostras entre linhas.
+
+Antes de exibir a comparação descritiva e calcular o ganho relativo em Brier, exigimos 300 pares comuns, cobertura de ao menos 50% das oportunidades, 14 dias em cada mês do trimestre, 12 dias por classe e duas estações com eventos. Nenhum instrumento pode concentrar mais de 65% dos pares ou mais de 80% dos eventos. O estado `insufficient_support` identifica os recortes parciais e `blocked_by` informa os motivos. Contagens e métricas brutas permanecem no JSON para inspeção. O ganho relativo fica indefinido se o erro da referência é zero. `descriptive_only` não estabelece superioridade estatística.
+
+A janela móvel de 30 dias é sempre parcial. O fluxo mensal de 240 dias grava também `seasonal-history.md` e `training.json`. Para reproduzir o histórico inteiro use `--days 0`. Mesmo um trimestre completo requer repetição em outros anos e avaliação independente de episódios extremos.
+
 ## Ensaios de calibração
 
 As comparações em `experiments` usam as mesmas oportunidades com todas as famílias disponíveis para cada painel. As tabelas gerais em `scores` podem ter coberturas distintas e não sustentam rankings diretos. Há três tipos de ensaio, repetidos por fonte de observação elegível.
@@ -48,9 +64,13 @@ As comparações em `experiments` usam as mesmas oportunidades com todas as fam�
 
 Na chuva, o treino compara as janelas comuns aos dois painéis, com fins de intervalo de 1 a 12, 19 a 24, 43 a 48 e 67 a 72 horas após a hora UTC de referência. A hora já iniciada continua excluída. O diagnóstico individual mantém todas as horas coletadas, com os painéis separados.
 
-`best_match` participa apenas do diagnóstico individual. Cada variante determinística e seu conjunto ficam em ensaios separados para evitar contar duas vezes a mesma família.
+`best_match` serve de referência no placar individual e nas comparações pareadas. A estimação de pesos exclui esse agregador. Cada variante determinística e seu conjunto ficam em ensaios separados para evitar contar duas vezes a mesma família.
 
-A partir do corte, reservam-se 120 dias para ajuste, depois 60 para combinação e os 60 finais para teste. Cada janela exige decisão, validade e recebimento da observação nela própria, com dois dias finais excluídos para validade. Uma revisão só se torna disponível ao fechamento de seu lote e não substitui retroativamente o dado disponível no corte de ajuste. Ao reservar um corredor, estações compartilhadas com ele ficam fora do treino. Um CSV histórico importado hoje pode servir ao diagnóstico e ainda ser inelegível para simular o que se sabia meses atrás. Em cada janela exige-se um mínimo de 300 pares distintos de estação e hora, 42 dias, 12 dias com evento e 12 com ausência. Dias podem conter ambas as classes. Também se exigem duas regiões com ao menos 60 horas por região, três estações, duas estações com eventos e até 60% da amostra concentrada em um único instrumento. Apenas o teste de corredor reservado dispensa a diversidade geográfica. São travas exploratórias, sem garantia de independência ou poder estatístico. Amostra fraca gera `insufficient_support`, sem pesos.
+A partir do corte, reservam-se 120 dias para ajuste, depois 60 para combinação e os 60 finais para teste. Cada janela exige decisão, validade e recebimento da observação nela própria, com dois dias finais excluídos para validade. Uma revisão só se torna disponível ao fechamento de seu lote e não substitui retroativamente o dado disponível no corte de ajuste. Ao reservar um corredor, estações compartilhadas com ele ficam fora do treino. Um CSV histórico importado hoje pode servir ao diagnóstico e ainda ser inelegível para simular o que se sabia meses atrás. Os critérios abaixo são salvaguardas exploratórias. Não garantem independência, poder estatístico ou representatividade nacional.
+
+1. Cada janela exige 300 pares distintos de estação e hora, 30 horas em cada classe e 12 dias com cada classe. Um dia pode conter ambas. A janela de ajuste deve cobrir 80 dias, com 14 dias em cada quarto de duração. As janelas de combinação e teste exigem 42 dias, com sete dias em cada quarto. Os cortes e os dias do ajuste são UTC.
+2. Exigem-se duas regiões com pelo menos 60 horas por região, duas estações e 12 horas de evento em cada região elegível. Nenhuma região pode concentrar mais de 80% das horas ou dos eventos. O limite por instrumento é 60% tanto para pares quanto para eventos. No teste de corredor reservado vale a regra temporal e o suporte de um contexto regional, incluindo pelo menos duas estações com eventos.
+3. Cada contexto de região e antecedência exige 100 horas, duas estações com eventos, 20 dias e quatro dias de cada classe. A participação máxima de cada estação é de 70% nas horas e 80% nos eventos. Contextos frágeis são removidos antes do ajuste. O empilhamento só usa contextos com suporte no ajuste e na combinação. Os critérios gerais são aplicados novamente aos dados restantes, em `after_context_filter`. A falha em qualquer janela bloqueia a estimação com `insufficient_support`, sem publicar pesos. Os exemplos de teste permanecem no diagnóstico, inclusive para contextos sem parâmetros locais.
 
 | Referência | Método |
 |---|---|
@@ -62,11 +82,11 @@ A partir do corte, reservam-se 120 dias para ajuste, depois 60 para combinação
 
 R2 e R3 usam regressões univariadas com penalização L2 de intensidade 2. O ajuste distribui massa por região, estação e hora, dividindo a massa de uma mesma hora entre seus horizontes. Estações com menos de 60 horas têm massa reduzida proporcionalmente. O teste mostra o Brier bruto e o balanceado (`balanced_brier`). Ambos são necessários para identificar ganhos concentrados onde a instrumentação é mais densa.
 
-A calibração individual de R2 e R4 permite um ajuste por região e horizonte com penalização L2 de intensidade 20 em torno do ajuste global. Exige 100 horas de estação, pelo menos duas estações, concentração máxima de 80%, 20 dias e quatro dias de cada classe. Sem esse suporte, usa-se a calibração global. Os pesos de R4 também exigem esse suporte na janela de combinação, com retorno à média nacional quando insuficiente. `regional_test_support` indica o suporte de cada recorte no teste e quais ajustes foram usados.
+A calibração individual de R2 e R4 permite um ajuste por região e horizonte com penalização L2 de intensidade 20 em torno do ajuste global. Para prever um caso fora dos contextos aprovados no ajuste, usa-se a calibração global. Os pesos de R4 também exigem esse suporte na janela de combinação, com retorno à média nacional quando insuficiente. `regional_test_support` indica o suporte de cada recorte no teste e quais ajustes foram usados.
 
 Em R4 a distribuição nacional a priori dá metade da massa a pesos iguais e divide o restante entre candidatos que transferem 40% ou 80% da média uniforme para uma família. Por região e horizonte, a distribuição condicional copia o padrão nacional com probabilidade 0,7 ou retoma a priori com 0,3. A atualização distribui uma unidade de evidência por região e dia entre os horizontes e dá o mesmo peso às estações dentro de cada horizonte para calcular o escore logarítmico. A marginalização é exata nesta grade finita. A saída traz média e desvio padrão dos pesos. Contextos novos usam a média nacional. O método é uma posterior generalizada experimental com hipóteses fixas. A dispersão dos pesos cobre apenas a grade escolhida.
 
-`paired_R4_vs_R2` reamostra 1.000 vezes blocos de sete dias com todos os pontos juntos. Intervalos exploratórios de 95% medem ganho relativo no Brier (1 − Brier R4 / Brier R2), mudança de POD e mudança de FAR. Favorecem R4 ganho positivo, aumento de POD e redução de FAR. Com menos de oito blocos ou menos de 95% de estimativas definidas, o intervalo fica nulo. Examine também as perdas por região e horizonte em `paired_by_region_horizon`. Há dependência entre contextos, episódios que atravessam blocos e múltiplas comparações.
+`paired_R4_vs_R2` reamostra 1.000 vezes blocos de sete dias com todos os pontos juntos. Intervalos exploratórios de 95% medem ganho relativo no Brier (1 − Brier R4 / Brier R2), mudança de POD e mudança de FAR. Favorecem R4 ganho positivo, aumento de POD e redução de FAR. Com menos de oito blocos ou menos de 95% de estimativas definidas, o intervalo fica nulo. `paired_balanced_R4_vs_R2` repete o cálculo usando os pesos de equilíbrio por região, estação, hora e antecedência, fixos na reamostragem. `paired_R4_vs_best_match` refaz as verificações de suporte no subconjunto do teste com o modelo automático disponível. Examine também as perdas por região e horizonte em `paired_by_region_horizon`. Há dependência entre contextos, episódios que atravessam blocos e múltiplas comparações.
 
 ## WeatherNext 3 e limites de implantação
 
