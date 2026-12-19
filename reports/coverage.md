@@ -1,6 +1,6 @@
 # Cobertura das estações brasileiras
 
-Intervalos de 1 h encerrados de **2026-12-18T03:00:00Z** até **2026-12-19T02:00:00Z** (UTC). Corte da coleta em 2026-12-19T04:46:20Z. Margem de duas horas para transmissão.
+Intervalos de 1 h encerrados de **2026-12-18T03:00:00Z** até **2026-12-19T02:00:00Z** (UTC). Corte da coleta em 2026-12-19T04:49:57Z. Margem de duas horas para transmissão.
 
 **67 de 70 instrumentos** com pelo menos uma medida de chuva em **27 de 27 UFs**. 65 instrumentos com 18 horas ou mais. Foram 1435 de 1680 horas-estação, em 24 horários distintos.
 
@@ -59,6 +59,21 @@ Maior participação individual em 24 h de **1.67%** (IN86988).
 | SP | 4/4 | 85/96 | 88.54% | 82 | 0 | 3 | 11 |
 | TO | 2/2 | 42/48 | 87.5% | 39 | 0 | 3 | 6 |
 | Total | 67/70 | 1435/1680 | 85.42% | 1346 | 0 | 89 | 245 |
+
+## Onde faltaram medidas nas 24 horas
+
+Das 245 lacunas, 0 ficaram sem registro, 180 vieram sem nenhuma das variáveis monitoradas, 65 tinham outros dados mas faltou a chuva e 0 foram rejeitadas pelo controle de qualidade.
+
+**Instrumentos sem volume válido** — Feijó (AC), Parintins (AM), Arcoverde (PE).
+
+Horários com pelo menos metade de uma rede sem volume válido. A simultaneidade merece investigação e por si só não identifica a causa.
+
+| Fim UTC | Rede | Sem medida |
+|---|---|---:|
+| 2026-12-18T18:00:00Z | INMET | 46/50 |
+| 2026-12-18T22:00:00Z | INMET | 27/50 |
+| 2026-12-18T23:00:00Z | INMET | 46/50 |
+| 2026-12-19T00:00:00Z | INMET | 46/50 |
 
 ## Outros sensores do INMET
 
