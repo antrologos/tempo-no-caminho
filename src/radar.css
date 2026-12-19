@@ -5,8 +5,9 @@
 #radar-panel a{color:var(--focus);text-decoration:underline}
 .radar-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 10px}
 #radar-focus,#radar-slider{min-width:0;flex:1 1 126px;accent-color:var(--focus)}
-#radar-focus{border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:0 7px;height:42px;font:inherit}
-#radar-slider{height:40px}
+#radar-focus{border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:0 7px;height:44px;font:inherit;font-size:16px}
+#radar-slider{height:44px}
+#radar-panel button{min-height:44px}
 .radar-chart{position:relative;max-width:390px;margin:0 auto 6px}
 .radar-chart canvas{display:block;border-radius:12px;width:100%;height:auto}
 .radar-chart span{position:absolute;top:8px;left:8px;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1;background:#162436;color:#fff;padding:7px 8px 5px;border-radius:8px}

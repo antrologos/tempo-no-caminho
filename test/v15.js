@@ -23,6 +23,8 @@ const errs = o => JSON.stringify(o.log.errors.filter(e => !/Failed to load resou
       };
     });
     await o.page.locator('#live-btn').scrollIntoViewIfNeeded(); await o.page.locator('#live-btn').click();
+    // O sensor precisa emitir uma posição nova depois de iniciar a escuta.
+    await ctx.setGeolocation(await at(14));
     await o.page.evaluate(() => window.__tempoNoCaminho.Live._every({ tick: 700, traf: 1500, goog: 2500, off: 1500, replan: 4000 }));
     await o.page.waitForTimeout(6000);
     let s = await state();

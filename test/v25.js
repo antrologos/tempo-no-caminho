@@ -21,7 +21,9 @@ const base = p => p.evaluate(() => { const { S, MapCtl } = window.__tempoNoCamin
     await p.locator('#sheetbar button[data-sheet=peek]').click(); await p.waitForTimeout(500);
     // acompanhamento com posição simulada
     await p.context().grantPermissions(['geolocation']); await p.context().setGeolocation({ latitude: -22.52, longitude: -44.1, accuracy: 20 });
-    await p.locator('#live-btn').click(); await p.waitForTimeout(3500);
+    await p.locator('#live-btn').click();
+    // O sensor precisa emitir uma posição nova depois de iniciar a escuta.
+    await p.context().setGeolocation({latitude:-22.52,longitude:-44.1,accuracy:20}); await p.waitForTimeout(3500);
     const lv = await p.evaluate(() => { const { MapCtl } = window.__tempoNoCaminho; const gl = MapCtl._gl(), c = gl.getCenter(); return { painel: document.querySelector('#layout').dataset.sheet, alturaPainel: Math.round(document.querySelector('#layout').getBoundingClientRect().height), linha: document.querySelector('#live-mini').innerText.replace(/\n+/g, ' / ').slice(0, 200), marcador: !!document.querySelector('.mk-me'), centro: [c.lng.toFixed(2), c.lat.toFixed(2)], zoom: gl.getZoom().toFixed(1), mira: document.querySelector('#recenter').getAttribute('aria-pressed') }; });
     console.log('3. ACOMPANHAMENTO', JSON.stringify(lv));
     const mini = () => p.locator('#live-mini').innerText();

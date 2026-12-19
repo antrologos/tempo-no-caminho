@@ -27,7 +27,7 @@ const st = p => p.evaluate(() => { const { S } = window.__tempoNoCaminho; return
     await p.locator('#pill').click(); await p.waitForTimeout(300);
     await p.locator('#via-add').click(); await p.waitForTimeout(200);
     await p.keyboard.type('Resende', { delay: 15 }); await p.waitForSelector('#vias .options li', { timeout: 5000 });
-    await p.locator('#vias .options li').first().dispatchEvent('pointerdown'); await p.waitForTimeout(3000); await p.locator('#draft-go').click(); await p.waitForTimeout(6000);
+    await p.locator('#vias .options li').first().dispatchEvent('click'); await p.waitForTimeout(3000); await p.locator('#draft-go').click(); await p.waitForTimeout(6000);
     s = await st(p); console.log('COM PARADA', JSON.stringify({ vias: s.vias, viaDist: s.viaDist, alts: s.alts, pill: s.pill, marcadores: s.marcadores, hash: s.hash, erro: s.erro }));
     const body = o.log.posts ? null : null;
     // arrastar a parada para cima da partida: ela vira a partida

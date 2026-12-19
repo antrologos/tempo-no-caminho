@@ -425,29 +425,6 @@ function roadRuns(route){
   return out;
 }
 
-/* ================= previsão (Open-Meteo) ================= */
-async function fetchModel(modelId, samples, startDate, endDate){
-  const u = API.meteo +
-    '?latitude=' + samples.map(s => s.lat.toFixed(4)).join(',') +
-    '&longitude=' + samples.map(s => s.lon.toFixed(4)).join(',') +
-    '&hourly=' + VARS.join(',') +
-    '&models=' + modelId +
-    '&timeformat=unixtime' +
-    '&start_date=' + startDate + '&end_date=' + endDate;
-  const j = await cachedJSON(u, {timeout: 30000, cost: samples.length});
-  const arr = Array.isArray(j) ? j : [j];
-  if(arr.length !== samples.length || !arr[0] || !arr[0].hourly || !Array.isArray(arr[0].hourly.time)) throw new Error('Resposta fora do formato esperado');
-  const times = arr[0].hourly.time.map(t => t * 1000);
-  if(times.length < 2) throw new Error('Sem horas na resposta');
-  const data = {};
-  for(const v of VARS){
-    data[v] = arr.map(loc => { const h = loc.hourly || {}; return h[v] || h[`${v}_${modelId}`] || null; });
-  }
-  const hasRain = data.precipitation.some(a => a && a.some(x => x != null));
-  if(!hasRain){ const e = new Error('Modelo sem dados para esse período'); e.empty = true; throw e; }
-  return {...weatherMeta(j), t0: times[0], n: times.length, data};
-}
-
 /* valor de uma variável para a amostra si no instante t.
    'bucket': o valor da hora H cobre a hora anterior (chuva, rajada, código, probabilidade);
    'interp': interpola entre as horas vizinhas; 'near': hora mais próxima. */

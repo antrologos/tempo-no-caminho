@@ -40,7 +40,7 @@ const Radar = (() => {
   const ctx = $('#radar-canvas').getContext('2d');
   let key = '', route = '', frames = [], job, playing, timer, wanted = false, next = 0;
   let attempts = [];
-  const date = t => new Date(t).toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'});
+  const date = t => new Date(t).toLocaleString('pt-BR', {day:'2-digit',month:'2-digit',hour:'2-digit', minute:'2-digit'});
   const age = t => Math.floor((Date.now() - t) / MIN);
   const fresh = t => Number.isFinite(t) && Date.now() >= t && Date.now() - t <= MAX_AGE;
 
@@ -66,11 +66,11 @@ const Radar = (() => {
   // Referência local no mesmo Web Mercator dos mosaicos 512 × 512, zoom 7.
   function region(point){
     if(!point || !Number.isFinite(point.lat) || !Number.isFinite(point.lon) ||
-       Math.abs(point.lat) > 70 || Math.abs(point.lon) > 179) throw Error('posição');
+       Math.abs(point.lat) > 70 || Math.abs(point.lon) > 180) throw Error('posição');
     const round = v => Math.round(v * 2) / 2, lat = round(point.lat), lon = round(point.lon);
     const rad = Math.PI / 180, world = 512 * (2 ** 7);
     const y = v => Math.asinh(Math.tan(v * rad));
-    const project = p => [256 + (p.lon - lon) * world / 360, 256 + (y(lat) - y(p.lat)) * world / (2 * Math.PI)];
+    const project = p => [256 + (((p.lon - lon + 540)%360)-180) * world / 360, 256 + (y(lat) - y(p.lat)) * world / (2 * Math.PI)];
     return {center:project(point), project, scale:world/(40075 * Math.cos(point.lat * rad)),
       path:'/512/7/' + lat.toFixed(1) + '/' + lon.toFixed(1)};
   }
@@ -109,7 +109,7 @@ const Radar = (() => {
     });
     if(focus.value === 'scrub' && !S.route.google){
       const p = S.samples[S.scrub], name = nearName(S.scrub);
-      return {lat:p.lat, lon:p.lon, name:'Km '+nf(Math.round(p.dist / 1000))+(name ? ' · '+name : '')};
+      return {lat:p.lat, lon:p.lon, name:'Km '+nf(p.dist / 1000,1)+(name ? ' · '+name : '')};
     }
     const p = focus.value === 'from' ? S.from : S.to;
     return {lat:p.lat, lon:p.lon, name:(focus.value === 'from' ? 'Partida · ' : 'Destino · ')+p.label};
@@ -127,7 +127,14 @@ const Radar = (() => {
     ctx.setLineDash([]);
     if(!S.route.google){
       ctx.beginPath();
-      for(const p of S.samples) ctx.lineTo(...geo.project(p));
+      let previous;
+      for(const xy of (S.route.coords || S.samples)){
+        const p=Array.isArray(xy)?{lon:xy[0],lat:xy[1]}:xy;
+        const [a,b]=geo.project(p);
+        if(previous==null || Math.abs(a-previous)>32768) ctx.moveTo(a,b);
+        else ctx.lineTo(a,b);
+        previous=a;
+      }
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 6; ctx.stroke();
       ctx.strokeStyle = '#152335'; ctx.lineWidth = 3; ctx.stroke();
     }
@@ -198,7 +205,8 @@ const Radar = (() => {
       const latest = list.pop();
       const [image,mask] = await Promise.all([tile(latest),
         download(HOST + '/v2/coverage/0' + geo.path + '/0/0_0.png',task,true).catch(() => null)]);
-      if(task.signal.aborted) return;
+      if(task.signal.aborted || !relevant()) return;
+      if(!fresh(latest.at)){ reason='Sem mosaico de radar recente.'; throw Error('data'); }
       let coverage = 'Máscara indisponível. Cobertura desconhecida.';
       if(mask){
         ctx.clearRect(0,0,512,512); ctx.drawImage(mask,0,0);
@@ -248,7 +256,9 @@ const Radar = (() => {
       focus.add(new Option('Destino','to')); focus.add(new Option('Partida','from'));
       if(navigator.geolocation) focus.add(new Option('GPS do aparelho','gps'));
     }
-    const k = [r,focus.value,focus.value === 'scrub' ? S.scrub : ''].join('/');
+    const point=focus.value==='scrub' ? S.samples?.[S.scrub] :
+      focus.value==='from' ? S.from : focus.value==='to' ? S.to : null;
+    const k = [r,focus.value,focus.value === 'scrub' ? S.scrub : '',point?.lat,point?.lon,point?.label].join('/');
     if(k !== key){ cancel(); key = k; }
   }
   panel.addEventListener('toggle', () => panel.open ? sync() : cancel());

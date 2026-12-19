@@ -33,7 +33,7 @@ const leaks = (o, extra = []) => hits(o).filter(h => {
       console.log('A) ABERTURA', JSON.stringify(h0.map(h => [h.p, h.t || '', h.e || '', h.ns || '', h.s || ''])));
       const pv = h0.find(h => h.p === '/tempo-no-caminho/');
       check(!!pv && pv.t === 'Tempo no caminho' && !pv.e && !pv.ns && /^\d+,\d+,\d+(\.\d+)?$/.test(pv.s) && !pv.r, 'abertura contada como a página "/tempo-no-caminho/", com o tamanho da tela e sem origem (aberto direto)');
-      check(h0.some(h => h.p === P + 'versão 5.4' && h.e === 'true' && !h.ns), 'versão contada como evento, uma vez por visita');
+      check(h0.some(h => h.p === P + 'versão ' + require('../package.json').version.split('.').slice(0,2).join('.') && h.e === 'true' && !h.ns), 'versão contada como evento, uma vez por visita');
       check(['aparelhos: novo', 'aparelhos: ativo na semana', 'aparelhos: ativo no mês'].every(n => h0.some(h => h.p === P + n && h.e === 'true' && h.ns === '1')), 'aparelho novo, ativo na semana e ativo no mês');
       check(h0.every(h => h.p === '/tempo-no-caminho/' || h.p.startsWith(P)), 'tudo leva "tempo-no-caminho" no nome (o painel é o mesmo de outros sites)');
       check(h0.every(h => h.host === 'teste.goatcounter.com'), 'tudo vai para o painel do app no GoatCounter');
@@ -145,7 +145,9 @@ const leaks = (o, extra = []) => hits(o).filter(h => {
       check(bus.length === 1 && /^tempo-no-caminho · busca: carro, mais de 400 km, para (hoje|agora), previsão do Google, rota do Google$/.test(bus[0]), 'busca com a previsão e a rota do Google');
       check(names(o).includes(P + 'relevo: Open-Meteo, porque os mapas de terreno falharam (sem conexão com o servidor)'), 'falha dos mapas de terreno contada, com o motivo');
       const at = await p.evaluate(() => { const s = window.__tempoNoCaminho.S.samples[3]; return { latitude: s.lat, longitude: s.lon, accuracy: 12 }; });
-      await ctx.setGeolocation(at); await p.locator('#live-btn').click(); await p.waitForTimeout(2000);
+      await ctx.setGeolocation(at); await p.locator('#live-btn').click();
+    // O sensor precisa emitir uma posição nova depois de iniciar a escuta.
+    await ctx.setGeolocation(at); await p.waitForTimeout(2000);
       check(names(o).includes(P + 'função: acompanhamento'), 'acompanhamento contado');
       await p.locator('#lm-stop').click().catch(() => {});
       const lk = leaks(o, ['AIza-x']);

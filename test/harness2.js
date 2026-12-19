@@ -353,7 +353,7 @@ async function open(opt = {}) {
   const browser = await chromium.launch({executablePath: process.env.CHROMIUM_PATH ||
     (!fs.existsSync(chromium.executablePath()) && fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined)});
   const ctx = await browser.newContext({
-    serviceWorkers: "block", viewport: opt.viewport || { width: 1280, height: 900 }, deviceScaleFactor: opt.dpr || 1, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo',
+    serviceWorkers: "block", viewport: opt.viewport || { width: 1280, height: 900 }, deviceScaleFactor: opt.dpr || 1, locale: 'pt-BR', timezoneId: opt.timezoneId || 'America/Sao_Paulo',
     colorScheme: opt.dark ? 'dark' : 'light', hasTouch: !!opt.touch, isMobile: !!opt.touch
   });
   const page = await ctx.newPage();
@@ -464,9 +464,9 @@ async function planTrip(page, { from = 'Rio de Jan', to = 'São Paulo', time = '
   await page.waitForSelector('#go');
   await page.waitForTimeout(400);
   await page.click('#from'); await page.keyboard.type(from, { delay: 12 });
-  if (pickList) { await page.waitForSelector('#from-list li', { timeout: 5000 }); await page.locator('#from-list li').first().dispatchEvent('pointerdown'); }
+  if (pickList) { await page.waitForSelector('#from-list li', { timeout: 5000 }); await page.locator('#from-list li').first().dispatchEvent('click'); }
   await page.click('#to'); await page.keyboard.type(to, { delay: 12 });
-  if (pickList) { await page.waitForSelector('#to-list li', { timeout: 5000 }); await page.locator('#to-list li').first().dispatchEvent('pointerdown'); }
+  if (pickList) { await page.waitForSelector('#to-list li', { timeout: 5000 }); await page.locator('#to-list li').first().dispatchEvent('click'); }
   const d = new Date(Date.now() + dayOffset * 864e5);
   const iso = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(d);
   await page.evaluate(([iso, time]) => { const de = document.querySelector('#date'), te = document.querySelector('#time'); de.max = '2099-01-01'; de.value = iso; te.value = time; de.dispatchEvent(new Event('change', { bubbles: true })); te.dispatchEvent(new Event('change', { bubbles: true })); }, [iso, time]);

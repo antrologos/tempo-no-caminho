@@ -22,9 +22,9 @@ const st = p => p.evaluate(() => { const { S } = window.__tempoNoCaminho; const 
     // partida = minha localização, pela lista do campo
     await p.locator('#from').click(); await p.waitForTimeout(300);
     console.log('SUGESTÕES COM O CAMPO VAZIO:', await p.evaluate(() => [...document.querySelectorAll('#from-list li')].map(l => l.innerText.replace(/\n+/g, ' / ')).join(' ; ')));
-    await p.locator('#from-list li').first().dispatchEvent('pointerdown'); await p.waitForTimeout(400);
+    await p.locator('#from-list li').first().dispatchEvent('click'); await p.waitForTimeout(400);
     await p.locator('#to').fill('São Paulo'); await p.waitForTimeout(900);
-    await p.locator('#to-list li').first().dispatchEvent('pointerdown'); await p.waitForTimeout(300);
+    await p.locator('#to-list li').first().dispatchEvent('click'); await p.waitForTimeout(300);
     await p.locator('#go').click(); await p.waitForSelector('#draft:not([hidden])', { state: 'attached', timeout: 20000 }); await p.waitForTimeout(250); await p.locator('#draft-go').click(); await p.waitForSelector('#layout.has-trip', { state: 'attached', timeout: 20000 }); await p.waitForTimeout(2500);
     s = await st(p); console.log('DE ONDE ESTOU', JSON.stringify({ de: s.de, origem: s.origem, pill: s.pill, hash: s.hash, erro: s.erro }));
     await p.screenshot({ path: 'shots/v40-daqui.png' });

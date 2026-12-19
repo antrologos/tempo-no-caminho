@@ -52,22 +52,27 @@ const Short = (() => {
       try{ j = await Goog.request(name, 'https://weather.googleapis.com/v1/' + spec.path + ':lookup?' + query, signal); }
       catch(e){
         // Uma página posterior indisponível não deve apagar avisos já recebidos.
-        if(name === 'official' && records.length) return {name, ...point, when, records, partial:true};
+        if(records.length) return {name, ...point, when, records, partial:true, blocked:Goog.globalError(e)};
         throw e;
       }
       const entries = j?.[spec.field];
       if(Array.isArray(entries)){
         for(const a of entries){
-          if(name === 'official' && (!a?.alertId || (!cancelled(a) && (!plain(a.dataSource?.name) ||
+          if(name === 'official' && /^(TEST|EXERCISE|DRAFT|SYSTEM|DEMO)$/i.test(a?.status)) continue;
+          if(name === 'official' && (!plain(a?.alertId).trim() || (!cancelled(a) && (!plain(a.dataSource?.name) ||
             !plain(a.alertTitle?.text || a.alertTitle || a.eventType) ||
-            (a.startTime && !Number.isFinite(Date.parse(a.startTime))) ||
-            (a.expirationTime && !Number.isFinite(Date.parse(a.expirationTime))))))){
+            (a.startTime && !Number.isFinite(Goog.instant(a.startTime))) ||
+            (a.expirationTime && !Number.isFinite(Goog.instant(a.expirationTime))) ||
+            (a.startTime && a.expirationTime && Goog.instant(a.startTime) > Goog.instant(a.expirationTime)))))){
             partial = true;
             continue;
           }
           records.push(a);
         }
-      }else if(name !== 'official' || entries != null || !j?.regionCode) throw new Error('resposta incompleta');
+      }else if(name !== 'official' || entries != null || !j?.regionCode){
+        if(records.length) return {name, ...point, when, records, partial:true};
+        throw new Error('resposta incompleta');
+      }
       // A Weather API também devolve somente regionCode se faltar um campo
       // obrigatório da autoridade. Essa resposta não confirma ausência de avisos.
       else partial = true;
@@ -76,7 +81,7 @@ const Short = (() => {
       tokens.add(j.nextPageToken);
       query.set('pageToken', j.nextPageToken);
     }
-    if(name === 'official' && records.length) return {name, ...point, when, records, partial:true};
+    if(records.length) return {name, ...point, when, records, partial:true};
     throw new Error('paginação incompleta');
   }
   /* A autoridade já filtra por coordenada. Se houver polígono GeoJSON, conferir também o ponto consultado. */
@@ -84,6 +89,8 @@ const Short = (() => {
     try{
       const geo = typeof poly === 'string' ? JSON.parse(poly) : poly;
       const ring = a => {
+        if(!Array.isArray(a) || a.length < 4 || a.some(p => !Number.isFinite(p?.[0]) || !Number.isFinite(p?.[1])) ||
+          a[0][0] !== a[a.length-1][0] || a[0][1] !== a[a.length-1][1]) throw new Error('anel inválido');
         let hit = false;
         for(let i = 0, j = a.length - 1; i < a.length; j = i++){
           const [xi, yi] = a[i], [xj, yj] = a[j];
@@ -93,14 +100,14 @@ const Short = (() => {
       };
       const polygon = a => ring(a[0]) && !a.slice(1).some(ring);
       if(geo?.type === 'Polygon') return polygon(geo.coordinates);
-      if(geo?.type === 'MultiPolygon') return geo.coordinates.some(polygon);
+      if(geo?.type === 'MultiPolygon' && geo.coordinates?.length) return geo.coordinates.some(polygon);
     }catch(_){ /* manter o aviso da autoridade se não houver geometria legível */ }
     return true;
   }
   function minute(row, eta, now){
-    const seg = row.records.find(s => Date.parse(s?.timeFrame?.startTime) <= eta && eta < Date.parse(s?.timeFrame?.endTime));
+    const seg = row.records.find(s => Goog.instant(s?.timeFrame?.startTime) <= eta && eta < Goog.instant(s?.timeFrame?.endTime));
     if(!seg) return null;
-    const start = Date.parse(seg.timeFrame.startTime), end = Date.parse(seg.timeFrame.endTime);
+    const start = Goog.instant(seg.timeFrame.startTime), end = Goog.instant(seg.timeFrame.endTime);
     if(end <= now) return null;
     const kind = {RAIN:'Chuva', SNOW:'Neve', HAIL:'Granizo', NONE:'Sem precipitação prevista'}[seg.type];
     const prob = Number.isFinite(seg.probability) && seg.probability >= 0 && seg.probability <= 100 ? seg.probability : null;
@@ -120,8 +127,8 @@ const Short = (() => {
   const cancelled = a => /CANCEL/i.test(a?.status || '') || /CANCEL/i.test(a?.messageType || '');
   function notice(row, a, eta, now){
     if(!a?.alertId || a.urgency === 'PAST' || cancelled(a)) return null;
-    const start = a.startTime ? Date.parse(a.startTime) : -Infinity;
-    const end = a.expirationTime ? Date.parse(a.expirationTime) : Infinity;
+    const start = a.startTime ? Goog.instant(a.startTime) : -Infinity;
+    const end = a.expirationTime ? Goog.instant(a.expirationTime) : Infinity;
     if(!(start <= eta && eta < end && end > now) || !inside(a.polygon, +row.lon, +row.lat)) return null;
     const title = plain(a.alertTitle?.text || a.alertTitle || a.eventType);
     const source = plain(a.dataSource?.name), url = plain(a.dataSource?.authorityUri);
@@ -141,7 +148,7 @@ const Short = (() => {
     const now = Date.now(), seen = new Map(), rain = [], gaps = new Set(incomplete);
     rows = rows.filter(r => Goog.fresh(r) && r.i >= (S.liveFrom || 0));
     for(const row of rows){
-      if(row.partial) gaps.add('Avisos oficiais com cobertura parcial (resposta incompleta ou sem confirmação da autoridade)');
+      if(row.partial) gaps.add(services[row.name].label + ' com cobertura parcial (resposta incompleta no ' + label(row.i) + ')');
       const eta = Math.max(now, S.trip.pts[row.i].t);
       if(row.name === 'rain'){
         const item = minute(row, eta, now);
@@ -158,9 +165,10 @@ const Short = (() => {
     const official = [...seen.values()].sort((a, b) => b.level - a.level || a.i - b.i);
     return {official, rain, gaps: [...gaps]};
   }
+  const tracking = () => Live.on() && Live.hasFix() && !Live.etaPaused();
   function alerts(){
     credits.clear();
-    if(!Live.on() || !names().length || !S.trip) return [];
+    if(!tracking() || !names().length || !S.trip) return [];
     if(!Goog.allowed()) return ['Recursos de curto prazo do Google indisponíveis'];
     if(routeId !== S.routeId) return ['Consultas de curto prazo pendentes'];
     const {official, rain, gaps} = current();
@@ -207,11 +215,11 @@ const Short = (() => {
     if(el){ el.innerHTML = ''; el.hidden = true; }
   }
   async function refresh(from, valid = () => true){
-    if(!Live.on() || !S.trip || !valid() || !names().length || document.hidden || !Goog.allowed()) return;
+    if(!tracking() || !S.trip || !valid() || !names().length || document.hidden || !Goog.allowed()) return;
     if(routeId !== S.routeId){ stop(); routeId = S.routeId; }
     if(controller || Date.now() < due) return;
     const now = Date.now(), task = new AbortController(), id = routeId;
-    const active = () => valid() && !task.signal.aborted && id === S.routeId && Live.on() && Goog.allowed() && !document.hidden;
+    const active = () => valid() && !task.signal.aborted && id === S.routeId && tracking() && Goog.allowed() && !document.hidden;
     controller = task; due = now + interval;
     const results = [], errors = [];
     try{
@@ -221,9 +229,14 @@ const Short = (() => {
           try{
             const row = await read(name, point, active, task.signal);
             if(row) results.push(row);
+            if(row?.blocked) break;
           }catch(e){
-            errors.push(services[name].label + ' com cobertura parcial (' + (/limite mensal/.test(e.message) ? 'limite mensal' : 'falha na consulta') + ')');
-            break;
+            const blocked = Goog.globalError(e);
+            const reason = /limite mensal|contador indisponível/.test(e.message) ? e.message :
+              blocked ? 'acesso indisponível' : 'indisponível no ' + label(point.i);
+            errors.push(services[name].label + ' com cobertura parcial (' + reason + ')');
+            // Falha local não deve suprimir avisos adiante. O máximo é de quatro pontos.
+            if(blocked || e.message === 'Google indisponível') break;
           }
         }
       }));
@@ -233,11 +246,12 @@ const Short = (() => {
         (errors.some(e => e.startsWith(services.official.label)) || results.some(q => q.name === r.name && q.i === r.i && q.partial)) &&
         !results.some(q => q.name === r.name && q.i === r.i && !q.partial));
       // Um cancelamento em qualquer ponto invalida o mesmo ID em outras páginas e nas cópias anteriores.
+      const identity = a => plain(a.dataSource?.name) + '/' + a.alertId;
       const cancelledIds = new Set(results.filter(r => r.name === 'official')
-        .flatMap(r => r.records.filter(cancelled).map(a => a.alertId)));
+        .flatMap(r => r.records.filter(cancelled).map(identity)));
       rows = results.concat(prior);
       if(cancelledIds.size) for(const r of rows) if(r.name === 'official'){
-        r.records = r.records.filter(a => !cancelledIds.has(a.alertId));
+        r.records = r.records.filter(a => !cancelledIds.has(identity(a)) && !cancelledIds.has('/' + a.alertId));
       }
       incomplete = errors;
     } finally {

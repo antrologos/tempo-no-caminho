@@ -45,3 +45,20 @@
 #trial-records label{display:grid;grid-template-columns:minmax(0,1fr);cursor:default}
 #trial input{display:block;width:100%}
 #trial-note,#trial-outcome{color:var(--ink);font-size:14px}
+
+/* Reservar espaço para formatos de 12 h ou 24 h do próprio navegador. */
+.when input.input{padding-inline:7px}
+.ro-cond{white-space:normal;overflow:visible;overflow-wrap:anywhere}
+.ro-cond i{align-self:flex-start;margin-top:4px}
+#unsaved-route{padding:8px 10px;background:var(--soft);border-left:3px solid var(--yellow);color:var(--ink)}
+@media(max-width:410px){
+  .when{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:8px}
+  .when .field:first-child{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}
+  .when label[for="now-btn"]{margin:0;font-size:14px}
+  .when .nowbtn{min-height:40px}
+  .when .nowbtn::before{content:"Sair "}
+  .when .input{padding-inline:5px}
+  .plan-body{gap:11px}
+  #device-zone{margin-top:-3px}
+  .seg span{font-size:13px}
+}

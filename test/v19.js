@@ -21,7 +21,7 @@ const st = p => p.evaluate(() => { const { S } = window.__tempoNoCaminho; return
     s = await st(p); console.log('CONFIRMADO', JSON.stringify({ temViagem: s.temViagem, alt: s.alt, rascunho: s.rascunho, head: s.head, pill: s.pill }), '| consultas de previsão:', n(/open-meteo.*start_date/));
     // com resultado na tela: incluir uma parada cria novo rascunho; "voltar" restaura
     await p.locator('#pill').click(); await p.waitForTimeout(300); await p.locator('#via-add').click(); await p.keyboard.type('Resende', { delay: 15 });
-    await p.waitForSelector('#vias .options li', { timeout: 5000 }); await p.locator('#vias .options li').first().dispatchEvent('pointerdown'); await p.waitForTimeout(3500);
+    await p.waitForSelector('#vias .options li', { timeout: 5000 }); await p.locator('#vias .options li').first().dispatchEvent('click'); await p.waitForTimeout(3500);
     const om = n(/open-meteo.*start_date/);
     s = await st(p); console.log('PARADA => NOVO RASCUNHO', JSON.stringify({ rascunho: s.rascunho, paradas: s.paradas, pill: s.pill }), '| consultas de previsão novas:', n(/open-meteo.*start_date/) - om);
     await p.locator('#draft-cancel').click(); await p.waitForTimeout(800);

@@ -4,9 +4,17 @@ Previsão do tempo ao longo de um trajeto. Você informa de onde sai, para onde 
 
 É um app de página única, que roda inteiro no navegador. Não tem servidor próprio nem cadastro.
 
-## [Abrir a versão 5.4](https://antrologos.github.io/tempo-no-caminho/)
+## [Abrir a versão 5.5](https://antrologos.github.io/tempo-no-caminho/)
 
 O aplicativo permanece experimental. Considere o trecho, o intervalo de validade, a fonte e a idade dos dados antes de decidir. Consulte também a Defesa Civil e o INMET. Alertas no celular dependem da tela ativa, das permissões, da rede e da cobertura dos serviços.
+
+### O que mudou na versão 5.5
+
+- **Planejamento.** O botão de escolher no mapa espera o toque no local. Ao digitar, as sugestões da busca anterior saem da lista. Se alterar o destino antes de mexer no horário, as alterações ficam pendentes até traçar a rota. Ao desistir do caminho novo, o app restaura o anterior. A aba **Verificação** volta a abrir o diário no computador.
+- **Previsão.** Conferimos as horas de cada ponto, inclusive quando faltam valores ou a resposta do Google vem incompleta. A chance e o volume de chuva respeitam os limites numéricos mesmo em caso de empate. O app preserva simulações disponíveis na falha dos modelos detalhados e sinaliza cobertura parcial. Nas viagens longas, a seleção de até 22 células das simulações inclui partida e destino.
+- **Gráficos.** Os pontos do trajeto acompanham o horário de passagem. O gráfico do WeatherNext 3 preserva o local escolhido e distingue o intervalo de chuva do instante da temperatura e do vento. Um aviso identifica cálculos com mais de 24 horas. O radar informa a data e descarta imagens que venceram durante o carregamento.
+- **Acompanhamento.** O app aguarda uma leitura nova ao iniciar e ao voltar à tela. A perda de posição interrompe as estimativas ao vivo e invalida consultas pendentes. Antes de recalcular, o app verifica se o desvio continua. Acompanhar a viagem exige tela ativa e permissões.
+- Os pesos dos modelos continuam os mesmos. Corrigir o cálculo, os avisos e a apresentação pode mudar a previsão em situações específicas. A precisão em viagens reais ainda precisa ser medida em diferentes regiões, épocas e condições.
 
 ### O que mudou na versão 5.4
 
@@ -128,7 +136,7 @@ Lê `src/` e escreve o site em `docs/`: um `index.html` com o CSS, o JavaScript 
 
 ## Testar
 
-A suíte inclui simulações controladas, testes de fronteira de horários e atualização com servidor local efêmero. Use `CHROMIUM_PATH` para selecionar um Chromium instalado. Para reproduzir a migração, indique em `TNC_OLD` a pasta `docs` da versão 5.3. A simulação não mede precisão em campo. Para testar a leitura de arquivos Zarr, instale as dependências opcionais em ambiente virtual de Python 3.12.
+A suíte inclui simulações controladas, testes de fronteira de horários e atualização com servidor local efêmero. Use `CHROMIUM_PATH` para selecionar um Chromium instalado. Para reproduzir a migração, indique em `TNC_OLD` a pasta `docs` da versão 5.4. A simulação não mede precisão em campo. Para testar a leitura de arquivos Zarr, instale as dependências opcionais em ambiente virtual de Python 3.12.
 
 ```
 npm install

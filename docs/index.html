@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-  <meta name="app-version" content="5.4">
+  <meta name="app-version" content="5.5">
 <title>Tempo no caminho</title>
 <meta name="description" content="Previsão do tempo ao longo de um trajeto: a chance e a força da chuva em cada trecho, na hora em que você passa por ele.">
 <meta name="theme-color" content="#F1F3F4" media="(prefers-color-scheme: light)">
@@ -728,8 +728,9 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
 #radar-panel a{color:var(--focus);text-decoration:underline}
 .radar-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 10px}
 #radar-focus,#radar-slider{min-width:0;flex:1 1 126px;accent-color:var(--focus)}
-#radar-focus{border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:0 7px;height:42px;font:inherit}
-#radar-slider{height:40px}
+#radar-focus{border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:0 7px;height:44px;font:inherit;font-size:16px}
+#radar-slider{height:44px}
+#radar-panel button{min-height:44px}
 .radar-chart{position:relative;max-width:390px;margin:0 auto 6px}
 .radar-chart canvas{display:block;border-radius:12px;width:100%;height:auto}
 .radar-chart span{position:absolute;top:8px;left:8px;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1;background:#162436;color:#fff;padding:7px 8px 5px;border-radius:8px}
@@ -790,6 +791,23 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
 #trial-records label{display:grid;grid-template-columns:minmax(0,1fr);cursor:default}
 #trial input{display:block;width:100%}
 #trial-note,#trial-outcome{color:var(--ink);font-size:14px}
+
+/* Reservar espaço para formatos de 12 h ou 24 h do próprio navegador. */
+.when input.input{padding-inline:7px}
+.ro-cond{white-space:normal;overflow:visible;overflow-wrap:anywhere}
+.ro-cond i{align-self:flex-start;margin-top:4px}
+#unsaved-route{padding:8px 10px;background:var(--soft);border-left:3px solid var(--yellow);color:var(--ink)}
+@media(max-width:410px){
+  .when{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:8px}
+  .when .field:first-child{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}
+  .when label[for="now-btn"]{margin:0;font-size:14px}
+  .when .nowbtn{min-height:40px}
+  .when .nowbtn::before{content:"Sair "}
+  .when .input{padding-inline:5px}
+  .plan-body{gap:11px}
+  #device-zone{margin-top:-3px}
+  .seg span{font-size:13px}
+}
 /* Alternar o gráfico não altera a fonte da previsão de viagem. */
 .chart-choice,.wn-choices,.wn-metrics,.wn-nav,.wn-top,.wn-key{display:flex;align-items:center;gap:6px}
 .chart-choice{border-radius:12px;background:var(--soft);padding:4px;margin-bottom:14px}
@@ -815,6 +833,7 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
 .wn-top .link{flex:none;font-size:13px;min-height:40px}
 .wn-metrics{align-items:stretch;gap:5px}
 .wn-metrics button{padding:8px 1px;font-size:13px;color:var(--muted);font-weight:500}
+.wn-metrics button span{display:block;font-size:12px;font-variant-numeric:tabular-nums;margin-top:3px}
 .wn-metrics button b{display:block;font-size:clamp(14px,2vw,17px);font-weight:750;color:var(--ink);margin-top:3px}
 .wn-metrics button[aria-pressed="true"]{border-color:var(--focus);color:var(--focus);box-shadow:inset 0 0 0 1px var(--focus)}
 .wn-metrics button[aria-pressed="true"] b{color:inherit}
@@ -917,7 +936,7 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
           <div class="field">
             <label for="from">De</label>
             <div class="inwrap">
-              <input id="from" class="input" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" placeholder="Sua localização, cidade ou endereço" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="from-list">
+              <input id="from" class="input" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" placeholder="Localização ou endereço" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="from-list">
               <button type="button" id="locate" class="inbtn" aria-label="Usar minha localização" title="Usar minha localização"><svg class="ic"><use href="#i-locate"/></svg></button>
             </div>
             <ul id="from-list" class="options" role="listbox" aria-label="Sugestões de partida" hidden></ul>
@@ -926,7 +945,7 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
           <div class="field">
             <label for="to">Para</label>
             <div class="inwrap">
-              <input id="to" class="input" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" placeholder="Cidade, endereço ou a sua localização" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="to-list">
+              <input id="to" class="input" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" placeholder="Cidade ou endereço" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="to-list">
               <button type="button" id="swap" class="inbtn" aria-label="Inverter partida e chegada" title="Inverter partida e chegada"><svg class="ic"><use href="#i-swap"/></svg></button>
             </div>
             <ul id="to-list" class="options" role="listbox" aria-label="Sugestões de chegada" hidden></ul>
@@ -936,7 +955,7 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
 
       <div class="od-extra">
         <button type="button" id="via-add" class="linkbtn">Adicionar parada</button>
-        <p class="hint" id="map-hint">Para marcar um ponto no mapa, toque nele e escolha partir dali, passar por ali ou chegar ali. No computador, a linha da rota também pode ser puxada com o mouse.</p>
+        <p class="hint" id="map-hint">Você também pode escolher os locais no mapa.</p>
       </div>
 
       <div class="when">
@@ -970,6 +989,7 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
         </div>
       </fieldset>
 
+      <p class="hint" id="unsaved-route" role="status" hidden>Alterações pendentes. Trace a rota para conferir o novo caminho. Fechar descarta as alterações.</p>
       <button type="button" id="go" class="go">Traçar a rota</button>
       <div class="plan-links">
         <button type="button" id="plan-fold" class="linkbtn">Recolher e ver o mapa</button>
@@ -1119,7 +1139,7 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
     <section class="depart" id="depart" hidden>
       <h3>E se eu sair em outro horário?</h3>
       <p class="lede">Compare horários de saída no fuso do aparelho. Com o Google, cada barra indica a maior chance horária no trajeto. Com os modelos, indica a chance de chuva em algum trecho. Arraste o marcador ou toque numa barra.</p>
-      <div class="chart" id="depart-chart"></div>
+      <div class="chart" id="depart-chart" tabindex="0" role="slider" aria-label="Escolher horário de saída" aria-describedby="depart-cap"></div>
       <p class="cap" id="depart-cap"></p>
     </section>
 
@@ -1742,29 +1762,6 @@ function roadRuns(route){
   return out;
 }
 
-/* ================= previsão (Open-Meteo) ================= */
-async function fetchModel(modelId, samples, startDate, endDate){
-  const u = API.meteo +
-    '?latitude=' + samples.map(s => s.lat.toFixed(4)).join(',') +
-    '&longitude=' + samples.map(s => s.lon.toFixed(4)).join(',') +
-    '&hourly=' + VARS.join(',') +
-    '&models=' + modelId +
-    '&timeformat=unixtime' +
-    '&start_date=' + startDate + '&end_date=' + endDate;
-  const j = await cachedJSON(u, {timeout: 30000, cost: samples.length});
-  const arr = Array.isArray(j) ? j : [j];
-  if(arr.length !== samples.length || !arr[0] || !arr[0].hourly || !Array.isArray(arr[0].hourly.time)) throw new Error('Resposta fora do formato esperado');
-  const times = arr[0].hourly.time.map(t => t * 1000);
-  if(times.length < 2) throw new Error('Sem horas na resposta');
-  const data = {};
-  for(const v of VARS){
-    data[v] = arr.map(loc => { const h = loc.hourly || {}; return h[v] || h[`${v}_${modelId}`] || null; });
-  }
-  const hasRain = data.precipitation.some(a => a && a.some(x => x != null));
-  if(!hasRain){ const e = new Error('Modelo sem dados para esse período'); e.empty = true; throw e; }
-  return {...weatherMeta(j), t0: times[0], n: times.length, data};
-}
-
 /* valor de uma variável para a amostra si no instante t.
    'bucket': o valor da hora H cobre a hora anterior (chuva, rajada, código, probabilidade);
    'interp': interpola entre as horas vizinhas; 'near': hora mais próxima. */
@@ -2215,10 +2212,15 @@ function wqtl(pairs, p){
   pairs.sort((a, b) => a[0] - b[0]);
   let tot = 0;
   for(const q of pairs) tot += q[1];
+  // Uma igualdade exata no corte (ex. 6 de 12) não deve pular para o
+  // próximo volume só porque os pesos decimais somaram 12,000000000000002.
+  const target = tot * p - Number.EPSILON * pairs.length * tot;
   let acc = 0;
-  for(const q of pairs){ acc += q[1]; if(acc >= tot * p) return q[0]; }
+  for(const q of pairs){ acc += q[1]; if(acc >= target) return q[0]; }
   return pairs[pairs.length - 1][0];
 }
+// Evitar comparar 0,29999999999999993 com o limiar de 30% como se fosse menor.
+const weightedShare = (sum, total) => Math.round(sum / total * 1e12) / 1e12;
 const pct = f => f == null ? '' : (f > 0 && f < 0.01 ? '<1%' : Math.round(f * 100) + '%');
 /* classes de chance: 3 provável, 2 possível, 1 pouco provável, 0 seco */
 const klassOf = pop => pop == null ? 0 : pop >= 0.6 ? 3 : pop >= 0.3 ? 2 : pop >= 0.1 ? 1 : 0;
@@ -2236,9 +2238,23 @@ function ensCells(samples){
   });
   const MAXC = 22;
   if(cells.length > MAXC){
-    const step = Math.ceil(cells.length / MAXC), kept = [], remap = [];
-    cells.forEach((c, k) => { if(k % step === 0) kept.push(c); remap[k] = kept.length - 1; });
-    cells = kept; idx = idx.map(k => remap[k]);
+    // Preservar os dois extremos, inclusive quando há só uma célula a mais.
+    const stride = (cells.length - 1) / (MAXC - 1);
+    const selected = Array.from({length:MAXC}, (_, j) => Math.round(j * stride));
+    // Em trajetos de volta a chegada pode ser uma célula já visitada.
+    const end = idx.at(-1);
+    if(!selected.includes(end)) selected[clamp(Math.round(end / stride),1,MAXC-2)] = end;
+    const kept = selected.map(k => cells[k]);
+    const remap = cells.map(c => {
+      let nearest=0, distance=Infinity;
+      kept.forEach((p,j) => {
+        const d=hav([c.lon,c.lat],[p.lon,p.lat]);
+        if(d < distance){ nearest=j; distance=d; }
+      });
+      return nearest;
+    });
+    idx = idx.map(k => remap[k]);
+    cells = kept;
   }
   return {cells, idx};
 }
@@ -2251,6 +2267,30 @@ function weatherAge(groups){
   return {cached: sources.some(d => d.cached), fetchedAt: times.length ? Math.min(...times) : null};
 }
 
+/* Só usar o índice como hora depois de conferir o eixo UTC. Uma série com
+   lacuna em uma localidade não deve adiantar os valores de todas as horas seguintes. */
+function hourlyGrid(arr){
+  const axes = arr.map(loc => loc?.hourly?.time).map(times =>
+    Array.isArray(times) && times.length && times.every((v,i) =>
+      Number.isSafeInteger(v) && v % 3600 === 0 && (!i || v > times[i-1])) ? times : null);
+  const valid = axes.filter(Boolean);
+  if(!valid.some(axis => axis.length >= 2)) throw new Error('Sem horas válidas na resposta');
+  const start = Math.min(...valid.map(a => a[0])), end = Math.max(...valid.map(a => a.at(-1)));
+  const n = 1 + (end - start) / 3600;
+  if(n > 31 * 24) throw new Error('Intervalo de previsão inválido');
+  const row = (i, values) => {
+    const axis = axes[i];
+    if(!axis || !Array.isArray(values) || values.length !== axis.length) return null;
+    const result = Array(n).fill(null);
+    axis.forEach((t,j) => {
+      const k = (t - start) / 3600;
+      if(k >= 0 && k < n && Number.isFinite(values[j])) result[k] = values[j];
+    });
+    return result;
+  };
+  return {t0:start * 1000,n,row};
+}
+
 async function fetchEnsemble(modelId, grid, startDate, endDate){
   const u = API.ens +
     '?latitude=' + grid.cells.map(c => c.lat.toFixed(2)).join(',') +
@@ -2259,13 +2299,14 @@ async function fetchEnsemble(modelId, grid, startDate, endDate){
     '&timeformat=unixtime&start_date=' + startDate + '&end_date=' + endDate;
   const j = await cachedJSON(u, {timeout: 45000, cost: grid.cells.length * ({ecmwf_ifs025: 5.1, gfs_seamless: 3.1, icon_seamless: 4}[modelId] || 4)});
   const arr = Array.isArray(j) ? j : [j];
-  if(arr.length !== grid.cells.length || !arr[0] || !arr[0].hourly || !Array.isArray(arr[0].hourly.time)) throw new Error('Resposta fora do formato esperado');
+  if(arr.length !== grid.cells.length) throw new Error('Resposta fora do formato esperado');
   /* um vetor por membro: "precipitation" (controle) e "precipitation_member01", "…02", … */
-  const keys = Object.keys(arr[0].hourly).filter(k => k.startsWith('precipitation') && !k.includes('probability'));
-  if(!keys.length || arr[0].hourly.time.length < 2) throw new Error('Sem membros na resposta');
-  const cellRows = arr.map(loc => keys.map(k => (loc.hourly && loc.hourly[k]) || []));
+  const keys = [...new Set(arr.flatMap(loc => Object.keys(loc?.hourly || {})))].filter(k => /^precipitation(?:_member\d+)?$/.test(k));
+  if(!keys.length) throw new Error('Sem membros na resposta');
+  const {t0,n,row} = hourlyGrid(arr);
+  const cellRows = arr.map((loc,i) => keys.map(k => row(i,loc?.hourly?.[k]) || []));
   if(!cellRows.some(r => r.some(a => a.some(x => x != null)))){ const e = new Error('Sem dados para esse período'); e.empty = true; throw e; }
-  return {...weatherMeta(j), t0: arr[0].hourly.time[0] * 1000, n: arr[0].hourly.time.length, m: keys.length, rows: grid.idx.map(c => cellRows[c])};
+  return {...weatherMeta(j), t0, n, m: keys.length, rows: grid.idx.map(c => cellRows[c])};
 }
 
 /* vários modelos numa consulta só: menos pedidos simultâneos e menos peso no limite gratuito */
@@ -2278,22 +2319,21 @@ async function fetchModels(models, vars, samples, startDate, endDate, base){
     '&timeformat=unixtime&start_date=' + startDate + '&end_date=' + endDate;
   const j = await cachedJSON(u, {timeout: 40000, cost: samples.length * Math.max(1, vars.length * models.length / 10)});
   const arr = Array.isArray(j) ? j : [j];
-  if(arr.length !== samples.length || !arr[0] || !arr[0].hourly || !Array.isArray(arr[0].hourly.time)) throw new Error('Resposta fora do formato esperado');
-  const times = arr[0].hourly.time, out = {};
-  if(times.length < 2) throw new Error('Sem horas na resposta');
+  if(arr.length !== samples.length) throw new Error('Resposta fora do formato esperado');
+  const {t0,n,row} = hourlyGrid(arr), out = {};
   for(const m of models){
     const data = {};
     for(const v of vars){
-      data[v.replace(/_previous_day\d+$/, '')] = arr.map(loc => {
-        const h = loc.hourly || {};
-        return h[`${v}_${m.id}`] || (models.length === 1 ? h[v] : null) || null;
+      data[v.replace(/_previous_day\d+$/, '')] = arr.map((loc,i) => {
+        const h = loc?.hourly || {};
+        return row(i, h[`${v}_${m.id}`] || (models.length === 1 ? h[v] : null));
       });
     }
     /* Uma variável ausente não invalida as demais. */
     const pr = Object.values(data).flat();
-    out[m.id] = (pr && pr.some(a => a && a.some(x => x != null))) ? {...weatherMeta(j), t0: times[0] * 1000, n: times.length, data} : null;
+    out[m.id] = pr.some(a => a && a.some(x => x != null)) ? {...weatherMeta(j), t0, n, data} : null;
   }
-  out.elev = arr.map(loc => (typeof loc.elevation === 'number' ? loc.elevation : null));
+  out.elev = arr.map(loc => Number.isFinite(loc?.elevation) ? loc.elevation : null);
   return out;
 }
 
@@ -2331,14 +2371,19 @@ async function loadWeather(samples, dep, routeDur){
   const wait = Budget.wait(est);
   if(wait) throw new AppError(`O limite gratuito de consultas deste aparelho foi atingido por agora. Tente de novo em ${minText(wait / MIN)}.`);
 
+  const single = async id => {
+    const d = (await fetchModels([{id}], VARS, Q, startDate, endDate))[id];
+    if(!d) throw Object.assign(new Error('Modelo sem dados para esse período'), {empty:true});
+    return d;
+  };
   const core = async () => {
     try{ return await fetchModels(MODELS, VARS, Q, startDate, endDate); }
     catch(e){
       if(e.status === 429) throw e;
       /* a consulta conjunta falhou (por exemplo, um modelo recusado): tenta um por um */
       const rs = await Promise.allSettled(MODELS.map(async m => {
-        try{ return await fetchModel(m.id, Q, startDate, endDate); }
-        catch(err){ if(m.alt && !err.empty && err.status === 400) return fetchModel(m.alt, Q, startDate, endDate); throw err; }
+        try{ return await single(m.id); }
+        catch(err){ if(m.alt && !err.empty && err.status === 400) return single(m.alt); throw err; }
       }));
       if(rs.every(r => r.status === 'rejected' && !(r.reason && r.reason.empty))) throw rs[0].reason;
       const out = {};
@@ -2372,11 +2417,12 @@ async function loadWeather(samples, dep, routeDur){
   });
   if(!wx.list.length){
     try{
-      wx.models[FALLBACK_MODEL.id] = ex(await fetchModel(FALLBACK_MODEL.id, Q, startDate, endDate));
+      wx.models[FALLBACK_MODEL.id] = ex(await single(FALLBACK_MODEL.id));
       wx.list.push(FALLBACK_MODEL); wx.failed = [];
     }catch(e){
       const why = (coreR.reason && coreR.reason.status === 429) || e.status === 429 ? ' O limite gratuito de consultas foi atingido; espere um pouco.' : '';
-      throw new AppError('O serviço de previsão não respondeu.' + why + ' Tente de novo em instantes.');
+      if(wx.ens.total < 10 && (!wx.extra.list.length || wx.extra.list.length + wx.lag.n < 2))
+        throw new AppError('O serviço de previsão não respondeu.' + why + ' Tente de novo em instantes.');
     }
   }
   return Object.assign(wx, weatherAge([wx.models, wx.extra.data, wx.lag.data, wx.ens.data]));
@@ -2404,7 +2450,7 @@ async function loadFog(samples, dep, routeDur){
 }
 
 /* a previsão carregada cobre uma viagem que sai em dep? */
-const wxCovers = (wx, dep, dur) => !!(wx && wx.span && dep >= wx.span[0] && dep + dur * 1000 * 1.3 <= wx.span[1]);
+const wxCovers = (wx, dep, dur) => !!(wx && wx.span && dep >= wx.span[0] && dep + dur * 1000 * 1.3 < wx.span[1]);
 
 /* a hora (índice) de um conjunto de dados que cobre o instante t; -1 se estiver fora */
 const hourIdx = (d, t) => { const x = (t - d.t0) / HOUR; if(x < -1) return -1; const h = Math.floor(x) + 1; return h < d.n ? h : -1; };
@@ -2415,7 +2461,7 @@ function detMembers(W){
   const out = [];
   for(const m of W.list) out.push({id: m.id, d: W.models[m.id], w: 1});
   if(W.extra) for(const m of W.extra.list) out.push({id: m.id, d: W.extra.data[m.id], w: W_EXTRA});
-  if(W.lag) for(const id in W.lag.data) out.push({id, d: W.lag.data[id], w: W_LAG});
+  if(W.lag) for(const id in W.lag.data) out.push({id, d: W.lag.data[id], w: W_LAG, lag:true});
   return (W.det = out);
 }
 
@@ -2451,13 +2497,14 @@ function ensAt(i, t, state = S){
       if(lagged){ tm += 1; sm += Math.cbrt(Math.min(v, 20)); side(rows[m], h, d.n, 1, th); }
     }
   }
-  let nD = 0;
+  let nD = 0, current = nE > 0;
   for(const mem of detMembers(W)){
     const d = mem.d, h = hourIdx(d, t);
     if(h < 0) continue;
     const P = d.data.precipitation, th = Calib.thr(mem.id);
     /* Um vizinho não preenche uma lacuna na hora e no ponto avaliados. */
-    if(!Number.isFinite(P[i]?.[h]) || P[i][h] < 0) continue;
+    if(!Number.isFinite(P?.[i]?.[h]) || P[i][h] < 0) continue;
+    if(!mem.lag) current = true;
     let got = false;
     for(const nb of NB){
       const j = i + nb[0], hh = h + nb[1];
@@ -2473,7 +2520,8 @@ function ensAt(i, t, state = S){
       side(P[i], h, d.n, w, th);
     }
   }
-  if(nE < 10 && nD < 2) return null;
+  // Rodadas da véspera podem complementar, mas sozinhas não cobrem uma lacuna atual.
+  if(!current || (nE < 10 && nD < 2)) return null;
   let tot = 0, wet = 0, wetT = 0, w2 = 0, w6 = 0, w15 = 0;
   const wetPairs = [];
   for(const q of pairs){
@@ -2484,9 +2532,9 @@ function ensAt(i, t, state = S){
     if(q[0] >= 6) w6 += q[1];
     if(q[0] >= 15) w15 += q[1];
   }
-  const popRaw = wet / tot, xT = wetT / tot;
+  const popRaw = weightedShare(wet,tot), xT = weightedShare(wetT,tot);
   const pop = cal ? Calib.prob([xT, tb ? wb / tb : 0, ta ? wa / ta : 0, tm ? sm / tm : 0]) : popRaw;
-  let p2 = w2 / tot, p6 = w6 / tot, p15 = w15 / tot;
+  let p2 = weightedShare(w2,tot), p6 = weightedShare(w6,tot), p15 = weightedShare(w15,tot);
   if(cal){ const r = xT > 0 ? pop / xT : 0; p2 = Math.min(pop, p2 * r); p6 = Math.min(p2, p6 * r); p15 = Math.min(p6, p15 * r); }    /* as chances de chuva moderada e forte encolhem na mesma proporção */
   return {n: nE, nDet: nD, pop, popRaw, cal: !!cal, p2, p6, p15,
     popSim: nE >= 10 ? wetE / nE : null,            /* só as simulações, como era antes: fica guardado para a conferência */
@@ -2519,14 +2567,17 @@ function ensTrip(dep, first = S.liveFrom || 0){
     const th = Calib.thr(e.id);
     for(let m = 0; m < d.m; m++) nE += walk(i => hs[i] < 0 ? null : d.rows[i][m][hs[i]], 1, th);
   }
+  let current = nE > 0;
   for(const mem of detMembers(W)){
     const d = mem.d, P = d.data.precipitation;
     for(let i = 0; i < N; i++) hs[i] = hourIdx(d, dep + S.samples[i].t * 1000 * k);
-    nD += walk(i => (hs[i] < 0 || !P[i]) ? null : P[i][hs[i]], mem.w * K, Calib.thr(mem.id));
+    const complete = walk(i => (hs[i] < 0 || !P?.[i]) ? null : P[i][hs[i]], mem.w * K, Calib.thr(mem.id));
+    nD += complete;
+    if(complete && !mem.lag) current = true;
   }
-  if(nE < 10 && nD < 2) return null;
+  if(!current || (nE < 10 && nD < 2)) return null;
   const total = ws.reduce((a,w) => a+w, 0);
-  const share = f => ws.reduce((a,w,q) => a + (f(q) ? w : 0), 0) / total;
+  const share = f => weightedShare(ws.reduce((a,w,q) => a + (f(q) ? w : 0), 0), total);
   return {n:nE, nDet:nD, pAny:share(q => wetPath[q]), pMod:share(q => peaks[q] >= 2),
     pHeavy:share(q => peaks[q] >= 6), pVeryHeavy:share(q => peaks[q] >= 15)};
 }
@@ -2557,25 +2608,32 @@ function googlePhase(g, phase){
 function pointRisks(p){
   const out = [];
   const add = (kind, level, label, source, evidence) => out.push({
-    kind, level, label, source, evidence, from: p.from, to: p.to, t: p.t, i: p.i,
+    kind, level, label, source, evidence, from: source === 'Google' ? p.googleFrom : passStart(p.t),
+    to: source === 'Google' ? p.googleTo : passStart(p.t) + HOUR, t: p.t, i: p.i,
     when: source === 'Google' ? p.googleAt : p.modelsAt, partial: p.partial
   });
   for(const kind of Object.keys(phaseLabels)){
     const signal = p[kind];
     if(signal) add(kind, 3, phaseLabels[kind], signal.source, signal.evidence);
   }
-  if(p.thunder) add('thunder', 3, 'Trovoada possível' + (p.th != null && p.th >= 40 ? ' (' + nf(p.th) + '%)' : ''), p.thunderSource, p.th);
+  if(p.thunder) add('thunder', 3, 'Trovoada possível' + (p.th != null && p.th >= 40 ? ' (' + nf(p.th) + '%)' : ''), p.thunderSource, p.thunderSource === 'Google' ? p.th : p.thunderCode);
   if(p.gustAlert) add('wind', 3, 'Rajadas de ' + nf(Math.round(p.gust)) + ' km/h', p.gustSource, p.gust);
   if(p.speedAlert) add('sustained', 3, 'Vento sustentado de ' + nf(Math.round(p.speed)) + ' km/h', p.speedSource, p.speed);
   if(p.lowVis) add('visibility', p.vis <= 1000 ? 3 : 2, 'Visibilidade reduzida (' + visText(p.vis) + ')', p.visSource, p.vis);
   if(p.fog) add('fog', 2, 'Neblina possível', p.fogBy.m ? 'Open-Meteo' : 'Google', p.fogBy);
   if(p.heat) add('heat', 2, 'Calor de ' + nf(Math.round(p.temp)) + ' °C', p.tempSource, p.temp);
-  if(p.gqpf >= 2) add('rain', p.gqpf >= 6 ? 3 : 2, nf(p.gqpf, 1) + ' mm previstos em uma hora', 'Google', p.gqpf);
-  else if(p.ens && p.ens.p2 >= 0.3){
+  // Exibir o sinal mais grave disponível. Um acumulado moderado de uma fonte
+  // não elimina o risco forte da outra. Não somar volumes ou probabilidades.
+  const openLevel = p.ens ? (p.ens.p6 >= 0.3 ? 3 : p.ens.p2 >= 0.3 ? 2 : 0) :
+    p.popApp >= 0.3 && p.conditional >= 2 ? (p.conditional >= 6 ? 3 : 2) : 0;
+  const googleLevel = p.gqpf >= 6 ? 3 : p.gqpf >= 2 ? 2 : 0;
+  if(googleLevel && googleLevel >= openLevel) add('rain', googleLevel, nf(p.gqpf, 1) + ' mm previstos em uma hora', 'Google', p.gqpf);
+  else if(openLevel && p.ens){
     const strong = p.ens.p6 >= 0.3;
-    add('rain', strong ? 3 : 2, pct(strong ? p.ens.p6 : p.ens.p2) + ' de chance de ' + (strong ? '6' : '2') + ' mm ou mais em uma hora', 'Open-Meteo', p.ens.p2);
-  } else if(!p.ens && p.klass >= 2 && p.catIf >= 2 && p.amtSource === 'Open-Meteo'){
-    add('rain', p.catIf >= 3 ? 3 : 2, 'Possibilidade de ' + (p.solid ? 'precipitação' : 'chuva') + ' de ' + nf(p.amt, 1) + ' mm em uma hora', 'Open-Meteo', p.amt);
+    const prob = strong ? p.ens.p6 : p.ens.p2;
+    add('rain', openLevel, pct(prob) + ' de chance de ' + (strong ? '6' : '2') + ' mm ou mais em uma hora', 'Open-Meteo', prob);
+  } else if(openLevel){
+    add('rain', openLevel, 'Possibilidade de ' + (p.solid ? 'precipitação' : 'chuva') + ' de ' + nf(p.conditional, 1) + ' mm em uma hora', 'Open-Meteo', p.conditional);
   }
   return out.sort((a,b) => b.level - a.level);
 }
@@ -2601,7 +2659,8 @@ function computeTrip(dep){
     const openRisks = d => {
       const code = valueAt(d, 'weather_code', i, t, 'bucket');
       const near = valueAt(d, 'weather_code', i, t, 'near');
-      const v = valueAt(d, 'visibility', i, t, 'near');
+      const rawVis = valueAt(d, 'visibility', i, t, 'near');
+      const v = Number.isFinite(rawVis) && rawVis >= 0 ? rawVis : null;
       const g = valueAt(d, 'wind_gusts_10m', i, t, 'bucket');
       const w = valueAt(d, 'wind_speed_10m', i, t, 'near');
       const snowCM = valueAt(d, 'snowfall', i, t, 'bucket');
@@ -2611,13 +2670,14 @@ function computeTrip(dep){
       fogVote(near, v);
       const signal = (k, evidence) => { phase[k] = {source:'Open-Meteo', evidence}; };
       if(near === 48) signal('ice', near);
-      if(Number.isFinite(code)){
+      if(Number.isInteger(code) && code >= 0 && code <= 99){
         codeKnown = true;
-        if([95,96,99].includes(code)) thunder++;
+        if([95,96,99].includes(code)) thunder = Math.max(thunder, code);
         if(code === 96 || code === 99) signal('hail', code);
         if([56,57,66,67].includes(code)) signal('freezing', code);
         if([71,73,75,77,85,86].includes(code)) signal('snow', code);
       }
+      if(near != null && sky == null && near >= 0 && near <= 3) sky = near;
       if(Number.isFinite(snowCM) && snowCM > 0) signal('snow', {snowCM});
       return code;
     };
@@ -2636,7 +2696,6 @@ function computeTrip(dep){
       if(cp != null) capes.push(cp);
       if(T != null) temps.push(T);
       if(dn != null && night == null) night = dn === 0;
-      if(code != null && sky == null && code <= 3) sky = code;
     }
     /* só o Google em uso: a neblina dos modelos vem da consulta leve (loadFog), que chega logo depois da tela */
     if(!models.length && S.wx.fog) for(const m of S.wx.fog.list){
@@ -2688,7 +2747,9 @@ function computeTrip(dep){
       if(!regime && gq && gq.type) regime = /SHOWER|THUNDER/.test(gq.type) ? 'pancada' : /RAIN/.test(gq.type) ? 'continua' : null;
     }
 
-    const from = gq?.start ?? passStart(t), to = gq?.end ?? (from + HOUR);
+    const googleFrom = gq?.start ?? passStart(t), googleTo = gq?.end ?? (googleFrom + HOUR);
+    const googlePeriod = usePop || (popApp == null && gq != null);
+    const from = googlePeriod ? googleFrom : passStart(t), to = googlePeriod ? googleTo : from + HOUR;
     const partial = pop == null || gust == null || temp == null || vis == null ||
       (!codeKnown && th == null && !thunderG) || (klass > 0 && amt == null);
     const p = {
@@ -2700,6 +2761,7 @@ function computeTrip(dep){
       wind: windPeak >= md.gust, heat: md.heat != null && temp != null && temp >= md.heat,
       ens, pop, popApp, src: pop == null ? null : (usePop || popApp == null) ? 'g' : 'app', gqpf, klass, amt, amtSource, conditional,
       catIf: catOf(amt), hi, hrMore, regime, shower: regime === 'pancada' && klass >= 2,
+      googleFrom, googleTo, thunderCode: thunder || null,
       googleAt: gq && gq.when, modelsAt: S.wx.fetchedAt || S.wx.fog?.fetchedAt || S.wxAt,
       disagreement: !!(gq && ((thunderG && codeKnown && !thunder) || (thunder && th != null && !thunderG) ||
         (validPop(gq.pop) && popApp != null && Math.abs(gq.pop - popApp) >= 0.3)))
@@ -2744,9 +2806,13 @@ function computeTrip(dep){
 
 /* janela de risco num ponto fixo: as horas em volta da passagem em que a chance fica em 30% ou mais */
 function riskWindow(i, t){
+  const anchor = primGoogle() ? Goog.at(i, t) : null;
+  const useGoogle = validPop(anchor?.pop);
   const at = dh => {
-    const g = primGoogle() ? Goog.at(i, t + dh * HOUR) : null;
-    if(g && validPop(g.pop)) return g.pop;
+    if(useGoogle){
+      const g = Goog.at(i, t + dh * HOUR);
+      return validPop(g?.pop) ? g.pop : null;
+    }
     const e = ensAt(i, t + dh * HOUR); return e ? e.pop : null;
   };
   const p0 = at(0);
@@ -2754,7 +2820,7 @@ function riskWindow(i, t){
   let a = 0, b = 0;
   while(a > -5){ const p = at(a - 1); if(p == null || p < 0.3) break; a--; }
   while(b < 5){ const p = at(b + 1); if(p == null || p < 0.3) break; b++; }
-  const H = passStart(t) + HOUR;
+  const H = (useGoogle && anchor.start != null ? anchor.start : passStart(t)) + HOUR;
   return {from: H + (a - 1) * HOUR, to: H + b * HOUR, hours: b - a + 1};
 }
 
@@ -4117,11 +4183,14 @@ const Goog = (() => {
     catch(_){ return null; }
   };
   async function request(name, url, signal){
+    if(signal?.aborted) throw new Error('consulta cancelada');
+    if(!getKey()) throw new Error('sem chave');
     const used = usage(name === 'rain' ? 'rain' : undefined);
     if(used == null) throw new Error('contador indisponível');
     const cap = name === 'rain' ? 4500 : name === 'official' ? 9000 : use().stop;
     if(used >= cap) throw new Error('limite mensal deste aparelho atingido');
-    localStorage.setItem(counters[name], JSON.stringify({m: month(), n: count(name) + 1}));
+    try{ localStorage.setItem(counters[name], JSON.stringify({m: month(), n: count(name) + 1})); }
+    catch(_){ throw new Error('contador indisponível'); }
     const controller = new AbortController(), cancel = () => controller.abort();
     const timer = setTimeout(cancel, 20000);
     if(signal) signal.addEventListener('abort', cancel, {once: true});
@@ -4160,17 +4229,32 @@ const Goog = (() => {
   document.addEventListener('visibilitychange', () => { if(!document.hidden) expire(); });
   window.addEventListener('pageshow', () => expire());
   window.addEventListener('storage', e => { if(e.key === KEY || !e.key) expire(true); });
+  // O fuso tem de vir explícito. O relógio do aparelho pode estar em outro país.
+  const instant = s => typeof s === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(s) ? Date.parse(s) : NaN;
+  function start(h){
+    const a = instant(h?.interval?.startTime);
+    return instant(h?.interval?.endTime) === a + HOUR ? a : NaN;
+  }
+  const globalError = e => /HTTP (401|403|429)|limite mensal|contador indisponível|sem chave/.test(e.message);
   async function fetchPoint(lat, lon, hours, key, valid){
-    const out = [];
+    const out = [], seen = new Set();
     let token = '', pages = 0;
     do{
       const u = `${API.google}?key=${encodeURIComponent(key)}&location.latitude=${lat.toFixed(4)}&location.longitude=${lon.toFixed(4)}&hours=${hours}&pageSize=24` +
         (token ? '&pageToken=' + encodeURIComponent(token) : '');
       if(key !== getKey() || (valid && !valid())) throw new Error('consulta cancelada');
-      const j = await request('hours', u);
-      if(!j || !Array.isArray(j.forecastHours)) throw new Error('resposta fora do formato');
+      let j;
+      try{
+        j = await request('hours', u);
+        if(!Array.isArray(j?.forecastHours)) throw new Error('resposta fora do formato');
+      }catch(e){
+        if(!out.length || globalError(e)) throw e;
+        break; // manter horas já obtidas, sem preencher lacunas da página perdida
+      }
       out.push(...j.forecastHours);
       token = j.nextPageToken || ''; pages++;
+      if(seen.has(token)) break;
+      seen.add(token);
     }while(token && out.length < hours && pages < 8);
     return out;
   }
@@ -4180,7 +4264,8 @@ const Goog = (() => {
     if(!key) throw new Error('sem chave');
     const s = (S.samples && S.samples[0]) || {lat: -22.9035, lon: -43.2096};
     const r = await fetchPoint(s.lat, s.lon, 1, key);
-    if(!r.length) throw new Error('resposta vazia');
+    if(key !== getKey()) throw new Error('consulta cancelada');
+    if(!r.some(h => Number.isFinite(start(h)))) throw new Error('resposta sem horários');
     return true;
   }
   /* Monta a previsão horária do Google para um conjunto de trechos (ctx: samples, dep, arr, rid), de agora até
@@ -4197,10 +4282,11 @@ const Goog = (() => {
     const endDay = new Date(ctx.dep).setHours(24, 0, 0, 0) + (ctx.arr - ctx.dep);
     const hours = Math.min(MAXH, opt.from == null && primGoogle() ? Math.max(need, Math.ceil((endDay - H0) / HOUR) + 1) : need);
     const R = opt.reuse;
-    if(R && R.pop && R.routeId === rid && R.t0 + R.hours * HOUR >= H0 + hours * HOUR && (R.from || 0) <= (opt.from || 0) && fresh(R) && R.full === use().full && now - R.when < 30 * MIN) return R;
+    if(R && R.pop && !R.partial && R.routeId === rid && R.t0 + R.hours * HOUR >= H0 + hours * HOUR && (R.from || 0) <= (opt.from || 0) && fresh(R) && R.full === use().full && now - R.when < 30 * MIN) return R;
     const samples = ctx.samples, N = samples.length, i0 = clamp(opt.from || 0, 0, N - 1), M = N - i0, pages = Math.ceil(hours / 24), U = use(), u0 = usage('hours');
     const nPts = Math.min(M, U.full ? Math.max(7, Math.floor(240 / pages)) : clamp(Math.floor(48 / pages), 7, 17)), idx = [];
     for(let q = 0; q < nPts; q++){ const i = i0 + Math.round(q * (M - 1) / Math.max(1, nPts - 1)); if(idx[idx.length - 1] !== i) idx.push(i); }
+    if(usage() == null) throw new Error('contador indisponível');
     if(usage() + idx.length * pages > U.stop) throw new Error('o app atingiu o limite mensal que ele mesmo adota para o Google; volta no mês que vem');
     const res = new Array(idx.length);
     let next = 0, failed = null;
@@ -4210,25 +4296,34 @@ const Goog = (() => {
         const q = next++;
         if(q >= idx.length) return;
         const sm = samples[idx[q]];
-        try{ res[q] = await fetchPoint(sm.lat, sm.lon, hours, key, valid); }
+        try{ res[q] = await fetchPoint(sm.lat, sm.lon, hours, key, () => !failed && valid()); }
         catch(e){
           res[q] = [];
-          if(/HTTP (403|429)|limite mensal/.test(e.message)) failed = e;
+          if(globalError(e)) failed = e;
         }
       }
     };
     await Promise.all([worker(), worker(), worker(), worker()]);
     if(!valid() || !allowed() || getKey() !== key) return null;
     if(failed) throw failed;
-    const start = h => Date.parse(h?.interval?.startTime);
-    const t0 = Math.min(...res.flatMap(r => r.map(start).filter(Number.isFinite)));
-    if(!isFinite(t0)) throw new Error('resposta sem horários');
-    /* um vetor por ponto consultado, com o valor de cada hora; any: aceita texto e sim/não, além de número */
-    const mk = (f, any) => res.map(r => {
+    // O ponto seguinte pode começar em outra hora, até com defasagem de meia hora.
+    // Intervalos inválidos ou já vencidos não podem deslocar a série inteira.
+    const starts = res.map(r => Math.min(...r.map(start).filter(t => t + HOUR > now)));
+    const t0 = Math.min(...starts);
+    if(!Number.isFinite(t0)) throw new Error('resposta sem horários');
+    const series = res.map((r,q) => {
       const a = new Array(hours).fill(null);
-      r.forEach(h => { const k = (start(h) - t0) / HOUR; if(Number.isInteger(k) && k >= 0 && k < hours && (!h.interval.endTime || Date.parse(h.interval.endTime) === start(h) + HOUR)){ const v = f(h); a[k] = any ? (v == null ? null : v) : ((typeof v === 'number' && isFinite(v)) ? v : null); } });
+      for(const h of r){
+        const k = (start(h) - starts[q]) / HOUR;
+        if(Number.isInteger(k) && k >= 0 && k < hours && !a[k]) a[k] = h;
+      }
       return a;
     });
+    const partial = series.some(a => a.includes(null));
+    const mk = (f, any) => series.map(r => r.map(h => {
+      const v = h && f(h);
+      return (any || Number.isFinite(v)) ? (v ?? null) : null;
+    }));
     const range = (x, max = Infinity) => Number.isFinite(x) && x >= 0 && x <= max ? x : null;
     const scaled = (x, unit, units) => {
       const f = unit == null ? 1 : units[unit];
@@ -4238,7 +4333,7 @@ const Goog = (() => {
     const mm = {MILLIMETERS: 1, INCHES: 25.4};
     const quantity = q => scaled(q?.quantity, q?.unit, mm);
     setTimeout(() => expire(), Math.max(0, now + HOUR - Date.now()));
-    return {routeId: rid, sourceVersion: version, from: i0, when: now, t0, hours, idx, calls: usage('hours') - u0, full: U.full,
+    return {routeId: rid, sourceVersion: version, from: i0, when: now, t0, starts, partial, hours, idx, calls: usage('hours') - u0, full: U.full,
       pop: mk(h => { const p = range(h.precipitation?.probability?.percent, 100); return p == null ? null : p / 100; }),
       precipType: mk(h => typeof h.precipitation?.probability?.type === 'string' ? h.precipitation.probability.type : null, true),
       // QPF é o equivalente em água de toda a precipitação. Neve e gelo são espessuras, nunca somadas ao QPF.
@@ -4272,14 +4367,15 @@ const Goog = (() => {
   /* o que o Google diz para a amostra i no instante t (o ponto consultado mais próximo no trajeto) */
   function read(G, i, t){
     if(!G?.idx?.length || i < (G.from || 0) || !fresh(G)) return null;
-    const h = Math.floor((t - G.t0) / HOUR);
-    if(!Number.isFinite(h) || h < 0 || h >= G.hours) return null;
     let q = 0;
     for(let k = 1; k < G.idx.length; k++) if(Math.abs(G.idx[k] - i) < Math.abs(G.idx[q] - i)) q = k;
+    const base = G.starts?.[q] ?? G.t0;
+    const h = Math.floor((t - base) / HOUR);
+    if(!Number.isFinite(h) || h < 0 || h >= G.hours) return null;
     const point = {};
     for(const name of ['pop','precipType','qpf','snowMM','iceMM','th','temp','gust','speed','vis','rh','day','type']) point[name] = G[name]?.[q]?.[h] ?? null;
     if(Object.values(point).every(x => x == null)) return null;
-    const start = G.t0 + h * HOUR;
+    const start = base + h * HOUR;
     return {...point, start, end: start + HOUR, when: G.when, index: G.idx[q]};
   }
   const at = (i,t) => S.goog?.routeId === S.routeId && GMap.ok() ? read(S.goog, i, t) : null;
@@ -4291,7 +4387,7 @@ const Goog = (() => {
       return !!pt && ['pop','qpf','th','temp','gust','vis'].every(key => pt[key] != null);
     });
   }
-  return {getKey, setKey, allowed, test, load, build, covers, at, usage, request, expire, fresh, FREE, DAYS, stop: () => use().stop};
+  return {getKey, setKey, allowed, test, load, build, covers, at, usage, request, instant, globalError, expire, fresh, FREE, DAYS, stop: () => use().stop};
 })();
 
 /* Limitar também a espera do corpo da resposta: a navegação e a previsão não podem
@@ -4680,22 +4776,27 @@ const Short = (() => {
       try{ j = await Goog.request(name, 'https://weather.googleapis.com/v1/' + spec.path + ':lookup?' + query, signal); }
       catch(e){
         // Uma página posterior indisponível não deve apagar avisos já recebidos.
-        if(name === 'official' && records.length) return {name, ...point, when, records, partial:true};
+        if(records.length) return {name, ...point, when, records, partial:true, blocked:Goog.globalError(e)};
         throw e;
       }
       const entries = j?.[spec.field];
       if(Array.isArray(entries)){
         for(const a of entries){
-          if(name === 'official' && (!a?.alertId || (!cancelled(a) && (!plain(a.dataSource?.name) ||
+          if(name === 'official' && /^(TEST|EXERCISE|DRAFT|SYSTEM|DEMO)$/i.test(a?.status)) continue;
+          if(name === 'official' && (!plain(a?.alertId).trim() || (!cancelled(a) && (!plain(a.dataSource?.name) ||
             !plain(a.alertTitle?.text || a.alertTitle || a.eventType) ||
-            (a.startTime && !Number.isFinite(Date.parse(a.startTime))) ||
-            (a.expirationTime && !Number.isFinite(Date.parse(a.expirationTime))))))){
+            (a.startTime && !Number.isFinite(Goog.instant(a.startTime))) ||
+            (a.expirationTime && !Number.isFinite(Goog.instant(a.expirationTime))) ||
+            (a.startTime && a.expirationTime && Goog.instant(a.startTime) > Goog.instant(a.expirationTime)))))){
             partial = true;
             continue;
           }
           records.push(a);
         }
-      }else if(name !== 'official' || entries != null || !j?.regionCode) throw new Error('resposta incompleta');
+      }else if(name !== 'official' || entries != null || !j?.regionCode){
+        if(records.length) return {name, ...point, when, records, partial:true};
+        throw new Error('resposta incompleta');
+      }
       // A Weather API também devolve somente regionCode se faltar um campo
       // obrigatório da autoridade. Essa resposta não confirma ausência de avisos.
       else partial = true;
@@ -4704,7 +4805,7 @@ const Short = (() => {
       tokens.add(j.nextPageToken);
       query.set('pageToken', j.nextPageToken);
     }
-    if(name === 'official' && records.length) return {name, ...point, when, records, partial:true};
+    if(records.length) return {name, ...point, when, records, partial:true};
     throw new Error('paginação incompleta');
   }
   /* A autoridade já filtra por coordenada. Se houver polígono GeoJSON, conferir também o ponto consultado. */
@@ -4712,6 +4813,8 @@ const Short = (() => {
     try{
       const geo = typeof poly === 'string' ? JSON.parse(poly) : poly;
       const ring = a => {
+        if(!Array.isArray(a) || a.length < 4 || a.some(p => !Number.isFinite(p?.[0]) || !Number.isFinite(p?.[1])) ||
+          a[0][0] !== a[a.length-1][0] || a[0][1] !== a[a.length-1][1]) throw new Error('anel inválido');
         let hit = false;
         for(let i = 0, j = a.length - 1; i < a.length; j = i++){
           const [xi, yi] = a[i], [xj, yj] = a[j];
@@ -4721,14 +4824,14 @@ const Short = (() => {
       };
       const polygon = a => ring(a[0]) && !a.slice(1).some(ring);
       if(geo?.type === 'Polygon') return polygon(geo.coordinates);
-      if(geo?.type === 'MultiPolygon') return geo.coordinates.some(polygon);
+      if(geo?.type === 'MultiPolygon' && geo.coordinates?.length) return geo.coordinates.some(polygon);
     }catch(_){ /* manter o aviso da autoridade se não houver geometria legível */ }
     return true;
   }
   function minute(row, eta, now){
-    const seg = row.records.find(s => Date.parse(s?.timeFrame?.startTime) <= eta && eta < Date.parse(s?.timeFrame?.endTime));
+    const seg = row.records.find(s => Goog.instant(s?.timeFrame?.startTime) <= eta && eta < Goog.instant(s?.timeFrame?.endTime));
     if(!seg) return null;
-    const start = Date.parse(seg.timeFrame.startTime), end = Date.parse(seg.timeFrame.endTime);
+    const start = Goog.instant(seg.timeFrame.startTime), end = Goog.instant(seg.timeFrame.endTime);
     if(end <= now) return null;
     const kind = {RAIN:'Chuva', SNOW:'Neve', HAIL:'Granizo', NONE:'Sem precipitação prevista'}[seg.type];
     const prob = Number.isFinite(seg.probability) && seg.probability >= 0 && seg.probability <= 100 ? seg.probability : null;
@@ -4748,8 +4851,8 @@ const Short = (() => {
   const cancelled = a => /CANCEL/i.test(a?.status || '') || /CANCEL/i.test(a?.messageType || '');
   function notice(row, a, eta, now){
     if(!a?.alertId || a.urgency === 'PAST' || cancelled(a)) return null;
-    const start = a.startTime ? Date.parse(a.startTime) : -Infinity;
-    const end = a.expirationTime ? Date.parse(a.expirationTime) : Infinity;
+    const start = a.startTime ? Goog.instant(a.startTime) : -Infinity;
+    const end = a.expirationTime ? Goog.instant(a.expirationTime) : Infinity;
     if(!(start <= eta && eta < end && end > now) || !inside(a.polygon, +row.lon, +row.lat)) return null;
     const title = plain(a.alertTitle?.text || a.alertTitle || a.eventType);
     const source = plain(a.dataSource?.name), url = plain(a.dataSource?.authorityUri);
@@ -4769,7 +4872,7 @@ const Short = (() => {
     const now = Date.now(), seen = new Map(), rain = [], gaps = new Set(incomplete);
     rows = rows.filter(r => Goog.fresh(r) && r.i >= (S.liveFrom || 0));
     for(const row of rows){
-      if(row.partial) gaps.add('Avisos oficiais com cobertura parcial (resposta incompleta ou sem confirmação da autoridade)');
+      if(row.partial) gaps.add(services[row.name].label + ' com cobertura parcial (resposta incompleta no ' + label(row.i) + ')');
       const eta = Math.max(now, S.trip.pts[row.i].t);
       if(row.name === 'rain'){
         const item = minute(row, eta, now);
@@ -4786,9 +4889,10 @@ const Short = (() => {
     const official = [...seen.values()].sort((a, b) => b.level - a.level || a.i - b.i);
     return {official, rain, gaps: [...gaps]};
   }
+  const tracking = () => Live.on() && Live.hasFix() && !Live.etaPaused();
   function alerts(){
     credits.clear();
-    if(!Live.on() || !names().length || !S.trip) return [];
+    if(!tracking() || !names().length || !S.trip) return [];
     if(!Goog.allowed()) return ['Recursos de curto prazo do Google indisponíveis'];
     if(routeId !== S.routeId) return ['Consultas de curto prazo pendentes'];
     const {official, rain, gaps} = current();
@@ -4835,11 +4939,11 @@ const Short = (() => {
     if(el){ el.innerHTML = ''; el.hidden = true; }
   }
   async function refresh(from, valid = () => true){
-    if(!Live.on() || !S.trip || !valid() || !names().length || document.hidden || !Goog.allowed()) return;
+    if(!tracking() || !S.trip || !valid() || !names().length || document.hidden || !Goog.allowed()) return;
     if(routeId !== S.routeId){ stop(); routeId = S.routeId; }
     if(controller || Date.now() < due) return;
     const now = Date.now(), task = new AbortController(), id = routeId;
-    const active = () => valid() && !task.signal.aborted && id === S.routeId && Live.on() && Goog.allowed() && !document.hidden;
+    const active = () => valid() && !task.signal.aborted && id === S.routeId && tracking() && Goog.allowed() && !document.hidden;
     controller = task; due = now + interval;
     const results = [], errors = [];
     try{
@@ -4849,9 +4953,14 @@ const Short = (() => {
           try{
             const row = await read(name, point, active, task.signal);
             if(row) results.push(row);
+            if(row?.blocked) break;
           }catch(e){
-            errors.push(services[name].label + ' com cobertura parcial (' + (/limite mensal/.test(e.message) ? 'limite mensal' : 'falha na consulta') + ')');
-            break;
+            const blocked = Goog.globalError(e);
+            const reason = /limite mensal|contador indisponível/.test(e.message) ? e.message :
+              blocked ? 'acesso indisponível' : 'indisponível no ' + label(point.i);
+            errors.push(services[name].label + ' com cobertura parcial (' + reason + ')');
+            // Falha local não deve suprimir avisos adiante. O máximo é de quatro pontos.
+            if(blocked || e.message === 'Google indisponível') break;
           }
         }
       }));
@@ -4861,11 +4970,12 @@ const Short = (() => {
         (errors.some(e => e.startsWith(services.official.label)) || results.some(q => q.name === r.name && q.i === r.i && q.partial)) &&
         !results.some(q => q.name === r.name && q.i === r.i && !q.partial));
       // Um cancelamento em qualquer ponto invalida o mesmo ID em outras páginas e nas cópias anteriores.
+      const identity = a => plain(a.dataSource?.name) + '/' + a.alertId;
       const cancelledIds = new Set(results.filter(r => r.name === 'official')
-        .flatMap(r => r.records.filter(cancelled).map(a => a.alertId)));
+        .flatMap(r => r.records.filter(cancelled).map(identity)));
       rows = results.concat(prior);
       if(cancelledIds.size) for(const r of rows) if(r.name === 'official'){
-        r.records = r.records.filter(a => !cancelledIds.has(a.alertId));
+        r.records = r.records.filter(a => !cancelledIds.has(identity(a)) && !cancelledIds.has('/' + a.alertId));
       }
       incomplete = errors;
     } finally {
@@ -5021,7 +5131,10 @@ function nearName(i){
   const last = S.samples.length - 1;
   for(const d of [0, 1, -1, 2, -2, 3, -3]){
     const j = i + d;
-    if(j > 0 && j < last){ const n = sampleName(j); if(n) return n; }
+    if(j <= 0 || j >= last) continue;
+    // Não deslocar o alerta para uma cidade dezenas de quilômetros à frente.
+    if(d && Math.abs(S.samples[j].dist-S.samples[i].dist)>5000) continue;
+    const n=sampleName(j); if(n) return n;
   }
   return '';
 }
@@ -5051,11 +5164,19 @@ function spanText(pts, e){
   return `${entre(pts, e.a, e.b)}, ${dasAs(A.t, B.t)}`;
 }
 
+// Horários dos volumes correspondem à janela da própria fonte.
+const amountText = v => v>0 && v<.05 ? 'menos de 0,1' : nf(v,1);
+const passClock = ms => hhmm(ms).replace(':','h');
+const passageText = ms => 'por volta '+(new Date(ms).getHours()<=1?'da ':'das ')+passClock(ms);
+const intervalText = (a,b) => {
+  const part = t => passClock(t)+(new Date(a).getTimezoneOffset()===new Date(b).getTimezoneOffset()?'':' ('+utcLabel(t)+')');
+  return (new Date(a).getHours()<=1?'da ':'das ')+part(a)+(new Date(b).getHours()<=1?' à ':' às ')+part(b);
+};
 const precipName = p => p?.solid ? 'precipitação' : 'chuva';
 function rainSummary(p){
   if(p.past) return 'Trecho percorrido';
-  if(p.pop == null) return p.gqpf != null ? 'Sem previsão de chance · ' + nf(p.gqpf, 1) + ' mm em uma hora' : 'Sem previsão de ' + precipName(p) + ' disponível';
-  return pct(p.pop) + ' de chance de ' + precipName(p) + (p.gqpf != null && p.gqpf >= 0.1 ? ' · ' + nf(p.gqpf, 1) + ' mm em uma hora' : '');
+  if(p.pop == null) return p.gqpf != null ? 'Sem previsão de chance · ' + amountText(p.gqpf) + ' mm em uma hora' : 'Sem previsão de ' + precipName(p) + ' disponível';
+  return pct(p.pop) + ' de chance de ' + precipName(p) + (p.gqpf != null && p.gqpf >= 0.1 ? ' · ' + amountText(p.gqpf) + ' mm em uma hora' : '');
 }
 
 function buildVerdict(trip){
@@ -5071,7 +5192,7 @@ function buildVerdict(trip){
     head = 'Não há estimativa da chance de ' + precip + '.';
     sub = 'Faltam dados para este horário.';
   } else {
-    const local = 'a maior chance de ' + precip + ' em um trecho é de ' + pct(max.pop) + ', ' + perto(pts, max.i) + ', ' + porVolta(max.t) + '.';
+    const local = 'a maior chance de ' + precip + ' em um trecho é de ' + pct(max.pop) + ', ' + perto(pts, max.i) + ', ' + passageText(max.t) + '.';
     if(known < total){
       head = 'Previsão parcial de ' + precip + '.';
       sub = 'Nos trechos disponíveis, ' + local;
@@ -5080,11 +5201,11 @@ function buildVerdict(trip){
       sub = 'Em cada ponto o risco é menor. ' + cap(local);
     } else {
       head = cap(prefix + (max.pop < 0.1 ? 'a chance de ' + precip + ' é baixa em cada trecho.' :
-        'há ' + pct(max.pop) + ' de chance de ' + precip + ' ' + perto(pts,max.i) + ', ' + porVolta(max.t) + '.'));
+        'há ' + pct(max.pop) + ' de chance de ' + precip + ' ' + perto(pts,max.i) + ', ' + passageText(max.t) + '.'));
       sub = max.pop < 0.1 ? cap(local) : '';
     }
-    if(max.amtSource === 'Google') sub += ' Nesse ponto, a previsão é de ' + nf(max.amt,1) + ' mm ' + dasAs(max.from,max.to) + '.';
-    else if(max.amt != null && max.klass >= 1) sub += ' Se houver ' + precip + ' nesse ponto, a estimativa é de ' + nf(max.amt,1) + ' mm ' + dasAs(max.from,max.to) + '.';
+    if(max.amtSource === 'Google') sub += ' Nesse ponto, a previsão é de ' + amountText(max.amt) + ' mm ' + intervalText(max.amtSource==='Google'?max.googleFrom:passStart(max.t),max.amtSource==='Google'?max.googleTo:passStart(max.t)+HOUR) + '.';
+    else if(max.amt != null && max.klass >= 1) sub += ' Se houver ' + precip + ' nesse ponto, a estimativa é de ' + amountText(max.amt) + ' mm ' + intervalText(max.amtSource==='Google'?max.googleFrom:passStart(max.t),max.amtSource==='Google'?max.googleTo:passStart(max.t)+HOUR) + '.';
     if(max.klass > 0 && max.amt == null) sub += ' Volume indisponível.';
   }
   if(partial || firstIdx || trip.prim === 'mix'){
@@ -5133,6 +5254,7 @@ function buildVerdict(trip){
 
   const dis = ahead.find(p => p.disagreement);
   if(dis) notes.push({ic:'info', sign:true, warning:true, html:'As previsões divergem ' + esc(perto(pts,dis.i)) + ', ' + porVolta(dis.t) + '. Mantivemos os avisos de ambas as fontes.'});
+  if(S.goog?.partial && S.goog.routeId === S.routeId) notes.push({ic:'info', warning:true, html:'Faltaram horários na resposta do Google. Confira a fonte de cada trecho.'});
   if(S.goog && S.goog.routeId === S.routeId && S.goog.error) notes.push({ic:'info', html:'A consulta ao Google falhou. Consulte a cobertura e a fonte em cada trecho.'});
   if(S.goog && S.goog.routeId === S.routeId && S.goog.skip === 'longe') notes.push({ic:'info', html:'A previsão do Google só entra para viagens nos próximos ' + Goog.DAYS + ' dias.'});
 
@@ -5393,7 +5515,8 @@ function renderReadout(){
     facts.push(['Hora', hhmm(p.from) + '–' + hhmm(p.to)]);
     if(p.pop != null) facts.push(['Fonte da chance',p.src === 'g' ? 'Google' : 'Open-Meteo']);
     if(p.partial) facts.unshift(['Cobertura','parcial']);
-    if(p.gqpf != null) facts.push(['Google', nf(p.gqpf,1) + ' mm em uma hora']);
+    if(p.gqpf != null) facts.push(['Google', amountText(p.gqpf) + ' mm ' + intervalText(p.googleFrom,p.googleTo)]);
+    if(p.conditional != null && p.from!==passStart(p.t)) facts.push(['Hora dos modelos',intervalText(passStart(p.t),passStart(p.t)+HOUR)]);
     if(p.conditional != null) facts.push([p.solid ? 'Se houver precipitação' : 'Se chover', 'em metade dos cenários com ' + precipName(p) + ', até ' + nf(p.conditional,1) + ' mm em uma hora' + (p.ens && p.ens.wetQ90 != null ? '. Em 9 de cada 10, até ' + nf(p.ens.wetQ90,1) + ' mm.' : '')]);
     if(p.amt == null && p.klass > 0) facts.push(['Volume', 'sem previsão']);
     if(p.src === 'g' && p.popApp != null) facts.push(['Modelos',pct(p.popApp) + ' de chance de ' + precipName(p)]);
@@ -5509,8 +5632,9 @@ function renderRuler(){
 
   const X = t => L + (t - trip.dep) / (trip.arr - trip.dep) * pw;
   const bw = pw / (n - 1), gap = bw > 7 ? 1 : 0;
-  const xa = i => f1(Math.max(L, X(pts[i].t) - bw / 2) + (i ? gap / 2 : 0));
-  const xb = i => f1(Math.min(L + pw, X(pts[i].t) + bw / 2) - (i < n - 1 ? gap / 2 : 0));
+  // Depois de atualizar o trânsito as amostras não são equidistantes no tempo.
+  const xa = i => i ? f1(X((pts[i-1].t+pts[i].t)/2) + gap/2) : L;
+  const xb = i => i<n-1 ? f1(X((pts[i].t+pts[i+1].t)/2) - gap/2) : L+pw;
   const bwid = i => Math.max(1, f1(xb(i) - xa(i)));
 
   const FADEOP = [1, 0.45, 0.72, 1];
@@ -5694,6 +5818,7 @@ function renderRuler(){
   g += segs.map(q => `<line class="scrubline sl" y1="${q[0]}" y2="${q[1]}"/>`).join('') + `<circle class="scrubdot" id="scrub-dot" cy="17" r="5.5"/>`;
 
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Chance e volume de precipitação ao longo do trajeto, por hora e por lugar">${g}</svg>`;
+  el.setAttribute('aria-valuemin',String(trip.first || 0));
   el.setAttribute('aria-valuemax', String(n - 1));
   RG = {L, pw, n, X};
   moveScrub();
@@ -5725,15 +5850,16 @@ function renderModels(){
   if(S.gOnly){ $('#models').hidden = true; return; }
   const box = $('#models'), el = $('#models-chart');
   if(!S.trip || !box) return;
-  box.hidden = S.wx.list.length < 1 || !S.trip.pts.some(p => p.ens);     /* sem simulações, o gráfico principal já é o dos modelos */
+  box.hidden = !S.wx.list.length || !S.trip.pts.some(p => !p.past && p.n);
   if(box.hidden || !box.open) return;
   const trip = S.trip, pts = trip.pts, n = pts.length, models = S.wx.list;
   const W = Math.max(260, Math.floor(el.clientWidth || 320));
   const L = 52, R = 8, pw = W - L - R, top = 22, ph = 70, bot = top + ph;
   const X = t => L + (t - trip.dep) / (trip.arr - trip.dep) * pw;
   const bw = pw / (n - 1), gap = bw > 7 ? 1 : 0;
-  const xa = i => f1(Math.max(L, X(pts[i].t) - bw / 2) + (i ? gap / 2 : 0));
-  const xb = i => f1(Math.min(L + pw, X(pts[i].t) + bw / 2) - (i < n - 1 ? gap / 2 : 0));
+  // Depois de atualizar o trânsito as amostras não são equidistantes no tempo.
+  const xa = i => i ? f1(X((pts[i-1].t+pts[i].t)/2) + gap/2) : L;
+  const xb = i => i<n-1 ? f1(X((pts[i].t+pts[i+1].t)/2) - gap/2) : L+pw;
   const bwid = i => Math.max(1, f1(xb(i) - xa(i)));
   const vals = pts.map(barVal), tops = pts.map(p => p.max);
   const vmax = Math.max(4.2, ...tops.filter(v => v != null), ...vals.filter(v => v != null));
@@ -5829,6 +5955,14 @@ function renderDepart(){
   g += `<line class="scrubline" id="dep-line" x1="${xd}" x2="${xd}" y1="13" y2="${bot}"/><circle class="scrubdot" id="dep-dot" cx="${xd}" cy="13" r="7"/>`;
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Probabilidade de precipitação para cada horário de saída">${g}</svg>`;
   DG = {L, bw, day0};
+  if(el.setAttribute){
+    const current=clamp(Math.round((S.departMs-day0)/(30*MIN)),0,slots.length-1);
+    const first=slots.findIndex(s=>!s.past);
+    el.setAttribute('aria-valuemin',String(Math.min(current,first<0?0:first)));
+    el.setAttribute('aria-valuemax',String(slots.length-1));
+    el.setAttribute('aria-valuenow',String(current));
+    el.setAttribute('aria-valuetext',slotText(currentSlot()));
+  }
   $('#depart-cap').textContent = S.trip.first ? 'Cálculo para o trecho restante. ' + slotText(currentSlot()) :
     S.trip.prim === 'mix' ? 'Fontes mistas na viagem. As barras comparam apenas horários com cobertura completa do Google.' : slotText(currentSlot());
 }
@@ -5860,7 +5994,7 @@ function renderList(){
     let main; const sub = [];
     main = p.pop == null ? 'sem previsão de chance' : pct(p.pop) + ' de chance';
     if(p.src) sub.push(p.src === 'g' ? 'Google' : 'Open-Meteo');
-    if(p.amt != null && (p.amtSource !== 'Google' || p.amt > 0)) sub.push(nf(p.amt,1) + ' mm em 1 h' + (p.amtSource === 'Google' ? ' pelo Google' : ' se houver ' + precipName(p)));
+    if(p.amt != null && (p.amtSource !== 'Google' || p.amt > 0)) sub.push(amountText(p.amt) + ' mm em 1 h' + (p.amtSource === 'Google' ? ' pelo Google' : ' se houver ' + precipName(p)));
     if(p.partial) sub.push('dados parciais');
     for(const r of p.risks) if(r.kind !== 'rain') sub.push(r.label);
     if(p.temp != null && !p.heat) sub.push(Math.round(p.temp) + ' °C');
@@ -5949,12 +6083,14 @@ const WeatherNext = (() => {
 
   function read(j, time){
     const h = j?.hourly, units = j?.hourly_units;
-    if(!Number.isFinite(time) || !Array.isArray(h?.time) || units?.time !== 'unixtime') return null;
+    if(!Number.isFinite(time) || !Array.isArray(h?.time) || units?.time !== 'unixtime' ||
+       h.time.some((s,i)=>!Number.isSafeInteger(s) || s%3600 || (i && s<=h.time[i-1]))) return null;
     const start = Math.floor(time / HOUR) * HOUR, at = Math.round(time / HOUR) * HOUR;
     const end = h.time.indexOf((start + HOUR) / 1000), instant = h.time.indexOf(at / 1000);
     const val = (name, unit, idx, lo, hi) => {
       const v = h[name]?.[idx];
-      return idx >= 0 && units[name] === unit && Number.isFinite(v) && v >= lo && v <= hi ? v : null;
+      return idx >= 0 && Array.isArray(h[name]) && h[name].length===h.time.length &&
+        units[name] === unit && Number.isFinite(v) && v >= lo && v <= hi ? v : null;
     };
     const series = variables.map(([name, unit, lo, hi], i) => {
       const values = ['','_p10','_p50','_p90'].map(s => val(name+s,unit,i ? instant : end,lo,hi));
@@ -5970,11 +6106,10 @@ const WeatherNext = (() => {
   async function query(points, byHour, signal){
     const radius = byHour ? 3 : 0;
     const first = Math.min(...points.map(p => p.t)), last = Math.max(...points.map(p => p.t));
-    const start = isoUTC(first-radius*HOUR);
     const limit = Math.floor(Date.now()/DAY)*DAY+15*DAY;
     if(!Number.isFinite(first) || !Number.isFinite(last) || first+HOUR >= limit || last < Date.now()-HOUR)
       throw new AppError('Este horário está fora do período disponível. Escolha outra data.');
-    const end = isoUTC(Math.min(limit-1,last+(radius+1)*HOUR));
+    const start = isoUTC(first-radius*HOUR), end = isoUTC(Math.min(limit-1,last+(radius+1)*HOUR));
     const cost = n => Math.ceil(n*fields.length/10);
     if(Budget.wait(cost(points.length))) throw new AppError('Limite de consultas atingido. Tente mais tarde.');
     const values = [];
@@ -5989,6 +6124,7 @@ const WeatherNext = (() => {
       for(const [i,item] of list.entries()){
         const point=group[i];
         if(!Number.isFinite(item?.latitude) || !Number.isFinite(item?.longitude) || item.utc_offset_seconds!==0 ||
+           Math.abs(item.latitude)>90 || Math.abs(item.longitude)>180 ||
            hav([item.longitude,item.latitude],[point.lon,point.lat])>25000 || (item.location_id!=null && item.location_id!==i))
           throw Error('Grade incompatível');
         for(let d=-radius;d<=radius;d++){
@@ -6020,7 +6156,8 @@ const WNChart = (() => {
     {name:'Vento', unit:'km/h', help:'Velocidade do vento a 10 metros do solo, na hora cheia mais próxima. As rajadas podem ser mais fortes.'}
   ];
   let context='', points=[], active=false, cursor=-1, request, expiry, result, metric=0, index=0;
-  const unitVal=(v,unit)=>Number.isFinite(v)?nf(v,1)+' '+unit:'sem dado';
+  const amount=(v,unit)=>unit==='mm' && v>0 && v<.05 ? '< 0,1' : nf(v,1);
+  const unitVal=(v,unit)=>Number.isFinite(v)?amount(v,unit)+' '+unit:'sem dado';
   const date=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
   const where=p=>p.label || 'Km '+nf(p.km,1);
   function selection(list, size=20){
@@ -6060,16 +6197,20 @@ const WNChart = (() => {
   function sync(){
     const trip=S.trip, p=trip?.pts[S.scrub];
     const enabled=p && !p.past && !S.demo && !Live.on() && S.route;
-    const key=enabled ? [deviceZone(),S.routeId,trip.dep,trip.arr,trip.pts.length,trip.first,!!S.route.google,S.wx?.fetchedAt].join('|'):'';
+    // O trânsito pode deslocar uma passagem sem mudar partida, chegada ou ID.
+    const current=enabled ? locations().filter(q=>Number.isFinite(q.lat) && Math.abs(q.lat)<=90 &&
+      Number.isFinite(q.lon) && Math.abs(q.lon)<=180 && Number.isFinite(q.t)) : [];
+    const key=current.length ? JSON.stringify([deviceZone(),S.routeId,trip.dep,trip.arr,trip.first,
+      !!S.route.google,S.wx?.fetchedAt,current.map(q=>[q.i,q.t,q.lat,q.lon,q.km,q.local])]):'';
     if(key!==context){
       reset(); context=key; cursor=-1;
-      points=enabled ? locations():[];
+      points=current;
       choice.hidden=!points.length;
       show(false);
-      if(!enabled) return;
+      if(!key) return;
       place.replaceChildren(...points.map((point,i)=>{
         const name=point.label ? point.label + (point.i==null?'':' · km '+nf(point.km,1)) : where(point);
-        return new Option(name+' · '+hhmm(point.t),String(i));
+        return new Option(name+' · '+date(point.t)+' '+hhmm(point.t),String(i));
       }));
       route.textContent=S.route.google?'Comparar locais':'Ver trajeto';
       route.hidden=points.length<2;
@@ -6097,12 +6238,21 @@ const WNChart = (() => {
   }
   function describeRun(meta){
     const f=t=>date(t)+' às '+hhmm(t);
+    const old=meta && Date.now()-meta.init>DAY;
     run.textContent=meta?'Último cálculo informado pelo serviço em '+f(meta.init)+', disponível em '+f(meta.avail)+'.':'O serviço não confirmou a hora do último cálculo.';
+    note.textContent=old?'O último cálculo informado tem mais de 24 horas. Os dados podem estar desatualizados.':
+      !meta?'O serviço não confirmou a hora do último cálculo.':'';
   }
   async function load(byHour){
     sync();
     if(!active || request || !points.length || place.selectedIndex<0) return;
-    const targets=byHour?[points[place.selectedIndex]]:selection(points);
+    const selected=points[place.selectedIndex];
+    const targets=byHour?[selected]:selection(points);
+    if(!targets.includes(selected)){
+      // Preservar os extremos e o local escolhido mesmo no limite de 20 pontos.
+      const j=clamp(Math.round(place.selectedIndex*(targets.length-1)/(points.length-1)),1,targets.length-2);
+      targets[j]=selected;
+    }
     reset();
     const task=request=new AbortController(), started=context;
     note.textContent='Buscando os gráficos…';
@@ -6110,6 +6260,8 @@ const WNChart = (() => {
     const meta=WeatherNext.runInfo(task.signal).catch(()=>null);
     try{
       const rows=await WeatherNext.query(targets,byHour,task.signal);
+      if(task!==request) return;
+      sync();
       if(task!==request || context!==started) return;
       const firstMetric=vars.findIndex((_,i)=>rows.some(row=>row.data?.series[i].some(Number.isFinite)));
       if(firstMetric<0){note.textContent='Sem dados para esse período. Confira outra hora ou volte à previsão da viagem.'; return;}
@@ -6117,7 +6269,7 @@ const WNChart = (() => {
       const loaded=result={rows,byHour,at:now,until:now+30*MIN};
       expiry=setTimeout(expired,30*MIN);
       meta.then(m=>{ if(loaded===result) describeRun(m); });
-      index=byHour?3:rows.reduce((best,r,i)=>Math.abs(r.point.km-S.trip.pts[S.scrub].km)<Math.abs(rows[best].point.km-S.trip.pts[S.scrub].km)?i:best,0);
+      index=byHour?3:targets.indexOf(selected);
       metric=firstMetric; controls.hidden=true; note.textContent='';
       draw();
     }catch(err){
@@ -6133,9 +6285,15 @@ const WNChart = (() => {
   main.addEventListener('click',()=>show(false));
   wn.addEventListener('click',()=>{sync(); show(true);});
   one.addEventListener('click',()=>load(true)); route.addEventListener('click',()=>load(false));
-  document.addEventListener('visibilitychange',()=>{ if(!document.hidden && result && Date.now()>=result.until) expired(); });
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden && (request || result)) sync(); });
   function stamp(row){
     return (metric ? Math.round : Math.floor)(row.time/HOUR)*HOUR;
+  }
+  function interval(t){
+    const end=t+HOUR;
+    const zone=new Date(t).getTimezoneOffset()!==new Date(end).getTimezoneOffset();
+    return hhmm(t)+(zone?' '+utcLabel(t):'')+'–'+(date(t)!==date(end)?date(end)+' ':'')+
+      hhmm(end)+(zone?' '+utcLabel(end):'');
   }
   function axisText(row){
     if(result.byHour) return hhmm(stamp(row));
@@ -6186,14 +6344,14 @@ const WNChart = (() => {
     const {rows,byHour}=result, row=rows[index];
     const values=rows.map(r=>r.data?.series[metric] || [null,null,null,null]);
     const v=vars[metric], [mean,low,,high]=values[index];
-    const when=stamp(row), clock=hhmm(when)+(metric?'':'–'+hhmm(when+HOUR));
+    const when=stamp(row), clock=metric?hhmm(when):interval(when);
     const count=values.filter(s=>s[0]!=null).length;
     const here=Journey.local(row.point,when);
-    const at=where(row.point)+' · '+date(when)+' · '+clock+(here?.delta?' · início local '+Journey.formatLocal(here,true):'');
+    const at=where(row.point)+' · '+date(when)+' · '+clock+(here?.delta?(metric?' · hora local ':' · início local ')+Journey.formatLocal(here,true):'');
     const passage=date(row.point.t)+' às '+hhmm(row.point.t);
     const range=low==null || high==null ? 'Faixa indisponível.' :
-      (low===high?'Os dois limites da faixa coincidem em '+unitVal(high,v.unit)+'.':'De '+nf(low,1)+' a '+unitVal(high,v.unit)+' na faixa central.');
-    const heading=byHour?'Passagem prevista em '+passage:S.route.google?'Locais indicados na viagem':'Ao longo do caminho';
+      (low===high?'Os dois limites da faixa coincidem em '+unitVal(high,v.unit)+'.':'De '+amount(low,v.unit)+' a '+unitVal(high,v.unit)+' na faixa central.');
+    const heading='Passagem prevista em '+passage;
     const extra=byHour?'Horas no fuso do aparelho':S.route.google?'Na hora de cada passagem':'Distância em km · uma coluna por local';
     const navLabel=byHour?'hora':'posição';
     const activeId=plot.contains(document.activeElement)?document.activeElement.id:'';
@@ -6201,7 +6359,8 @@ const WNChart = (() => {
     plot.innerHTML='<div class="wn-top"><b>'+esc(heading)+'</b><button class="link" id="wn-change" type="button">Outra consulta</button></div>'+
       '<div class="wn-metrics" role="group" aria-label="O que mostrar no gráfico">'+
       vars.map(({name,unit},i)=>'<button type="button" id="wn-var-'+i+'" data-metric="'+i+'" aria-pressed="'+(metric===i)+'"'+
-        (rows.some(r=>r.data?.series[i].some(Number.isFinite))?'':' disabled')+'>'+name+'<b>'+unitVal(row.data?.series[i][0],unit)+'</b></button>').join('')+'</div>'+
+        (rows.some(r=>r.data?.series[i].some(Number.isFinite))?'':' disabled')+'>'+name+'<b>'+esc(unitVal(row.data?.series[i][0],unit))+'</b>'+
+        '<span>'+(i?hhmm(Math.round(row.time/HOUR)*HOUR):interval(Math.floor(row.time/HOUR)*HOUR))+'</span></button>').join('')+'</div>'+
       '<div class="wn-nav"><button id="wn-prev" aria-label="Ver '+navLabel+' anterior" type="button" '+(!index?'disabled':'')+'>‹</button>'+
       '<div aria-live="polite"><b>'+esc(at)+'</b><span>'+esc(range)+'</span></div>'+
       '<button id="wn-next" aria-label="Ver próxima '+navLabel+'" type="button" '+(index===rows.length-1?'disabled':'')+'>›</button></div>'+
@@ -6215,7 +6374,7 @@ const WNChart = (() => {
       (metric===0?'<p>A quantidade vale para uma hora inteira em cada ponto. Vários trechos podem compartilhar a mesma hora. Evite somar os valores do caminho.</p>':'')+'</details>'+
       '<details class="wn-table" '+(opened?'open':'')+'><summary>Ver números e horários</summary><div><table><caption>'+v.name+' em '+v.unit+'</caption><thead><tr><th>Local</th><th>'+(metric?'Hora':'Início')+'</th><th>Média</th><th>P10</th><th>Mediana</th><th>P90</th></tr></thead><tbody>'+
       rows.map((r,i)=>'<tr'+(i===index?' class="selected"':'')+'><th>'+esc(where(r.point))+'</th><td>'+date(stamp(r))+' '+hhmm(stamp(r))+'</td>'+
-        values[i].map(value=>'<td>'+(value==null?'—':nf(value,1))+'</td>').join('')+'</tr>').join('')+
+        values[i].map(value=>'<td>'+(value==null?'—':esc(amount(value,v.unit)))+'</td>').join('')+'</tr>').join('')+
       '</tbody></table></div><p>O traço indica falta de dados. P10 e P90 são os limites da faixa azul.</p>'+
       (row.data?'<p>Às '+hhmm(row.data.at)+', a temperatura do ponto de orvalho é '+unitVal(row.data.dew,'°C')+' e a cobertura de nuvens é '+unitVal(row.data.clouds,'%')+'. O ponto de orvalho é a temperatura em que pode começar a condensação.</p>':'')+
       (!metric && row.passage && Number.isFinite(row.point.local)?'<p>No ponto e na hora da passagem, a mediana das previsões abertas detalhadas foi de '+unitVal(row.point.local,'mm')+'. Esse valor é uma referência separada.</p>':'')+'</details>'+
@@ -6251,17 +6410,22 @@ const TripCheck = (() => {
   const available=()=>!S.demo && !!S.trip && !!S.route && !Live.on() && !S.draft;
   const fmt=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+' '+utcLabel(t);
   const number=x=>Number.isFinite(x) && x>=0;
+  const fresh=(stamp,now)=>Number.isFinite(stamp) && stamp>0 && stamp<=now && now-stamp<3*HOUR;
+  const hour=r=>Number.isSafeInteger(r.from) && r.from%HOUR===0 && r.to===r.from+HOUR;
+  const alive=(r,now)=>Number.isFinite(r.at) && r.at<r.from && r.to<r.at+24*HOUR && now<r.at+24*HOUR;
   function choicesNow(){
     if(!available() || S.wx?.cached) return [];
-    const t=S.trip, endpoints=[[0,S.from,'Partida'],[t.pts.length-1,S.to,'Chegada']];
+    const now=Date.now(), t=S.trip, endpoints=[[0,S.from,'Partida'],[t.pts.length-1,S.to,'Chegada']];
     return endpoints.flatMap(([i,site,label])=>{
       const p=t.pts[i], a=S.samples[i];
       // Somente coordenadas indicadas na busca, nunca um vértice do Google.
-      if(!site || !close(site,a) || p.past || p.from<=Date.now() || p.to>Date.now()+24*HOUR ||
-        p.to-p.from!==HOUR || p.from%HOUR || p.solid || !validPop(p.pop)) return [];
-      // Não reter dados da Weather API nem referências ao ponto da viagem.
+      if(!p || !close(site,a) || p.past || !Number.isFinite(p.t) || !hour(p) ||
+        p.t<p.from || p.t>=p.to || p.from<=now || p.to>=now+24*HOUR || p.solid || !validPop(p.pop)) return [];
+      // O mapa pode estar usando o Google. Só reutilizar insumos da previsão aberta.
       const {from,to,t:passage,med,popApp}=p;
-      return [{i,p:{from,to,t:passage,med,popApp},site:{lat:site.lat,lon:site.lon},label}];
+      const stamp=S.wx?.fetchedAt ?? S.wxAt;
+      if(validPop(popApp) && (!fresh(stamp,now) || (p.modelsAt!=null && p.modelsAt!==stamp))) return [];
+      return [{i,p:{from,to,t:passage,med,popApp,stamp},site:{lat:site.lat,lon:site.lon},label}];
     });
   }
   function clear(){
@@ -6272,9 +6436,16 @@ const TripCheck = (() => {
     const t=S.trip;
     if(version!==null && version!==S.routeId) return clear();
     if(pending && (!available() || pending.route!==S.routeId || pending.dep!==t.dep)){ pending.abort(); pending=null; status.textContent='A viagem mudou. Refaça a comparação.'; }
+    const now=Date.now(), before=session.length;
+    session=session.filter(r=>alive(r,now));
+    if(session.length<before && !pending) status.textContent='Comparação expirada após 24 horas.';
+    if(!session.length && !pending) version=null;
     const previous=selector.value;
     const choices=choicesNow().filter(c=>!session.some(r=>r.i===c.i));
-    selector.replaceChildren(...choices.map(({p,i,label})=>new Option(label+' · '+fmt(p.from),String(i))));
+    const options=choices.map(({p,i,label})=>[label+' · '+fmt(p.from),String(i)]);
+    if(selector.options.length!==options.length || options.some(([text,id],i)=>
+        selector.options[i].value!==id || selector.options[i].text!==text))
+      selector.replaceChildren(...options.map(([text,id])=>new Option(text,id)));
     if(choices.some(c=>String(c.i)===previous)) selector.value=previous;
     selector.hidden=!choices.length;
     start.disabled=!!pending||!choices.length||session.length>=2;
@@ -6283,12 +6454,13 @@ const TripCheck = (() => {
     render();
   }
   async function collect(){
-    if(!available() || pending) return;
+    if(!available() || pending || session.length>=2) return;
     const c=choicesNow().find(v=>String(v.i)===selector.value);
     if(!c) return refresh();
     const {i,site,p,label}=c;
     if(session.some(r=>r.i===i)){status.textContent='Este local já tem uma previsão em conferência.';return;}
     const task=pending=new AbortController(); task.route=S.routeId; task.dep=S.trip.dep;
+    const began=Date.now();
     start.disabled=true; version=S.routeId;
     status.textContent='Reunindo as previsões para a mesma hora…';
     const spot={lat:site.lat,lon:site.lon,t:p.t};
@@ -6299,18 +6471,27 @@ const TripCheck = (() => {
       ]);
       if(task!==pending||task.signal.aborted||!available()||S.routeId!==task.route||S.trip.dep!==task.dep) return;
       if(Date.now()>=p.from){status.textContent='O intervalo já começou. Descartamos esta comparação.';return;}
+      const current=choicesNow().find(v=>v.i===i);
+      if(!current || current.site.lat!==site.lat || current.site.lon!==site.lon ||
+        current.p.t!==p.t || current.p.from!==p.from || current.p.stamp!==p.stamp ||
+        current.p.popApp!==p.popApp || current.p.med!==p.med || Date.now()<began){
+        status.textContent='O ponto ou a previsão mudou. Refaça a comparação.';return;
+      }
       const wx=extra.value;
-      const open=wx && !wx.cached ? ensAt(0,p.t,{wx,samples:[spot],liveFrom:0}) : null;
-      const wn=experimental.value?.[0]?.data;
+      const open=wx && !wx.cached && fresh(wx.fetchedAt,Date.now()) ?
+        ensAt(0,p.t,{wx,samples:[spot],liveFrom:0}) : null;
+      const item=experimental.value?.[0], wn=item?.data;
+      const wnMedian=item?.time===p.t && item.point?.lat===site.lat && item.point?.lon===site.lon &&
+        wn?.start===p.from && number(wn.mm?.[2]) ? wn.mm[2] : null;
       const pop=validPop(p.popApp)?p.popApp:open?.pop;
       if(!validPop(pop)){
         status.textContent='Sem previsão aberta válida para conferir este horário.';return;
       }
       // Nunca usar o volume condicional do app como previsão incondicional.
-      const med=wx&&!wx.cached ? wx.list.map(m=>valueAt(wx.models[m.id],'precipitation',0,p.t,'bucket')).filter(number):[];
+      const med=open ? wx.list.map(m=>valueAt(wx.models[m.id],'precipitation',0,p.t,'bucket')).filter(number):[];
       session.push({i,label,from:p.from,to:p.to,at:Date.now(),open:pop,
-        openMedian:med.length?median(med):p.med,
-        wnMedian:wn?.start===p.from ? wn.mm[2] : null,obs:null});
+        openMedian:open ? (med.length?median(med):null) : (number(p.med)?p.med:null),
+        wnMedian,obs:null});
       status.textContent='Previsões separadas antes da hora avaliada. Volte após o intervalo para informar a medição.';
     } catch(_){
       if(task===pending) status.textContent='Não foi possível preparar a comparação.';
@@ -6319,7 +6500,8 @@ const TripCheck = (() => {
     }
   }
   function score(rows){
-    const ready=rows.filter(r=>r.at<r.from && r.to<=Date.now() && number(r.obs));
+    const now=Date.now();
+    const ready=rows.filter(r=>hour(r) && alive(r,now) && r.to<=now && number(r.obs) && r.obs<=500);
     const prob=ready.filter(r=>validPop(r.open));
     const amount=ready.filter(r=>number(r.wnMedian)&&number(r.openMedian));
     const mean=(a,k,f)=>a.reduce((s,r)=>s+f(r[k],r.obs),0)/a.length;
@@ -6331,35 +6513,51 @@ const TripCheck = (() => {
       error(amount,'openMedian')+' e mediana WeatherNext 3 '+error(amount,'wnMedian')+'.');
     return out.join(' ');
   }
+  // O campo pertence à fotografia, não ao índice da rota. Uma atualização de
+  // relógio preserva foco, seleção e uma entrada decimal ainda incompleta.
+  const controls=new Map();
+  function createRow(r){
+    const line=document.createElement('div'), title=document.createElement('b'), label=document.createElement('label');
+    const input=document.createElement('input'), caption=document.createTextNode('');
+    title.textContent=r.label+' · '+fmt(r.from)+' até '+fmt(r.to);
+    const info=document.createElement('p');
+    info.textContent='Conjunto aberto · '+pct(r.open)+' de chance de chuva. '+
+      (number(r.wnMedian)?'WeatherNext 3 disponível para volume.':'Sem mediana do WeatherNext 3.')+
+      ' Expira em '+fmt(r.at+24*HOUR)+'.';
+    input.type='number';input.min='0';input.max='500';input.step='any';input.inputMode='decimal';
+    input.dataset.id=String(r.i);
+    const save=e=>{
+      const now=Date.now();
+      if(!session.includes(r) || now<r.to) return;
+      if(!alive(r,now)) return refresh();
+      r.obs=input.validity.valid && number(input.valueAsNumber)?input.valueAsNumber:null;
+      if(e.type==='change' && !input.validity.valid) input.reportValidity();
+      outcome.textContent=score(session);
+    };
+    input.addEventListener('input',save);
+    input.addEventListener('change',save);
+    label.append(caption,input);line.append(title,info,label);records.append(line);
+    return {line,input,caption};
+  }
   function render(){
     const now=Date.now();
-    session=session.filter(r=>now<r.at+24*HOUR);
-    if(!session.length && !pending) version=null;
     $('#trial-clear').hidden=!session.length&&!pending;
-    const old=new Map([...records.querySelectorAll('input')].map(e=>[e.dataset.id,e.value]));
-    records.replaceChildren();
-    for(const r of session){
-      const line=document.createElement('div'), title=document.createElement('b'), label=document.createElement('label');
-      const input=document.createElement('input');
-      title.textContent=r.label+' · '+fmt(r.from)+' até '+fmt(r.to);
-      const info=document.createElement('p');
-      info.textContent='Conjunto aberto · '+pct(r.open)+' de chance de chuva. '+
-        (number(r.wnMedian)?'WeatherNext 3 disponível para volume.':'Sem mediana do WeatherNext 3.');
-      label.textContent=now<r.to?'Aguarde o fim do intervalo.':'Total medido nessa hora (mm)';
-      input.type='number';input.min='0';input.max='500';input.step='any';input.inputMode='decimal';input.disabled=now<r.to;
-      input.dataset.id=String(r.i);input.value=old.get(String(r.i))??r.obs??'';
-      input.addEventListener('change',()=>{
-        if(Date.now()<r.to || !session.includes(r)) return;
-        r.obs=input.validity.valid && number(input.valueAsNumber)?input.valueAsNumber:null;
-        if(input.value && r.obs==null) input.reportValidity();
-        outcome.textContent=score(session);
-      });
-      label.append(input);line.append(title,info,label);records.append(line);
+    for(const [r,row] of controls){
+      if(!session.includes(r)){ row.line.remove(); controls.delete(r); }
     }
-    outcome.textContent=score(session);
+    for(const r of session){
+      if(!controls.has(r)) controls.set(r,createRow(r));
+      const {input,caption}=controls.get(r);
+      const disabled=now<r.to;
+      if(!caption.data || input.disabled!==disabled){
+        input.disabled=disabled;
+        caption.data=disabled?'Aguarde o fim do intervalo.':'Total medido nessa hora (mm)';
+      }
+    }
+    const text=score(session);
+    if(outcome.textContent!==text) outcome.textContent=text;
   }
   start.addEventListener('click',collect); $('#trial-clear').addEventListener('click',clear);
-  $('#conf-clear').addEventListener('click',clear);
   panel.addEventListener('toggle',()=>{if(panel.open)refresh();});
   window.addEventListener('pagehide',clear);
   window.addEventListener('storage',e=>{if(!e.key||e.key==='tnc-gkey')clear();});
@@ -6410,7 +6608,7 @@ const Radar = (() => {
   const ctx = $('#radar-canvas').getContext('2d');
   let key = '', route = '', frames = [], job, playing, timer, wanted = false, next = 0;
   let attempts = [];
-  const date = t => new Date(t).toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'});
+  const date = t => new Date(t).toLocaleString('pt-BR', {day:'2-digit',month:'2-digit',hour:'2-digit', minute:'2-digit'});
   const age = t => Math.floor((Date.now() - t) / MIN);
   const fresh = t => Number.isFinite(t) && Date.now() >= t && Date.now() - t <= MAX_AGE;
 
@@ -6436,11 +6634,11 @@ const Radar = (() => {
   // Referência local no mesmo Web Mercator dos mosaicos 512 × 512, zoom 7.
   function region(point){
     if(!point || !Number.isFinite(point.lat) || !Number.isFinite(point.lon) ||
-       Math.abs(point.lat) > 70 || Math.abs(point.lon) > 179) throw Error('posição');
+       Math.abs(point.lat) > 70 || Math.abs(point.lon) > 180) throw Error('posição');
     const round = v => Math.round(v * 2) / 2, lat = round(point.lat), lon = round(point.lon);
     const rad = Math.PI / 180, world = 512 * (2 ** 7);
     const y = v => Math.asinh(Math.tan(v * rad));
-    const project = p => [256 + (p.lon - lon) * world / 360, 256 + (y(lat) - y(p.lat)) * world / (2 * Math.PI)];
+    const project = p => [256 + (((p.lon - lon + 540)%360)-180) * world / 360, 256 + (y(lat) - y(p.lat)) * world / (2 * Math.PI)];
     return {center:project(point), project, scale:world/(40075 * Math.cos(point.lat * rad)),
       path:'/512/7/' + lat.toFixed(1) + '/' + lon.toFixed(1)};
   }
@@ -6479,7 +6677,7 @@ const Radar = (() => {
     });
     if(focus.value === 'scrub' && !S.route.google){
       const p = S.samples[S.scrub], name = nearName(S.scrub);
-      return {lat:p.lat, lon:p.lon, name:'Km '+nf(Math.round(p.dist / 1000))+(name ? ' · '+name : '')};
+      return {lat:p.lat, lon:p.lon, name:'Km '+nf(p.dist / 1000,1)+(name ? ' · '+name : '')};
     }
     const p = focus.value === 'from' ? S.from : S.to;
     return {lat:p.lat, lon:p.lon, name:(focus.value === 'from' ? 'Partida · ' : 'Destino · ')+p.label};
@@ -6497,7 +6695,14 @@ const Radar = (() => {
     ctx.setLineDash([]);
     if(!S.route.google){
       ctx.beginPath();
-      for(const p of S.samples) ctx.lineTo(...geo.project(p));
+      let previous;
+      for(const xy of (S.route.coords || S.samples)){
+        const p=Array.isArray(xy)?{lon:xy[0],lat:xy[1]}:xy;
+        const [a,b]=geo.project(p);
+        if(previous==null || Math.abs(a-previous)>32768) ctx.moveTo(a,b);
+        else ctx.lineTo(a,b);
+        previous=a;
+      }
       ctx.strokeStyle = '#fff'; ctx.lineWidth = 6; ctx.stroke();
       ctx.strokeStyle = '#152335'; ctx.lineWidth = 3; ctx.stroke();
     }
@@ -6568,7 +6773,8 @@ const Radar = (() => {
       const latest = list.pop();
       const [image,mask] = await Promise.all([tile(latest),
         download(HOST + '/v2/coverage/0' + geo.path + '/0/0_0.png',task,true).catch(() => null)]);
-      if(task.signal.aborted) return;
+      if(task.signal.aborted || !relevant()) return;
+      if(!fresh(latest.at)){ reason='Sem mosaico de radar recente.'; throw Error('data'); }
       let coverage = 'Máscara indisponível. Cobertura desconhecida.';
       if(mask){
         ctx.clearRect(0,0,512,512); ctx.drawImage(mask,0,0);
@@ -6618,7 +6824,9 @@ const Radar = (() => {
       focus.add(new Option('Destino','to')); focus.add(new Option('Partida','from'));
       if(navigator.geolocation) focus.add(new Option('GPS do aparelho','gps'));
     }
-    const k = [r,focus.value,focus.value === 'scrub' ? S.scrub : ''].join('/');
+    const point=focus.value==='scrub' ? S.samples?.[S.scrub] :
+      focus.value==='from' ? S.from : focus.value==='to' ? S.to : null;
+    const k = [r,focus.value,focus.value === 'scrub' ? S.scrub : '',point?.lat,point?.lon,point?.label].join('/');
     if(k !== key){ cancel(); key = k; }
   }
   panel.addEventListener('toggle', () => panel.open ? sync() : cancel());
@@ -7305,6 +7513,8 @@ function setBusy(on, msg = ''){
   S.busy = on;
   els.go.setAttribute('aria-busy', String(on));
   els.go.disabled = on;
+  // Evita combinar um endereço digitado durante a consulta com a rota já solicitada.
+  for(const field of $$('#plan-body > :is(.od,.od-extra,.when,#repeat-hour,.seg,.saved)')) field.inert = on;
   els.status.textContent = on ? msg : '';
   els.layout.classList.toggle('is-loading', on && !!S.trip);
 }
@@ -7363,7 +7573,7 @@ function commitWhen(occurrence = false){
 }
 function markNow(){
   const btn = $('#now-btn');
-  if(btn) btn.setAttribute('aria-pressed', String(!!S.nowMode));
+  if(btn) btn.setAttribute('aria-pressed', String(!!(S.pendingWhen?.now ?? S.nowMode)));
   els.date.min = isoLocal(Date.now());
   els.date.max = isoLocal(nextDay(Date.now(), 14));
 }
@@ -7377,7 +7587,12 @@ function checkDeviceClock(){
     return;
   }
   clockZone = zone;
-  writeWhen(readDepart());
+  if(S.pendingWhen){
+    const active=S.when;
+    writeWhen(S.pendingWhen.when.ms);
+    S.pendingWhen.when=S.when;
+    S.when=active;
+  } else writeWhen(readDepart());
   markNow();
   if(S.trip){
     for(const p of S.trip.pts) if(!p.past) p.local = Journey.local(S.samples[p.i], p.t);
@@ -7442,8 +7657,16 @@ function setSheet(s){
 }
 /* leva o cursor a um ponto do trajeto e, no celular, abre o gráfico junto do mapa */
 /* computador: as abas do painel da direita */
+// O diário precisa estar na aba de verificação no computador e no menu do celular.
+function placeDiary(){
+  const diary=$('#conf'), drawer=$('#drawer');
+  const onTab=!isMobile() && drawer.hidden && els.layout.dataset.tab==='ajustes';
+  const parent=onTab?els.layout:$('#drawer-slots');
+  if(diary.parentElement!==parent) parent.insertBefore(diary,!onTab && $('#about').parentElement===parent ? $('#about') : null);
+}
 function setTab(t){
   els.layout.dataset.tab = t;
+  placeDiary();
   $$('#dtabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
   if(S.trip && !isMobile()) requestAnimationFrame(() => { if(t === 'grafico'){ renderRuler(); renderModels(); renderDepart(); } });
 }
@@ -7451,9 +7674,10 @@ function focusPoint(i){
   WNChart.show(false);
   setScrub(i, {pan: true, force: true});
   if(isMobile()){ if(S.sheet !== 'half') setSheet('half'); }
-  else if(els.layout.dataset.tab === 'resumo') setTab('grafico');      /* a leitura do ponto fica na aba do gráfico */
+  else if(els.layout.dataset.tab !== 'grafico') setTab('grafico');      /* a leitura do ponto fica na aba do gráfico */
 }
 function applyMode(){
+  placeDiary();
   const mw = $('#mapwrap'), pin = $('#pin');
   if(isMobile()){ if(mw.parentElement !== document.body) document.body.insertBefore(mw, $('#app')); }
   else { if(mw.parentElement !== pin) pin.insertBefore(mw, pin.firstChild); }
@@ -7494,7 +7718,7 @@ function toggleSave(){
   writeSaved(list); updateSaveBtn(); renderSaved();
 }
 function setMode(mode, slack){
-  if(MODES[mode]){ S.mode = mode; const r = $(`input[name="mode"][value="${mode}"]`); if(r) r.checked = true; }
+  if(Object.hasOwn(MODES,mode)){ S.mode = mode; const r = $(`input[name="mode"][value="${mode}"]`); if(r) r.checked = true; }
   const sv = String(slack);
   if(['0', '0.1', '0.2', '0.3'].includes(sv)){ S.slack = +sv; const r = $(`input[name="slack"][value="${sv}"]`); if(r) r.checked = true; }
 }
@@ -7537,6 +7761,7 @@ function locateNow(maxAge = 60 * 1000){
 function setHere(which, quiet){
   S.pick[which] = hereObj();
   els[which].value = HERE_LABEL;
+  showPending();
   locateNow().catch(e => { if(!quiet) showError(e); });
 }
 
@@ -7572,11 +7797,12 @@ const Vias = (() => {
       row.list.innerHTML = items.map((p, i) => `<li role="option" data-i="${i}"><span class="o-main">${esc(p.label)}</span>${(p.kind || p.detail) ? `<span class="o-sub">${esc([p.kind, p.detail].filter(Boolean).join(' · '))}</span>` : ''}</li>`).join('');
       row.list.hidden = !items.length; row.input.setAttribute('aria-expanded', String(!!items.length));
     };
-    const choose = p => { row.pick = p; row.input.value = text(p); items = []; close(); changed(); };
+    const choose = p => { if(!p) return; ++my; clearTimeout(timer); ctl?.abort(); row.pick = p; row.input.value = text(p); items = []; close(); changed(); };
     row.input.addEventListener('input', () => {
       const was = row.pick && row.pick.pass; row.pick = null; if(was) relabel(); clearTimeout(timer); if(ctl) ctl.abort();
       const q = row.input.value.trim();
-      if(q.length < 3){ items = []; render(); return; }
+      items = []; close(); ++my;
+      if(q.length < 3) return;
       const me = ++my;
       timer = setTimeout(async () => {
         ctl = new AbortController();
@@ -7588,7 +7814,8 @@ const Vias = (() => {
       if(e.key === 'Enter'){ e.preventDefault(); if(!row.list.hidden && items.length) choose(items[0]); else plan(); }
       else if(e.key === 'Escape') close();
     });
-    row.list.addEventListener('pointerdown', e => { const li = e.target.closest('li'); if(!li) return; e.preventDefault(); choose(items[+li.dataset.i]); });
+    row.list.addEventListener('mousedown', e => e.preventDefault());
+    row.list.addEventListener('click', e => { const li = e.target.closest('li'); if(li) choose(items[+li.dataset.i]); });
     row.input.addEventListener('blur', () => setTimeout(close, 160));
     row.el.querySelector('.via-del').addEventListener('click', () => { const had = !!(row.pick || row.input.value.trim()); remove(row); if(had) changed(); });
     /* arrastar pelo ícone de três traços */
@@ -7655,6 +7882,7 @@ const Vias = (() => {
       if(!q) continue;
       let res;
       try{ res = await searchPlaces(q); }catch(_){ throw new AppError('A busca de lugares não respondeu. Tente de novo em instantes.'); }
+      if(r.input.value.trim()!==q || r.pick) throw new AppError('A parada mudou durante a busca. Confira e trace a rota novamente.');
       if(!res.length) throw new AppError(`Não encontrei a parada “${q}”. Tente incluir a cidade e o estado.`);
       r.pick = res[0]; r.input.value = text(res[0]); out.push(res[0]);
     }
@@ -7667,7 +7895,11 @@ const Vias = (() => {
   /* os lugares já escolhidos, na ordem; e a retirada de um ponto pelo próprio lugar (o ponto branco no mapa) */
   const places = () => rows.filter(r => r.pick && isFinite(r.pick.lat)).map(r => r.pick);
   function drop(place){ const r = rows.find(x => x.pick === place); if(r){ remove(r); changed(); } }
-  return {add, set, resolve, reverse, lock, relabel, rename, places, drop, MAX};
+  const matches = vias => {
+    const filled=rows.filter(r=>r.input.value.trim());
+    return filled.length===vias.length && filled.every((r,i)=>r.pick===vias[i]);
+  };
+  return {add, set, resolve, reverse, lock, relabel, rename, places, drop, matches, MAX};
 })();
 
 function combo(which){
@@ -7682,21 +7914,24 @@ function combo(which){
   };
   /* a primeira sugestão, com o campo vazio, é a própria localização */
   const offerHere = () => { if(S.demo) return; const o = S.pick[which === 'from' ? 'to' : 'from']; items = (o && o.here || !('geolocation' in navigator) ? [] : [hereObj()]).concat(MapCtl.canPick() ? [{mapPick: true, label: 'Escolher no mapa', detail: '', kind: 'toque no ponto desejado'}] : []); active = -1; render(); };
-  input.addEventListener('focus', () => { if(input.value.trim().length < 3 || input.value.trim() === HERE_LABEL) offerHere(); });
+  input.addEventListener('focus', () => { if(!input.value.trim() || input.value.trim() === HERE_LABEL) offerHere(); });
   const pick = p => {
+    if(!p) return;
+    clearTimeout(timer); ctl?.abort(); ++seq;
     if(p.mapPick){ items = []; close(); input.blur(); startPick(which); return; }
     if(p.here){ items = []; close(); setHere(which); if(which === 'from' && !els.to.value.trim()) els.to.focus(); return; }
     S.pick[which] = p;
     input.value = p.detail ? `${p.label}, ${p.detail}` : p.label;
+    showPending();
     items = []; close();
     if(which === 'from' && !els.to.value.trim()) els.to.focus();
   };
   input.addEventListener('input', () => {
     S.pick[which] = null;
-    clearTimeout(timer); if(ctl) ctl.abort();
+    showPending();
+    clearTimeout(timer); ctl?.abort(); ++seq; items=[]; close();
     const q = input.value.trim();
-    if(q.length < 3 || S.demo){ if(q.length < 3) offerHere(); else { items = []; render(); } return; }
-    if(items.length && (items[0].here || items[0].mapPick)){ items = []; render(); }      /* começou a digitar um endereço: a sugestão da localização sai */
+    if(q.length < 3 || S.demo){ if(!q.length) offerHere(); else { items = []; render(); } return; }
     const my = ++seq;
     timer = setTimeout(async () => {
       ctl = new AbortController();
@@ -7714,14 +7949,16 @@ function combo(which){
       active = (active + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; render();
     } else if(e.key === 'Enter'){
       e.preventDefault();
-      if(!list.hidden && items.length){ pick(items[Math.max(0, active)]); if(which === 'to') plan(); }
+      if(!list.hidden && items.length){ const option=items[Math.max(0,active)]; pick(option); if(which === 'to' && !option.mapPick) plan(); }
       else if(which === 'from') els.to.focus();
       else plan();
     } else if(e.key === 'Escape') close();
   });
-  list.addEventListener('pointerdown', e => {
-    const li = e.target.closest('li'); if(!li) return;
-    e.preventDefault(); pick(items[+li.dataset.i]);
+  // Aguarde o fim do toque antes de revelar o mapa. Do contrário, o
+  // mesmo gesto pode cair sobre o mapa e escolher um ponto sozinho.
+  list.addEventListener('mousedown',e=>e.preventDefault());
+  list.addEventListener('click', e => {
+    const li=e.target.closest('li'); if(li) pick(items[+li.dataset.i]);
   });
   input.addEventListener('blur', () => setTimeout(close, 160));
   return {close};
@@ -7747,6 +7984,7 @@ async function resolvePlace(which){
   let res;
   try{ res = await searchPlaces(q); }
   catch(_){ throw new AppError('A busca de lugares não respondeu. Tente de novo em instantes.'); }
+  if(input.value.trim()!==q || S.pick[which]) throw new AppError('O local mudou durante a busca. Confira e trace a rota novamente.');
   if(!res.length) throw new AppError(`Não encontrei “${q}”. Tente incluir a cidade e o estado.`);
   S.pick[which] = res[0];
   input.value = res[0].detail ? `${res[0].label}, ${res[0].detail}` : res[0].label;
@@ -7767,10 +8005,12 @@ function dataAge(){
 setInterval(dataAge, MIN);
 document.addEventListener('visibilitychange', dataAge);
 function recompute(opts = {}){
+  if(S.draft && S.trip) return;
   Calib.touch();
   S.departMs = readDepart();
   if(Number.isFinite(S.liveDepart)) writeWhen(S.departMs);
   S.trip = computeTrip(S.departMs);
+  S.trip.settings = {mode:S.mode, slack:S.slack, now:S.nowMode};
   Journey.plan(S.trip);
   S.slots = exploreDay(startOfDay(S.departMs));
   if(opts.focusWorst){
@@ -7858,9 +8098,16 @@ async function plan(opts = {}){
   if(S.busy) return;
   if(Live.on() && !opts.live) Live.stop();
   hideError();
-  if(!opts.live && (!els.time.validity.valid || S.when.date !== els.date.value || S.when.time !== els.time.value)){
-    if(!commitWhen()) return;
-    S.nowMode = false;
+  const staged = S.pendingWhen;
+  if(!opts.live){
+    if(staged && staged.when.date === els.date.value && staged.when.time === els.time.value && els.time.validity.valid){
+      S.when=staged.when; S.nowMode=staged.now;
+    } else if(!els.time.validity.valid || S.when.date !== els.date.value || S.when.time !== els.time.value){
+      if(!commitWhen()) return;
+      S.nowMode = false;
+    }
+    S.pendingWhen=null;
+    if(locationsEdited()) setMode($('input[name="mode"]:checked').value,$('input[name="slack"]:checked').value);
   }
   if(S.demo){ applyWhen(); showResult(); return; }
   if(!opts.live){ if(S.nowMode) syncNow(); else clampWhen(); }       /* "agora" é o momento da consulta, não o de quando a página abriu */
@@ -7894,7 +8141,23 @@ async function plan(opts = {}){
       writeHash();
     } else showDraft({from, to, vias, pins, profile, alts, i: i0}, opts.keep);
     ok = true;
-  }catch(e){ if(!opts.valid || opts.valid()) showError(e); }
+  }catch(e){
+    if(!opts.live && (S.draft || S.trip)){
+      const previous = S.draft || S.trip, cfg = previous.settings;
+      if(cfg){
+        // A busca falhou. Preserva o caminho confirmado, inclusive o meio de transporte.
+        const attemptedNow=S.nowMode;
+        setMode(cfg.mode,cfg.slack);
+        S.nowMode=cfg.now;
+        if(locationsEdited()){
+          S.pendingWhen={when:S.when,now:attemptedNow};
+          S.when={ms:previous.dep,date:isoLocal(previous.dep),time:hhmm(previous.dep)};
+        } else writeWhen(previous.dep);
+        markNow(); showPending(); updatePill();
+      }
+    }
+    if(!opts.valid || opts.valid()) showError(e);
+  }
   finally{ setBusy(false); settle(ok); }
   return ok;
 }
@@ -7946,7 +8209,7 @@ async function adopt(alts, i, ctx){
   /* a viagem que estava na tela foi calculada para os trechos do caminho antigo: ela sai de cena antes de o mapa ser
      redesenhado (senão os avisos antigos apontariam para trechos que o caminho novo não tem), e a nova é calculada logo abaixo */
   S.trip = null; S.scrub = 0;
-  endDraft();
+  endDraft(); showPending();
   recompute({focusWorst: true});
   MapCtl.setTrip(!(ctx.keep || ctx.hold));
   if(!ctx.keep) showResult(); else minPlan(true);      /* consulta refeita a partir dos ajustes: a tela fica onde está */
@@ -7955,7 +8218,8 @@ async function adopt(alts, i, ctx){
   loadExtras(id);
   if(gOnly) fogRefresh();
   Conf.record(S.trip);
-  googRefresh();
+  // Não repetir a consulta recém-concluída por lacunas nas páginas do Google.
+  if(!primGoogle()) googRefresh();
   Stats.search({mode: S.mode, dist: route.dist, dep, gOnly, gSide: !gOnly && !!G, routeGoogle: !!route.google, stops: S.vias.length + S.pins.length, why: ctx.why,
     from: S.from, to: S.to, desc: route.desc || ''});
 }
@@ -7989,8 +8253,9 @@ function renderDraft(){
   $('#draft-cancel').hidden = !S.trip;
 }
 function showDraft(d, keep){
+  d.dep=readDepart(); d.settings={mode:S.mode,slack:S.slack,now:S.nowMode};
   d.edit = !!keep;                 /* caminho vindo de um ajuste (e não de uma consulta nova): o mapa fica onde está, também ao confirmar */
-  S.draft = d;
+  S.draft = d; showPending();
   els.layout.classList.add('drafting'); document.body.classList.add('drafting');
   if(isMobile()) setSheet('peek'); else setTab('resumo');
   renderDraft();
@@ -8007,7 +8272,13 @@ function selectDraft(i){
 async function confirmDraft(){
   const d = S.draft;
   if(!d || S.busy) return;
+  if(locationsEdited() || S.pendingWhen || d.profile!==MODES[S.mode].profile){ await plan(); return; }
   if(!els.time.validity.valid){ els.time.reportValidity(); return; }
+  if(S.nowMode) syncNow(); else clampWhen();
+  const route=d.alts[d.i].route;
+  if(route.google && route.drive && Math.abs(readDepart()-route.dep)>20*MIN){
+    await plan(); els.status.textContent='Confira o novo caminho e o trânsito antes de confirmar.'; return;
+  }
   hideError();
   let ok = false;
   setBusy(true, 'Buscando a previsão…');
@@ -8016,12 +8287,39 @@ async function confirmDraft(){
   finally{ setBusy(false); settle(ok); }
 }
 /* desiste do caminho novo e volta ao resultado que estava na tela */
+function locationsEdited(){
+  const p=S.draft || (S.trip && S);
+  return !!p && !S.demo && (S.pick.from!==p.from || S.pick.to!==p.to || !Vias.matches(p.vias||[]));
+}
+function showPending(){
+  $('#unsaved-route').hidden=!(locationsEdited() || S.pendingWhen);
+}
+function resetFields(p){
+  S.pendingWhen=null;
+  for(const key of ['from','to']){
+    const place=S.pick[key]=p[key];
+    els[key].value=place.detail?place.label+', '+place.detail:place.label;
+  }
+  Vias.set(p.vias||[]);
+  const cfg=p.settings || p.trip?.settings;
+  if(cfg && !Live.on()){
+    setMode(cfg.mode,cfg.slack);
+    S.nowMode=cfg.now; writeWhen(p.dep ?? p.trip.dep); markNow();
+  }
+  hideError(); showPending();
+}
+function closeEditor(){
+  if(S.busy) return;
+  if((S.draft || S.trip) && !S.demo && (locationsEdited() || S.pendingWhen || !els.time.validity.valid || !els.date.validity.valid)) resetFields(S.draft || S);
+  S.folded=true; minPlan(true);
+}
 function cancelDraft(){
-  if(!S.draft) return;
+  if(!S.draft || S.busy) return;
   endDraft();
   if(S.from && S.to){
-    S.pick.from = S.from; els.from.value = S.from.label; S.pick.to = S.to; els.to.value = S.to.label; Vias.set(S.vias || []);
-    updatePill(); MapCtl.setTrip();
+    resetFields(S);
+    recompute(); updatePill(); MapCtl.setTrip();
+    if(S.gOnly) fogRefresh();
   }
 }
 
@@ -8063,7 +8361,10 @@ function renderAlts(){
   $('#alts-key').hidden = S.demo || !S.alts || S.alts.length < 2 || !S.trip;
   if(S.demo || !S.alts || S.alts.length < 2 || !S.trip){ box.hidden = true; box.innerHTML = ''; return; }
   const k = 1 + S.slack, best = Math.min(...S.alts.filter(a => !a.stale).map(a => a.route.dur));
-  if(S.alts[S.alt] && S.pAnyNow != null){ S.alts[S.alt].stat = S.pAnyNow; S.alts[S.alt].statLabel = S.pAnyLabel; }
+  // Só comparar cartões calculados para o mesmo instante e a mesma folga.
+  const stamp=JSON.stringify([S.departMs,S.slack,Prefs.get().prim,S.trip.first]);
+  for(const a of S.alts) if(a.statStamp!==stamp) a.stat=null;
+  Object.assign(S.alts[S.alt], {stat:S.pAnyNow,statLabel:S.pAnyLabel,statStamp:stamp});
   box.hidden = false;
   box.innerHTML = S.alts.map((a, i) => `<button type="button" class="alt" data-i="${i}" aria-pressed="${i === S.alt}">` + (a.stale
     ? `<b>Outro caminho</b><span>${esc(kmText(a.route.dist))}${a.route.desc ? ', ' + esc(a.route.desc) : ''}</span><span>toque para refazer com o novo horário</span></button>`
@@ -8147,7 +8448,7 @@ async function retimeGoogle(dep){
 
 /* busca a previsão do Google (quando há chave) e redesenha o que depende dela */
 async function googRefresh(){
-  if(!Goog.allowed() || !S.trip) return;
+  if(!Goog.allowed() || !S.trip || S.draft) return;
   const id = S.routeId;
   try{
     const g = await Goog.load();
@@ -8307,10 +8608,19 @@ function initUI(){
   applyMode();
   renderSaved();
 
-  els.go.addEventListener('click', plan);
+  els.go.addEventListener('click', () => plan());
+  $('#vias').addEventListener('input', showPending);
   /* mexer no dia ou na hora sai do "agora"; um horário que já passou volta para agora */
   const whenEdited = e => {
     if(!canEditDeparture()) return;
+    if(locationsEdited()){
+      const old=S.when;
+      const valid=commitWhen(e.target.id==='occurrence');
+      S.pendingWhen=valid ? {when:S.when,now:false} : null;
+      S.when=old;
+      markNow(); showPending(); return;
+    }
+    S.pendingWhen=null;
     if(!commitWhen(e.target.id === 'occurrence')) return;
     if(!S.demo && !Live.on()){
       S.nowMode = false;
@@ -8326,18 +8636,24 @@ function initUI(){
   $('#now-btn').addEventListener('click', () => {
     if(S.demo || !canEditDeparture()) return;
     hideError();
-    S.nowMode = true; syncNow();
+    if(locationsEdited()){
+      const old=S.when;
+      writeWhen(Date.now()); S.pendingWhen={when:S.when,now:true}; S.when=old;
+      markNow(); showPending(); return;
+    }
+    S.pendingWhen=null; S.nowMode = true; syncNow();
     if(S.draft) plan(); else if(S.route) applyWhen();
   });
 
   $$('input[name="mode"]').forEach(r => r.addEventListener('change', () => {
+    if(locationsEdited()){ showPending(); return; }
     const prev = MODES[S.mode].profile;
     S.mode = r.value;
     if(S.draft && !S.demo){ plan(); return; }
     if(!S.route) return;
     if(S.demo || MODES[S.mode].profile === prev){ recompute(); if(!S.demo) writeHash(); } else plan();
   }));
-  $$('input[name="slack"]').forEach(r => r.addEventListener('change', () => { S.slack = +r.value; if(S.draft) renderDraft(); if(S.route){ recompute(); if(!S.demo) writeHash(); } }));
+  $$('input[name="slack"]').forEach(r => r.addEventListener('change', () => { if(locationsEdited()){ showPending(); return; } S.slack = +r.value; if(S.draft){ S.draft.settings.slack=S.slack; renderDraft(); return; } if(S.route){ recompute(); if(!S.demo) writeHash(); } }));
 
   els.swap.addEventListener('click', () => {
     const v = els.from.value; els.from.value = els.to.value; els.to.value = v;
@@ -8349,8 +8665,8 @@ function initUI(){
 
   /* barra de viagem e painel (celular) */
   $('#pill').addEventListener('click', () => { S.folded = false; els.plan.classList.remove('is-min'); $('#plan-close').hidden = false; });
-  $('#plan-close').addEventListener('click', () => { S.folded = true; minPlan(true); });
-  $('#plan-fold').addEventListener('click', () => { S.folded = true; minPlan(true); });
+  $('#plan-close').addEventListener('click', closeEditor);
+  $('#plan-fold').addEventListener('click', closeEditor);
   /* painel em três níveis: os botões dizem o que há em cada um; deslizar para cima ou para baixo também funciona */
   const bar = $('#sheetbar'); let gy = null, swiped = false;
   bar.addEventListener('pointerdown', e => { gy = e.clientY; swiped = false; });
@@ -8554,7 +8870,7 @@ function initUI(){
   $('#conf-opt').addEventListener('change', e => Conf.opt(e.target.checked));
   $('#conf-run').addEventListener('click', Conf.showRows);
   $('#conf-clear').addEventListener('click', () => {
-    if(confirm('Apagar todos os registros do diário deste aparelho?')) Conf.clear();
+    if(confirm('Apagar o diário deste aparelho e a comparação desta aba?')){ Conf.clear(); TripCheck.clear(); }
   });
   $('#conf-copy').addEventListener('click', async () => {
     const txt = Conf.report(), ta = $('#conf-report');
@@ -8575,7 +8891,11 @@ function initUI(){
   const seek = e => {
     if(!RG) return;
     const r = rc.getBoundingClientRect();
-    setScrub(Math.round((e.clientX - r.left - RG.L) / RG.pw * (RG.n - 1)), {pan: true});
+    const x=e.clientX-r.left;
+    let i=S.trip.first || 0;
+    const pts=S.trip.pts;
+    while(i<pts.length-1 && RG.X((pts[i].t+pts[i+1].t)/2)<x) i++;
+    setScrub(i, {pan:true});
   };
   rc.addEventListener('pointerdown', e => { drag = true; try{ rc.setPointerCapture(e.pointerId); }catch(_){ /* sem captura */ } seek(e); });
   rc.addEventListener('pointermove', e => { if(drag || e.pointerType === 'mouse') seek(e); });
@@ -8601,6 +8921,15 @@ function initUI(){
     $('#depart-cap').textContent = slotText(hit.s) + (hit.s.past ? ' Esse horário já passou.' : '');
     return hit;
   };
+  dc.addEventListener('keydown',e=>{
+    const steps={ArrowRight:1,ArrowLeft:-1,ArrowUp:1,ArrowDown:-1,Home:0,End:0};
+    if(!Object.hasOwn(steps,e.key) || !S.slots?.length || S.busy || !canEditDeparture()) return;
+    e.preventDefault();
+    const slots=S.slots.filter(s=>!s.past && (S.demo || s.dep>=Date.now()));
+    const target=e.key==='Home'?slots[0]:e.key==='End'?slots.at(-1):
+      steps[e.key]>0?slots.find(s=>s.dep>S.departMs):slots.reverse().find(s=>s.dep<S.departMs);
+    if(target) setDeparture(target.dep);
+  });
   dc.addEventListener('pointerdown', e => { dDrag = true; try{ dc.setPointerCapture(e.pointerId); }catch(_){ /* sem captura */ } dHit = preview(e); });
   dc.addEventListener('pointermove', e => { if(dDrag) dHit = preview(e) || dHit; else if(e.pointerType === 'mouse') preview(e); });
   dc.addEventListener('pointerup', () => {
@@ -8646,8 +8975,19 @@ function initUI(){
       : 'No Chrome do Android, abra o menu de três pontos e escolha “Instalar app” ou “Adicionar à tela inicial”. No iPhone, use “Compartilhar” e “Adicionar à Tela de Início”. No computador, use o ícone de instalar na barra de endereço. Depois de instalado, os links do site abrem direto no aplicativo.';
     $('#install').hidden = !can; $('#install-hint').hidden = !can;
   };
-  const openMenu = () => { drawer.hidden = false; installInfo(); window.dispatchEvent(new Event('tnc-goog')); };
-  const closeMenu = () => { drawer.hidden = true; };
+  let opener;
+  const openMenu = () => { opener = document.activeElement; drawer.hidden = false; placeDiary(); $('#drawer-close').focus({preventScroll:true}); installInfo(); window.dispatchEvent(new Event('tnc-goog')); };
+  const closeMenu = () => {
+    if(drawer.hidden) return;
+    drawer.hidden = true; placeDiary(); opener?.focus({preventScroll:true});
+  };
+  drawer.addEventListener('keydown',e=>{
+    if(e.key!=='Tab') return;
+    const items=[...drawer.querySelectorAll('a[href],button,input,textarea,select,summary,[tabindex="0"]')].filter(x=>!x.disabled && x.getClientRects().length);
+    const first=items[0], last=items.at(-1);
+    if(e.shiftKey && document.activeElement===first){e.preventDefault();last.focus();}
+    if(!e.shiftKey && document.activeElement===last){e.preventDefault();first.focus();}
+  });
   $$('[data-menu]').forEach(b => b.addEventListener('click', openMenu));
   $('#drawer-close').addEventListener('click', closeMenu);
   drawer.addEventListener('click', e => { if(e.target === drawer) closeMenu(); });
@@ -8735,7 +9075,7 @@ const Live = (() => {
      atualizar a nova viagem, nem manter o aparelho acordado depois de Parar. */
   const EVERY = {tick: 20000, traf: 5 * MIN, goog: 15 * MIN, wx: 3 * HOUR, retry: 20 * MIN,
     replan: 15 * MIN, off: 3 * MIN, far: 800, etaRadius: 2000, age: MIN, accuracy: 100};
-  let watch = null, timer = null, lock = null, generation = 0, working = false, polling = false;
+  let watch = null, timer = null, lock = null, generation = 0, positionEpoch = 0, routeEpoch = 0, working = false, polling = false;
   let last = null, vi = 0, lastShift = 0, msg = '', since = 0, resumedAt = 0, offSince = 0, firstOffReading = 0, replans = 0;
   let due = {}, notes = {}, audio = null, sounded = new Map(), pendingProduct = null;
   const on = () => timer !== null;
@@ -8744,7 +9084,7 @@ const Live = (() => {
   let resumeClock = false;
   const tooFar = () => !!last && last.sp.off > EVERY.etaRadius;
   const etaPaused = () => on() && (!reliable() || tooFar() || resumeClock);
-  const reliable = (now = Date.now()) => on() && !msg && last && now - last.at < EVERY.age &&
+  const reliable = (now = Date.now()) => on() && !msg && last && last.at <= now + 5000 && now - last.at < EVERY.age &&
     last.routeId === S.routeId && document.visibilityState === 'visible';
   function setMini(html){
     const m = $('#live-mini');
@@ -8937,7 +9277,8 @@ const Live = (() => {
       h += '<p class="live-alert">' + Short.formatAlert(alerts[0]) + '</p>';
       if(alerts.length > 1) h += '<details><summary>Mais avisos (' + (alerts.length - 1) + ')</summary>' +
         alerts.slice(1).map(a => '<p>' + Short.formatAlert(a) + '</p>').join('') + '</details>';
-    } else if(!caution && !off && !electrical && !airfield) h += '<p class="live-calm">Nenhum risco detectado nos dados disponíveis.</p>';
+    } else if(!caution && !off && !electrical && !airfield && !notes.wx && !notes.goog && !notes.reserve && !notes.traf)
+      h += '<p class="live-calm">Nenhum risco detectado nos dados disponíveis.</p>';
     if(caution) h += '<p class="live-warn">' + esc(caution) + '</p>';
     const rows = [];
     function row(label, j){
@@ -8981,7 +9322,19 @@ const Live = (() => {
     S.liveDistance = d;
     return old !== i;
   }
+  /* Interromper a validade dos pedidos, sem desativar o watchPosition.
+     A volta do sinal não pode tornar válida uma resposta da posição anterior. */
+  function interruptPosition(){
+    positionEpoch++;
+    if(pendingProduct){ due[pendingProduct] = 0; pendingProduct = null; }
+    working = polling = false;
+  }
   function unavailable(message){
+    interruptPosition();
+    // Um erro transitório e a posição seguinte podem chegar na mesma fila
+    // de eventos. Tolera até 1,5 s de entrega, sem aceitar leituras anteriores
+    // ao início da escuta, nem repetir o ponto que precedeu a perda do sinal.
+    if(!msg) resumedAt = Math.max(resumedAt, Date.now()-1500);
     msg = message;
     offSince = 0;
     MapCtl.meOff();
@@ -9003,7 +9356,8 @@ const Live = (() => {
     const shift = resumeClock || force || newHour || (gap > 90000 && (now - lastShift >= MIN || gap > 5 * MIN));
     if(shift){
       setClock(departure); lastShift = now; resumeClock = false;
-      if(!wxOk()) due.wx = 0;
+      // tick verifica a cobertura e respeita o prazo de nova tentativa
+      // mesmo quando o GPS precisa ajustar o relógio várias vezes.
     }
     if(moved || shift || S.trip.first !== S.liveFrom) recompute();
     const i = here();
@@ -9013,16 +9367,25 @@ const Live = (() => {
     if(!S.route || !S.trip || !on() || document.visibilityState !== 'visible') return;
     const {longitude: lon, latitude: lat, accuracy: acc} = pos.coords;
     const at = pos.timestamp, now = Date.now();
+    if(resumedAt > now + 5000) resumedAt = now;
     if(!Number.isFinite(at) || at < resumedAt || now - at >= EVERY.age || at > now + 5000){
       if(!reliable(now)) unavailable('GPS sem sinal.');
       return;
     }
-    if(last && at < last.at) return;
+    if(last && last.at <= now + 5000 && at < last.at) return;
+    if(msg && last && at === last.at && lon === last.lon && lat === last.lat) return;
     if(![lon, lat, acc].every(Number.isFinite) || Math.abs(lon) > 180 || Math.abs(lat) > 90 || acc < 0 || acc > EVERY.accuracy){
       unavailable('GPS impreciso. Aguarde uma leitura com até ' + EVERY.accuracy + ' m de incerteza.');
       return;
     }
     const first = !reliable(now), sp = snap(lon, lat);
+    if(last && last.at > now + 5000){
+      // O relógio foi atrasado. Uma coleta ou tentativa agora no futuro
+      // não pode adiar por horas a próxima consulta da viagem.
+      due = {traf:0, goog:0, wx:0, reserve:0, replan:0};
+    }
+    if(last && (last.sp.off > EVERY.far) !== (sp.off > EVERY.far)) routeEpoch++;
+    if(last && ((first && !msg) || (!tooFar() && sp.off > EVERY.etaRadius))) interruptPosition();
     if(first || sp.off <= EVERY.far) offSince = 0;
     if(sp.off > EVERY.far && !offSince){ offSince = now; firstOffReading = at; }
     last = {lon, lat, acc, sp, at, received: now, routeId: S.routeId};
@@ -9058,7 +9421,8 @@ const Live = (() => {
         S.liveDepart = on() ? old.liveDepart : null;
         Vias.set(S.vias || []);
         Object.assign(Pins, {list: old.pins, ref: old.ref, key: old.key});
-        notes.failed = 'Recálculo sem sucesso. Continua valendo a rota anterior.';
+        notes.failed = valid() ? 'Recálculo sem sucesso. Continua valendo a rota anterior.' :
+          'Recálculo cancelado. Continua valendo a rota anterior.';
       }
     }
   }
@@ -9067,7 +9431,10 @@ const Live = (() => {
   async function tick(){
     if(!on() || document.visibilityState !== 'visible') return;
     const now = Date.now(), token = generation, rid = S.routeId;
-    const current = () => on() && generation === token && S.routeId === rid;
+    if(last && !msg && (now - last.at >= EVERY.age || last.at > now + 5000)) unavailable('GPS sem sinal.');
+    const epoch = positionEpoch;
+    const samePositionSession = () => generation === token && positionEpoch === epoch;
+    const current = () => on() && samePositionSession() && S.routeId === rid;
     const positioned = () => current() && reliable();
     const valid = () => positioned() && !etaPaused();
     // Uma resposta descartada por perda do GPS não conta como atualização.
@@ -9077,15 +9444,14 @@ const Live = (() => {
       due[product] = Date.now() + delay;
       try{ return await run(); }
       finally{
-        if(generation === token){
+        if(samePositionSession()){
           pendingProduct = null;
           if(!valid()) due[product] = 0;
         }
       }
     }
-    if(last && !msg && now - last.at >= EVERY.age) unavailable('GPS sem sinal.');
     const probeAge = EVERY.age * 2 / 3;
-    if(!polling && now - (last?.at ?? since) >= probeAge && navigator.geolocation?.getCurrentPosition){
+    if(!polling && (now - (last?.at ?? since) >= probeAge || (last?.at ?? since) > now + 5000) && navigator.geolocation?.getCurrentPosition){
       /* watchPosition pode ficar silencioso em uma parada. Exigir nova leitura. */
       polling = true;
       const previous = last;
@@ -9105,17 +9471,18 @@ const Live = (() => {
       align(false);
       /* Duração no relógio da aplicação. O relógio do GPS confirma que recebemos
          posições distintas e recentes. Nunca deduzir movimento de um único ponto. */
+      const road = routeEpoch;
       if(offSince && now - offSince > EVERY.off && last.at > firstOffReading && now - due.replan > EVERY.replan && replans < 8){
-        await replanFromHere(() => positioned() && last.sp.off > EVERY.far);
+        await replanFromHere(() => positioned() && routeEpoch === road && last.sp.off > EVERY.far);
         return;
       }
       if(!valid()) return;
       Short.refresh(S.liveFrom || 0, valid);
       if(S.route.google && S.route.drive && last.sp.off <= EVERY.far && now >= due.traf){
         try{
-          const sameRoad = () => valid() && last.sp.off <= EVERY.far;
+          const sameRoad = () => valid() && routeEpoch === road && last.sp.off <= EVERY.far;
           const r = await update('traf', EVERY.traf, () => Traf.live({lat: last.lat, lon: last.lon}, last.sp.d, sameRoad));
-          if(!sameRoad()) return;
+          if(!sameRoad()){ if(current()) due.traf = 0; return; }
           if(r === 'replan'){
             notes.traf = 'O trânsito consultado corresponde a outro caminho. Mantida a rota escolhida.';
             if(expireTraffic(Date.now(), true)) recompute();
@@ -9133,15 +9500,24 @@ const Live = (() => {
         try{
           const g = await update('goog', EVERY.goog, () => Goog.load({from: S.liveFrom || 0, force: true, valid}));
           if(!valid()) return;
-          if(g && g.pop && S.trip){ delete notes.goog; recompute(); }
+          if(g?.pop) delete notes.goog;
           else notes.goog = 'Previsão do Google sem cobertura para o horário consultado.';
+          // O Google também pode ter substituído os dados por uma indicação
+          // de falta de cobertura. Não mantenha no painel os valores anteriores.
+          if(g && S.trip) recompute();
         }catch(_){ if(valid()) notes.goog = 'Falha ao consultar a previsão do Google às ' + hhmm(now) + '.'; }
       }
       if(!valid()) return;
       const coverage = S.goog && {...S.goog, from: Math.max(S.goog.from || 0, S.liveFrom || 0)};
-      if(S.gOnly && now >= (due.reserve || 0) && !Goog.covers(coverage, S.samples, S.departMs, 1 + S.slack)){
-        await update('reserve', EVERY.retry, () => needModels(valid));
+      if(!S.gOnly || Goog.covers(coverage, S.samples, S.departMs, 1 + S.slack)) delete notes.reserve;
+      else if(now >= (due.reserve || 0)){
+        const loaded = await update('reserve', EVERY.retry, () => needModels(valid));
         if(!valid()) return;
+        if(loaded){
+          delete notes.reserve;
+          if(!S.wx?.cached) delete notes.wx;
+        }
+        else notes.reserve = 'O Google não cobre toda a viagem e a previsão de reserva está indisponível. Nova tentativa em 20 min.';
       }
       const fog = S.gOnly, when = fog ? (S.wx && S.wx.fog && S.fogAt) : S.wxAt;
       /* Uma consulta inicial de neblina ainda pendente não é falha de atualização. */
@@ -9155,7 +9531,7 @@ const Live = (() => {
         else notes.wx = 'Sem novos dados dos modelos na tentativa das ' + hhmm(now) + '. Nova tentativa em 20 min.';
       }
     } finally {
-      if(token === generation){
+      if(samePositionSession()){
         working = false;
         if(resumeClock && !tooFar()) align(true);
         render();
@@ -9178,18 +9554,16 @@ const Live = (() => {
     }catch(_){ /* a tela pode apagar */ }
   }
   function suspend(){
-    if(pendingProduct){ due[pendingProduct] = 0; pendingProduct = null; }
+    interruptPosition();
     generation++;
-    working = polling = false;
     offSince = 0;
     if(watch != null){ navigator.geolocation.clearWatch(watch); watch = null; }
     if(lock){ lock.release().catch(() => {}); lock = null; }
     MapCtl.meOff();
   }
-  function listen(resuming = false){
+  function listen(){
     const token = generation;
-    since = Date.now();
-    resumedAt = resuming ? since : 0;
+    resumedAt = since = Date.now();
     try{
       watch = navigator.geolocation.watchPosition(p => {
         if(token === generation) fix(p);
@@ -9210,7 +9584,7 @@ const Live = (() => {
     S.liveFrom = 0; S.liveDistance = null;
     Stats.each('função: acompanhamento');
     const weather = S.goog && S.goog.routeId === S.routeId && S.goog.pop && S.goog.when;
-    due = {traf: 0, goog: weather ? weather + EVERY.goog : 0, wx: 0, replan: 0};
+    due = {traf: 0, goog: weather && weather <= Date.now() ? weather + EVERY.goog : 0, wx: 0, replan: 0};
     timer = setInterval(tick, EVERY.tick);
     enableSound(); listen();
     if(isMobile()) setSheet('mini');
@@ -9229,7 +9603,7 @@ const Live = (() => {
     if(!on()) return;
     suspend();
     msg = 'GPS sem sinal. Aguardando nova posição.';
-    if(document.visibilityState === 'visible') listen(true);
+    if(document.visibilityState === 'visible') listen();
     render();
   });
   function rebase(){
@@ -9238,7 +9612,17 @@ const Live = (() => {
     notes = {route: 'Rota refeita a partir da sua posição às ' + hhmm(Date.now()) + '.'};
     sounded.clear(); polling = false;
     S.liveFrom = 0; S.liveDistance = null;
-    if(last && S.route){ last.routeId = S.routeId; last.sp = snap(last.lon, last.lat); resumeClock = tooFar(); if(!tooFar()) progress(); }
+    if(last && S.route){
+      last.routeId = S.routeId;
+      last.sp = snap(last.lon, last.lat);
+      resumeClock = tooFar() || !reliable();
+      if(!resumeClock){
+        progress();
+        // O carro pode ter avançado enquanto a rota e a previsão eram carregadas.
+        lastShift = Date.now();
+        setClock(lastShift - last.sp.t * 1000 * (1 + S.slack));
+      }
+    }
     if(S.trip) recompute();
   }
   const _every = o => {

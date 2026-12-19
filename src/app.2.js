@@ -12,7 +12,10 @@ function nearName(i){
   const last = S.samples.length - 1;
   for(const d of [0, 1, -1, 2, -2, 3, -3]){
     const j = i + d;
-    if(j > 0 && j < last){ const n = sampleName(j); if(n) return n; }
+    if(j <= 0 || j >= last) continue;
+    // Não deslocar o alerta para uma cidade dezenas de quilômetros à frente.
+    if(d && Math.abs(S.samples[j].dist-S.samples[i].dist)>5000) continue;
+    const n=sampleName(j); if(n) return n;
   }
   return '';
 }
@@ -42,11 +45,19 @@ function spanText(pts, e){
   return `${entre(pts, e.a, e.b)}, ${dasAs(A.t, B.t)}`;
 }
 
+// Horários dos volumes correspondem à janela da própria fonte.
+const amountText = v => v>0 && v<.05 ? 'menos de 0,1' : nf(v,1);
+const passClock = ms => hhmm(ms).replace(':','h');
+const passageText = ms => 'por volta '+(new Date(ms).getHours()<=1?'da ':'das ')+passClock(ms);
+const intervalText = (a,b) => {
+  const part = t => passClock(t)+(new Date(a).getTimezoneOffset()===new Date(b).getTimezoneOffset()?'':' ('+utcLabel(t)+')');
+  return (new Date(a).getHours()<=1?'da ':'das ')+part(a)+(new Date(b).getHours()<=1?' à ':' às ')+part(b);
+};
 const precipName = p => p?.solid ? 'precipitação' : 'chuva';
 function rainSummary(p){
   if(p.past) return 'Trecho percorrido';
-  if(p.pop == null) return p.gqpf != null ? 'Sem previsão de chance · ' + nf(p.gqpf, 1) + ' mm em uma hora' : 'Sem previsão de ' + precipName(p) + ' disponível';
-  return pct(p.pop) + ' de chance de ' + precipName(p) + (p.gqpf != null && p.gqpf >= 0.1 ? ' · ' + nf(p.gqpf, 1) + ' mm em uma hora' : '');
+  if(p.pop == null) return p.gqpf != null ? 'Sem previsão de chance · ' + amountText(p.gqpf) + ' mm em uma hora' : 'Sem previsão de ' + precipName(p) + ' disponível';
+  return pct(p.pop) + ' de chance de ' + precipName(p) + (p.gqpf != null && p.gqpf >= 0.1 ? ' · ' + amountText(p.gqpf) + ' mm em uma hora' : '');
 }
 
 function buildVerdict(trip){
@@ -62,7 +73,7 @@ function buildVerdict(trip){
     head = 'Não há estimativa da chance de ' + precip + '.';
     sub = 'Faltam dados para este horário.';
   } else {
-    const local = 'a maior chance de ' + precip + ' em um trecho é de ' + pct(max.pop) + ', ' + perto(pts, max.i) + ', ' + porVolta(max.t) + '.';
+    const local = 'a maior chance de ' + precip + ' em um trecho é de ' + pct(max.pop) + ', ' + perto(pts, max.i) + ', ' + passageText(max.t) + '.';
     if(known < total){
       head = 'Previsão parcial de ' + precip + '.';
       sub = 'Nos trechos disponíveis, ' + local;
@@ -71,11 +82,11 @@ function buildVerdict(trip){
       sub = 'Em cada ponto o risco é menor. ' + cap(local);
     } else {
       head = cap(prefix + (max.pop < 0.1 ? 'a chance de ' + precip + ' é baixa em cada trecho.' :
-        'há ' + pct(max.pop) + ' de chance de ' + precip + ' ' + perto(pts,max.i) + ', ' + porVolta(max.t) + '.'));
+        'há ' + pct(max.pop) + ' de chance de ' + precip + ' ' + perto(pts,max.i) + ', ' + passageText(max.t) + '.'));
       sub = max.pop < 0.1 ? cap(local) : '';
     }
-    if(max.amtSource === 'Google') sub += ' Nesse ponto, a previsão é de ' + nf(max.amt,1) + ' mm ' + dasAs(max.from,max.to) + '.';
-    else if(max.amt != null && max.klass >= 1) sub += ' Se houver ' + precip + ' nesse ponto, a estimativa é de ' + nf(max.amt,1) + ' mm ' + dasAs(max.from,max.to) + '.';
+    if(max.amtSource === 'Google') sub += ' Nesse ponto, a previsão é de ' + amountText(max.amt) + ' mm ' + intervalText(max.amtSource==='Google'?max.googleFrom:passStart(max.t),max.amtSource==='Google'?max.googleTo:passStart(max.t)+HOUR) + '.';
+    else if(max.amt != null && max.klass >= 1) sub += ' Se houver ' + precip + ' nesse ponto, a estimativa é de ' + amountText(max.amt) + ' mm ' + intervalText(max.amtSource==='Google'?max.googleFrom:passStart(max.t),max.amtSource==='Google'?max.googleTo:passStart(max.t)+HOUR) + '.';
     if(max.klass > 0 && max.amt == null) sub += ' Volume indisponível.';
   }
   if(partial || firstIdx || trip.prim === 'mix'){
@@ -124,6 +135,7 @@ function buildVerdict(trip){
 
   const dis = ahead.find(p => p.disagreement);
   if(dis) notes.push({ic:'info', sign:true, warning:true, html:'As previsões divergem ' + esc(perto(pts,dis.i)) + ', ' + porVolta(dis.t) + '. Mantivemos os avisos de ambas as fontes.'});
+  if(S.goog?.partial && S.goog.routeId === S.routeId) notes.push({ic:'info', warning:true, html:'Faltaram horários na resposta do Google. Confira a fonte de cada trecho.'});
   if(S.goog && S.goog.routeId === S.routeId && S.goog.error) notes.push({ic:'info', html:'A consulta ao Google falhou. Consulte a cobertura e a fonte em cada trecho.'});
   if(S.goog && S.goog.routeId === S.routeId && S.goog.skip === 'longe') notes.push({ic:'info', html:'A previsão do Google só entra para viagens nos próximos ' + Goog.DAYS + ' dias.'});
 
@@ -384,7 +396,8 @@ function renderReadout(){
     facts.push(['Hora', hhmm(p.from) + '–' + hhmm(p.to)]);
     if(p.pop != null) facts.push(['Fonte da chance',p.src === 'g' ? 'Google' : 'Open-Meteo']);
     if(p.partial) facts.unshift(['Cobertura','parcial']);
-    if(p.gqpf != null) facts.push(['Google', nf(p.gqpf,1) + ' mm em uma hora']);
+    if(p.gqpf != null) facts.push(['Google', amountText(p.gqpf) + ' mm ' + intervalText(p.googleFrom,p.googleTo)]);
+    if(p.conditional != null && p.from!==passStart(p.t)) facts.push(['Hora dos modelos',intervalText(passStart(p.t),passStart(p.t)+HOUR)]);
     if(p.conditional != null) facts.push([p.solid ? 'Se houver precipitação' : 'Se chover', 'em metade dos cenários com ' + precipName(p) + ', até ' + nf(p.conditional,1) + ' mm em uma hora' + (p.ens && p.ens.wetQ90 != null ? '. Em 9 de cada 10, até ' + nf(p.ens.wetQ90,1) + ' mm.' : '')]);
     if(p.amt == null && p.klass > 0) facts.push(['Volume', 'sem previsão']);
     if(p.src === 'g' && p.popApp != null) facts.push(['Modelos',pct(p.popApp) + ' de chance de ' + precipName(p)]);
@@ -500,8 +513,9 @@ function renderRuler(){
 
   const X = t => L + (t - trip.dep) / (trip.arr - trip.dep) * pw;
   const bw = pw / (n - 1), gap = bw > 7 ? 1 : 0;
-  const xa = i => f1(Math.max(L, X(pts[i].t) - bw / 2) + (i ? gap / 2 : 0));
-  const xb = i => f1(Math.min(L + pw, X(pts[i].t) + bw / 2) - (i < n - 1 ? gap / 2 : 0));
+  // Depois de atualizar o trânsito as amostras não são equidistantes no tempo.
+  const xa = i => i ? f1(X((pts[i-1].t+pts[i].t)/2) + gap/2) : L;
+  const xb = i => i<n-1 ? f1(X((pts[i].t+pts[i+1].t)/2) - gap/2) : L+pw;
   const bwid = i => Math.max(1, f1(xb(i) - xa(i)));
 
   const FADEOP = [1, 0.45, 0.72, 1];
@@ -685,6 +699,7 @@ function renderRuler(){
   g += segs.map(q => `<line class="scrubline sl" y1="${q[0]}" y2="${q[1]}"/>`).join('') + `<circle class="scrubdot" id="scrub-dot" cy="17" r="5.5"/>`;
 
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Chance e volume de precipitação ao longo do trajeto, por hora e por lugar">${g}</svg>`;
+  el.setAttribute('aria-valuemin',String(trip.first || 0));
   el.setAttribute('aria-valuemax', String(n - 1));
   RG = {L, pw, n, X};
   moveScrub();
@@ -716,15 +731,16 @@ function renderModels(){
   if(S.gOnly){ $('#models').hidden = true; return; }
   const box = $('#models'), el = $('#models-chart');
   if(!S.trip || !box) return;
-  box.hidden = S.wx.list.length < 1 || !S.trip.pts.some(p => p.ens);     /* sem simulações, o gráfico principal já é o dos modelos */
+  box.hidden = !S.wx.list.length || !S.trip.pts.some(p => !p.past && p.n);
   if(box.hidden || !box.open) return;
   const trip = S.trip, pts = trip.pts, n = pts.length, models = S.wx.list;
   const W = Math.max(260, Math.floor(el.clientWidth || 320));
   const L = 52, R = 8, pw = W - L - R, top = 22, ph = 70, bot = top + ph;
   const X = t => L + (t - trip.dep) / (trip.arr - trip.dep) * pw;
   const bw = pw / (n - 1), gap = bw > 7 ? 1 : 0;
-  const xa = i => f1(Math.max(L, X(pts[i].t) - bw / 2) + (i ? gap / 2 : 0));
-  const xb = i => f1(Math.min(L + pw, X(pts[i].t) + bw / 2) - (i < n - 1 ? gap / 2 : 0));
+  // Depois de atualizar o trânsito as amostras não são equidistantes no tempo.
+  const xa = i => i ? f1(X((pts[i-1].t+pts[i].t)/2) + gap/2) : L;
+  const xb = i => i<n-1 ? f1(X((pts[i].t+pts[i+1].t)/2) - gap/2) : L+pw;
   const bwid = i => Math.max(1, f1(xb(i) - xa(i)));
   const vals = pts.map(barVal), tops = pts.map(p => p.max);
   const vmax = Math.max(4.2, ...tops.filter(v => v != null), ...vals.filter(v => v != null));
@@ -820,6 +836,14 @@ function renderDepart(){
   g += `<line class="scrubline" id="dep-line" x1="${xd}" x2="${xd}" y1="13" y2="${bot}"/><circle class="scrubdot" id="dep-dot" cx="${xd}" cy="13" r="7"/>`;
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Probabilidade de precipitação para cada horário de saída">${g}</svg>`;
   DG = {L, bw, day0};
+  if(el.setAttribute){
+    const current=clamp(Math.round((S.departMs-day0)/(30*MIN)),0,slots.length-1);
+    const first=slots.findIndex(s=>!s.past);
+    el.setAttribute('aria-valuemin',String(Math.min(current,first<0?0:first)));
+    el.setAttribute('aria-valuemax',String(slots.length-1));
+    el.setAttribute('aria-valuenow',String(current));
+    el.setAttribute('aria-valuetext',slotText(currentSlot()));
+  }
   $('#depart-cap').textContent = S.trip.first ? 'Cálculo para o trecho restante. ' + slotText(currentSlot()) :
     S.trip.prim === 'mix' ? 'Fontes mistas na viagem. As barras comparam apenas horários com cobertura completa do Google.' : slotText(currentSlot());
 }
@@ -851,7 +875,7 @@ function renderList(){
     let main; const sub = [];
     main = p.pop == null ? 'sem previsão de chance' : pct(p.pop) + ' de chance';
     if(p.src) sub.push(p.src === 'g' ? 'Google' : 'Open-Meteo');
-    if(p.amt != null && (p.amtSource !== 'Google' || p.amt > 0)) sub.push(nf(p.amt,1) + ' mm em 1 h' + (p.amtSource === 'Google' ? ' pelo Google' : ' se houver ' + precipName(p)));
+    if(p.amt != null && (p.amtSource !== 'Google' || p.amt > 0)) sub.push(amountText(p.amt) + ' mm em 1 h' + (p.amtSource === 'Google' ? ' pelo Google' : ' se houver ' + precipName(p)));
     if(p.partial) sub.push('dados parciais');
     for(const r of p.risks) if(r.kind !== 'rain') sub.push(r.label);
     if(p.temp != null && !p.heat) sub.push(Math.round(p.temp) + ' °C');

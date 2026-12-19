@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-  <meta name="app-version" content="5.4">
+  <meta name="app-version" content="5.5">
 <title>Tempo no caminho</title>
 <meta name="description" content="Previsão do tempo ao longo de um trajeto: a chance e a força da chuva em cada trecho, na hora em que você passa por ele.">
 <meta name="theme-color" content="#F1F3F4" media="(prefers-color-scheme: light)">
@@ -88,7 +88,7 @@
           <div class="field">
             <label for="from">De</label>
             <div class="inwrap">
-              <input id="from" class="input" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" placeholder="Sua localização, cidade ou endereço" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="from-list">
+              <input id="from" class="input" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" placeholder="Localização ou endereço" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="from-list">
               <button type="button" id="locate" class="inbtn" aria-label="Usar minha localização" title="Usar minha localização"><svg class="ic"><use href="#i-locate"/></svg></button>
             </div>
             <ul id="from-list" class="options" role="listbox" aria-label="Sugestões de partida" hidden></ul>
@@ -97,7 +97,7 @@
           <div class="field">
             <label for="to">Para</label>
             <div class="inwrap">
-              <input id="to" class="input" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" placeholder="Cidade, endereço ou a sua localização" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="to-list">
+              <input id="to" class="input" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" placeholder="Cidade ou endereço" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="to-list">
               <button type="button" id="swap" class="inbtn" aria-label="Inverter partida e chegada" title="Inverter partida e chegada"><svg class="ic"><use href="#i-swap"/></svg></button>
             </div>
             <ul id="to-list" class="options" role="listbox" aria-label="Sugestões de chegada" hidden></ul>
@@ -107,7 +107,7 @@
 
       <div class="od-extra">
         <button type="button" id="via-add" class="linkbtn">Adicionar parada</button>
-        <p class="hint" id="map-hint">Para marcar um ponto no mapa, toque nele e escolha partir dali, passar por ali ou chegar ali. No computador, a linha da rota também pode ser puxada com o mouse.</p>
+        <p class="hint" id="map-hint">Você também pode escolher os locais no mapa.</p>
       </div>
 
       <div class="when">
@@ -141,6 +141,7 @@
         </div>
       </fieldset>
 
+      <p class="hint" id="unsaved-route" role="status" hidden>Alterações pendentes. Trace a rota para conferir o novo caminho. Fechar descarta as alterações.</p>
       <button type="button" id="go" class="go">Traçar a rota</button>
       <div class="plan-links">
         <button type="button" id="plan-fold" class="linkbtn">Recolher e ver o mapa</button>
@@ -290,7 +291,7 @@
     <section class="depart" id="depart" hidden>
       <h3>E se eu sair em outro horário?</h3>
       <p class="lede">Compare horários de saída no fuso do aparelho. Com o Google, cada barra indica a maior chance horária no trajeto. Com os modelos, indica a chance de chuva em algum trecho. Arraste o marcador ou toque numa barra.</p>
-      <div class="chart" id="depart-chart"></div>
+      <div class="chart" id="depart-chart" tabindex="0" role="slider" aria-label="Escolher horário de saída" aria-describedby="depart-cap"></div>
       <p class="cap" id="depart-cap"></p>
     </section>
 

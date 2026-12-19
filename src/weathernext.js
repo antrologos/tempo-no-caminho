@@ -12,12 +12,14 @@ const WeatherNext = (() => {
 
   function read(j, time){
     const h = j?.hourly, units = j?.hourly_units;
-    if(!Number.isFinite(time) || !Array.isArray(h?.time) || units?.time !== 'unixtime') return null;
+    if(!Number.isFinite(time) || !Array.isArray(h?.time) || units?.time !== 'unixtime' ||
+       h.time.some((s,i)=>!Number.isSafeInteger(s) || s%3600 || (i && s<=h.time[i-1]))) return null;
     const start = Math.floor(time / HOUR) * HOUR, at = Math.round(time / HOUR) * HOUR;
     const end = h.time.indexOf((start + HOUR) / 1000), instant = h.time.indexOf(at / 1000);
     const val = (name, unit, idx, lo, hi) => {
       const v = h[name]?.[idx];
-      return idx >= 0 && units[name] === unit && Number.isFinite(v) && v >= lo && v <= hi ? v : null;
+      return idx >= 0 && Array.isArray(h[name]) && h[name].length===h.time.length &&
+        units[name] === unit && Number.isFinite(v) && v >= lo && v <= hi ? v : null;
     };
     const series = variables.map(([name, unit, lo, hi], i) => {
       const values = ['','_p10','_p50','_p90'].map(s => val(name+s,unit,i ? instant : end,lo,hi));
@@ -33,11 +35,10 @@ const WeatherNext = (() => {
   async function query(points, byHour, signal){
     const radius = byHour ? 3 : 0;
     const first = Math.min(...points.map(p => p.t)), last = Math.max(...points.map(p => p.t));
-    const start = isoUTC(first-radius*HOUR);
     const limit = Math.floor(Date.now()/DAY)*DAY+15*DAY;
     if(!Number.isFinite(first) || !Number.isFinite(last) || first+HOUR >= limit || last < Date.now()-HOUR)
       throw new AppError('Este horário está fora do período disponível. Escolha outra data.');
-    const end = isoUTC(Math.min(limit-1,last+(radius+1)*HOUR));
+    const start = isoUTC(first-radius*HOUR), end = isoUTC(Math.min(limit-1,last+(radius+1)*HOUR));
     const cost = n => Math.ceil(n*fields.length/10);
     if(Budget.wait(cost(points.length))) throw new AppError('Limite de consultas atingido. Tente mais tarde.');
     const values = [];
@@ -52,6 +53,7 @@ const WeatherNext = (() => {
       for(const [i,item] of list.entries()){
         const point=group[i];
         if(!Number.isFinite(item?.latitude) || !Number.isFinite(item?.longitude) || item.utc_offset_seconds!==0 ||
+           Math.abs(item.latitude)>90 || Math.abs(item.longitude)>180 ||
            hav([item.longitude,item.latitude],[point.lon,point.lat])>25000 || (item.location_id!=null && item.location_id!==i))
           throw Error('Grade incompatível');
         for(let d=-radius;d<=radius;d++){

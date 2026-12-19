@@ -21,6 +21,8 @@ const errs = o => JSON.stringify(o.log.errors.filter(e => !/Failed to load resou
       };
     });
     await p.locator('#live-btn').click();
+    // O sensor precisa emitir uma posição nova depois de iniciar a escuta.
+    await ctx.setGeolocation(await at(14));
     /* tempos encurtados para o teste: "fora do caminho" vale depois de 6 s, em vez de 3 minutos */
     await p.evaluate(() => window.__tempoNoCaminho.Live._every({ tick: 700, traf: 600000, goog: 600000, off: 6000, replan: 900000 }));
     await p.waitForTimeout(3000);

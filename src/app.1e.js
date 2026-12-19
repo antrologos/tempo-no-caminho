@@ -36,11 +36,14 @@ const Goog = (() => {
     catch(_){ return null; }
   };
   async function request(name, url, signal){
+    if(signal?.aborted) throw new Error('consulta cancelada');
+    if(!getKey()) throw new Error('sem chave');
     const used = usage(name === 'rain' ? 'rain' : undefined);
     if(used == null) throw new Error('contador indisponível');
     const cap = name === 'rain' ? 4500 : name === 'official' ? 9000 : use().stop;
     if(used >= cap) throw new Error('limite mensal deste aparelho atingido');
-    localStorage.setItem(counters[name], JSON.stringify({m: month(), n: count(name) + 1}));
+    try{ localStorage.setItem(counters[name], JSON.stringify({m: month(), n: count(name) + 1})); }
+    catch(_){ throw new Error('contador indisponível'); }
     const controller = new AbortController(), cancel = () => controller.abort();
     const timer = setTimeout(cancel, 20000);
     if(signal) signal.addEventListener('abort', cancel, {once: true});
@@ -79,17 +82,32 @@ const Goog = (() => {
   document.addEventListener('visibilitychange', () => { if(!document.hidden) expire(); });
   window.addEventListener('pageshow', () => expire());
   window.addEventListener('storage', e => { if(e.key === KEY || !e.key) expire(true); });
+  // O fuso tem de vir explícito. O relógio do aparelho pode estar em outro país.
+  const instant = s => typeof s === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(s) ? Date.parse(s) : NaN;
+  function start(h){
+    const a = instant(h?.interval?.startTime);
+    return instant(h?.interval?.endTime) === a + HOUR ? a : NaN;
+  }
+  const globalError = e => /HTTP (401|403|429)|limite mensal|contador indisponível|sem chave/.test(e.message);
   async function fetchPoint(lat, lon, hours, key, valid){
-    const out = [];
+    const out = [], seen = new Set();
     let token = '', pages = 0;
     do{
       const u = `${API.google}?key=${encodeURIComponent(key)}&location.latitude=${lat.toFixed(4)}&location.longitude=${lon.toFixed(4)}&hours=${hours}&pageSize=24` +
         (token ? '&pageToken=' + encodeURIComponent(token) : '');
       if(key !== getKey() || (valid && !valid())) throw new Error('consulta cancelada');
-      const j = await request('hours', u);
-      if(!j || !Array.isArray(j.forecastHours)) throw new Error('resposta fora do formato');
+      let j;
+      try{
+        j = await request('hours', u);
+        if(!Array.isArray(j?.forecastHours)) throw new Error('resposta fora do formato');
+      }catch(e){
+        if(!out.length || globalError(e)) throw e;
+        break; // manter horas já obtidas, sem preencher lacunas da página perdida
+      }
       out.push(...j.forecastHours);
       token = j.nextPageToken || ''; pages++;
+      if(seen.has(token)) break;
+      seen.add(token);
     }while(token && out.length < hours && pages < 8);
     return out;
   }
@@ -99,7 +117,8 @@ const Goog = (() => {
     if(!key) throw new Error('sem chave');
     const s = (S.samples && S.samples[0]) || {lat: -22.9035, lon: -43.2096};
     const r = await fetchPoint(s.lat, s.lon, 1, key);
-    if(!r.length) throw new Error('resposta vazia');
+    if(key !== getKey()) throw new Error('consulta cancelada');
+    if(!r.some(h => Number.isFinite(start(h)))) throw new Error('resposta sem horários');
     return true;
   }
   /* Monta a previsão horária do Google para um conjunto de trechos (ctx: samples, dep, arr, rid), de agora até
@@ -116,10 +135,11 @@ const Goog = (() => {
     const endDay = new Date(ctx.dep).setHours(24, 0, 0, 0) + (ctx.arr - ctx.dep);
     const hours = Math.min(MAXH, opt.from == null && primGoogle() ? Math.max(need, Math.ceil((endDay - H0) / HOUR) + 1) : need);
     const R = opt.reuse;
-    if(R && R.pop && R.routeId === rid && R.t0 + R.hours * HOUR >= H0 + hours * HOUR && (R.from || 0) <= (opt.from || 0) && fresh(R) && R.full === use().full && now - R.when < 30 * MIN) return R;
+    if(R && R.pop && !R.partial && R.routeId === rid && R.t0 + R.hours * HOUR >= H0 + hours * HOUR && (R.from || 0) <= (opt.from || 0) && fresh(R) && R.full === use().full && now - R.when < 30 * MIN) return R;
     const samples = ctx.samples, N = samples.length, i0 = clamp(opt.from || 0, 0, N - 1), M = N - i0, pages = Math.ceil(hours / 24), U = use(), u0 = usage('hours');
     const nPts = Math.min(M, U.full ? Math.max(7, Math.floor(240 / pages)) : clamp(Math.floor(48 / pages), 7, 17)), idx = [];
     for(let q = 0; q < nPts; q++){ const i = i0 + Math.round(q * (M - 1) / Math.max(1, nPts - 1)); if(idx[idx.length - 1] !== i) idx.push(i); }
+    if(usage() == null) throw new Error('contador indisponível');
     if(usage() + idx.length * pages > U.stop) throw new Error('o app atingiu o limite mensal que ele mesmo adota para o Google; volta no mês que vem');
     const res = new Array(idx.length);
     let next = 0, failed = null;
@@ -129,25 +149,34 @@ const Goog = (() => {
         const q = next++;
         if(q >= idx.length) return;
         const sm = samples[idx[q]];
-        try{ res[q] = await fetchPoint(sm.lat, sm.lon, hours, key, valid); }
+        try{ res[q] = await fetchPoint(sm.lat, sm.lon, hours, key, () => !failed && valid()); }
         catch(e){
           res[q] = [];
-          if(/HTTP (403|429)|limite mensal/.test(e.message)) failed = e;
+          if(globalError(e)) failed = e;
         }
       }
     };
     await Promise.all([worker(), worker(), worker(), worker()]);
     if(!valid() || !allowed() || getKey() !== key) return null;
     if(failed) throw failed;
-    const start = h => Date.parse(h?.interval?.startTime);
-    const t0 = Math.min(...res.flatMap(r => r.map(start).filter(Number.isFinite)));
-    if(!isFinite(t0)) throw new Error('resposta sem horários');
-    /* um vetor por ponto consultado, com o valor de cada hora; any: aceita texto e sim/não, além de número */
-    const mk = (f, any) => res.map(r => {
+    // O ponto seguinte pode começar em outra hora, até com defasagem de meia hora.
+    // Intervalos inválidos ou já vencidos não podem deslocar a série inteira.
+    const starts = res.map(r => Math.min(...r.map(start).filter(t => t + HOUR > now)));
+    const t0 = Math.min(...starts);
+    if(!Number.isFinite(t0)) throw new Error('resposta sem horários');
+    const series = res.map((r,q) => {
       const a = new Array(hours).fill(null);
-      r.forEach(h => { const k = (start(h) - t0) / HOUR; if(Number.isInteger(k) && k >= 0 && k < hours && (!h.interval.endTime || Date.parse(h.interval.endTime) === start(h) + HOUR)){ const v = f(h); a[k] = any ? (v == null ? null : v) : ((typeof v === 'number' && isFinite(v)) ? v : null); } });
+      for(const h of r){
+        const k = (start(h) - starts[q]) / HOUR;
+        if(Number.isInteger(k) && k >= 0 && k < hours && !a[k]) a[k] = h;
+      }
       return a;
     });
+    const partial = series.some(a => a.includes(null));
+    const mk = (f, any) => series.map(r => r.map(h => {
+      const v = h && f(h);
+      return (any || Number.isFinite(v)) ? (v ?? null) : null;
+    }));
     const range = (x, max = Infinity) => Number.isFinite(x) && x >= 0 && x <= max ? x : null;
     const scaled = (x, unit, units) => {
       const f = unit == null ? 1 : units[unit];
@@ -157,7 +186,7 @@ const Goog = (() => {
     const mm = {MILLIMETERS: 1, INCHES: 25.4};
     const quantity = q => scaled(q?.quantity, q?.unit, mm);
     setTimeout(() => expire(), Math.max(0, now + HOUR - Date.now()));
-    return {routeId: rid, sourceVersion: version, from: i0, when: now, t0, hours, idx, calls: usage('hours') - u0, full: U.full,
+    return {routeId: rid, sourceVersion: version, from: i0, when: now, t0, starts, partial, hours, idx, calls: usage('hours') - u0, full: U.full,
       pop: mk(h => { const p = range(h.precipitation?.probability?.percent, 100); return p == null ? null : p / 100; }),
       precipType: mk(h => typeof h.precipitation?.probability?.type === 'string' ? h.precipitation.probability.type : null, true),
       // QPF é o equivalente em água de toda a precipitação. Neve e gelo são espessuras, nunca somadas ao QPF.
@@ -191,14 +220,15 @@ const Goog = (() => {
   /* o que o Google diz para a amostra i no instante t (o ponto consultado mais próximo no trajeto) */
   function read(G, i, t){
     if(!G?.idx?.length || i < (G.from || 0) || !fresh(G)) return null;
-    const h = Math.floor((t - G.t0) / HOUR);
-    if(!Number.isFinite(h) || h < 0 || h >= G.hours) return null;
     let q = 0;
     for(let k = 1; k < G.idx.length; k++) if(Math.abs(G.idx[k] - i) < Math.abs(G.idx[q] - i)) q = k;
+    const base = G.starts?.[q] ?? G.t0;
+    const h = Math.floor((t - base) / HOUR);
+    if(!Number.isFinite(h) || h < 0 || h >= G.hours) return null;
     const point = {};
     for(const name of ['pop','precipType','qpf','snowMM','iceMM','th','temp','gust','speed','vis','rh','day','type']) point[name] = G[name]?.[q]?.[h] ?? null;
     if(Object.values(point).every(x => x == null)) return null;
-    const start = G.t0 + h * HOUR;
+    const start = base + h * HOUR;
     return {...point, start, end: start + HOUR, when: G.when, index: G.idx[q]};
   }
   const at = (i,t) => S.goog?.routeId === S.routeId && GMap.ok() ? read(S.goog, i, t) : null;
@@ -210,7 +240,7 @@ const Goog = (() => {
       return !!pt && ['pop','qpf','th','temp','gust','vis'].every(key => pt[key] != null);
     });
   }
-  return {getKey, setKey, allowed, test, load, build, covers, at, usage, request, expire, fresh, FREE, DAYS, stop: () => use().stop};
+  return {getKey, setKey, allowed, test, load, build, covers, at, usage, request, instant, globalError, expire, fresh, FREE, DAYS, stop: () => use().stop};
 })();
 
 /* Limitar também a espera do corpo da resposta: a navegação e a previsão não podem

@@ -12,7 +12,8 @@ const WNChart = (() => {
     {name:'Vento', unit:'km/h', help:'Velocidade do vento a 10 metros do solo, na hora cheia mais próxima. As rajadas podem ser mais fortes.'}
   ];
   let context='', points=[], active=false, cursor=-1, request, expiry, result, metric=0, index=0;
-  const unitVal=(v,unit)=>Number.isFinite(v)?nf(v,1)+' '+unit:'sem dado';
+  const amount=(v,unit)=>unit==='mm' && v>0 && v<.05 ? '< 0,1' : nf(v,1);
+  const unitVal=(v,unit)=>Number.isFinite(v)?amount(v,unit)+' '+unit:'sem dado';
   const date=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
   const where=p=>p.label || 'Km '+nf(p.km,1);
   function selection(list, size=20){
@@ -52,16 +53,20 @@ const WNChart = (() => {
   function sync(){
     const trip=S.trip, p=trip?.pts[S.scrub];
     const enabled=p && !p.past && !S.demo && !Live.on() && S.route;
-    const key=enabled ? [deviceZone(),S.routeId,trip.dep,trip.arr,trip.pts.length,trip.first,!!S.route.google,S.wx?.fetchedAt].join('|'):'';
+    // O trânsito pode deslocar uma passagem sem mudar partida, chegada ou ID.
+    const current=enabled ? locations().filter(q=>Number.isFinite(q.lat) && Math.abs(q.lat)<=90 &&
+      Number.isFinite(q.lon) && Math.abs(q.lon)<=180 && Number.isFinite(q.t)) : [];
+    const key=current.length ? JSON.stringify([deviceZone(),S.routeId,trip.dep,trip.arr,trip.first,
+      !!S.route.google,S.wx?.fetchedAt,current.map(q=>[q.i,q.t,q.lat,q.lon,q.km,q.local])]):'';
     if(key!==context){
       reset(); context=key; cursor=-1;
-      points=enabled ? locations():[];
+      points=current;
       choice.hidden=!points.length;
       show(false);
-      if(!enabled) return;
+      if(!key) return;
       place.replaceChildren(...points.map((point,i)=>{
         const name=point.label ? point.label + (point.i==null?'':' · km '+nf(point.km,1)) : where(point);
-        return new Option(name+' · '+hhmm(point.t),String(i));
+        return new Option(name+' · '+date(point.t)+' '+hhmm(point.t),String(i));
       }));
       route.textContent=S.route.google?'Comparar locais':'Ver trajeto';
       route.hidden=points.length<2;
@@ -89,12 +94,21 @@ const WNChart = (() => {
   }
   function describeRun(meta){
     const f=t=>date(t)+' às '+hhmm(t);
+    const old=meta && Date.now()-meta.init>DAY;
     run.textContent=meta?'Último cálculo informado pelo serviço em '+f(meta.init)+', disponível em '+f(meta.avail)+'.':'O serviço não confirmou a hora do último cálculo.';
+    note.textContent=old?'O último cálculo informado tem mais de 24 horas. Os dados podem estar desatualizados.':
+      !meta?'O serviço não confirmou a hora do último cálculo.':'';
   }
   async function load(byHour){
     sync();
     if(!active || request || !points.length || place.selectedIndex<0) return;
-    const targets=byHour?[points[place.selectedIndex]]:selection(points);
+    const selected=points[place.selectedIndex];
+    const targets=byHour?[selected]:selection(points);
+    if(!targets.includes(selected)){
+      // Preservar os extremos e o local escolhido mesmo no limite de 20 pontos.
+      const j=clamp(Math.round(place.selectedIndex*(targets.length-1)/(points.length-1)),1,targets.length-2);
+      targets[j]=selected;
+    }
     reset();
     const task=request=new AbortController(), started=context;
     note.textContent='Buscando os gráficos…';
@@ -102,6 +116,8 @@ const WNChart = (() => {
     const meta=WeatherNext.runInfo(task.signal).catch(()=>null);
     try{
       const rows=await WeatherNext.query(targets,byHour,task.signal);
+      if(task!==request) return;
+      sync();
       if(task!==request || context!==started) return;
       const firstMetric=vars.findIndex((_,i)=>rows.some(row=>row.data?.series[i].some(Number.isFinite)));
       if(firstMetric<0){note.textContent='Sem dados para esse período. Confira outra hora ou volte à previsão da viagem.'; return;}
@@ -109,7 +125,7 @@ const WNChart = (() => {
       const loaded=result={rows,byHour,at:now,until:now+30*MIN};
       expiry=setTimeout(expired,30*MIN);
       meta.then(m=>{ if(loaded===result) describeRun(m); });
-      index=byHour?3:rows.reduce((best,r,i)=>Math.abs(r.point.km-S.trip.pts[S.scrub].km)<Math.abs(rows[best].point.km-S.trip.pts[S.scrub].km)?i:best,0);
+      index=byHour?3:targets.indexOf(selected);
       metric=firstMetric; controls.hidden=true; note.textContent='';
       draw();
     }catch(err){
@@ -125,9 +141,15 @@ const WNChart = (() => {
   main.addEventListener('click',()=>show(false));
   wn.addEventListener('click',()=>{sync(); show(true);});
   one.addEventListener('click',()=>load(true)); route.addEventListener('click',()=>load(false));
-  document.addEventListener('visibilitychange',()=>{ if(!document.hidden && result && Date.now()>=result.until) expired(); });
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden && (request || result)) sync(); });
   function stamp(row){
     return (metric ? Math.round : Math.floor)(row.time/HOUR)*HOUR;
+  }
+  function interval(t){
+    const end=t+HOUR;
+    const zone=new Date(t).getTimezoneOffset()!==new Date(end).getTimezoneOffset();
+    return hhmm(t)+(zone?' '+utcLabel(t):'')+'–'+(date(t)!==date(end)?date(end)+' ':'')+
+      hhmm(end)+(zone?' '+utcLabel(end):'');
   }
   function axisText(row){
     if(result.byHour) return hhmm(stamp(row));
@@ -178,14 +200,14 @@ const WNChart = (() => {
     const {rows,byHour}=result, row=rows[index];
     const values=rows.map(r=>r.data?.series[metric] || [null,null,null,null]);
     const v=vars[metric], [mean,low,,high]=values[index];
-    const when=stamp(row), clock=hhmm(when)+(metric?'':'–'+hhmm(when+HOUR));
+    const when=stamp(row), clock=metric?hhmm(when):interval(when);
     const count=values.filter(s=>s[0]!=null).length;
     const here=Journey.local(row.point,when);
-    const at=where(row.point)+' · '+date(when)+' · '+clock+(here?.delta?' · início local '+Journey.formatLocal(here,true):'');
+    const at=where(row.point)+' · '+date(when)+' · '+clock+(here?.delta?(metric?' · hora local ':' · início local ')+Journey.formatLocal(here,true):'');
     const passage=date(row.point.t)+' às '+hhmm(row.point.t);
     const range=low==null || high==null ? 'Faixa indisponível.' :
-      (low===high?'Os dois limites da faixa coincidem em '+unitVal(high,v.unit)+'.':'De '+nf(low,1)+' a '+unitVal(high,v.unit)+' na faixa central.');
-    const heading=byHour?'Passagem prevista em '+passage:S.route.google?'Locais indicados na viagem':'Ao longo do caminho';
+      (low===high?'Os dois limites da faixa coincidem em '+unitVal(high,v.unit)+'.':'De '+amount(low,v.unit)+' a '+unitVal(high,v.unit)+' na faixa central.');
+    const heading='Passagem prevista em '+passage;
     const extra=byHour?'Horas no fuso do aparelho':S.route.google?'Na hora de cada passagem':'Distância em km · uma coluna por local';
     const navLabel=byHour?'hora':'posição';
     const activeId=plot.contains(document.activeElement)?document.activeElement.id:'';
@@ -193,7 +215,8 @@ const WNChart = (() => {
     plot.innerHTML='<div class="wn-top"><b>'+esc(heading)+'</b><button class="link" id="wn-change" type="button">Outra consulta</button></div>'+
       '<div class="wn-metrics" role="group" aria-label="O que mostrar no gráfico">'+
       vars.map(({name,unit},i)=>'<button type="button" id="wn-var-'+i+'" data-metric="'+i+'" aria-pressed="'+(metric===i)+'"'+
-        (rows.some(r=>r.data?.series[i].some(Number.isFinite))?'':' disabled')+'>'+name+'<b>'+unitVal(row.data?.series[i][0],unit)+'</b></button>').join('')+'</div>'+
+        (rows.some(r=>r.data?.series[i].some(Number.isFinite))?'':' disabled')+'>'+name+'<b>'+esc(unitVal(row.data?.series[i][0],unit))+'</b>'+
+        '<span>'+(i?hhmm(Math.round(row.time/HOUR)*HOUR):interval(Math.floor(row.time/HOUR)*HOUR))+'</span></button>').join('')+'</div>'+
       '<div class="wn-nav"><button id="wn-prev" aria-label="Ver '+navLabel+' anterior" type="button" '+(!index?'disabled':'')+'>‹</button>'+
       '<div aria-live="polite"><b>'+esc(at)+'</b><span>'+esc(range)+'</span></div>'+
       '<button id="wn-next" aria-label="Ver próxima '+navLabel+'" type="button" '+(index===rows.length-1?'disabled':'')+'>›</button></div>'+
@@ -207,7 +230,7 @@ const WNChart = (() => {
       (metric===0?'<p>A quantidade vale para uma hora inteira em cada ponto. Vários trechos podem compartilhar a mesma hora. Evite somar os valores do caminho.</p>':'')+'</details>'+
       '<details class="wn-table" '+(opened?'open':'')+'><summary>Ver números e horários</summary><div><table><caption>'+v.name+' em '+v.unit+'</caption><thead><tr><th>Local</th><th>'+(metric?'Hora':'Início')+'</th><th>Média</th><th>P10</th><th>Mediana</th><th>P90</th></tr></thead><tbody>'+
       rows.map((r,i)=>'<tr'+(i===index?' class="selected"':'')+'><th>'+esc(where(r.point))+'</th><td>'+date(stamp(r))+' '+hhmm(stamp(r))+'</td>'+
-        values[i].map(value=>'<td>'+(value==null?'—':nf(value,1))+'</td>').join('')+'</tr>').join('')+
+        values[i].map(value=>'<td>'+(value==null?'—':esc(amount(value,v.unit)))+'</td>').join('')+'</tr>').join('')+
       '</tbody></table></div><p>O traço indica falta de dados. P10 e P90 são os limites da faixa azul.</p>'+
       (row.data?'<p>Às '+hhmm(row.data.at)+', a temperatura do ponto de orvalho é '+unitVal(row.data.dew,'°C')+' e a cobertura de nuvens é '+unitVal(row.data.clouds,'%')+'. O ponto de orvalho é a temperatura em que pode começar a condensação.</p>':'')+
       (!metric && row.passage && Number.isFinite(row.point.local)?'<p>No ponto e na hora da passagem, a mediana das previsões abertas detalhadas foi de '+unitVal(row.point.local,'mm')+'. Esse valor é uma referência separada.</p>':'')+'</details>'+

@@ -663,6 +663,8 @@ function setBusy(on, msg = ''){
   S.busy = on;
   els.go.setAttribute('aria-busy', String(on));
   els.go.disabled = on;
+  // Evita combinar um endereço digitado durante a consulta com a rota já solicitada.
+  for(const field of $$('#plan-body > :is(.od,.od-extra,.when,#repeat-hour,.seg,.saved)')) field.inert = on;
   els.status.textContent = on ? msg : '';
   els.layout.classList.toggle('is-loading', on && !!S.trip);
 }
@@ -721,7 +723,7 @@ function commitWhen(occurrence = false){
 }
 function markNow(){
   const btn = $('#now-btn');
-  if(btn) btn.setAttribute('aria-pressed', String(!!S.nowMode));
+  if(btn) btn.setAttribute('aria-pressed', String(!!(S.pendingWhen?.now ?? S.nowMode)));
   els.date.min = isoLocal(Date.now());
   els.date.max = isoLocal(nextDay(Date.now(), 14));
 }
@@ -735,7 +737,12 @@ function checkDeviceClock(){
     return;
   }
   clockZone = zone;
-  writeWhen(readDepart());
+  if(S.pendingWhen){
+    const active=S.when;
+    writeWhen(S.pendingWhen.when.ms);
+    S.pendingWhen.when=S.when;
+    S.when=active;
+  } else writeWhen(readDepart());
   markNow();
   if(S.trip){
     for(const p of S.trip.pts) if(!p.past) p.local = Journey.local(S.samples[p.i], p.t);
@@ -800,8 +807,16 @@ function setSheet(s){
 }
 /* leva o cursor a um ponto do trajeto e, no celular, abre o gráfico junto do mapa */
 /* computador: as abas do painel da direita */
+// O diário precisa estar na aba de verificação no computador e no menu do celular.
+function placeDiary(){
+  const diary=$('#conf'), drawer=$('#drawer');
+  const onTab=!isMobile() && drawer.hidden && els.layout.dataset.tab==='ajustes';
+  const parent=onTab?els.layout:$('#drawer-slots');
+  if(diary.parentElement!==parent) parent.insertBefore(diary,!onTab && $('#about').parentElement===parent ? $('#about') : null);
+}
 function setTab(t){
   els.layout.dataset.tab = t;
+  placeDiary();
   $$('#dtabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
   if(S.trip && !isMobile()) requestAnimationFrame(() => { if(t === 'grafico'){ renderRuler(); renderModels(); renderDepart(); } });
 }
@@ -809,9 +824,10 @@ function focusPoint(i){
   WNChart.show(false);
   setScrub(i, {pan: true, force: true});
   if(isMobile()){ if(S.sheet !== 'half') setSheet('half'); }
-  else if(els.layout.dataset.tab === 'resumo') setTab('grafico');      /* a leitura do ponto fica na aba do gráfico */
+  else if(els.layout.dataset.tab !== 'grafico') setTab('grafico');      /* a leitura do ponto fica na aba do gráfico */
 }
 function applyMode(){
+  placeDiary();
   const mw = $('#mapwrap'), pin = $('#pin');
   if(isMobile()){ if(mw.parentElement !== document.body) document.body.insertBefore(mw, $('#app')); }
   else { if(mw.parentElement !== pin) pin.insertBefore(mw, pin.firstChild); }
@@ -852,7 +868,7 @@ function toggleSave(){
   writeSaved(list); updateSaveBtn(); renderSaved();
 }
 function setMode(mode, slack){
-  if(MODES[mode]){ S.mode = mode; const r = $(`input[name="mode"][value="${mode}"]`); if(r) r.checked = true; }
+  if(Object.hasOwn(MODES,mode)){ S.mode = mode; const r = $(`input[name="mode"][value="${mode}"]`); if(r) r.checked = true; }
   const sv = String(slack);
   if(['0', '0.1', '0.2', '0.3'].includes(sv)){ S.slack = +sv; const r = $(`input[name="slack"][value="${sv}"]`); if(r) r.checked = true; }
 }
@@ -895,6 +911,7 @@ function locateNow(maxAge = 60 * 1000){
 function setHere(which, quiet){
   S.pick[which] = hereObj();
   els[which].value = HERE_LABEL;
+  showPending();
   locateNow().catch(e => { if(!quiet) showError(e); });
 }
 
@@ -930,11 +947,12 @@ const Vias = (() => {
       row.list.innerHTML = items.map((p, i) => `<li role="option" data-i="${i}"><span class="o-main">${esc(p.label)}</span>${(p.kind || p.detail) ? `<span class="o-sub">${esc([p.kind, p.detail].filter(Boolean).join(' · '))}</span>` : ''}</li>`).join('');
       row.list.hidden = !items.length; row.input.setAttribute('aria-expanded', String(!!items.length));
     };
-    const choose = p => { row.pick = p; row.input.value = text(p); items = []; close(); changed(); };
+    const choose = p => { if(!p) return; ++my; clearTimeout(timer); ctl?.abort(); row.pick = p; row.input.value = text(p); items = []; close(); changed(); };
     row.input.addEventListener('input', () => {
       const was = row.pick && row.pick.pass; row.pick = null; if(was) relabel(); clearTimeout(timer); if(ctl) ctl.abort();
       const q = row.input.value.trim();
-      if(q.length < 3){ items = []; render(); return; }
+      items = []; close(); ++my;
+      if(q.length < 3) return;
       const me = ++my;
       timer = setTimeout(async () => {
         ctl = new AbortController();
@@ -946,7 +964,8 @@ const Vias = (() => {
       if(e.key === 'Enter'){ e.preventDefault(); if(!row.list.hidden && items.length) choose(items[0]); else plan(); }
       else if(e.key === 'Escape') close();
     });
-    row.list.addEventListener('pointerdown', e => { const li = e.target.closest('li'); if(!li) return; e.preventDefault(); choose(items[+li.dataset.i]); });
+    row.list.addEventListener('mousedown', e => e.preventDefault());
+    row.list.addEventListener('click', e => { const li = e.target.closest('li'); if(li) choose(items[+li.dataset.i]); });
     row.input.addEventListener('blur', () => setTimeout(close, 160));
     row.el.querySelector('.via-del').addEventListener('click', () => { const had = !!(row.pick || row.input.value.trim()); remove(row); if(had) changed(); });
     /* arrastar pelo ícone de três traços */
@@ -1013,6 +1032,7 @@ const Vias = (() => {
       if(!q) continue;
       let res;
       try{ res = await searchPlaces(q); }catch(_){ throw new AppError('A busca de lugares não respondeu. Tente de novo em instantes.'); }
+      if(r.input.value.trim()!==q || r.pick) throw new AppError('A parada mudou durante a busca. Confira e trace a rota novamente.');
       if(!res.length) throw new AppError(`Não encontrei a parada “${q}”. Tente incluir a cidade e o estado.`);
       r.pick = res[0]; r.input.value = text(res[0]); out.push(res[0]);
     }
@@ -1025,7 +1045,11 @@ const Vias = (() => {
   /* os lugares já escolhidos, na ordem; e a retirada de um ponto pelo próprio lugar (o ponto branco no mapa) */
   const places = () => rows.filter(r => r.pick && isFinite(r.pick.lat)).map(r => r.pick);
   function drop(place){ const r = rows.find(x => x.pick === place); if(r){ remove(r); changed(); } }
-  return {add, set, resolve, reverse, lock, relabel, rename, places, drop, MAX};
+  const matches = vias => {
+    const filled=rows.filter(r=>r.input.value.trim());
+    return filled.length===vias.length && filled.every((r,i)=>r.pick===vias[i]);
+  };
+  return {add, set, resolve, reverse, lock, relabel, rename, places, drop, matches, MAX};
 })();
 
 function combo(which){
@@ -1040,21 +1064,24 @@ function combo(which){
   };
   /* a primeira sugestão, com o campo vazio, é a própria localização */
   const offerHere = () => { if(S.demo) return; const o = S.pick[which === 'from' ? 'to' : 'from']; items = (o && o.here || !('geolocation' in navigator) ? [] : [hereObj()]).concat(MapCtl.canPick() ? [{mapPick: true, label: 'Escolher no mapa', detail: '', kind: 'toque no ponto desejado'}] : []); active = -1; render(); };
-  input.addEventListener('focus', () => { if(input.value.trim().length < 3 || input.value.trim() === HERE_LABEL) offerHere(); });
+  input.addEventListener('focus', () => { if(!input.value.trim() || input.value.trim() === HERE_LABEL) offerHere(); });
   const pick = p => {
+    if(!p) return;
+    clearTimeout(timer); ctl?.abort(); ++seq;
     if(p.mapPick){ items = []; close(); input.blur(); startPick(which); return; }
     if(p.here){ items = []; close(); setHere(which); if(which === 'from' && !els.to.value.trim()) els.to.focus(); return; }
     S.pick[which] = p;
     input.value = p.detail ? `${p.label}, ${p.detail}` : p.label;
+    showPending();
     items = []; close();
     if(which === 'from' && !els.to.value.trim()) els.to.focus();
   };
   input.addEventListener('input', () => {
     S.pick[which] = null;
-    clearTimeout(timer); if(ctl) ctl.abort();
+    showPending();
+    clearTimeout(timer); ctl?.abort(); ++seq; items=[]; close();
     const q = input.value.trim();
-    if(q.length < 3 || S.demo){ if(q.length < 3) offerHere(); else { items = []; render(); } return; }
-    if(items.length && (items[0].here || items[0].mapPick)){ items = []; render(); }      /* começou a digitar um endereço: a sugestão da localização sai */
+    if(q.length < 3 || S.demo){ if(!q.length) offerHere(); else { items = []; render(); } return; }
     const my = ++seq;
     timer = setTimeout(async () => {
       ctl = new AbortController();
@@ -1072,14 +1099,16 @@ function combo(which){
       active = (active + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; render();
     } else if(e.key === 'Enter'){
       e.preventDefault();
-      if(!list.hidden && items.length){ pick(items[Math.max(0, active)]); if(which === 'to') plan(); }
+      if(!list.hidden && items.length){ const option=items[Math.max(0,active)]; pick(option); if(which === 'to' && !option.mapPick) plan(); }
       else if(which === 'from') els.to.focus();
       else plan();
     } else if(e.key === 'Escape') close();
   });
-  list.addEventListener('pointerdown', e => {
-    const li = e.target.closest('li'); if(!li) return;
-    e.preventDefault(); pick(items[+li.dataset.i]);
+  // Aguarde o fim do toque antes de revelar o mapa. Do contrário, o
+  // mesmo gesto pode cair sobre o mapa e escolher um ponto sozinho.
+  list.addEventListener('mousedown',e=>e.preventDefault());
+  list.addEventListener('click', e => {
+    const li=e.target.closest('li'); if(li) pick(items[+li.dataset.i]);
   });
   input.addEventListener('blur', () => setTimeout(close, 160));
   return {close};
@@ -1105,6 +1134,7 @@ async function resolvePlace(which){
   let res;
   try{ res = await searchPlaces(q); }
   catch(_){ throw new AppError('A busca de lugares não respondeu. Tente de novo em instantes.'); }
+  if(input.value.trim()!==q || S.pick[which]) throw new AppError('O local mudou durante a busca. Confira e trace a rota novamente.');
   if(!res.length) throw new AppError(`Não encontrei “${q}”. Tente incluir a cidade e o estado.`);
   S.pick[which] = res[0];
   input.value = res[0].detail ? `${res[0].label}, ${res[0].detail}` : res[0].label;
@@ -1125,10 +1155,12 @@ function dataAge(){
 setInterval(dataAge, MIN);
 document.addEventListener('visibilitychange', dataAge);
 function recompute(opts = {}){
+  if(S.draft && S.trip) return;
   Calib.touch();
   S.departMs = readDepart();
   if(Number.isFinite(S.liveDepart)) writeWhen(S.departMs);
   S.trip = computeTrip(S.departMs);
+  S.trip.settings = {mode:S.mode, slack:S.slack, now:S.nowMode};
   Journey.plan(S.trip);
   S.slots = exploreDay(startOfDay(S.departMs));
   if(opts.focusWorst){
@@ -1216,9 +1248,16 @@ async function plan(opts = {}){
   if(S.busy) return;
   if(Live.on() && !opts.live) Live.stop();
   hideError();
-  if(!opts.live && (!els.time.validity.valid || S.when.date !== els.date.value || S.when.time !== els.time.value)){
-    if(!commitWhen()) return;
-    S.nowMode = false;
+  const staged = S.pendingWhen;
+  if(!opts.live){
+    if(staged && staged.when.date === els.date.value && staged.when.time === els.time.value && els.time.validity.valid){
+      S.when=staged.when; S.nowMode=staged.now;
+    } else if(!els.time.validity.valid || S.when.date !== els.date.value || S.when.time !== els.time.value){
+      if(!commitWhen()) return;
+      S.nowMode = false;
+    }
+    S.pendingWhen=null;
+    if(locationsEdited()) setMode($('input[name="mode"]:checked').value,$('input[name="slack"]:checked').value);
   }
   if(S.demo){ applyWhen(); showResult(); return; }
   if(!opts.live){ if(S.nowMode) syncNow(); else clampWhen(); }       /* "agora" é o momento da consulta, não o de quando a página abriu */
@@ -1252,7 +1291,23 @@ async function plan(opts = {}){
       writeHash();
     } else showDraft({from, to, vias, pins, profile, alts, i: i0}, opts.keep);
     ok = true;
-  }catch(e){ if(!opts.valid || opts.valid()) showError(e); }
+  }catch(e){
+    if(!opts.live && (S.draft || S.trip)){
+      const previous = S.draft || S.trip, cfg = previous.settings;
+      if(cfg){
+        // A busca falhou. Preserva o caminho confirmado, inclusive o meio de transporte.
+        const attemptedNow=S.nowMode;
+        setMode(cfg.mode,cfg.slack);
+        S.nowMode=cfg.now;
+        if(locationsEdited()){
+          S.pendingWhen={when:S.when,now:attemptedNow};
+          S.when={ms:previous.dep,date:isoLocal(previous.dep),time:hhmm(previous.dep)};
+        } else writeWhen(previous.dep);
+        markNow(); showPending(); updatePill();
+      }
+    }
+    if(!opts.valid || opts.valid()) showError(e);
+  }
   finally{ setBusy(false); settle(ok); }
   return ok;
 }
@@ -1304,7 +1359,7 @@ async function adopt(alts, i, ctx){
   /* a viagem que estava na tela foi calculada para os trechos do caminho antigo: ela sai de cena antes de o mapa ser
      redesenhado (senão os avisos antigos apontariam para trechos que o caminho novo não tem), e a nova é calculada logo abaixo */
   S.trip = null; S.scrub = 0;
-  endDraft();
+  endDraft(); showPending();
   recompute({focusWorst: true});
   MapCtl.setTrip(!(ctx.keep || ctx.hold));
   if(!ctx.keep) showResult(); else minPlan(true);      /* consulta refeita a partir dos ajustes: a tela fica onde está */
@@ -1313,7 +1368,8 @@ async function adopt(alts, i, ctx){
   loadExtras(id);
   if(gOnly) fogRefresh();
   Conf.record(S.trip);
-  googRefresh();
+  // Não repetir a consulta recém-concluída por lacunas nas páginas do Google.
+  if(!primGoogle()) googRefresh();
   Stats.search({mode: S.mode, dist: route.dist, dep, gOnly, gSide: !gOnly && !!G, routeGoogle: !!route.google, stops: S.vias.length + S.pins.length, why: ctx.why,
     from: S.from, to: S.to, desc: route.desc || ''});
 }
@@ -1347,8 +1403,9 @@ function renderDraft(){
   $('#draft-cancel').hidden = !S.trip;
 }
 function showDraft(d, keep){
+  d.dep=readDepart(); d.settings={mode:S.mode,slack:S.slack,now:S.nowMode};
   d.edit = !!keep;                 /* caminho vindo de um ajuste (e não de uma consulta nova): o mapa fica onde está, também ao confirmar */
-  S.draft = d;
+  S.draft = d; showPending();
   els.layout.classList.add('drafting'); document.body.classList.add('drafting');
   if(isMobile()) setSheet('peek'); else setTab('resumo');
   renderDraft();
@@ -1365,7 +1422,13 @@ function selectDraft(i){
 async function confirmDraft(){
   const d = S.draft;
   if(!d || S.busy) return;
+  if(locationsEdited() || S.pendingWhen || d.profile!==MODES[S.mode].profile){ await plan(); return; }
   if(!els.time.validity.valid){ els.time.reportValidity(); return; }
+  if(S.nowMode) syncNow(); else clampWhen();
+  const route=d.alts[d.i].route;
+  if(route.google && route.drive && Math.abs(readDepart()-route.dep)>20*MIN){
+    await plan(); els.status.textContent='Confira o novo caminho e o trânsito antes de confirmar.'; return;
+  }
   hideError();
   let ok = false;
   setBusy(true, 'Buscando a previsão…');
@@ -1374,12 +1437,39 @@ async function confirmDraft(){
   finally{ setBusy(false); settle(ok); }
 }
 /* desiste do caminho novo e volta ao resultado que estava na tela */
+function locationsEdited(){
+  const p=S.draft || (S.trip && S);
+  return !!p && !S.demo && (S.pick.from!==p.from || S.pick.to!==p.to || !Vias.matches(p.vias||[]));
+}
+function showPending(){
+  $('#unsaved-route').hidden=!(locationsEdited() || S.pendingWhen);
+}
+function resetFields(p){
+  S.pendingWhen=null;
+  for(const key of ['from','to']){
+    const place=S.pick[key]=p[key];
+    els[key].value=place.detail?place.label+', '+place.detail:place.label;
+  }
+  Vias.set(p.vias||[]);
+  const cfg=p.settings || p.trip?.settings;
+  if(cfg && !Live.on()){
+    setMode(cfg.mode,cfg.slack);
+    S.nowMode=cfg.now; writeWhen(p.dep ?? p.trip.dep); markNow();
+  }
+  hideError(); showPending();
+}
+function closeEditor(){
+  if(S.busy) return;
+  if((S.draft || S.trip) && !S.demo && (locationsEdited() || S.pendingWhen || !els.time.validity.valid || !els.date.validity.valid)) resetFields(S.draft || S);
+  S.folded=true; minPlan(true);
+}
 function cancelDraft(){
-  if(!S.draft) return;
+  if(!S.draft || S.busy) return;
   endDraft();
   if(S.from && S.to){
-    S.pick.from = S.from; els.from.value = S.from.label; S.pick.to = S.to; els.to.value = S.to.label; Vias.set(S.vias || []);
-    updatePill(); MapCtl.setTrip();
+    resetFields(S);
+    recompute(); updatePill(); MapCtl.setTrip();
+    if(S.gOnly) fogRefresh();
   }
 }
 
@@ -1421,7 +1511,10 @@ function renderAlts(){
   $('#alts-key').hidden = S.demo || !S.alts || S.alts.length < 2 || !S.trip;
   if(S.demo || !S.alts || S.alts.length < 2 || !S.trip){ box.hidden = true; box.innerHTML = ''; return; }
   const k = 1 + S.slack, best = Math.min(...S.alts.filter(a => !a.stale).map(a => a.route.dur));
-  if(S.alts[S.alt] && S.pAnyNow != null){ S.alts[S.alt].stat = S.pAnyNow; S.alts[S.alt].statLabel = S.pAnyLabel; }
+  // Só comparar cartões calculados para o mesmo instante e a mesma folga.
+  const stamp=JSON.stringify([S.departMs,S.slack,Prefs.get().prim,S.trip.first]);
+  for(const a of S.alts) if(a.statStamp!==stamp) a.stat=null;
+  Object.assign(S.alts[S.alt], {stat:S.pAnyNow,statLabel:S.pAnyLabel,statStamp:stamp});
   box.hidden = false;
   box.innerHTML = S.alts.map((a, i) => `<button type="button" class="alt" data-i="${i}" aria-pressed="${i === S.alt}">` + (a.stale
     ? `<b>Outro caminho</b><span>${esc(kmText(a.route.dist))}${a.route.desc ? ', ' + esc(a.route.desc) : ''}</span><span>toque para refazer com o novo horário</span></button>`
@@ -1505,7 +1598,7 @@ async function retimeGoogle(dep){
 
 /* busca a previsão do Google (quando há chave) e redesenha o que depende dela */
 async function googRefresh(){
-  if(!Goog.allowed() || !S.trip) return;
+  if(!Goog.allowed() || !S.trip || S.draft) return;
   const id = S.routeId;
   try{
     const g = await Goog.load();
@@ -1665,10 +1758,19 @@ function initUI(){
   applyMode();
   renderSaved();
 
-  els.go.addEventListener('click', plan);
+  els.go.addEventListener('click', () => plan());
+  $('#vias').addEventListener('input', showPending);
   /* mexer no dia ou na hora sai do "agora"; um horário que já passou volta para agora */
   const whenEdited = e => {
     if(!canEditDeparture()) return;
+    if(locationsEdited()){
+      const old=S.when;
+      const valid=commitWhen(e.target.id==='occurrence');
+      S.pendingWhen=valid ? {when:S.when,now:false} : null;
+      S.when=old;
+      markNow(); showPending(); return;
+    }
+    S.pendingWhen=null;
     if(!commitWhen(e.target.id === 'occurrence')) return;
     if(!S.demo && !Live.on()){
       S.nowMode = false;
@@ -1684,18 +1786,24 @@ function initUI(){
   $('#now-btn').addEventListener('click', () => {
     if(S.demo || !canEditDeparture()) return;
     hideError();
-    S.nowMode = true; syncNow();
+    if(locationsEdited()){
+      const old=S.when;
+      writeWhen(Date.now()); S.pendingWhen={when:S.when,now:true}; S.when=old;
+      markNow(); showPending(); return;
+    }
+    S.pendingWhen=null; S.nowMode = true; syncNow();
     if(S.draft) plan(); else if(S.route) applyWhen();
   });
 
   $$('input[name="mode"]').forEach(r => r.addEventListener('change', () => {
+    if(locationsEdited()){ showPending(); return; }
     const prev = MODES[S.mode].profile;
     S.mode = r.value;
     if(S.draft && !S.demo){ plan(); return; }
     if(!S.route) return;
     if(S.demo || MODES[S.mode].profile === prev){ recompute(); if(!S.demo) writeHash(); } else plan();
   }));
-  $$('input[name="slack"]').forEach(r => r.addEventListener('change', () => { S.slack = +r.value; if(S.draft) renderDraft(); if(S.route){ recompute(); if(!S.demo) writeHash(); } }));
+  $$('input[name="slack"]').forEach(r => r.addEventListener('change', () => { if(locationsEdited()){ showPending(); return; } S.slack = +r.value; if(S.draft){ S.draft.settings.slack=S.slack; renderDraft(); return; } if(S.route){ recompute(); if(!S.demo) writeHash(); } }));
 
   els.swap.addEventListener('click', () => {
     const v = els.from.value; els.from.value = els.to.value; els.to.value = v;
@@ -1707,8 +1815,8 @@ function initUI(){
 
   /* barra de viagem e painel (celular) */
   $('#pill').addEventListener('click', () => { S.folded = false; els.plan.classList.remove('is-min'); $('#plan-close').hidden = false; });
-  $('#plan-close').addEventListener('click', () => { S.folded = true; minPlan(true); });
-  $('#plan-fold').addEventListener('click', () => { S.folded = true; minPlan(true); });
+  $('#plan-close').addEventListener('click', closeEditor);
+  $('#plan-fold').addEventListener('click', closeEditor);
   /* painel em três níveis: os botões dizem o que há em cada um; deslizar para cima ou para baixo também funciona */
   const bar = $('#sheetbar'); let gy = null, swiped = false;
   bar.addEventListener('pointerdown', e => { gy = e.clientY; swiped = false; });
@@ -1912,7 +2020,7 @@ function initUI(){
   $('#conf-opt').addEventListener('change', e => Conf.opt(e.target.checked));
   $('#conf-run').addEventListener('click', Conf.showRows);
   $('#conf-clear').addEventListener('click', () => {
-    if(confirm('Apagar todos os registros do diário deste aparelho?')) Conf.clear();
+    if(confirm('Apagar o diário deste aparelho e a comparação desta aba?')){ Conf.clear(); TripCheck.clear(); }
   });
   $('#conf-copy').addEventListener('click', async () => {
     const txt = Conf.report(), ta = $('#conf-report');
@@ -1933,7 +2041,11 @@ function initUI(){
   const seek = e => {
     if(!RG) return;
     const r = rc.getBoundingClientRect();
-    setScrub(Math.round((e.clientX - r.left - RG.L) / RG.pw * (RG.n - 1)), {pan: true});
+    const x=e.clientX-r.left;
+    let i=S.trip.first || 0;
+    const pts=S.trip.pts;
+    while(i<pts.length-1 && RG.X((pts[i].t+pts[i+1].t)/2)<x) i++;
+    setScrub(i, {pan:true});
   };
   rc.addEventListener('pointerdown', e => { drag = true; try{ rc.setPointerCapture(e.pointerId); }catch(_){ /* sem captura */ } seek(e); });
   rc.addEventListener('pointermove', e => { if(drag || e.pointerType === 'mouse') seek(e); });
@@ -1959,6 +2071,15 @@ function initUI(){
     $('#depart-cap').textContent = slotText(hit.s) + (hit.s.past ? ' Esse horário já passou.' : '');
     return hit;
   };
+  dc.addEventListener('keydown',e=>{
+    const steps={ArrowRight:1,ArrowLeft:-1,ArrowUp:1,ArrowDown:-1,Home:0,End:0};
+    if(!Object.hasOwn(steps,e.key) || !S.slots?.length || S.busy || !canEditDeparture()) return;
+    e.preventDefault();
+    const slots=S.slots.filter(s=>!s.past && (S.demo || s.dep>=Date.now()));
+    const target=e.key==='Home'?slots[0]:e.key==='End'?slots.at(-1):
+      steps[e.key]>0?slots.find(s=>s.dep>S.departMs):slots.reverse().find(s=>s.dep<S.departMs);
+    if(target) setDeparture(target.dep);
+  });
   dc.addEventListener('pointerdown', e => { dDrag = true; try{ dc.setPointerCapture(e.pointerId); }catch(_){ /* sem captura */ } dHit = preview(e); });
   dc.addEventListener('pointermove', e => { if(dDrag) dHit = preview(e) || dHit; else if(e.pointerType === 'mouse') preview(e); });
   dc.addEventListener('pointerup', () => {
@@ -2004,8 +2125,19 @@ function initUI(){
       : 'No Chrome do Android, abra o menu de três pontos e escolha “Instalar app” ou “Adicionar à tela inicial”. No iPhone, use “Compartilhar” e “Adicionar à Tela de Início”. No computador, use o ícone de instalar na barra de endereço. Depois de instalado, os links do site abrem direto no aplicativo.';
     $('#install').hidden = !can; $('#install-hint').hidden = !can;
   };
-  const openMenu = () => { drawer.hidden = false; installInfo(); window.dispatchEvent(new Event('tnc-goog')); };
-  const closeMenu = () => { drawer.hidden = true; };
+  let opener;
+  const openMenu = () => { opener = document.activeElement; drawer.hidden = false; placeDiary(); $('#drawer-close').focus({preventScroll:true}); installInfo(); window.dispatchEvent(new Event('tnc-goog')); };
+  const closeMenu = () => {
+    if(drawer.hidden) return;
+    drawer.hidden = true; placeDiary(); opener?.focus({preventScroll:true});
+  };
+  drawer.addEventListener('keydown',e=>{
+    if(e.key!=='Tab') return;
+    const items=[...drawer.querySelectorAll('a[href],button,input,textarea,select,summary,[tabindex="0"]')].filter(x=>!x.disabled && x.getClientRects().length);
+    const first=items[0], last=items.at(-1);
+    if(e.shiftKey && document.activeElement===first){e.preventDefault();last.focus();}
+    if(!e.shiftKey && document.activeElement===last){e.preventDefault();first.focus();}
+  });
   $$('[data-menu]').forEach(b => b.addEventListener('click', openMenu));
   $('#drawer-close').addEventListener('click', closeMenu);
   drawer.addEventListener('click', e => { if(e.target === drawer) closeMenu(); });
@@ -2093,7 +2225,7 @@ const Live = (() => {
      atualizar a nova viagem, nem manter o aparelho acordado depois de Parar. */
   const EVERY = {tick: 20000, traf: 5 * MIN, goog: 15 * MIN, wx: 3 * HOUR, retry: 20 * MIN,
     replan: 15 * MIN, off: 3 * MIN, far: 800, etaRadius: 2000, age: MIN, accuracy: 100};
-  let watch = null, timer = null, lock = null, generation = 0, working = false, polling = false;
+  let watch = null, timer = null, lock = null, generation = 0, positionEpoch = 0, routeEpoch = 0, working = false, polling = false;
   let last = null, vi = 0, lastShift = 0, msg = '', since = 0, resumedAt = 0, offSince = 0, firstOffReading = 0, replans = 0;
   let due = {}, notes = {}, audio = null, sounded = new Map(), pendingProduct = null;
   const on = () => timer !== null;
@@ -2102,7 +2234,7 @@ const Live = (() => {
   let resumeClock = false;
   const tooFar = () => !!last && last.sp.off > EVERY.etaRadius;
   const etaPaused = () => on() && (!reliable() || tooFar() || resumeClock);
-  const reliable = (now = Date.now()) => on() && !msg && last && now - last.at < EVERY.age &&
+  const reliable = (now = Date.now()) => on() && !msg && last && last.at <= now + 5000 && now - last.at < EVERY.age &&
     last.routeId === S.routeId && document.visibilityState === 'visible';
   function setMini(html){
     const m = $('#live-mini');
@@ -2295,7 +2427,8 @@ const Live = (() => {
       h += '<p class="live-alert">' + Short.formatAlert(alerts[0]) + '</p>';
       if(alerts.length > 1) h += '<details><summary>Mais avisos (' + (alerts.length - 1) + ')</summary>' +
         alerts.slice(1).map(a => '<p>' + Short.formatAlert(a) + '</p>').join('') + '</details>';
-    } else if(!caution && !off && !electrical && !airfield) h += '<p class="live-calm">Nenhum risco detectado nos dados disponíveis.</p>';
+    } else if(!caution && !off && !electrical && !airfield && !notes.wx && !notes.goog && !notes.reserve && !notes.traf)
+      h += '<p class="live-calm">Nenhum risco detectado nos dados disponíveis.</p>';
     if(caution) h += '<p class="live-warn">' + esc(caution) + '</p>';
     const rows = [];
     function row(label, j){
@@ -2339,7 +2472,19 @@ const Live = (() => {
     S.liveDistance = d;
     return old !== i;
   }
+  /* Interromper a validade dos pedidos, sem desativar o watchPosition.
+     A volta do sinal não pode tornar válida uma resposta da posição anterior. */
+  function interruptPosition(){
+    positionEpoch++;
+    if(pendingProduct){ due[pendingProduct] = 0; pendingProduct = null; }
+    working = polling = false;
+  }
   function unavailable(message){
+    interruptPosition();
+    // Um erro transitório e a posição seguinte podem chegar na mesma fila
+    // de eventos. Tolera até 1,5 s de entrega, sem aceitar leituras anteriores
+    // ao início da escuta, nem repetir o ponto que precedeu a perda do sinal.
+    if(!msg) resumedAt = Math.max(resumedAt, Date.now()-1500);
     msg = message;
     offSince = 0;
     MapCtl.meOff();
@@ -2361,7 +2506,8 @@ const Live = (() => {
     const shift = resumeClock || force || newHour || (gap > 90000 && (now - lastShift >= MIN || gap > 5 * MIN));
     if(shift){
       setClock(departure); lastShift = now; resumeClock = false;
-      if(!wxOk()) due.wx = 0;
+      // tick verifica a cobertura e respeita o prazo de nova tentativa
+      // mesmo quando o GPS precisa ajustar o relógio várias vezes.
     }
     if(moved || shift || S.trip.first !== S.liveFrom) recompute();
     const i = here();
@@ -2371,16 +2517,25 @@ const Live = (() => {
     if(!S.route || !S.trip || !on() || document.visibilityState !== 'visible') return;
     const {longitude: lon, latitude: lat, accuracy: acc} = pos.coords;
     const at = pos.timestamp, now = Date.now();
+    if(resumedAt > now + 5000) resumedAt = now;
     if(!Number.isFinite(at) || at < resumedAt || now - at >= EVERY.age || at > now + 5000){
       if(!reliable(now)) unavailable('GPS sem sinal.');
       return;
     }
-    if(last && at < last.at) return;
+    if(last && last.at <= now + 5000 && at < last.at) return;
+    if(msg && last && at === last.at && lon === last.lon && lat === last.lat) return;
     if(![lon, lat, acc].every(Number.isFinite) || Math.abs(lon) > 180 || Math.abs(lat) > 90 || acc < 0 || acc > EVERY.accuracy){
       unavailable('GPS impreciso. Aguarde uma leitura com até ' + EVERY.accuracy + ' m de incerteza.');
       return;
     }
     const first = !reliable(now), sp = snap(lon, lat);
+    if(last && last.at > now + 5000){
+      // O relógio foi atrasado. Uma coleta ou tentativa agora no futuro
+      // não pode adiar por horas a próxima consulta da viagem.
+      due = {traf:0, goog:0, wx:0, reserve:0, replan:0};
+    }
+    if(last && (last.sp.off > EVERY.far) !== (sp.off > EVERY.far)) routeEpoch++;
+    if(last && ((first && !msg) || (!tooFar() && sp.off > EVERY.etaRadius))) interruptPosition();
     if(first || sp.off <= EVERY.far) offSince = 0;
     if(sp.off > EVERY.far && !offSince){ offSince = now; firstOffReading = at; }
     last = {lon, lat, acc, sp, at, received: now, routeId: S.routeId};
@@ -2416,7 +2571,8 @@ const Live = (() => {
         S.liveDepart = on() ? old.liveDepart : null;
         Vias.set(S.vias || []);
         Object.assign(Pins, {list: old.pins, ref: old.ref, key: old.key});
-        notes.failed = 'Recálculo sem sucesso. Continua valendo a rota anterior.';
+        notes.failed = valid() ? 'Recálculo sem sucesso. Continua valendo a rota anterior.' :
+          'Recálculo cancelado. Continua valendo a rota anterior.';
       }
     }
   }
@@ -2425,7 +2581,10 @@ const Live = (() => {
   async function tick(){
     if(!on() || document.visibilityState !== 'visible') return;
     const now = Date.now(), token = generation, rid = S.routeId;
-    const current = () => on() && generation === token && S.routeId === rid;
+    if(last && !msg && (now - last.at >= EVERY.age || last.at > now + 5000)) unavailable('GPS sem sinal.');
+    const epoch = positionEpoch;
+    const samePositionSession = () => generation === token && positionEpoch === epoch;
+    const current = () => on() && samePositionSession() && S.routeId === rid;
     const positioned = () => current() && reliable();
     const valid = () => positioned() && !etaPaused();
     // Uma resposta descartada por perda do GPS não conta como atualização.
@@ -2435,15 +2594,14 @@ const Live = (() => {
       due[product] = Date.now() + delay;
       try{ return await run(); }
       finally{
-        if(generation === token){
+        if(samePositionSession()){
           pendingProduct = null;
           if(!valid()) due[product] = 0;
         }
       }
     }
-    if(last && !msg && now - last.at >= EVERY.age) unavailable('GPS sem sinal.');
     const probeAge = EVERY.age * 2 / 3;
-    if(!polling && now - (last?.at ?? since) >= probeAge && navigator.geolocation?.getCurrentPosition){
+    if(!polling && (now - (last?.at ?? since) >= probeAge || (last?.at ?? since) > now + 5000) && navigator.geolocation?.getCurrentPosition){
       /* watchPosition pode ficar silencioso em uma parada. Exigir nova leitura. */
       polling = true;
       const previous = last;
@@ -2463,17 +2621,18 @@ const Live = (() => {
       align(false);
       /* Duração no relógio da aplicação. O relógio do GPS confirma que recebemos
          posições distintas e recentes. Nunca deduzir movimento de um único ponto. */
+      const road = routeEpoch;
       if(offSince && now - offSince > EVERY.off && last.at > firstOffReading && now - due.replan > EVERY.replan && replans < 8){
-        await replanFromHere(() => positioned() && last.sp.off > EVERY.far);
+        await replanFromHere(() => positioned() && routeEpoch === road && last.sp.off > EVERY.far);
         return;
       }
       if(!valid()) return;
       Short.refresh(S.liveFrom || 0, valid);
       if(S.route.google && S.route.drive && last.sp.off <= EVERY.far && now >= due.traf){
         try{
-          const sameRoad = () => valid() && last.sp.off <= EVERY.far;
+          const sameRoad = () => valid() && routeEpoch === road && last.sp.off <= EVERY.far;
           const r = await update('traf', EVERY.traf, () => Traf.live({lat: last.lat, lon: last.lon}, last.sp.d, sameRoad));
-          if(!sameRoad()) return;
+          if(!sameRoad()){ if(current()) due.traf = 0; return; }
           if(r === 'replan'){
             notes.traf = 'O trânsito consultado corresponde a outro caminho. Mantida a rota escolhida.';
             if(expireTraffic(Date.now(), true)) recompute();
@@ -2491,15 +2650,24 @@ const Live = (() => {
         try{
           const g = await update('goog', EVERY.goog, () => Goog.load({from: S.liveFrom || 0, force: true, valid}));
           if(!valid()) return;
-          if(g && g.pop && S.trip){ delete notes.goog; recompute(); }
+          if(g?.pop) delete notes.goog;
           else notes.goog = 'Previsão do Google sem cobertura para o horário consultado.';
+          // O Google também pode ter substituído os dados por uma indicação
+          // de falta de cobertura. Não mantenha no painel os valores anteriores.
+          if(g && S.trip) recompute();
         }catch(_){ if(valid()) notes.goog = 'Falha ao consultar a previsão do Google às ' + hhmm(now) + '.'; }
       }
       if(!valid()) return;
       const coverage = S.goog && {...S.goog, from: Math.max(S.goog.from || 0, S.liveFrom || 0)};
-      if(S.gOnly && now >= (due.reserve || 0) && !Goog.covers(coverage, S.samples, S.departMs, 1 + S.slack)){
-        await update('reserve', EVERY.retry, () => needModels(valid));
+      if(!S.gOnly || Goog.covers(coverage, S.samples, S.departMs, 1 + S.slack)) delete notes.reserve;
+      else if(now >= (due.reserve || 0)){
+        const loaded = await update('reserve', EVERY.retry, () => needModels(valid));
         if(!valid()) return;
+        if(loaded){
+          delete notes.reserve;
+          if(!S.wx?.cached) delete notes.wx;
+        }
+        else notes.reserve = 'O Google não cobre toda a viagem e a previsão de reserva está indisponível. Nova tentativa em 20 min.';
       }
       const fog = S.gOnly, when = fog ? (S.wx && S.wx.fog && S.fogAt) : S.wxAt;
       /* Uma consulta inicial de neblina ainda pendente não é falha de atualização. */
@@ -2513,7 +2681,7 @@ const Live = (() => {
         else notes.wx = 'Sem novos dados dos modelos na tentativa das ' + hhmm(now) + '. Nova tentativa em 20 min.';
       }
     } finally {
-      if(token === generation){
+      if(samePositionSession()){
         working = false;
         if(resumeClock && !tooFar()) align(true);
         render();
@@ -2536,18 +2704,16 @@ const Live = (() => {
     }catch(_){ /* a tela pode apagar */ }
   }
   function suspend(){
-    if(pendingProduct){ due[pendingProduct] = 0; pendingProduct = null; }
+    interruptPosition();
     generation++;
-    working = polling = false;
     offSince = 0;
     if(watch != null){ navigator.geolocation.clearWatch(watch); watch = null; }
     if(lock){ lock.release().catch(() => {}); lock = null; }
     MapCtl.meOff();
   }
-  function listen(resuming = false){
+  function listen(){
     const token = generation;
-    since = Date.now();
-    resumedAt = resuming ? since : 0;
+    resumedAt = since = Date.now();
     try{
       watch = navigator.geolocation.watchPosition(p => {
         if(token === generation) fix(p);
@@ -2568,7 +2734,7 @@ const Live = (() => {
     S.liveFrom = 0; S.liveDistance = null;
     Stats.each('função: acompanhamento');
     const weather = S.goog && S.goog.routeId === S.routeId && S.goog.pop && S.goog.when;
-    due = {traf: 0, goog: weather ? weather + EVERY.goog : 0, wx: 0, replan: 0};
+    due = {traf: 0, goog: weather && weather <= Date.now() ? weather + EVERY.goog : 0, wx: 0, replan: 0};
     timer = setInterval(tick, EVERY.tick);
     enableSound(); listen();
     if(isMobile()) setSheet('mini');
@@ -2587,7 +2753,7 @@ const Live = (() => {
     if(!on()) return;
     suspend();
     msg = 'GPS sem sinal. Aguardando nova posição.';
-    if(document.visibilityState === 'visible') listen(true);
+    if(document.visibilityState === 'visible') listen();
     render();
   });
   function rebase(){
@@ -2596,7 +2762,17 @@ const Live = (() => {
     notes = {route: 'Rota refeita a partir da sua posição às ' + hhmm(Date.now()) + '.'};
     sounded.clear(); polling = false;
     S.liveFrom = 0; S.liveDistance = null;
-    if(last && S.route){ last.routeId = S.routeId; last.sp = snap(last.lon, last.lat); resumeClock = tooFar(); if(!tooFar()) progress(); }
+    if(last && S.route){
+      last.routeId = S.routeId;
+      last.sp = snap(last.lon, last.lat);
+      resumeClock = tooFar() || !reliable();
+      if(!resumeClock){
+        progress();
+        // O carro pode ter avançado enquanto a rota e a previsão eram carregadas.
+        lastShift = Date.now();
+        setClock(lastShift - last.sp.t * 1000 * (1 + S.slack));
+      }
+    }
     if(S.trip) recompute();
   }
   const _every = o => {

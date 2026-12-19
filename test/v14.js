@@ -12,7 +12,9 @@ const errs = o => JSON.stringify(o.log.errors.filter(e => !/Failed to load resou
     console.log('ANTES', JSON.stringify(await panel()));
     await ctx.setGeolocation(await at(14));
     await o.page.locator('#sheetbar button[data-sheet=full]').click(); await o.page.waitForTimeout(400);
-    await o.page.locator('#live-btn').scrollIntoViewIfNeeded(); await o.page.locator('#live-btn').click(); await o.page.waitForTimeout(2500);
+    await o.page.locator('#live-btn').scrollIntoViewIfNeeded(); await o.page.locator('#live-btn').click();
+    // O sensor precisa emitir uma posição nova depois de iniciar a escuta.
+    await ctx.setGeolocation(await at(14)); await o.page.waitForTimeout(2500);
     console.log('NO TRECHO 14', JSON.stringify(await panel(), null, 1));
     await o.page.evaluate(() => document.querySelector('#live').scrollIntoView()); await o.page.waitForTimeout(300); await o.page.screenshot({ path: 'shots/v38-live.png' });
     const p30 = await at(30); await ctx.setGeolocation(p30); await o.page.waitForTimeout(2500);
