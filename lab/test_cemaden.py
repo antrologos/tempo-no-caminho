@@ -1,13 +1,16 @@
 """Ensaios offline da matriz de dias e horas do Mapa Interativo."""
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 import tempfile
 import unittest
 from urllib.error import HTTPError
+from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 from . import cemaden as cm
 from . import sources as s
-from .collect import read
+from .collect import read, save
 
 FIRST = datetime(2026, 12, 31, 23, tzinfo=s.UTC)
 NOW = FIRST + 95 * cm.HOUR
@@ -39,9 +42,33 @@ class Cemaden(unittest.TestCase):
 
     def test_stations(self):
         panel = cm.points()
-        self.assertEqual(len(panel), 20)
-        self.assertEqual(len({p["uf"] for p in panel}), 19)
-        self.assertTrue({"AC", "RR"}.issubset(p["uf"] for p in panel))
+        self.assertEqual(len(panel), 40)
+        self.assertEqual(len({p["uf"] for p in panel}), 27)
+        self.assertEqual(Counter(p["region"] for p in panel), cm.COUNTS)
+        self.assertEqual({p["uf"] for p in panel[20:]},
+                         set("AC AM AP PA RO RR TO AL BA CE MA PB PE PI RN SE".split()))
+        self.assertEqual(len({p["station_id"] for p in panel}), len(panel))
+        self.assertEqual(len({p["codibge"] for p in panel[20:]}), 20)
+        self.assertEqual(s.read_panel(cm.INITIAL_PANEL), panel[:20])
+        self.assertTrue(cm.PANEL.read_bytes().startswith(cm.INITIAL_PANEL.read_bytes()))
+        for p in panel:
+            self.assertIsNotNone(ZoneInfo(p["timezone"]))
+        # Três lacunas do primeiro lote. São instrumentos próximos, com coordenadas
+        # próprias. Jamais usar o ponto da outra rede como se fosse o seu.
+        sensors = {p["point_id"]: p for p in panel}
+        targets = {p["point_id"]: p for p in s.stations()}
+        for sid, tid in (("CM17602","IN81924"), ("CM9723","IN81703"), ("CM18499","IN81953")):
+            site = sensors[sid]
+            distance = s.distance(targets[tid], site["latitude"], site["longitude"])
+            self.assertGreater(distance, 0)
+            self.assertLess(distance, 3)
+
+    def test_cannot_change_existing_sensor(self):
+        panel = cm.points()
+        panel[0]["latitude"] += 0.001
+        with patch.object(s, "read_panel", side_effect=[panel, s.read_panel(cm.INITIAL_PANEL)]):
+            with self.assertRaisesRegex(ValueError, "cadastro original"):
+                cm.points()
 
     def test_utc_and_missing(self):
         self.body["acumulados"][1][2:8] = [None, "-", -9999, True, float("nan"), 999]
@@ -98,17 +125,81 @@ class Cemaden(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             m = cm.capture(root, fetch, lambda: now)
-            self.assertEqual(m["records"], 20 * 94)
+            self.assertEqual(m["records"], len(pts) * 94)
             self.assertEqual(m["panel_sha256"], s.digest(cm.PANEL.read_bytes()))
             cm.capture(root, fetch, lambda: now)
-            self.assertEqual(len(calls), 20)
+            self.assertEqual(len(calls), len(pts))
             now += cm.HOUR
             m = cm.capture(root, fetch, lambda: now)
-            self.assertEqual(m["records"], 20 * 24 + 1)
+            self.assertEqual(m["records"], len(pts) * 24 + 1)
             data = list(read(root / now.strftime("%Y/%m/%d/cemaden-%H.jsonl.gz")))
             self.assertEqual(data[0]["values"]["precipitation_mm"], 3.1)
             self.assertEqual(data[0]["retrieved_at"], s.iso(now))
             self.assertEqual(m["errors"], [])
+
+    def test_first_hour_after_upgrade(self):
+        pts = {p["point_id"]: p for p in cm.points()}
+        original = s.read_panel(cm.INITIAL_PANEL)
+        first = [r for p in original for r in cm.parse(sample(p), p, NOW)]
+
+        def fetch(url):
+            return sample(pts["CM" + url.split("/")[-2]]), "sha", NOW + cm.HOUR
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            save(root / NOW.strftime("%Y/%m/%d/cemaden-%H.json"), "cemaden", first,
+                 [], [], NOW, panel=cm.INITIAL_PANEL)
+            m = cm.capture(root, fetch, lambda: NOW + cm.HOUR)
+            # Na fotografia inicial havia 94 horas liberadas. A mesma matriz uma hora
+            # depois contém mais um valor elegível para cada novo instrumento.
+            self.assertEqual(m["records"], 20*24 + 20*95)
+            self.assertEqual(m["points"], 40)
+            self.assertFalse(m["errors"])
+
+    def test_catch_up_balances_new_and_old(self):
+        order = cm._order(cm.points())
+        self.assertEqual([p["region"] for p in order[1::4]], ["Norte"]*10)
+        self.assertEqual([p["region"] for p in order[3::4]], ["Nordeste"]*10)
+        self.assertEqual(order[::2], s.read_panel(cm.INITIAL_PANEL))
+
+    def test_retry_service_unavailable_once(self):
+        sites = {p["point_id"]: p for p in cm.points()}
+        calls, pauses = [], []
+
+        def fetch(url):
+            calls.append(url)
+            if len(calls) == 1:
+                raise HTTPError(url, 503, "temporário", {}, None)
+            return sample(sites["CM"+url.split("/")[-2]]), "sha", NOW
+
+        with tempfile.TemporaryDirectory() as root:
+            m = cm.capture(Path(root), fetch, lambda: NOW, pause=pauses.append)
+        self.assertEqual(pauses, [2])
+        self.assertEqual(len(calls), len(sites)+1)
+        self.assertEqual(m["points"], len(sites))
+        self.assertEqual(m["errors"], [])
+
+    def test_transient_failure_stops_with_partial_result(self):
+        calls = []
+
+        def fetch(url):
+            calls.append(url)
+            if len(calls) == 1:
+                return self.body, "sha", NOW
+            raise TimeoutError()
+
+        with tempfile.TemporaryDirectory() as root:
+            m = cm.capture(Path(root), fetch, lambda: NOW, pause=lambda _: None)
+        self.assertEqual(len(calls), 9)
+        self.assertEqual(m["points"], 1)
+        self.assertEqual(m["records"], 94)
+        self.assertEqual(m["errors"][-1]["pending"], len(cm.points()) - 5)
+
+    def test_budget_exhausted_before_next_fetch(self):
+        with tempfile.TemporaryDirectory() as root, patch.object(cm, "BUDGET_SECONDS", 0):
+            m = cm.capture(Path(root), fetch=lambda u: self.fail("sem orçamento"), clock=lambda: NOW)
+        self.assertEqual(m["errors"][-1]["pending"], len(cm.points()))
+        self.assertEqual(m["points"], 0)
 
     def test_stop_if_limited(self):
         calls = []

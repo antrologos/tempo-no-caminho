@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from datetime import datetime, timedelta
+from time import monotonic, sleep
 from urllib.error import HTTPError
 
 from . import sources as s
@@ -19,16 +20,25 @@ from .collect import read, save, verify
 
 BASE = "https://mapservices.cemaden.gov.br/MapaInterativoWS/resources/horario"
 PANEL = s.CEMADEN
+INITIAL_PANEL = PANEL.parent / "panels" / "v1" / "cemaden.csv"
+COUNTS = {"Norte": 14, "Nordeste": 14, "Centro-Oeste": 4, "Sudeste": 4, "Sul": 4}
+TRANSIENT = {500, 502, 503, 504}
+BUDGET_SECONDS = 480
 HOUR = timedelta(hours=1)
 DELAY = 2 * HOUR
 
 
 def points():
     pts = s.read_panel(PANEL)
-    if (Counter(p["region"] for p in pts) != dict.fromkeys(
-            ("Norte", "Nordeste", "Centro-Oeste", "Sudeste", "Sul"), 4)
-            or len({p["station_id"] for p in pts}) != 20):
+    if (Counter(p["region"] for p in pts) != COUNTS
+            or len({p["uf"] for p in pts}) != 27
+            or len({p["station_id"] for p in pts}) != len(pts)
+            or len({(p["latitude"], p["longitude"]) for p in pts}) != len(pts)):
         raise ValueError("painel do Cemaden incompleto ou repetido")
+    # Uma revisão do catálogo não pode reaproveitar o código de um sensor antigo.
+    original = s.read_panel(INITIAL_PANEL)
+    if pts[:len(original)] != original:
+        raise ValueError("cadastro original do Cemaden modificado")
     for p in pts:
         if not (re.fullmatch(r"CM[0-9]+", p["point_id"]) and re.fullmatch(r"[0-9]{7}", p["codibge"])
                 and p["station_id"].startswith(p["codibge"]) and re.fullmatch(r"[A-Z]{2}", p["uf"])):
@@ -81,16 +91,43 @@ def parse(data, p, received):
 def _recent(root, now):
     """Reter revisões tardias e preencher interrupções dentro da janela de 96 horas."""
     previous = {}
+    versions = {s.digest(p.read_bytes()) for p in (INITIAL_PANEL, PANEL)}
     for ago in range(4, -1, -1):
         directory = root / (now - timedelta(days=ago)).strftime("%Y/%m/%d")
         for path in sorted(directory.glob("cemaden-??.json")):
-            verify(path)
+            manifest = verify(path)
+            if manifest["data_type"] != "cemaden" or manifest["panel_sha256"] not in versions:
+                raise ValueError("lote anterior do Cemaden incompatível")
             for row in read(path.with_suffix(".jsonl.gz")):
                 previous[row["point_id"], row["valid_at"]] = row["quality"], row["values"]
     return previous
 
 
-def capture(root, fetch=s.get, clock=s.now):
+def _fetch(fetch, url, deadline, pause):
+    """Uma nova tentativa limitada para falhas transitórias de comunicação."""
+    try:
+        return fetch(url)
+    except OSError as exc:
+        if isinstance(exc, HTTPError):
+            if exc.code not in TRANSIENT:
+                raise
+            exc.close()
+        if monotonic() + 2 >= deadline:
+            raise
+        pause(2)
+    return fetch(url)
+
+
+def _order(sites):
+    """Intercalar as versões para que uma pane tardia não afete só o Norte e o Nordeste."""
+    original = len(s.read_panel(INITIAL_PANEL))
+    north = [p for p in sites[original:] if p["region"] == "Norte"]
+    northeast = [p for p in sites[original:] if p["region"] == "Nordeste"]
+    return [p for group in zip(sites[:original:2], north, sites[1:original:2], northeast,
+                               strict=True) for p in group]
+
+
+def capture(root, fetch=s.get, clock=s.now, *, pause=sleep):
     started = clock()
     path = root / started.strftime("%Y/%m/%d/cemaden-%H.json")
     if path.exists():
@@ -98,10 +135,17 @@ def capture(root, fetch=s.get, clock=s.now):
     previous = _recent(root, started)
     rows, requests, errors = [], [], []
     cutoff = s.iso(started - DELAY - 24 * HOUR)
-    for p in points():
+    deadline = monotonic() + BUDGET_SECONDS
+    failures = 0
+    sites = _order(points())
+    for i, p in enumerate(sites):
+        if monotonic() >= deadline or failures >= 4:
+            errors.append({"reason": "coleta interrompida", "pending": len(sites)-i})
+            break
         url = f"{BASE}/{p['point_id'][2:]}/95"
         try:
-            data, sha, received = fetch(url)
+            data, sha, received = _fetch(fetch, url, deadline, pause)
+            failures = 0
             parsed = list(parse(data, p, received))
             part = [r for r in parsed if r["valid_at"] > cutoff or
                     previous.get((r["point_id"], r["valid_at"])) != (r["quality"], r["values"])]
@@ -114,6 +158,12 @@ def capture(root, fetch=s.get, clock=s.now):
                 errors.append({"station_id": p["station_id"], "reason": "sem medição recente"})
         except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError) as exc:
             status = exc.code if isinstance(exc, HTTPError) else None
+            if status is not None:
+                exc.close()
+            if isinstance(exc, OSError) and (status is None or status in TRANSIENT):
+                failures += 1
+            else:
+                failures = 0
             errors.append({"station_id": p["station_id"], "reason": f"HTTP {status}" if status else type(exc).__name__})
             if status in (401, 403, 429):
                 break

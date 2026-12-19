@@ -19,3 +19,23 @@ CM3064,Sudeste,Cemaden · MG,,Belo Horizonte · Pampulha,-19.866,-43.956,America
 CM6208,Sudeste,Cemaden · ES,,Vitória · Jardim Camburi,-20.257,-40.268,America/Sao_Paulo,pluviometro,320530908A,,9.0,ES,3205309
 CM6291,Sul,Cemaden · SC,,Florianópolis · Areias Campeche,-27.706,-48.5,America/Sao_Paulo,pluviometro,420540703A,,9.0,SC,4205407
 CM7297,Sul,Cemaden · PR,,Curitiba · Novo Mundo,-25.48784,-49.28797,America/Sao_Paulo,pluviometro,410690211A,,913.0,PR,4106902
+CM17602,Norte,Cemaden · AC,,Feijó · G2-120030202A,-8.16729,-70.3445,America/Rio_Branco,pluviometro,120030202A,,167.0,AC,1200302
+CM9723,Norte,Cemaden · AM,,Parintins · São José,-2.634509,-56.743917,America/Manaus,pluviometro,130340302A,,20.0,AM,1303403
+CM9117,Norte,Cemaden · AP,,Macapá · Congões,0.015937,-51.081731,America/Belem,pluviometro,160030302A,,13.0,AP,1600303
+CM3151,Norte,Cemaden · RO,,Porto Velho · AC São Sebastião,-8.742165,-63.904242,America/Porto_Velho,pluviometro,110020501A,,84.0,RO,1100205
+CM9481,Norte,Cemaden · TO,,Araguaína · Pedra Alta,-7.187547,-48.235274,America/Araguaina,pluviometro,170210901A,,265.0,TO,1702109
+CM18271,Norte,Cemaden · RR,,Pacaraima · G2-140045601A,4.485707,-61.140713,America/Boa_Vista,pluviometro,140045601A,,918.0,RR,1400456
+CM9080,Norte,Cemaden · PA,,Altamira · Preme,-3.213881,-52.220173,America/Santarem,pluviometro,150060203A,,106.0,PA,1500602
+CM17595,Norte,Cemaden · AC,,Cruzeiro do Sul · G2-120020302A,-7.62331,-72.6598,America/Rio_Branco,pluviometro,120020302A,,184.0,AC,1200203
+CM9683,Norte,Cemaden · AM,,Benjamin Constant · Coimbra,-4.381819,-70.02494,America/Eirunepe,pluviometro,130060701A,,74.0,AM,1300607
+CM17352,Norte,Cemaden · RO,,Guajará-Mirim · G2-110010601A,-10.770224,-65.322548,America/Porto_Velho,pluviometro,110010601A,,134.0,RO,1100106
+CM18499,Nordeste,Cemaden · PE,,Arcoverde · G2-260120102A,-8.412831,-37.06848,America/Recife,pluviometro,260120102A,,663.0,PE,2601201
+CM6816,Nordeste,Cemaden · PB,,Campina Grande · Sandra Cavalcante,-7.244,-35.874,America/Fortaleza,pluviometro,250400902A,,512.0,PB,2504009
+CM8040,Nordeste,Cemaden · MA,,São Luís · Jardim Calhau,-2.49873,-44.28156,America/Fortaleza,pluviometro,211130007A,,17.0,MA,2111300
+CM8066,Nordeste,Cemaden · PI,,Teresina · Santa Isabel,-5.04607,-42.74604,America/Fortaleza,pluviometro,221100101A,,138.0,PI,2211001
+CM18454,Nordeste,Cemaden · AL,,Palmeira dos Índios · G2-270630703A,-9.409571,-36.651314,America/Maceio,pluviometro,270630703A,,319.0,AL,2706307
+CM8219,Nordeste,Cemaden · SE,,Aracaju · Industrial,-10.88087,-37.05318,America/Maceio,pluviometro,280030801A,,91.0,SE,2800308
+CM3592,Nordeste,Cemaden · CE,,Crato · Granjeiro,-7.27949,-39.43979,America/Fortaleza,pluviometro,230420202A,,703.0,CE,2304202
+CM4218,Nordeste,Cemaden · RN,,Mossoró · Marechal Floriano,-5.178,-37.331,America/Fortaleza,pluviometro,240800306A,,9.0,RN,2408003
+CM3035,Nordeste,Cemaden · BA,,Vitória da Conquista · Centro,-14.852,-40.839,America/Bahia,pluviometro,293330701A,,909.0,BA,2933307
+CM8213,Nordeste,Cemaden · PE,,Petrolina · Gercino Coelho,-9.39241,-40.50827,America/Recife,pluviometro,261110102A,,379.0,PE,2611101

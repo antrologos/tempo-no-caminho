@@ -1,0 +1,21 @@
+point_id,region,corridor,road,name,latitude,longitude,timezone,role,station_id,inmet_id,altitude_m,uf,codibge
+CM9726,Norte,Manaus–Presidente Figueiredo,BR-174,Presidente Figueiredo · Praça das Torres,-2.048026,-60.018095,America/Manaus,pluviometro,130353602A,,116.0,AM,1303536
+CM9091,Norte,Belém–Castanhal,BR-316,Belém · Pedreira,-1.422716,-48.468028,America/Belem,pluviometro,150140210A,,8.0,PA,1501402
+CM2997,Nordeste,Recife–Caruaru,BR-232,Camaragibe · Timbi,-8.026,-34.993,America/Recife,pluviometro,260345401A,,57.0,PE,2603454
+CM3249,Nordeste,Salvador–Feira de Santana,BR-324,Lauro de Freitas · Itinga,-12.87992,-38.3288,America/Bahia,pluviometro,291920703A,,18.0,BA,2919207
+CM6761,Centro-Oeste,Brasília–Goiânia,BR-060,Alexânia · Centro,-16.091,-48.497,America/Sao_Paulo,pluviometro,520030801A,,1073.0,GO,5200308
+CM7889,Centro-Oeste,Cuiabá–Chapada dos Guimarães,MT-251,Chapada dos Guimarães · Hospital Municipal,-15.46445,-55.73732,America/Cuiaba,pluviometro,510300701A,,829.0,MT,5103007
+CM3886,Sudeste,São Paulo–Santos,SP-160/SP-150,Santos · Vila Mathias,-23.942,-46.331,America/Sao_Paulo,pluviometro,354850005A,,35.0,SP,3548500
+CM3321,Sudeste,Rio de Janeiro–Petrópolis,BR-040,Petrópolis · Morin,-22.527,-43.161,America/Sao_Paulo,pluviometro,330390620A,,888.0,RJ,3303906
+CM6358,Sul,Curitiba–Paranaguá,BR-277,Paranaguá · Vila do Povo,-25.542,-48.547,America/Sao_Paulo,pluviometro,411820401A,,4.0,PR,4118204
+CM17784,Sul,Porto Alegre–Caxias do Sul,BR-116,Caxias do Sul · G2-430510806A,-29.1807,-51.1475,America/Sao_Paulo,pluviometro,430510806A,,786.0,RS,4305108
+CM9741,Norte,Cemaden · RR,,Boa Vista · Caranã,2.844432,-60.719258,America/Boa_Vista,pluviometro,140010005A,,84.0,RR,1400100
+CM3152,Norte,Cemaden · AC,,Rio Branco · AC Oca,-9.972969,-67.806662,America/Rio_Branco,pluviometro,120040101A,,146.0,AC,1200401
+CM2989,Nordeste,Cemaden · CE,,Fortaleza · Antonio Bezerra2,-3.726,-38.598,America/Fortaleza,pluviometro,230440006A,,20.0,CE,2304400
+CM19735,Nordeste,Cemaden · RN,,Tibau do Sul · G2-241420903A,-6.236291,-35.047633,America/Fortaleza,pluviometro,241420903A,,43.0,RN,2414209
+CM7919,Centro-Oeste,Cemaden · MS,,Dourados · Centro,-22.23083,-54.83056,America/Campo_Grande,pluviometro,500370201A,,425.0,MS,5003702
+CM7876,Centro-Oeste,Cemaden · DF,,Brasília · Cidade Estrutural,-15.781966,-47.998073,America/Sao_Paulo,pluviometro,530010803A,,1112.0,DF,5300108
+CM3064,Sudeste,Cemaden · MG,,Belo Horizonte · Pampulha,-19.866,-43.956,America/Sao_Paulo,pluviometro,310620007A,,814.0,MG,3106200
+CM6208,Sudeste,Cemaden · ES,,Vitória · Jardim Camburi,-20.257,-40.268,America/Sao_Paulo,pluviometro,320530908A,,9.0,ES,3205309
+CM6291,Sul,Cemaden · SC,,Florianópolis · Areias Campeche,-27.706,-48.5,America/Sao_Paulo,pluviometro,420540703A,,9.0,SC,4205407
+CM7297,Sul,Cemaden · PR,,Curitiba · Novo Mundo,-25.48784,-49.28797,America/Sao_Paulo,pluviometro,410690211A,,913.0,PR,4106902

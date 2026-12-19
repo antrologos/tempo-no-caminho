@@ -195,7 +195,7 @@ def markdown(result):
             "[GHCNh/NOAA](https://registry.opendata.aws/noaa-ghcnh/) e "
             "[Cemaden/MCTI](https://mapainterativo.cemaden.gov.br/) (dados provisórios). "
             "Rodadas programadas a cada seis horas. METAR e os antigos pontos de estrada ficam fora deste quadro.", "",
-            "[Dados do painel](coverage.json) · [Avaliação experimental](latest.json) · "
+            "[Dados do painel](coverage.json) · [Placar sazonal](seasonal.md) · [Avaliação experimental](latest.json) · "
             "[Método](https://github.com/antrologos/tempo-no-caminho/tree/main/lab)", ""]
     return "\n".join(out)
 

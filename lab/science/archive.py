@@ -46,6 +46,15 @@ def numeric(v, minimum=None):
 def batches(root, since, cutoff, counts):
     """Validar o painel de origem antes de combinar lotes com pontos distintos."""
     panels = {digest(p.read_bytes()): p.name for p in (POINTS, STATIONS, CEMADEN) if p.is_file()}
+    # Cadastro acumulativo. Um ponto antigo conserva código, posição e UF.
+    # Não confiar em um CSV arbitrário fornecido junto com os dados.
+    legacy = CEMADEN.parent / "panels/v1/cemaden.csv"
+    if legacy.is_file():
+        from ..sources import read_panel
+        current = {p["point_id"]:p for p in read_panel(CEMADEN)}
+        if any(current.get(p["point_id"]) != p for p in read_panel(legacy)):
+            raise ValueError("alteração de identidade no painel Cemaden")
+        panels[digest(legacy.read_bytes())] = CEMADEN.name
     found = {kind: [] for kind in TYPES}
     for path in root.rglob("*.jsonl.gz"):
         prefix = path.name.partition("-")[0]

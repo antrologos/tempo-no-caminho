@@ -7,6 +7,7 @@ from sys import intern
 
 from .metrics import Scores, crps, pinball
 from .models import Example, experiment
+from .seasonal import Seasonal, TARGETS, VISIBILITY
 from .archive import (CORE, ENSEMBLES, GAUGES, HOUR, MEMBERS, MODELS, UTC,
                       batches, hour_matches, load_observations, numeric, read_batch, utc)
 from ..sources import POINTS, STATIONS, digest, points, stations
@@ -19,7 +20,7 @@ WMO_CODES = {0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73,
 # e ensemble nem usar o agregador best_match na calibração de pesos.
 # O painel de 30 locais veio sem visibilidade do ICON. Mantê-lo no relatório
 # individual mas evitar excluir todos os casos completos dos demais centros.
-PANELS = {"visibility_lt_1000m": tuple(k for k in CORE if k != "icon_seamless"),
+PANELS = {"visibility_lt_1000m": VISIBILITY,
           "rain_ge_0.2mm": CORE, "ensemble_ge_0.2mm": ENSEMBLES}
 
 
@@ -224,7 +225,7 @@ def eligible(obs, point, source, end, decision):
     return match if match and match.observed > decision else None
 
 
-def accumulate(scores, metadata, model, values, observed):
+def accumulate(scores, metadata, model, values, observed, events):
     source, region, lead, panel, kind = metadata
     for target, x, y, alarm in labels(values, observed, source, model, kind):
         key = source, target, region, lead, model, panel
@@ -232,6 +233,10 @@ def accumulate(scores, metadata, model, values, observed):
         if score is None:
             score = scores[key] = Scores(alarm)
         score.add(x, y)
+        if target in TARGETS:
+            if target not in events:
+                events[target] = y, {}
+            events[target][1][model] = x
 
 
 def training_examples(frozen, args, counts, training):
@@ -259,8 +264,11 @@ def training_examples(frozen, args, counts, training):
         if len(x) != len(names):
             counts["incomplete_panel"] += 1
             continue
+        ref = target.replace("ensemble_ge", "rain_ge")
+        base = next(p for key,p,_,_ in labels(values.get("best_match", {}), match.values,
+                                              source, "best_match") if key == ref)
         training[source, target].append(Example(decision, end, max(match.known, end), region,
-                                               road, lead, tuple(x), y, point, match.station))
+                                               road, lead, tuple(x), y, point, match.station, base))
 
 
 def evaluate_archive(data, cutoff, train=False, holdout=None, days=None):
@@ -280,6 +288,7 @@ def evaluate_archive(data, cutoff, train=False, holdout=None, days=None):
     obs, frozen = load_observations(observation_files, since, cutoff, counts, train)
     gauges = ("INMET", "NOAA-GHCNh") if files["ghcnh"] else ("INMET",)
     inventory = defaultdict(Counter)
+    seasonal = Seasonal()
     summaries = {}
     training = defaultdict(list)
     fit_start = cutoff - timedelta(days=240)
@@ -287,8 +296,12 @@ def evaluate_archive(data, cutoff, train=False, holdout=None, days=None):
         source, decision, point, end, region, _, lead, values, models, panel, kind = args
         observation = eligible(obs, point, source, end, decision)
         observed = observation.values if observation else {}
+        events = {}
         for model in models:
-            accumulate(summaries, (source, region, lead, panel, kind), model, values.get(model, {}), observed)
+            accumulate(summaries, (source, region, lead, panel, kind), model, values.get(model, {}),
+                       observed, events)
+        seasonal.add(point, end, source, panel, region, lead, kind,
+                     observation.station if observation else None, events)
         if train and decision >= fit_start and source != "CEMADEN" and (kind == "hour" or source == "NOAA-AWC"):
             training_examples(frozen, args, counts, training)
     rows = []
@@ -305,7 +318,7 @@ def evaluate_archive(data, cutoff, train=False, holdout=None, days=None):
                   panel_sha256=digest(POINTS.read_bytes()), recognized_panels=panels,
                   site_hours_by_source=dict(Counter(source for _, source, _ in obs)),
                   forecast_files=len(files["forecasts"]), scores=rows, training_enabled=train,
-                  retrospective_only=hindcasts)
+                  retrospective_only=hindcasts, seasonal=seasonal.summary())
     if train:
         report["experiments"] = {}
         for target, names in PANELS.items():

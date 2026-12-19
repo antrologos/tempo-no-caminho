@@ -21,6 +21,7 @@ class Example:
     y: int
     point: str
     station: str = ""
+    best_match: float | None = None
 
     @property
     def site(self):
@@ -132,16 +133,19 @@ def hierarchical_stack(rows, features):
     return result
 
 
-def paired_blocks(rows, reference, candidate, threshold, repetitions=1000):
+def paired_blocks(rows, reference, candidate, threshold, repetitions=1000, weights=None):
     """Intervalo exploratório pareado. Um bloco contém todos os corredores de 7 dias."""
     blocks = defaultdict(lambda: [0.0]*8)
-    for r, p, q in zip(rows, reference, candidate, strict=True):
+    for i, (r, p, q) in enumerate(zip(rows, reference, candidate, strict=True)):
+        weight = weights[i] if weights is not None else 1.
         block = blocks[r.valid.date().toordinal() // 7]
         for k, v in ((0, p), (4, q)):
-            block[k] += (r.y-v)**2
-            block[k+1] += (v >= threshold and r.y)
-            block[k+2] += (v >= threshold and not r.y)
-            block[k+3] += (v < threshold and r.y)
+            block[k] += weight*(r.y-v)**2
+            block[k+1] += weight*(v >= threshold and r.y)
+            block[k+2] += weight*(v >= threshold and not r.y)
+            block[k+3] += weight*(v < threshold and r.y)
+    if not blocks:
+        raise ValueError("Comparação sem datas")
     rng = Random(781)
     estimates = [[], [], []]
     values = list(blocks.values())
@@ -165,10 +169,10 @@ def paired_blocks(rows, reference, candidate, threshold, repetitions=1000):
 
 
 def support(rows):
-    sites = Counter()
-    regions = Counter()
-    seen = set()
-    positives = set()
+    """A unidade mínima de suporte é uma estação-hora, mesmo em várias antecedências."""
+    sites, regions, positives, event_regions = Counter(), Counter(), Counter(), Counter()
+    region_sites = defaultdict(set)
+    days, positive_days, negative_days, seen = set(), set(), set(), set()
     for r in rows:
         key = (r.site, r.valid)
         if key in seen:
@@ -176,20 +180,58 @@ def support(rows):
         seen.add(key)
         sites[r.site] += 1
         regions[r.region] += 1
+        region_sites[r.region].add(r.site)
+        d = r.valid.date()
+        days.add(d)
         if r.y:
-            positives.add(r.site)
+            positives[r.site] += 1
+            event_regions[r.region] += 1
+            positive_days.add(d)
+        else:
+            negative_days.add(d)
+    events = sum(positives.values())
     return dict(n=len(rows), unique_site_hours=len(seen), stations=len(sites),
                 hours_by_region=dict(regions), stations_with_events=len(positives),
+                stations_by_region={k:len(v) for k,v in region_sites.items()},
+                event_hours=events, event_hours_by_region=dict(event_regions),
                 largest_station_share=ratio(max(sites.values(), default=0), len(seen)),
-                days=len({r.valid.date() for r in rows}),
-                event_days=len({r.valid.date() for r in rows if r.y}),
-                negative_days=len({r.valid.date() for r in rows if not r.y}))
+                largest_event_station_share=ratio(max(positives.values(), default=0), events),
+                largest_region_share=ratio(max(regions.values(), default=0), len(seen)),
+                largest_event_region_share=ratio(max(event_regions.values(), default=0), events),
+                days=len(days), event_days=len(positive_days), negative_days=len(negative_days))
+
+
+def supported_context(n):
+    return (n["unique_site_hours"] >= 100 and n["stations"] >= 2 and n["days"] >= 20
+            and n["stations_with_events"] >= 2 and n["largest_event_station_share"] <= .80
+            and n["largest_station_share"] <= .70 and min(n["event_days"], n["negative_days"]) >= 4)
 
 
 def regional_support(rows):
+    return supported_context(support(rows))
+
+
+def window_support(rows, start, span, reserved_test=False):
+    """Limites pré-fixados de distribuição no calendário, no território e nos eventos."""
     n = support(rows)
-    return (n["unique_site_hours"] >= 100 and n["stations"] >= 2 and n["days"] >= 20
-            and n["largest_station_share"] <= .80 and min(n["event_days"], n["negative_days"]) >= 4)
+    quarters = [set() for _ in range(4)]
+    for r in rows:
+        i = (r.valid-start)*4 // timedelta(days=span)
+        quarters[i].add(r.valid.date())
+    occupancy = [len(x) for x in quarters]
+    temporal = (n["unique_site_hours"] >= 300 and n["days"] >= (80 if span == 120 else 42)
+                and min(occupancy) >= (14 if span == 120 else 7)
+                and min(n["event_days"], n["negative_days"]) >= 12
+                and min(n["event_hours"], n["unique_site_hours"]-n["event_hours"]) >= 30)
+    regions = sorted(k for k,v in n["hours_by_region"].items() if v >= 60
+                     and n["stations_by_region"][k] >= 2 and n["event_hours_by_region"].get(k, 0) >= 12)
+    diverse = (supported_context(n) and len(regions) >= 2
+               and n["largest_region_share"] <= .80 and n["largest_event_region_share"] <= .80
+               and n["largest_station_share"] <= .60 and n["largest_event_station_share"] <= .60)
+    adequate = temporal and (supported_context(n) if reserved_test else diverse)
+    return dict(n, start=start.isoformat(), end_exclusive=(start+timedelta(days=span)).isoformat(),
+                days_by_quarter=occupancy, supported_regions=regions, reserved_test=reserved_test,
+                temporal_support=temporal, geographical_support=diverse, eligible=adequate)
 
 
 def balance(rows):
@@ -233,37 +275,43 @@ def experiment(rows, names, cutoff, holdout=None, threshold=0.30):
                   and r.valid < end - timedelta(days=2)
                   and (not holdout or (r.corridor == holdout if test else r.site not in reserved))]
         windows[name] = sample
-        n = support(sample)
-        temporal = (n["unique_site_hours"] >= 300 and n["days"] >= 42
-                    and min(n["event_days"], n["negative_days"]) >= 12)
-        diverse = (sum(v >= 60 for v in n["hours_by_region"].values()) >= 2
-                   and n["stations"] >= 3 and n["stations_with_events"] >= 2
-                   and n["largest_station_share"] <= .60)
-        meta[name] = dict(n, start=start.isoformat(), end_exclusive=end.isoformat(),
-                          temporal_support=temporal, geographical_support=diverse)
-        enough &= temporal and (diverse or bool(holdout and test))
+        meta[name] = window_support(sample, start, span, bool(holdout and test))
+        enough &= meta[name]["eligible"]
     out = dict(status="insufficient_support", windows=meta, families=names, holdout=holdout)
     if not enough:
         return out
+
+    # Remover contextos frágeis depois do empilhamento ainda deixaria a
+    # distribuição nacional influenciada por eles. Filtrar nas duas etapas
+    # antes de estimar qualquer parâmetro, sem usar os resultados do teste.
+    accepted = None
+    subsets = {}
+    for name, days_back, span in (("fit", 240, 120), ("stack", 120, 60)):
+        groups = split_context(windows[name])
+        subsets[name] = {k:v for k,v in groups.items()
+                         if (accepted is None or k in accepted) and regional_support(v)}
+        accepted = set(subsets[name])
+        windows[name] = [r for subset in subsets[name].values() for r in subset]
+        after = window_support(windows[name], cutoff - timedelta(days=days_back), span)
+        after["excluded_contexts"] = sorted(set(groups)-accepted)
+        meta[name]["after_context_filter"] = after
+        if not after["eligible"]:
+            return out
     fit, stack, test = (windows[k] for k in ("fit", "stack", "test"))
     weights = balance(fit)
     coef = [calibrate((r.x[j], r.y, w) for r, w in zip(fit, weights)) for j in range(len(names))]
     pooled = calibrate((mean(r.x), r.y, w) for r, w in zip(fit, weights))
     local = {}
-    for group, subset in split_context(fit).items():
-        if regional_support(subset):
-            adjusted = balance(subset)
-            local[group] = [calibrate(((r.x[j], r.y, w) for r, w in zip(subset, adjusted)),
-                                      penalty=20.0, center=c) for j, c in enumerate(coef)]
+    for group, subset in subsets["fit"].items():
+        adjusted = balance(subset)
+        local[group] = [calibrate(((r.x[j], r.y, w) for r, w in zip(subset, adjusted)),
+                                  penalty=20.0, center=c) for j, c in enumerate(coef)]
 
     def features(row):
         params = local.get("/".join(row.context), coef)
         return tuple(predict(c, x) for c, x in zip(params, row.x, strict=True))
 
     posterior = hierarchical_stack(stack, features)
-    for group, subset in split_context(stack).items():
-        if group not in local or not regional_support(subset):
-            posterior["contexts"].pop(group, None)
 
     def bayes(row):
         w = posterior["contexts"].get("/".join(row.context), posterior["national"])
@@ -296,6 +344,18 @@ def experiment(rows, names, cutoff, holdout=None, threshold=0.30):
         v["skill_vs_R2"] = ratio(ref-v["brier"], ref)
         v["balanced_brier"] = sum(w*(p-z)**2 for p, z, w in zip(pred[k], y, test_weights))/mass
     ci = paired_blocks(test, pred["R2_equal_calibrated"], pred["R4_hierarchical"], threshold)
+    balanced_ci = paired_blocks(test, pred["R2_equal_calibrated"], pred["R4_hierarchical"],
+                                threshold, weights=test_weights)
+    # best_match pode faltar. Exigir suporte novamente na interseção efetiva.
+    selection = [i for i, r in enumerate(test) if r.best_match is not None]
+    paired_rows = [test[i] for i in selection]
+    auto = window_support(paired_rows, cutoff - timedelta(days=60), 60, bool(holdout))
+    if auto["eligible"]:
+        ref_values = [r.best_match for r in paired_rows]
+        predictions = [pred["R4_hierarchical"][i] for i in selection]
+        auto["best_match"] = evaluate(zip(ref_values, (r.y for r in paired_rows)), threshold)
+        auto["hierarchical"] = evaluate(zip(predictions, (r.y for r in paired_rows)), threshold)
+        auto["paired"] = paired_blocks(paired_rows, ref_values, predictions, threshold)
     regions = defaultdict(dict)
     for i, row in enumerate(test):
         context = "/".join(row.context)
@@ -310,4 +370,5 @@ def experiment(rows, names, cutoff, holdout=None, threshold=0.30):
              for k, subset in split_context(test).items()}
     return dict(out, status="exploratory_only", scores=scores, posterior=posterior,
                 paired_by_region_horizon=paired, regional_test_support=flags,
-                paired_R4_vs_R2=ci, calibration=coef, pooled=pooled, local_calibration=local)
+                paired_R4_vs_R2=ci, paired_balanced_R4_vs_R2=balanced_ci,
+                paired_R4_vs_best_match=auto, calibration=coef, pooled=pooled, local_calibration=local)
