@@ -46,7 +46,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 25
         run: python3 -m lab.collect network --data "$DATABASE/data"
-      - name: Verificar disponibilidade por rede, região, UF e instrumento
+      - name: Verificar lacunas simultâneas e disponibilidade por rede, região, UF e instrumento
         id: coverage
         continue-on-error: true
         run: |

@@ -21,7 +21,7 @@ ENDS = (*range(1,13), *range(19,25), *range(43,49), *range(67,73))
 
 # Unidades conservadoras estimadas por lote de dez pontos, por produto.
 COST = {"forecast": 45, "ensemble": 122, "history": 10, "awc": 0}
-BUDGET = 8600
+BUDGET = 9000
 PRODUCTS = {"forecasts": ("forecast", "ensemble"),
             "observations": ("awc",), "hindcasts": ("history",)}
 LICENSE = {
@@ -120,7 +120,7 @@ def collect(root, name, hours, fetch=s.get, clock=s.now, compact=False, *, panel
     started = clock()
     directory = root / started.strftime("%Y/%m/%d")
     extra = panel != s.POINTS
-    if extra and (name != "forecasts" or panel not in (s.STATIONS, s.CEMADEN)):
+    if extra and (name not in ("forecasts", "hindcasts") or panel not in (s.STATIONS, s.CEMADEN)):
         raise ValueError("painel de previsão incompatível")
     suffix = "-gauges" if panel == s.STATIONS else "-cemaden" if extra else ""
     path = directory / f"{name}{suffix}-{started.hour:02d}.json"
@@ -204,7 +204,10 @@ def run_panel(root, hours=72, compact=True):
         for panel in (s.POINTS, s.STATIONS, s.CEMADEN):
             if not record("previsões " + panel.name, lambda: collect(root,"forecasts",hours,panel=panel)):
                 return
-        record("WeatherNext histórico", lambda: collect(root,"hindcasts",6))
+        for panel in (s.POINTS, s.STATIONS, s.CEMADEN):
+            if not record("WeatherNext histórico " + panel.name,
+                          lambda: collect(root, "hindcasts", 6, panel=panel)):
+                return
 
     def inmet():
         record("INMET por WIS2", lambda: inmet_live.capture(root, s.stations(), recovery_hours(root)))

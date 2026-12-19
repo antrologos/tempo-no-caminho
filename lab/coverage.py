@@ -65,6 +65,9 @@ def readings(root, points, end, cutoff, counts):
             fields["from_archive"] = rain is not None
         if rain is not None and not 0 <= rain <= 500:
             fields["precipitation_mm"] = None
+        if fields["precipitation_mm"] is None:
+            fields["gap"] = ("rejected" if quality == "rejected" else
+                             "empty" if quality == "missing" else "missing_field")
         data[pid][stamp] = fields
     return data
 
@@ -72,7 +75,9 @@ def readings(root, points, end, cutoff, counts):
 def site_stats(site, series, end, hours):
     recent = {t: v for t, v in series.items() if end-hours*HOUR < t <= end}
     valid = {t: v["precipitation_mm"] for t, v in recent.items() if v.get("precipitation_mm") is not None}
-    return {**{k: site[k] for k in ("point_id", "region", "uf", "network", "name")},
+    gaps = Counter(v["gap"] for v in recent.values() if "gap" in v)
+    gaps["no_report"] = hours - len(recent)
+    return {"gaps": gaps, **{k: site[k] for k in ("point_id", "region", "uf", "network", "name")},
             "expected": hours, "reported": len(valid), "missing": hours-len(valid),
             "dry": sum(mm == 0 for mm in valid.values()),
             "trace": sum(0 < mm < .2 for mm in valid.values()),
@@ -87,7 +92,11 @@ def summary(sites):
               ("expected", "reported", "missing", "dry", "trace", "wet", "from_archive")}
     n = result["reported"]
     largest = max(sites, key=lambda r: r["reported"])
-    return {**result, "sites": len(sites), "active": sum(bool(r["reported"]) for r in sites),
+    gaps = {k: sum(r["gaps"].get(k, 0) for r in sites)
+            for k in ("no_report", "empty", "missing_field", "rejected")}
+    if sum(gaps.values()) != result["missing"]:
+        raise ValueError("contagem das lacunas não confere")
+    return {**result, "gaps": gaps, "sites": len(sites), "active": sum(bool(r["reported"]) for r in sites),
             "at_least_75pct": sum(r["reported"]*4 >= r["expected"]*3 for r in sites),
             "ufs": sorted({r["uf"] for r in sites if r["reported"]}),
             "coverage_pct": round(n*100/result["expected"], 2),
@@ -103,6 +112,14 @@ def report(root, now, end=None):
     points, counts = panel(), Counter()
     data = readings(root, points, end, now, counts)
     result = {"cutoff": s.iso(now), "end": s.iso(end), "checks": counts}
+    result["hourly"] = []
+    for i in reversed(range(24)):
+        t = end - i*HOUR
+        for network in sorted({p["network"] for p in points.values()}):
+            ids = [key for key, p in points.items() if p["network"] == network]
+            available = sum(data[key].get(t, {}).get("precipitation_mm") is not None for key in ids)
+            result["hourly"].append({"end":s.iso(t), "network":network, "reported":available,
+                                     "expected":len(ids), "missing":len(ids)-available})
     for hours in (24, 720):
         stats = [site_stats(p, data[k], end, hours) for k, p in points.items()]
         total = summary(stats)
@@ -141,6 +158,22 @@ def markdown(result):
             out.append(f'| {name} | {g["active"]}/{g["sites"]} | {g["reported"]}/{g["expected"]} | '
                        f'{g["coverage_pct"]}% | {g["dry"]} | {g["trace"]} | {g["wet"]} | {g["missing"]} |')
         out.append("")
+    g = t["gaps"]
+    out += ["## Onde faltaram medidas nas 24 horas", "",
+            f'Das {t["missing"]} lacunas, {g["no_report"]} ficaram sem registro, '
+            f'{g["empty"]} vieram sem nenhuma das variáveis monitoradas, '
+            f'{g["missing_field"]} tinham outros dados mas faltou a chuva e '
+            f'{g["rejected"]} foram rejeitadas pelo controle de qualidade.', ""]
+    inactive = [f'{a["name"]} ({a["uf"]})' for a in day["sites"] if not a["reported"]]
+    if inactive:
+        out += ["**Instrumentos sem volume válido** — " + ", ".join(inactive) + ".", ""]
+    outages = [r for r in result["hourly"] if r["missing"] * 2 >= r["expected"]]
+    if outages:
+        out += ["Horários com pelo menos metade de uma rede sem volume válido. A simultaneidade "
+                "merece investigação e por si só não identifica a causa.", "",
+                "| Fim UTC | Rede | Sem medida |", "|---|---|---:|"]
+        out += [f'| {a["end"]} | {a["network"]} | {a["missing"]}/{a["expected"]} |' for a in outages]
+        out.append("")
     n = day["network"]["INMET"]
     f = n["fields"]
     out += ["## Outros sensores do INMET", "",
@@ -176,6 +209,10 @@ def main():
     atomic(args.output/"coverage.json", encode(result))
     atomic(args.output/"coverage.md", markdown(result).encode())
     print(result["24"]["total"])
+    for r in result["hourly"]:
+        if 2*r["missing"] >= r["expected"]:
+            print(f'::warning::{r["network"]} sem chuva medida em {r["missing"]} de '
+                  f'{r["expected"]} instrumentos às {r["end"]}.')
     for region, g in result["24"]["region"].items():
         if g["coverage_pct"] < 50:
             print(f"::warning::{region} abaixo de 50% de cobertura horária de chuva.")

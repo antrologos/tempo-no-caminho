@@ -159,6 +159,34 @@ class ArchiveTests(TestCase):
         with self.assertRaises(ValueError):
             evaluate_archive(self.root, CUTOFF, train=True, days=30)
 
+    def test_wis2_withdrawal_preserves_past_and_allows_noaa(self):
+        site = next(p for p in sources.stations() if p["archive_id"])
+        point = site["point_id"]
+        self.save("forecasts", [dict(forecast(m, precipitation_mm=1), point_id=point)
+                                for m in sources.MODELS], ident="gauges-00", panel=sources.STATIONS)
+        original = dict(observation(True, precipitation_mm=1), point_id=point,
+                        station_id=site["inmet_id"] or site["wmo_id"], wmo_id=site["wmo_id"],
+                        interval_start=sources.iso(END-H), distance_km=0)
+        self.save("inmet", [original], ident="wis2-01", panel=sources.STATIONS)
+        self.save("ghcnh", [dict(original, source="NOAA-GHCNh", model="GHCNh",
+                                 station_id=site["archive_id"])],
+                  ident="gauges-00", panel=sources.STATIONS)
+        withdrawn = dict(original, quality="missing", distance_km=0.1,
+                         retrieved_at=sources.iso(END+timedelta(days=31)))
+        self.save("inmet", [withdrawn], decision=END+timedelta(days=31),
+                  ident="wis2-02", panel=sources.STATIONS)
+        current = evaluate_archive(self.root, END+timedelta(days=150), train=True)
+        scores = {s["source"]: s["n"] for s in current["scores"]
+                  if s["model"] == "ecmwf_ifs" and s["target"] == "rain_mm"}
+        self.assertEqual(scores, {"INMET": 0, "NOAA-GHCNh": 1})
+        trials = current["experiments"]
+        self.assertEqual(trials["rain_ge_0.2mm"]["windows"]["fit"]["n"], 1)
+        self.assertEqual(trials["NOAA-GHCNh/rain_ge_0.2mm"]["windows"]["fit"]["n"], 0)
+        # Em uma janela encerrada após a retirada só a NOAA pode fornecer o rótulo.
+        later = evaluate_archive(self.root, END+timedelta(days=40), train=True)["experiments"]
+        self.assertEqual(later["rain_ge_0.2mm"]["windows"]["test"]["n"], 0)
+        self.assertEqual(later["NOAA-GHCNh/rain_ge_0.2mm"]["windows"]["test"]["n"], 1)
+
     def test_overlap_within_horizon_and_model_coverage(self):
         self.save("observations", [observation(True, precipitation_mm=2)])
         early = dict(forecast(precipitation_mm=0), retrieved_at=sources.iso(END-8*H))
@@ -231,6 +259,24 @@ class ArchiveTests(TestCase):
         self.assertTrue(all(s["source"] == "CEMADEN" and s["provisional"] for s in report["scores"]))
         self.assertEqual(report["counts"]["station_unmatched"], 1)
         self.assertNotIn("CEMADEN", json.dumps(report["experiments"]))
+
+    def test_cemaden_missing_and_suspect_withdraw_previous_measurement(self):
+        site = sources.read_panel(sources.CEMADEN)[0]
+        self.save("forecasts", [dict(forecast(precipitation_mm=1), point_id=site["point_id"])],
+                  ident="cemaden-01", panel=sources.CEMADEN)
+        rain = dict(observation(True, precipitation_mm=2), source="CEMADEN", model="pluviometro",
+                    point_id=site["point_id"], distance_km=0, elevation_delta_m=None,
+                    interval_start=sources.iso(END-H), latitude=site["latitude"], longitude=site["longitude"],
+                    station_lat=site["latitude"], station_lon=site["longitude"])
+        for i, quality in enumerate(("ok", "missing", "ok", "suspect"), start=1):
+            self.save("cemaden", [dict(rain, quality=quality, retrieved_at=sources.iso(END+i*H))],
+                      ident=str(i), decision=END+i*H, panel=sources.CEMADEN)
+            report = self.score()
+            expected = int(quality == "ok")
+            self.assertEqual(get(report, "rain_mm"), expected)
+            self.assertEqual(report["counts"]["observed_site_hours"], expected)
+        self.assertEqual(report["counts"]["rejected_instrument"], 1)
+        self.assertEqual(get(evaluate_archive(self.root, END+1.5*H), "rain_mm"), 1)
 
     def test_present_rain_is_separate_from_accumulations(self):
         self.save("observations", [observation(rain=True)])

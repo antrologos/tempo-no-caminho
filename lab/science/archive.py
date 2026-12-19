@@ -97,8 +97,8 @@ def read_batch(batch, counts):
                 (row.get("station_id"), row.get("point_id")) in ghcnh.DIAGNOSTIC_ONLY):
             counts["diagnostic_station"] += 1
             continue
-        if source == "INMET" and (row.get("quality") == "suspect" or
-                                  any((row.get("quality_flags") or {}).values())):
+        if source in ("INMET", "CEMADEN") and (
+                row.get("quality") == "suspect" or any((row.get("quality_flags") or {}).values())):
             # Um instrumento reprovado deve bloquear retransmissões da mesma hora.
             row["quality"] = "rejected"
             row["values"] = {}
@@ -137,6 +137,7 @@ class Observation:
     distance: float
     wmo: str
     rejected: bool
+    missing: bool
 
     def aliases(self, end):
         yield self.point, end
@@ -165,7 +166,10 @@ def load_observations(files, since, cutoff, counts, train):
         for row in read_batch(batch, counts):
             if row["quality"] == "missing":
                 counts["observation_missing"] += 1
-                continue
+                # Uma revisão explícita pode retirar uma medição anterior.
+                # Ao contrário de uma reprovação, não veta a fonte complementar.
+                if row["source"] not in ("INMET", "CEMADEN"):
+                    continue
             t = utc(row.get("observed_at") or row["valid_at"])
             if utc(row["retrieved_at"]) < t or t < since - HOUR:
                 counts["observation_outside_window"] += 1
@@ -205,11 +209,15 @@ def load_observations(files, since, cutoff, counts, train):
             if row.get("wind_average_minutes") == 10:
                 values["wind_speed_10min_kmh"] = values.get("wind_speed_kmh")
             obs = Observation(station, row["point_id"], t, known, values, dist,
-                              wmo, row["quality"] == "rejected")
+                              wmo, row["quality"] == "rejected", row["quality"] == "missing")
             key = (source, station, end)
             if key in final:
                 counts["station_hour_overlap"] += 1
-                if final[key].rank(end) <= obs.rank(end):
+                old = final[key]
+                # Na mesma estação e hora, uma retirada posterior (ou a sua
+                # correção) prevalece mesmo após revisão das coordenadas.
+                revised = known > old.known and (obs.missing or obs.rejected or old.missing or old.rejected)
+                if not revised and old.rank(end) <= obs.rank(end):
                     continue
             final[key] = obs
             if train and known < (fit_end if end < fit_end else stack_end if end < stack_end else cutoff):
@@ -223,7 +231,7 @@ def load_observations(files, since, cutoff, counts, train):
                     fitting and numeric(obs.values.get("precipitation_mm"), 0) is not None):
                 excluded.update(obs.aliases(end))
         for (source, _, end), obs in records.items():
-            if obs.rejected:
+            if obs.rejected or obs.missing:
                 continue
             if source == "NOAA-GHCNh" and any(k in excluded for k in obs.aliases(end)):
                 counts["training_overlap_inmet" if fitting else "quality_overlap_inmet"] += 1
