@@ -36,6 +36,23 @@ const gate=()=>{
   const menu=()=>p.locator('[data-menu]:visible').first().tap();
   const close=()=>p.locator('#drawer-close').tap();
   const choices=city=>options.filter({hasText:city}).filter({hasText:'321'});
+  const key='tnc-lugares-v1';
+  const history=()=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)||'[]'),key);
+  const seed=rows=>p.evaluate(([k,data])=>localStorage.setItem(k,JSON.stringify(data)),[key,rows]);
+  const draft=async()=>{
+    await p.locator('#go').tap();
+    await p.locator('#draft:not([hidden])').waitFor();
+  };
+  const confirm=async()=>{
+    await p.locator('#draft-go').tap();
+    await p.locator('#layout.has-trip:not(.drafting)').waitFor({state:'attached',timeout:20000});
+    await p.waitForFunction(()=>!window.__tempoNoCaminho.S.busy);
+  };
+  const reopen=async()=>{
+    // Reabertura pelo ícone, sem disparar o carregamento pelo link da viagem.
+    await p.evaluate(()=>window.history.replaceState(null,'',location.pathname));
+    await p.reload();
+  };
   const query=async text=>{
     const reply=p.waitForResponse(r=>new URL(r.url()).searchParams.get('q')===text);
     await to.fill(text);
@@ -90,8 +107,45 @@ const gate=()=>{
     assert.equal(await to.getAttribute('aria-expanded'),'false');
     const stored=await p.evaluate(()=>JSON.stringify(localStorage));
     assert.doesNotMatch(stored,/Busca atrasada|-23\.56072|-46\.65041/,'gravou digitação ou GPS');
+    assert.deepEqual(await history(),[],'o toque na sugestão gravou uma busca');
 
-    await p.reload();
+    // A posição simulada está a menos de 200 m do destino. A rota é recusada.
+    await p.locator('#go').tap();
+    await p.locator('#error').waitFor();
+    assert.match(await p.locator('#error').innerText(),/mesmo lugar/i);
+    assert.deepEqual(await history(),[],'uma rota recusada gravou uma busca');
+    await from.fill('-22.903, -43.179');
+    await draft();
+    assert.deepEqual(await history(),[],'o rascunho já gravou uma busca');
+    // Mesmo após o botão de confirmação, uma falha não deve gerar histórico.
+    const weather=/^https:\/\/[^/]+\.open-meteo\.com\//;
+    await p.route(weather,r=>r.fulfill({status:503,headers:{'access-control-allow-origin':'*'},json:{}}));
+    await p.locator('#draft-go').tap();
+    await p.locator('#error').waitFor();
+    assert.match(await p.locator('#error').innerText(),/previsão/i);
+    assert.deepEqual(await history(),[],'confirmou antes de conseguir carregar a viagem');
+    await p.unroute(weather);
+    await p.locator('#plan-close').tap(); // a falha reabre o formulário no celular
+    await confirm();
+    const first=await history();
+    assert.equal(first.length,1,'somente o endereço do destino deve ser registrado');
+    const [spRecord]=first;
+    assert.equal(spRecord.confirmed,true);
+    assert.equal(spRecord.uses,1);
+    assert.equal(spRecord.role,'to');
+    assert.match(spRecord.p.detail,/São Paulo/);
+
+    // A desistência não pode registrar Curitiba nem incrementar o destino original.
+    await p.locator('#pill').tap();
+    await query('Rua das Flores, 321, Curitiba');
+    await choices('Curitiba').tap();
+    const prPlace=await p.evaluate(()=>window.__tempoNoCaminho.S.pick.to);
+    await draft();
+    assert.deepEqual(await history(),first);
+    await p.locator('#draft-cancel').tap();
+    await p.locator('#draft').waitFor({state:'hidden'});
+    assert.deepEqual(await history(),first,'o cancelamento alterou o histórico');
+    await reopen();
     const before=queries.length;
     await to.tap();
     assert.match(await top(),/Minha localização/);
@@ -112,14 +166,19 @@ const gate=()=>{
     assert.match(await top(),/São Paulo/);
     assert.doesNotMatch(await top(),/987/);
 
-    // A escolha repetida funciona sem rede e por abreviatura.
+    // A frequência sobe apenas com novas confirmações, mesmo sem o Photon.
     down=true;
-    await to.fill('R. das Flor');
-    assert.match(await top(),/São Paulo/);
-    await local.tap();
-    await to.fill('Rua das Flores');
-    await local.tap();
-    await p.reload();
+    for(const [index,text] of ['R. das Flor','Rua das Flores'].entries()){
+      await from.fill('-22.903, -43.179');
+      await to.fill(text);
+      assert.match(await top(),/São Paulo/);
+      await local.tap();
+      await draft();
+      assert.equal((await history())[0].uses,index+1,'contou o rascunho como uma viagem');
+      await confirm();
+      assert.equal((await history())[0].uses,index+2,'não contou exatamente uma confirmação');
+      await reopen();
+    }
     await query('Rua das Flores');
     assert.match(await top(),/Frequente/i);
     assert.match(await top(),/São Paulo/);
@@ -170,37 +229,35 @@ const gate=()=>{
     down=false;
     await to.fill('Rua das Flores');
     await choices('Curitiba').tap();
-    await p.reload();
+    await from.fill('-22.903, -43.179');
+    await draft();
+    await confirm();
+    assert.deepEqual(await history(),[],'a confirmação ignorou a preferência de privacidade');
+    await reopen();
     assert.equal(await remember.isChecked(),false);
     down=true;
     await to.tap();
     assert.equal(await choices('Curitiba').count(),0,'o histórico foi gravado após desativação');
     assert.equal(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)).length,savedKey),1);
-    // O prazo é contado a partir da última escolha. Consultar não o renova.
     await to.press('Escape');
     await menu();
     await remember.check();
     await close();
     // Mesma rua e mesmo número, com saídas planejadas para dias diferentes.
     // As datas são as do formulário, no fuso do navegador.
-    const depart=async(weekday,time,week=0)=>{
-      const date=await p.evaluate(([weekday,week])=>{
+    const depart=async(weekday,time)=>{
+      const date=await p.evaluate(weekday=>{
         const d=new Date();
-        d.setDate(d.getDate()+((weekday-d.getDay()+7)%7||7)+week*7);
+        d.setDate(d.getDate()+((weekday-d.getDay()+7)%7||7));
         return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
-      },[weekday,week]);
+      },weekday);
       await p.locator('#date').fill(date);
       await p.locator('#time').fill(time);
     };
     down=false;
-    for(const week of [0,1]){
-      await depart(1,'08:10',week);
-      await query('Rua das Flores 321');
-      await choices('São Paulo').tap();
-      await depart(6,'08:10',week);
-      await query('Rua das Flores 321');
-      await choices('Curitiba').tap();
-    }
+    // Duas viagens confirmadas às 8h de segunda em SP e duas no sábado em Curitiba.
+    const routine=(place,day)=>({...spRecord,p:place,uses:2,samples:Array(2).fill(7*24+day*24+8)});
+    await seed([routine(prPlace,6),routine(spRecord.p,1)]);
     await p.reload();
     await depart(1,'08:45');
     await query('Rua das Flores 321');
@@ -214,16 +271,21 @@ const gate=()=>{
     await menu();
     await p.locator('#places-clear').tap();
     await close();
-    const setTime=iso=>p.evaluate(t=>{Date.now=()=>t;},Date.parse(iso));
-    await setTime('2027-01-01T16:25:30.123Z');
-    down=false;
-    await to.fill('Rua das Flores');
-    await choices('São Paulo').tap();
-    down=true;
+    // O prazo é contado a partir da última confirmação. Consultar não o renova.
+    const setTime=iso=>p.clock.setFixedTime(new Date(iso));
     await setTime('2028-02-29T16:25:30.123Z');
+    const early={...spRecord,at:Date.parse('2027-01-01T16:25:30.123Z')};
+    await seed([early]);
+    await p.reload();
+    await from.fill('-22.903, -43.179');
     await to.fill('Rua das Flo');
     await local.tap();
-    // Já passou o aniversário da primeira escolha. O último toque renovou o prazo.
+    assert.deepEqual(await history(),[early],'o toque sozinho renovou o prazo');
+    await draft();
+    await confirm();
+    assert.equal((await history())[0].at,Date.parse('2028-02-29T16:25:30.123Z'));
+    await reopen();
+    // Já passou o aniversário da primeira viagem. A segunda confirmação renovou o prazo.
     await setTime('2030-02-28T16:25:30.122Z');
     await to.fill('Rua das Flo');
     assert.match(await top(),/São Paulo/);
@@ -231,7 +293,7 @@ const gate=()=>{
     await to.fill('Rua das Flores');
     assert.equal(await local.count(),0,'a consulta renovou o histórico no aniversário de dois anos');
     assert.deepEqual(log.errors.filter(e=>e.startsWith('pageerror:')),[]);
-    console.log('OK · desambiguação, favoritos, histórico local, paradas, teclado, privacidade e busca sem rede.');
+    console.log('OK · busca, confirmação, recusa, cancelamento, retenção, paradas, teclado e privacidade.');
   }finally{
     delay.release();
     await browser.close();

@@ -1,7 +1,7 @@
 /* Sugestões no aparelho. O histórico não alimenta a consulta ao Photon.
-   A frequência conta escolhas, nunca teclas, leituras de GPS ou recálculos. */
+   Só aprendemos após a confirmação bem-sucedida do caminho. */
 const Places = (() => {
-  let pending=new WeakSet(), selected=new WeakMap();
+  let pending=new WeakSet();
   const KEY='tnc-lugares-v1', OFF='tnc-lugares-desativado', LIMIT=40;
   const roles=['from','to','via'], WEEK=7*24, SAMPLES=16;
   function expiresAt(at){
@@ -45,6 +45,7 @@ const Places = (() => {
   const abbr={r:'rua',av:'avenida',avda:'avenida',rod:'rodovia',estr:'estrada',pca:'praca',
     tv:'travessa',trav:'travessa',dr:'doutor',dra:'doutora',prof:'professor',sta:'santa',sto:'santo'};
   const codes=new Set(Object.values(UF).map(s=>s.toLowerCase()));
+  const brIndex=brazilPlaces(fold,distance);
   const words=s=>fold(s).replace(/\b(?:numero|n|nº) (?=\d)/g,'').split(' ').filter(t=>t && !/^(da|das|de|do|dos|e|cep)$/.test(t))
     .map(t=>Object.hasOwn(abbr,t) ? abbr[t] : t);
   const roadTypes=new Set(['rua','avenida','rodovia','estrada','praca','travessa','alameda','largo']);
@@ -63,13 +64,16 @@ const Places = (() => {
     const type=p.type || '';
     if(['state','country','county'].includes(type) ||
       (p.osm_key==='boundary' && !p.city && !p.state && !type)) return null;
-    const isCity=type==='city' || (p.osm_key==='place' && /^(city|town|village|municipality)$/.test(p.osm_value));
-    const city=str(p.city || p.town || p.village), street=str(p.street), number=str(p.housenumber);
+    const isCity=type==='city' || (p.osm_key==='place' && /^(city|town|municipality)$/.test(p.osm_value));
+    const street=str(p.street), number=str(p.housenumber);
     const address=[street,number].filter(Boolean).join(', ');
     const br=str(p.countrycode).toUpperCase()==='BR', state=str(p.state);
     const uf=br && Object.hasOwn(UF,state) ? UF[state] : state;
+    const town=str(p.city || p.town || p.village);
+    const city=br ? brIndex.localName(town,uf) : town;
     const postcode=str(p.postcode);
     let label=str(p.name) || address || city;
+    if(isCity && br) label=brIndex.localName(label,uf);
     // Um nome de edifício pode repetir a rua com outro número. O endereço
     // estruturado prevalece, inclusive depois de salvo e reaberto.
     if(street && number && words(label).join(' ').startsWith(words(street).join(' ')+' ') &&
@@ -77,7 +81,9 @@ const Places = (() => {
     const parts=[address, !isCity && str(p.district || p.locality),city,uf,
       !isCity && postcode,!br && p.countrycode && str(p.country)];
     const detail=[...new Set(parts.filter(x=>x && fold(x)!==fold(label)))].join(', ');
-    return clean({label,detail,kind:isCity ? 'cidade' : type==='district' ? 'bairro' : '',
+    const kind=isCity ? 'cidade' : type==='district' ? 'bairro' :
+      type==='street' ? 'via' : type==='locality' ? 'localidade' : '';
+    return clean({label,detail,kind,
       street,number,postcode,city:city || (isCity ? label : ''),uf:br ? uf : '',lat:c[1],lon:c[0]});
   }
 
@@ -101,24 +107,27 @@ const Places = (() => {
         if(!p || !Number.isFinite(r.at) || r.at>now || !(expiresAt(r.at)>now)) continue;
         const samples=Array.isArray(r.samples) ? r.samples.slice(0,SAMPLES)
           .filter(t=>Number.isInteger(t) && t>=0 && t<roles.length*WEEK) : [];
-        list.push({p,at:r.at,uses:Number.isSafeInteger(r.uses) ? clamp(r.uses,1,100) : 1,
+        list.push({p,confirmed:r.confirmed===true,at:r.at,uses:Number.isSafeInteger(r.uses) ? clamp(r.uses,1,100) : 1,
           role:roles.includes(r.role) ? r.role : '',samples});
       }
       if(list.length!==raw.length) Store.setItem(KEY,JSON.stringify(list));
       return list;
     }catch(_){ return []; }
   }
+  function stage(place){
+    if(usable(place) && enabled()) pending.add(place);
+  }
   function remember(place,role){
     const p=clean(place);
     if(!p || !enabled()) return;
     const list=history(), index=list.findIndex(r=>same(r.p,p));
-    const previous=index<0 ? null : list.splice(index,1)[0];
+    const prior=index<0 ? null : list.splice(index,1)[0];
+    const previous=prior?.confirmed ? prior : null;
     const uses=Math.min(100,(previous?.uses||0)+1), at=Date.now();
     const samples=[slot(role),...(previous?.samples||[])].slice(0,SAMPLES);
-    list.unshift({p,at,uses,role,samples});
+    list.unshift({p,at,uses,role,samples,confirmed:true});
     try{
       Store.setItem(KEY,JSON.stringify(list.slice(0,LIMIT)));
-      selected.set(place,{at,uses});
     }catch(_){ /* segue sem gravar */ }
   }
   function init(){
@@ -131,7 +140,6 @@ const Places = (() => {
     };
     const erase=()=>{
       pending=new WeakSet();
-      selected=new WeakMap();
       Store.removeItem(KEY);
       refresh();
       status.textContent='Histórico de lugares apagado. As viagens salvas foram mantidas.';
@@ -158,15 +166,21 @@ const Places = (() => {
     if(role==='from') return recent || point(other);
     return point(other) || recent || (role==='via' ? point(S.pick.to) : null);
   }
-  function candidates(role,remote){
-    const all=history().map(r=>({...r,preferred:r.role===role}));
-    function add(place,source,preferred,index){
+  function candidates(role,remote,local){
+    // Até 5.10 não há como distinguir um toque acidental de uma consulta
+    // executada. Manter o prazo e a opção de limpar, sem usar esses registros.
+    const all=history().filter(r=>r.confirmed).map(r=>({...r,preferred:r.role===role}));
+    function add(place,source,preferred,meta){
       const p=clean(place);
       if(!p) return;
-      let entry=all.find(r=>same(p,r.p));
+      let entry=all.find(r=>same(p,r.p) || (p.kind==='cidade' && r.p.kind==='cidade' &&
+        p.uf && p.uf===r.p.uf && fold(p.label)===fold(r.p.label) && distance(p,r.p)<15000));
       if(!entry){ entry={p}; all.push(entry); }
       if(source==='saved'){entry.saved=true;if(preferred) entry.preferred=true;}
-      else if(entry.index==null){entry.index=index;entry.p=p;}
+      else if(source==='catalogue'){
+        entry.local=meta;
+        if(entry.index==null) entry.p=p;
+      }else if(entry.index==null){entry.index=meta;entry.p=p;}
     }
     for(const trip of savedTrips()){
       add(trip.from,'saved',role==='from');
@@ -174,6 +188,7 @@ const Places = (() => {
       if(Array.isArray(trip.via)) trip.via.forEach(p=>add(p,'saved',role==='via'));
     }
     remote.forEach((p,i)=>add(p,'remote',false,i));
+    for(const item of local) add(item.place,'catalogue',false,item);
     return all;
   }
 
@@ -241,8 +256,12 @@ const Places = (() => {
   }
   function rank(q,role,remote=[]){
     const centre=anchor(role), terms=words(q), out=[], current=slot(role);
+    const school=q && brIndex.university(q);
     const other=role==='from' ? S.pick.to : S.pick.from;
-    const list=candidates(role,remote), cities=new Map();
+    const list=candidates(role,remote,q ? brIndex.local(q,centre) : []), cities=new Map();
+    const brasil=centre?.uf ? codes.has(fold(centre.uf)) :
+      centre ? centre.lat>=-34 && centre.lat<=6 && centre.lon>=-74 && centre.lon<=-32 :
+      /^pt-BR$/i.test(navigator.language || '');
     const town=p=>p.city && p.uf ? fold(p.city)+' '+fold(p.uf) : '';
     if(!centre) for(const r of list){
       const key=town(r.p);
@@ -251,9 +270,13 @@ const Places = (() => {
     for(const r of list){
       const p=r.p;
       if(!q && other && within(other) && !other.here && same(other,p)) continue;
-      const result=q ? match(p,q,terms,r.index!=null,r.saved || r.uses) : {score:0};
+      const result=r.local || (q ? match(p,q,terms,r.index!=null,r.saved || r.uses) : {score:0});
       if(!result) continue;
       let {score,approx}=result;
+      if(result.completion) approx=true;
+      // Reter outros campi para escolha manual. Uma falha ao localizar a
+      // instituição nunca deve traçar a rota para um homônimo da sigla.
+      if(school && !r.local && !r.saved && !r.uses && p.kind!=='universidade') approx=true;
       // Aproximar desempata homônimos sem impor fronteiras à busca.
       if(!approx){
         const age=r.at!=null ? Math.max(0,Date.now()-r.at)/DAY : null;
@@ -261,6 +284,10 @@ const Places = (() => {
         if(age!=null) score+=12+14/(1+age/7)+6*Math.log2(Math.min(8,r.uses));
         if(r.preferred) score+=5;
         score+=routine(r.samples,current);
+        if(q && brasil && p.uf) score+=9;
+        if(q && p.kind==='bairro' && fold(p.label)===fold(q) && fold(p.city)!==fold(q))
+          score+=brIndex.inLargeCity(p) ? 21 : 13;
+        if(q && p.kind==='universidade' && fold(p.label).startsWith(fold(q)+' ')) score+=43;
         if(centre) score+=16/(1+distance(centre,p)/25000);
         else if((cities.get(town(p))||0)>=2) score+=6;
       }
@@ -268,7 +295,9 @@ const Places = (() => {
       const badge=result.completion ? 'Completar' : result.onRoad ? 'Na via' : approx ? 'Aproximado' : r.saved ? 'Salvo' : r.uses>=3 ? 'Frequente' : r.uses ? 'Recente' : '';
       out.push({place:p,score,badge,approx});
     }
-    return out.sort((a,b)=>b.score-a.score).slice(0,q ? 12 : 5);
+    const confident=out.some(r=>!r.approx && r.score>=90);
+    return out.filter(r=>!confident || r.score>=0 || r.badge!=='Aproximado')
+      .sort((a,b)=>b.score-a.score).slice(0,q ? 12 : 5);
   }
   // Uma consulta estruturada adicional só para uma rua e cidade indicadas
   // separadamente, se a busca comum não encontrou o endereço no Brasil.
@@ -280,13 +309,14 @@ const Places = (() => {
     if(!roadTypes.has(words(street)[0]) || words(street).length<2 || city.length<3 ||
        (number && !/^\d+[a-z]?$/i.test(number))) return null;
     const u=new URL(API.photon+'/structured');
-    u.search=new URLSearchParams({street,city,countrycode:'BR',limit:'12'});
+    u.search=new URLSearchParams({street,city,countrycode:'BR',limit:'12',lang:'default'});
     if(number) u.searchParams.set('housenumber',number);
     return u;
   }
   async function search(q,role,signal){
     const u=new URL(API.photon+'/api/');
     u.searchParams.set('q',q);
+    u.searchParams.set('lang','default');
     u.searchParams.set('limit','12');
     const ref=anchor(role);
     // Respeitar consultas qualificadas. Um viés forte em outra cidade
@@ -307,7 +337,30 @@ const Places = (() => {
       j=await fetchPlaces();
     }
     if(!Array.isArray(j?.features)) throw new Error('Resposta de lugares inválida');
-    const remote=j.features.map(fromPhoton).filter(Boolean);
+    const items=j.features.map(fromPhoton).filter(Boolean);
+    // Certos limites administrativos vêm duplicados como cidade e bairro.
+    const remote=items.filter(p=>p.kind!=='bairro' || !items.some(city=>
+      city.kind==='cidade' && p.label===city.label && p.detail===city.detail && distance(p,city)<15000));
+    // Para siglas a lista genérica pode conter só anexos, clínicas ou
+    // homônimos. Complementar com o nome oficial sem perder as outras unidades.
+    const school=brIndex.university(q);
+    if(school && !signal?.aborted){
+      const url=new URL(API.photon+'/api/');
+      url.search=new URLSearchParams({q:school.name,lang:'default',countrycode:'BR',limit:'12',
+        lat:school.lat.toFixed(2),lon:school.lon.toFixed(2),zoom:'7',location_bias_scale:'0.5'});
+      try{
+        const other=await getJSON(url,{signal,timeout:4500,cache:'no-store'});
+        for(const f of other?.features || []){
+          const p=fromPhoton(f);
+          if(!p || p.uf!==school.uf || fold(p.city)!==fold(school.city) ||
+            !/^(university|college|research_institute)$/.test(f.properties.osm_value)) continue;
+          if(![school.name,school.abbr].some(n=>(' '+fold(p.label)+' ').startsWith(' '+fold(n)+' '))) continue;
+          if(!fold(p.label).startsWith(fold(school.abbr))) p.label=school.abbr+' — '+p.label;
+          p.kind='universidade';
+          remote.unshift(p);
+        }
+      }catch(e){ if(signal?.aborted) throw e; }
+    }
     const list=rank(q,role,remote);
     const retry=!signal?.aborted && !list.some(x=>!x.approx) && structured(q);
     if(retry){
@@ -326,28 +379,15 @@ const Places = (() => {
       if(!options.length) throw new AppError('A busca de lugares não respondeu. Tente de novo em instantes.');
     }
     const p=options.find(x=>!x.approx)?.place;
-    if(p && enabled()) pending.add(p);
+    stage(p);
     return p;
   }
-  // Sem toque na lista, só aprender depois que a pessoa confirma a rota.
+  // Nem a escolha na lista nem o rascunho autorizam a gravação. Consumir
+  // só os pontos ainda presentes ao confirmar, na ordem e no horário finais.
   function confirm({from,to,vias}){
-    const commit=(p,role)=>{
-      if(pending.delete(p)) remember(p,role);
-      const pick=selected.get(p);
-      if(!pick) return;
-      selected.delete(p);
-      // A pessoa pode ter escolhido o endereço antes de acertar o horário.
-      // Corrigir essa escolha sem contar outra visita ou recriar algo apagado.
-      const list=history();
-      const row=list.find(r=>r.at===pick.at && r.uses===pick.uses && same(r.p,p));
-      const current=slot(role);
-      if(!row || !row.samples.length || row.samples[0]===current) return;
-      row.samples[0]=current;
-      row.role=role;
-      try{ Store.setItem(KEY,JSON.stringify(list)); }catch(_){ /* segue sem gravar */ }
-    };
+    const commit=(p,role)=>{if(pending.delete(p)) remember(p,role);};
     commit(from,'from');commit(to,'to');
     for(const p of vias||[]) commit(p,'via');
   }
-  return {init,remember,rank,search,resolve,confirm};
+  return {init,stage,rank,search,resolve,confirm};
 })();

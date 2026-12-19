@@ -3,7 +3,9 @@
 'use strict';
 const assert=require('node:assert/strict'), fs=require('node:fs'), path=require('node:path');
 const read=file=>fs.readFileSync(path.join(__dirname,'../src',file),'utf8');
-const core=read('app.1.js'), lib=read('places.js');
+const core=read('app.1.js'), lib=read('places-br.js')
+  .replace('/*__MUNICIPIOS__*/[]',read('data/municipios.json').trim())
+  .replace('/*__UNIVERSIDADES__*/[]',read('data/universidades.json').trim())+read('places.js');
 const make=new Function('S','Store','savedTrips','getJSON','navigator','Date',[
   core.slice(core.indexOf('const MIN ='),core.indexOf('const measureCtx')),
   core.slice(core.indexOf('const UF ='),core.indexOf('const reverseCache')),
@@ -25,6 +27,8 @@ function build(){
     return {features:f.features};
   };
   f.P=make(S,store,()=>saved,api,nav,clock);
+  // Simular o único fluxo que pode gravar uma nova amostra.
+  f.P.remember=(p,role)=>{f.P.stage(p);f.P.confirm(role==='via'?{vias:[p]}:{[role]:p});};
   return f;
 }
 function feature(name,p=sp,extra={}){
@@ -59,7 +63,7 @@ async function address(){
   assert.equal(P.rank('r. das flores 321, SP','to')[0].place.lat,sp.lat);
   for(const q of ['r das flores 223','rua das flores, PR','rua das flores Florianópolis','01234561'])
     assert.equal(P.rank(q,'to').length,0,q);
-  assert.equal(await P.resolve('São Paulo','to'),undefined,'cidade sozinha virou outro lugar');
+  assert.equal((await P.resolve('São Paulo','to')).kind,'cidade','cidade sozinha virou outro lugar');
   f.features=[feature('São Paulo',sp,{type:'city',city:undefined})];
   assert.equal((await P.resolve('Sao Paulo','to')).kind,'cidade');
   f.features=[feature('Rua da Flor',rj,{state:'Rio de Janeiro',city:'Niterói'})];
@@ -120,7 +124,7 @@ async function context(){
   assert.equal(P.rank('','to').length,1);
   assert.equal(P.rank('','to')[0].badge,'Salvo');
   f.saved.push({to:{label:'Rua das Palmeiras',detail:'Cuiabá, MT',lat:-15.6,lon:-56.1}});
-  assert.deepEqual(P.rank('Cuiabá','to'),[],'cidade virou a rua de uma viagem antiga');
+  assert.ok(P.rank('Cuiabá','to').every(r=>r.place.kind==='cidade'),'cidade virou a rua de uma viagem antiga');
 }
 async function storage(){
   const f=build(),{P}=f;
@@ -148,8 +152,8 @@ async function retention(){
     ['2028-03-01T01:00:00.500Z','2030-03-01T01:00:00.500Z']
   ]){
     const {P,clock,data}=build(), at=Date.parse(start), expires=Date.parse(end);
-    // Registro persistido na versão 5.9, anterior à alteração de prazo.
-    data.set(historyKey,JSON.stringify([{p:local,at,uses:4,role:'to'}]));
+    // Registro confirmado, inclusive em dispositivos com troca de ano bissexto.
+    data.set(historyKey,JSON.stringify([{p:local,at,uses:4,role:'to',confirmed:true}]));
     clock.now=()=>expires-1;
     assert.equal(P.rank('Rua das Flores','to')[0]?.badge,'Frequente',start);
     assert.equal((await P.search('Rua das Flores 321','to'))[0]?.place.number,'321');
@@ -205,7 +209,8 @@ async function routines(){
   // Mudar a saída depois do toque corrige a amostra até na confirmação.
   const f=build();
   f.S.when={ms:date(4,8)};
-  f.P.remember(office,'to');
+  f.P.stage(office);
+  assert.equal(f.data.size,0);
   f.S.when={ms:date(9,18)};
   f.P.confirm({to:office});f.P.confirm({to:office});
   const [record]=JSON.parse(f.data.get(historyKey));

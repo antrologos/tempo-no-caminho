@@ -7,7 +7,14 @@ const { open, planTrip } = require('./harness2');
 const errs = o => JSON.stringify(o.log.errors.filter(e => !/Failed to load resource/.test(e)).slice(0, 5));
 let fails = 0;
 const check = (ok, what) => { console.log((ok ? 'ok    ' : 'FALHA ') + what); if (!ok) fails++; };
-const FORCE = () => { window.TNC_STATS_TEST = { site: 'teste' }; };
+const FORCE = () => {
+  const test = window.TNC_STATS_TEST = { site: 'teste', sent: [] };
+  const beacon = navigator.sendBeacon.bind(navigator);
+  navigator.sendBeacon = (url, data) => {
+    if(new URL(url,location.href).hostname==='teste.goatcounter.com') test.sent.push(performance.now());
+    return beacon(url,data);
+  };
+};
 const P = 'tempo-no-caminho · ';
 const hits = o => (o.log.stats || []).map(h => { const u = new URL(h.url), q = Object.fromEntries(u.searchParams); return Object.assign({ host: u.hostname, method: h.method, at: h.at, headers: h.headers }, q); });
 const names = o => hits(o).map(h => h.p);
@@ -23,8 +30,12 @@ const status = p => p.evaluate(() => ({ sel: document.querySelector('#stats-pref
 /* nada que localize a pessoa: sem coordenadas, sem hora marcada, sem chave; nomes de cidade só nos eventos de origem,
    destino e rota */
 const PLACE_EV = /^tempo-no-caminho · (origem|destino|rota): /;
-const leaks = (o, extra = []) => hits(o).filter(h => {
-  const all = decodeURIComponent(new URL((o.log.stats.find(x => x.at === h.at && x.url.includes(h.rnd)) || {}).url || 'http://x').search);
+const versionEvent = P + 'versão ' + require('../package.json').version.replace(/\.0$/, '');
+const leaks = (o, extra = []) => hits(o).filter((h,i) => {
+  // A versão exata do pacote pode ter duas casas após o ponto. Validar
+  // todos os outros valores, inclusive no próprio evento de versão.
+  const params = new URL(o.log.stats[i].url).searchParams;
+  const all = [...params].map(([k,v])=>k+'='+(k==='p' && v===versionEvent ? '' : v)).join('&');
   return /-?\d{1,3}\.\d{2,}/.test(all) || /\d\d:\d\d|aiza/i.test(all) || (!PLACE_EV.test(h.p) && /rio|janeiro|paulo|varginha/i.test(all)) || extra.some(x => all.includes(x))
     || Object.keys(h).some(k => !['host', 'method', 'at', 'headers', 'p', 't', 'e', 'ns', 'r', 's', 'rnd'].includes(k));
 });
@@ -46,8 +57,12 @@ const leaks = (o, extra = []) => hits(o).filter(h => {
       check(['aparelhos: novo', 'aparelhos: ativo na semana', 'aparelhos: ativo no mês'].every(n => h0.some(h => h.p === P + n && h.e === 'true' && h.ns === '1')), 'aparelho novo, ativo na semana e ativo no mês');
       check(h0.every(h => h.p === '/tempo-no-caminho/' || h.p.startsWith(P)), 'tudo leva "tempo-no-caminho" no nome (o painel é o mesmo de outros sites)');
       check(h0.every(h => h.host === 'teste.goatcounter.com'), 'tudo vai para o painel do app no GoatCounter');
-      const gaps = h0.slice(1).map((h, i) => h.at - h0[i].at);
-      check(gaps.every(g => g >= 250), `fila: intervalo mínimo entre envios de ${Math.min(...gaps)} ms (o servidor aceita uns 4 por segundo)`);
+      // Medir a saída no navegador. Sob carga, o processo de testes pode
+      // receber duas interceptações juntas mesmo com a fila espaçada.
+      const sent = await p.evaluate(()=>window.TNC_STATS_TEST.sent);
+      const gaps = sent.slice(1).map((t, i) => t - sent[i]);
+      check(sent.length >= h0.length && gaps.length>=4 && gaps.every(g => g >= 250),
+        `fila: intervalo mínimo entre envios de ${Math.min(...gaps)} ms (o servidor aceita uns 4 por segundo)`);
       const ls = await p.evaluate(() => JSON.parse(localStorage.getItem('tnc-stats')));
       console.log('   guardado no aparelho:', JSON.stringify(ls));
       check(Object.keys(ls).sort().join() === 'month,seen,week' && /^\d{4}-S\d\d$/.test(ls.week) && /^\d{4}-\d\d$/.test(ls.month), 'no aparelho, só a marca de "já contado" e a semana e o mês da última contagem');

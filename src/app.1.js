@@ -221,6 +221,7 @@ async function reversePlace(lat, lon){
   const key = lat.toFixed(3) + ',' + lon.toFixed(3);
   if(reverseCache.has(key)) return reverseCache.get(key);
   const u = new URL(API.photon + '/reverse');
+  u.searchParams.set('lang', 'default');
   u.searchParams.set('lat', lat.toFixed(5)); u.searchParams.set('lon', lon.toFixed(5));
   const j = await getJSON(u, {timeout: 8000});
   const p = j.features && j.features[0] && j.features[0].properties;

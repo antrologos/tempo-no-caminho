@@ -26,7 +26,8 @@ async function scenario(run,options={}){
     await p.locator('#from-list li',{hasText:'Rio de Janeiro'}).first().waitFor();
     await from.fill('São Paulo');
     await from.press('Enter');
-    assert.equal(await from.inputValue(),'São Paulo','Enter aceitou a sugestão atrasada');
+    assert.equal(await from.inputValue(),'São Paulo, SP','Enter aceitou a sugestão atrasada');
+    assert.equal(await p.evaluate(()=>window.__tempoNoCaminho.S.pick.from.kind),'cidade');
   });
   await scenario(async p=>{
     await planTrip(p);

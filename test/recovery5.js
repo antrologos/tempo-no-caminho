@@ -14,7 +14,8 @@ const {open, planTrip} = require('./harness2');
     await page.locator('#retry').click();
     await page.waitForFunction(()=>window.__tempoNoCaminho.S.live);
     await page.locator('[data-menu]:visible').first().click();
-    for(const sel of ['#coverage-sec h3 a','#coverage-sec p a','#prefs','#gsrc']){
+    for(const sel of ['#coverage-sec h3 a','#coverage-sec a[href$="/seasonal.md"]',
+      '#coverage-sec a[href$="/world.md"]','#prefs','#gsrc']){
       assert(await page.locator(sel).isVisible(),sel + ' deve voltar após o modo de exemplo');
     }
     await page.locator('#drawer-close').click();

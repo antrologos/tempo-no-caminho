@@ -1129,7 +1129,7 @@ function placeCombo(input,list,role,{reset,select,selected,extras=()=>[],submit,
     if(!option || S.busy) return;
     const p=option.place;
     close();
-    if(!p.here && !p.mapPick) Places.remember(p,role);
+    if(!p.here && !p.mapPick) Places.stage(p);
     select(p);
     if(enter && chosen && !p.mapPick) chosen();
   }

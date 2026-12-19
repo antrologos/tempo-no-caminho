@@ -4,9 +4,15 @@ Previsão do tempo ao longo de um trajeto. Você informa de onde sai, para onde 
 
 É um app de página única, que roda inteiro no navegador. Não tem servidor próprio nem cadastro.
 
-## [Abrir a versão 5.10](https://antrologos.github.io/tempo-no-caminho/)
+## [Abrir a versão 5.11](https://antrologos.github.io/tempo-no-caminho/)
 
 O aplicativo permanece experimental. Considere o trecho, o intervalo de validade, a fonte e a idade dos dados antes de decidir. Consulte também a Defesa Civil e o INMET. Alertas no celular dependem da tela ativa, das permissões, da rede e da cobertura dos serviços.
+
+### O que mudou na versão 5.11
+
+- **Histórico de consultas concluídas.** A escolha de uma sugestão preenche o campo. O lugar só entra no histórico ao confirmar a rota e receber o resultado com sucesso. O prazo de dois anos e o limite de 40 lugares continuam. Os registros anteriores à 5.11 misturavam toques e consultas concluídas, por isso saem da classificação. Podem ser apagados no menu e continuam sujeitos à expiração. As viagens salvas são preservadas.
+- **Cidades e universidades.** O app completa nomes de cidades com o [catálogo local do IBGE](src/data/ORIGEM.md). A busca online usa os nomes locais e consulta também nomes oficiais de universidades a partir de siglas da CAPES. Para distinguir bairros, campi e municípios, inclua a cidade ou a UF. Nos resultados da USP, a Portaria 1 é uma entrada do campus do Butantã. Confira as regras de acesso antes de ir.
+- **Avaliação mundial.** O [relatório por país ou território](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/world.md) compara o GFS com temperatura, vento e baixa visibilidade em aeródromos. A previsão ao longo da sua viagem é consultada para a rota escolhida, independentemente dos pontos fixos de teste.
 
 ### O que mudou na versão 5.10
 

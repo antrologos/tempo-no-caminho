@@ -1,5 +1,5 @@
 /* Integração da luz, do horário local e da conferência sem persistência. */
-const {open,planTrip}=require('./harness2');
+const {open,planTrip,WP}=require('./harness2');
 const assert=require('node:assert/strict');
 (async()=>{
  const {page:p,browser,log}=await open({viewport:{width:390,height:844},touch:true});
@@ -15,7 +15,11 @@ const assert=require('node:assert/strict');
        hourly_units:{time:'unixtime',precipitation_p50:'mm'},hourly:{time:Array.from({length:72},(_,i)=>t+i*3600),precipitation_p50:Array(72).fill(2.25)}}});
    });
    const target=new Date(Date.now()+3*3600000), zone='America/Sao_Paulo', civil=d=>d.toLocaleDateString('en-CA',{timeZone:zone});
-   await planTrip(p,{dayOffset:civil(new Date())===civil(target)?0:1,time:target.toLocaleTimeString('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit'})});
+   // A rota fixa da bancada termina nas coordenadas de WP. As sedes do
+   // IBGE podem ficar a quilômetros dali e o comparador exige até 250 m.
+   const point=([lon,lat])=>lat+', '+lon;
+   await planTrip(p,{from:point(WP[0]),to:point(WP.at(-1)),pickList:false,
+     dayOffset:civil(new Date())===civil(target)?0:1,time:target.toLocaleTimeString('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit'})});
    await p.waitForFunction(()=>window.__tempoNoCaminho.S.wx.fog?.list.length);
    const result=await p.evaluate(()=>{
      const {S,Journey}=window.__tempoNoCaminho;
