@@ -27,7 +27,7 @@ function setup(){
     Goog:{getKey:()=>null},clamp:(x,a,b)=>Math.max(a,Math.min(b,x)),wxOk:()=>true,wxCovers:()=>true,
     recompute(){S.departMs=S.liveDepart??S.departMs;S.trip.first=S.liveFrom;},
     setScrub:noop, lastFix:null, hhmm:t=>new Date(t).toISOString().slice(11,16),isoLocal:String,pad2:String,
-    nf:String,cap:String,kmText:String,durText:String,minText:String,esc:String,perto:()=>'',rainSummary:()=>'',
+    nf:String,cap:String,kmText:String,durText:String,minText:String,esc:String,nearName:()=>'',perto:()=>'',rainSummary:()=>'',
     els:{date:{},time:{},from:{}}, Vias:{set:noop},Pins:{},hereObj:()=>({}),HERE_LABEL:'aqui',fogBusy:null};
   vm.runInNewContext(live+'\nthis.L=Live;',ctx);
   const pos=(lat=0,at=time,longitude=0)=>fix({timestamp:at,coords:{latitude:lat,longitude,accuracy:10}});
@@ -40,6 +40,22 @@ function setup(){
   L.start(); pos(0,t0,180);
   assert.equal(L.etaPaused(),false,'Ao cruzar 180°, o GPS ainda está sobre a rota');
   assert.ok(Math.abs(S.liveDistance-10000)<0.1,'Progresso ao cruzar 180°: '+S.liveDistance);
+  L.stop();
+}
+{
+  const {L,S,pos,ctx,compact}=setup();
+  ctx.perto=()=>'perto do km 15';
+  L.start(); pos(0,t0,.16);
+  assert.match(compact(),/km 16 de 20/);
+  assert.doesNotMatch(compact(),/perto do km/);
+  L.stop();
+}
+{
+  const {L,S,pos,compact}=setup();
+  S.route.dist=400; S.route.cumDist=[0,400];
+  S.route.coords=[[0,0],[.004,0]];
+  L.start(); pos(0,t0,.002);
+  assert.match(compact(),/200 m de 400 m/);
   L.stop();
 }
 async function interrupted(){

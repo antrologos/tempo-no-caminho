@@ -23,7 +23,7 @@ const ctx = {
   document:{visibilityState:'visible',addEventListener(name, fn){ if(name === 'visibilitychange') visibility = fn; }},
   isMobile:()=>false, Prefs:{get:()=>({})}, Stats:{each:noop}, MapCtl:{me:noop, meOff:noop}, Short:{formatAlert:s=>s,alerts:()=>[],render:noop,stop:noop,refresh:noop},
   clamp:(v,a,b)=>Math.max(a,Math.min(v,b)), kmText:String, nf:String, minText:String, durText:String, cap:String, hhmm:t=>new Date(t).toISOString().slice(11,16),
-  esc:String, perto:(_,i)=>'ponto '+i, rainSummary:p=>p.pop==null?'Sem previsão':'Chuva pouco provável', setScrub:noop, lastFix:null,
+  esc:String, nearName:()=>'', perto:(_,i)=>'ponto '+i, rainSummary:p=>p.pop==null?'Sem previsão':'Chuva pouco provável', setScrub:noop, lastFix:null,
   Traf:{at:()=>null}, Goog:{getKey:()=>null}, wxOk:()=>true, recompute:()=>{ S.trip.first=S.liveFrom; },
   isoLocal:String,pad2:String,els:{date:{},time:{},from:{}},Vias:{set:noop},Pins:{},HERE_LABEL:'aqui',hereObj:()=>({}),
   plan:async options=>{ plans++;ctx.planned=options; }, refreshWeather:async()=>{ attempts++; throw Error('offline'); }

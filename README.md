@@ -4,9 +4,13 @@ Previsão do tempo ao longo de um trajeto. Você informa de onde sai, para onde 
 
 É um app de página única, que roda inteiro no navegador. Não tem servidor próprio nem cadastro.
 
-## [Abrir a versão 5.7](https://antrologos.github.io/tempo-no-caminho/)
+## [Abrir a versão 5.7.1](https://antrologos.github.io/tempo-no-caminho/)
 
 O aplicativo permanece experimental. Considere o trecho, o intervalo de validade, a fonte e a idade dos dados antes de decidir. Consulte também a Defesa Civil e o INMET. Alertas no celular dependem da tela ativa, das permissões, da rede e da cobertura dos serviços.
+
+### O que mudou na versão 5.7.1
+
+- **Distância durante a viagem.** O painel mostra o progresso com a distância da posição do GPS projetada sobre a rota. Em viagens de menos de 1 km, usa metros. Uma referência de quilômetros de uma amostra de previsão próxima podia aparecer ao lado da distância atual.
 
 ### O que mudou na versão 5.7
 
@@ -149,7 +153,7 @@ Lê `src/` e escreve o site em `docs/`: um `index.html` com o CSS, o JavaScript 
 
 ## Testar
 
-A suíte inclui simulações controladas, testes de fronteira de horários e atualização com servidor local efêmero. Use `CHROMIUM_PATH` para selecionar um Chromium instalado. Para reproduzir a migração, indique em `TNC_OLD` a pasta `docs` da versão 5.6. Para conferir a alternativa sem mapa interativo em outros navegadores, instale os binários do Playwright e execute `TNC_ENGINE=firefox node test/compat57.js` e `TNC_ENGINE=webkit node test/compat57.js`. A simulação não mede precisão em campo. Para testar a leitura de arquivos Zarr, instale as dependências opcionais em ambiente virtual de Python 3.12.
+A suíte inclui simulações controladas, testes de fronteira de horários e atualização com servidor local efêmero. Use `CHROMIUM_PATH` para selecionar um Chromium instalado. Para reproduzir a migração, indique em `TNC_OLD` a pasta `docs` da versão 5.7. Para conferir a alternativa sem mapa interativo em outros navegadores, instale os binários do Playwright e execute `TNC_ENGINE=firefox node test/compat57.js` e `TNC_ENGINE=webkit node test/compat57.js`. A simulação não mede precisão em campo. Para testar a leitura de arquivos Zarr, instale as dependências opcionais em ambiente virtual de Python 3.12.
 
 ```
 npm install

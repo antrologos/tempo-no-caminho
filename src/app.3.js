@@ -2410,7 +2410,15 @@ const Live = (() => {
     }
     const trip = S.trip, pts = trip.pts, first = Math.min(S.liveFrom || 0, pts.length - 1);
     const eta = trip.arr > now ? 'Chegada prevista às ' + hhmm(trip.arr) + ', em ' + durText((trip.arr - now) / 1000) + '.' : 'Perto da chegada prevista.';
-    const position = (last.sp.off > 300 ? '<strong>Na rota traçada:</strong> ' : '<strong>Agora:</strong> ') + esc(perto(pts, here())) + ', km ' + nf(Math.round(last.sp.d / 1000)) + ' de ' + nf(Math.round(S.route.dist / 1000)) + '.';
+    // O ponto da previsão pode estar vários quilômetros antes ou depois
+    // do GPS. Só a distância projetada na rota indica o progresso atual.
+    const closest = here(), metres = last.sp.d, total = S.route.dist;
+    const place = Math.abs(S.samples[closest].dist - metres) <= 5000 ? nearName(closest) : '';
+    const progressText = total < 1000
+      ? nf(Math.round(metres)) + ' m de ' + nf(Math.round(total)) + ' m'
+      : 'km ' + nf(metres / 1000, total < 10000 ? 1 : 0) + ' de ' + nf(total / 1000, total < 10000 ? 1 : 0);
+    const position = (last.sp.off > 300 ? '<strong>Na rota traçada:</strong> ' : '<strong>Agora:</strong> ') +
+      (place ? 'perto de ' + esc(place) + ', ' : '') + progressText + '.';
     const off = last.sp.off > 300 ? 'Você está a ' + kmText(last.sp.off) + ' do caminho traçado. ' + offPlan(now) : '';
     if(etaPaused()){
       const message = tooFar() ? 'Horários e previsões em pausa até voltar ao caminho ou recalcular a rota.' : 'Atualizando os horários da viagem.';

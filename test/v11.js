@@ -19,7 +19,7 @@ const errs = o => JSON.stringify(o.log.errors.filter(e => !/Failed to load resou
         await o.page.screenshot({ path: 'shots/v35-transito.png' });
       }
       console.log('pedidos de rota ao Google:', o.log.requests.filter(u => /routes\.googleapis/.test(u)).length);
-    } catch (e) { console.log('FALHA', e.message.slice(0, 300)); }
+    } catch (e) { process.exitCode = 1; console.log('FALHA', e.message.slice(0, 300)); }
     console.log('erros:', errs(o)); await o.browser.close();
   }
 })();

@@ -10,7 +10,7 @@ const server = http.createServer((req,res) => {
   const mime = {'.html':'text/html; charset=utf-8','.js':'application/javascript','.webmanifest':'application/manifest+json','.png':'image/png'};
   res.writeHead(200, {'Content-Type':mime[path.extname(file)],'Cache-Control':'no-cache'});
   if(!latest && !process.env.TNC_OLD && !file.endsWith('png')){
-    res.end(body.toString().replace(/name="app-version" content="[0-9.]+"/,'name="app-version" content="5.6"').replace(/tnc-v\d+/g,'tnc-v25'));
+    res.end(body.toString().replace(/name="app-version" content="[0-9.]+"/,'name="app-version" content="5.7"').replace(/tnc-v\d+/g,'tnc-v26'));
   }else res.end(body);
 });
 (async()=>{
@@ -24,7 +24,7 @@ const server = http.createServer((req,res) => {
     await ctx.route('**/*',r=>new URL(r.request().url()).hostname === '127.0.0.1' ? r.continue() : r.abort());
     const url = 'http://127.0.0.1:' + server.address().port + '/';
     const version = () => page.locator('meta[name="app-version"]').getAttribute('content');
-    await page.goto(url); assert.equal(await version(),'5.6');
+    await page.goto(url); assert.equal(await version(),'5.7');
     await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
     await page.evaluate(()=>{
       localStorage.setItem('tnc-gkey','key-test');
@@ -33,10 +33,10 @@ const server = http.createServer((req,res) => {
     });
     latest = true;
     const check = await page.evaluate(()=>window.__tempoNoCaminho.Updater.check());
-    assert(check.has); assert.equal(check.latest,'5.7');
+    assert(check.has); assert.equal(check.latest,'5.7.1');
     await page.evaluate(()=>{ void window.__tempoNoCaminho.Updater.apply(); });
     await page.waitForFunction(v=>document.querySelector('meta[name="app-version"]')?.content===v,check.latest);
-    await page.waitForFunction(async()=> (await caches.keys()).includes('tnc-v26-app') && !(await caches.keys()).includes('tnc-v25-app'));
+    await page.waitForFunction(async()=> (await caches.keys()).includes('tnc-v27-app') && !(await caches.keys()).includes('tnc-v26-app'));
     assert.deepEqual(await page.evaluate(()=>['tnc-gkey','tempo-no-caminho:viagens','tnc-conf-v1'].map(k=>localStorage.getItem(k))),['key-test','[]',null]);
     const link = page.locator('#coverage-sec h3 a');
     assert.equal(await link.textContent(), 'Cobertura das estações');
@@ -47,6 +47,6 @@ const server = http.createServer((req,res) => {
     assert.equal(await version(),check.latest);
     await page.waitForFunction(()=>window.__tempoNoCaminho?.S.demo);
     assert.deepEqual(errors,[]);
-    console.log('OK · aplicação 5.6 → ' + check.latest + ', chave local, migração do histórico e reabertura offline.');
+    console.log('OK · aplicação 5.7 → ' + check.latest + ', chave local, migração do histórico e reabertura offline.');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.close());

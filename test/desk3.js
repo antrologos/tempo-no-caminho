@@ -19,12 +19,15 @@ const errs = o => JSON.stringify(o.log.errors.filter(e => !/Failed to load resou
       if (w === 1366) {
         await o.page.locator('#dtabs button[data-tab=resumo]').click(); await o.page.waitForTimeout(300);
         const before = await o.page.evaluate(() => document.querySelector('#pill').innerText.replace(/\n+/g, ' | '));
-        await o.page.locator('#swap-btn').click(); await o.page.waitForTimeout(6000);
+        await o.page.locator('#swap-btn').click();
+        await o.page.locator('#draft-go').click();
+        await o.page.waitForFunction(()=>!window.__tempoNoCaminho.S.busy && !window.__tempoNoCaminho.S.draft);
         console.log('INVERTER:', before, '=>', await o.page.evaluate(() => document.querySelector('#pill').innerText.replace(/\n+/g, ' | ')), '| aba', await o.page.evaluate(() => document.querySelector('#layout').dataset.tab));
-        await o.page.locator('#v-alerts .alert').first().click().catch(() => {}); await o.page.waitForTimeout(500);
+        await o.page.locator('#v-alerts .alert').first().click();
+        await o.page.waitForSelector('#layout[data-tab="grafico"]',{state:'attached'});
         console.log('  toque num aviso leva à aba:', await o.page.evaluate(() => document.querySelector('#layout').dataset.tab));
       }
-    } catch (e) { console.log('FALHA', e.message.slice(0, 300)); }
+    } catch (e) { process.exitCode = 1; console.log('FALHA', e.message.slice(0, 300)); }
     console.log('erros:', errs(o)); await o.browser.close();
   }
 })();

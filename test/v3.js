@@ -18,7 +18,7 @@ const info = p => p.evaluate(() => ({
     await o.page.locator('#sheetbar button[data-sheet=half]').click(); await o.page.waitForTimeout(700); await o.page.screenshot({ path: 'shots/v22-half.png' });
     for (const l of ['relevo', 'pista', 'vento']) { await o.page.locator(`#layer-chips button[data-layer=${l}]`).click(); await o.page.waitForTimeout(500); if (l !== 'vento') await o.page.screenshot({ path: `shots/v22-${l}.png` }); console.log(l, '->', (await info(o.page)).key); }
     await o.page.locator('#sheetbar button[data-sheet=full]').click(); await o.page.waitForTimeout(600); await o.page.locator('#ruler-chart').scrollIntoViewIfNeeded(); await o.page.waitForTimeout(300); await o.page.screenshot({ path: 'shots/v22-full.png' });
-  } catch (e) { console.log('FALHA', e.message.slice(0, 300)); await o.page.screenshot({ path: 'shots/v22-fail.png' }); }
+  } catch (e) { process.exitCode = 1; console.log('FALHA', e.message.slice(0, 300)); await o.page.screenshot({ path: 'shots/v22-fail.png' }); }
   console.log('erros:', JSON.stringify(o.log.errors.filter(e => !/Failed to load resource/.test(e)).slice(0, 6)));
   await o.browser.close();
   // extras fora do ar: o app segue sem eles

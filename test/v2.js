@@ -8,7 +8,7 @@ const R = page => page.evaluate(() => ({
 const T = async (name, opt, fn) => {
   const o = await open(Object.assign({ viewport: { width: 1280, height: 900 } }, opt));
   try { const r = await fn(o.page, o.log); console.log('### ' + name + '\n' + (typeof r === 'string' ? r : JSON.stringify(r, null, 1))); }
-  catch (e) { console.log('### ' + name + ' FALHA ' + e.message.slice(0, 300)); await o.page.screenshot({ path: 'shots/v2-fail-' + name.replace(/\W+/g, '_') + '.png' }).catch(() => {}); }
+  catch (e) { process.exitCode = 1; console.log('### ' + name + ' FALHA ' + e.message.slice(0, 300)); await o.page.screenshot({ path: 'shots/v2-fail-' + name.replace(/\W+/g, '_') + '.png' }).catch(() => {}); }
   const errs = o.log.errors.filter(e => !/Failed to load resource/.test(e));
   if (errs.length) console.log('   ERROS: ' + JSON.stringify(errs.slice(0, 5)));
   await o.browser.close();
