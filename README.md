@@ -4,13 +4,15 @@
 
 [Placar sazonal e critérios mínimos](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/seasonal.md) · [Por que ampliamos Norte e Nordeste](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/REDE.md)
 
+[Aplicativo em estações fixas](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/operational.md) · [Método, reprodução e limitações](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/OPERATIONAL.md)
+
 O laboratório consulta previsões em 120 pontos fixos. O painel instrumental acrescenta 50 estações automáticas do INMET e 40 pluviômetros do Cemaden nas 27 UFs. Há 24 instrumentos no Norte, 24 no Nordeste e 14 em cada uma das demais regiões. Os 90 locais são independentes do cadastro inicial de 30 pontos. Em cada rodada, guardamos os horizontes horários de 1–12, 19–24, 43–48 e 67–72 h nos instrumentos e até 72 h nos 30 pontos originais. Há sobreposição entre rodadas. Para a hora de chuva, a decisão deve anteceder o início do intervalo observado.
 
 Ensaio não comercial de avaliação do software. O painel v1 fixa 30 pontos públicos de dez corredores nas cinco regiões brasileiras. Cada corredor tem uma referência de aeródromo, um contraste geográfico e uma aproximação ao destino. São pontos sentinela e não uma reprodução geométrica de uma viagem. Não inferir o risco da rota inteira por três locais. Não há trajetos de usuários, GPS pessoal, Google Maps Platform, chaves ou alterações de pesos do app neste fluxo.
 
 ## Execução
 
-Na raiz da versão do software use Python 3.11 ou posterior. Use um ambiente virtual para as dependências do painel nacional.
+Na raiz da versão do software use Python 3.11 ou posterior e Node.js 20 ou posterior. Use um ambiente virtual para as dependências do painel nacional.
 
 ```sh
 python3 -m venv /tmp/tempo-lab
@@ -20,6 +22,7 @@ python3 -m unittest discover -s lab -t .
 python3 -m lab.collect network
 python3 -m lab.coverage
 python3 -m lab.collect verify
+python3 -m lab.operational
 python3 -m lab.science --data lab/data --output lab/reports/latest.json --seasonal-output lab/reports/seasonal.md
 python3 -m lab.science --data lab/data --train --output lab/reports/training.json
 ```
@@ -57,6 +60,7 @@ python3 -m lab.collect inmet --file caminho/estacao.csv
 python3 -m lab.inmet_archive --file caminho/ano.zip --points lab/stations.csv
 python3 -m lab.inmet_archive --download --year 2025 --points lab/stations.csv
 python3 -m lab.collect verify
+python3 -m lab.operational
 ```
 
 O importador espera cabeçalho WMO, latitude, longitude, altitude e data/hora UTC, separador ponto e vírgula, coluna de precipitação total horária em mm. Os registros ficam em `private/inmet` dentro do arquivo local. A mesma fonte com conteúdo diferente gera nova revisão. Faltas e códigos inválidos não viram zeros. Sem pluviômetros elegíveis não haverá avaliação de volume ou treino de pesos de chuva. Somente cadastros com ID alfanumérico INMET confirmado podem receber a série do ZIP. O fluxo atual não coleta radar ou GLM.
