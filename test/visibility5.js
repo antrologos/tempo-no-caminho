@@ -70,7 +70,7 @@ async function metar(){
   };
   const v = new Function('S','document','getJSON','Prefs','Date','setTimeout','clearTimeout',
     core.slice(core.indexOf('const MIN ='), core.indexOf('const measureCtx')) +
-      read('visibility.js') + '\nreturn Visibility;')(env,
+      read('nearby.js') + read('visibility.js') + '\nreturn Visibility;')(env,
     {querySelector:id=>id==='#pref-visibility'?option:output,addEventListener:()=>{}},getJSON,
     {get:()=>({}),set:p=>{checked=p.visibility;}}, class Clock extends Date { static now(){return now;} },
     ()=>0,()=>{});

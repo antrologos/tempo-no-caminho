@@ -96,6 +96,7 @@ function buildVerdict(trip){
   /* rota e trânsito do Google */
   if(!S.demo && S.route.gErr) notes.unshift({ic: 'info', sign: true, html: `O Google não calculou a rota (${esc(S.route.gErr)}). O caminho mostrado é o do OpenStreetMap, sem trânsito.`});
   if(S.route.gErr2) notes.push({ic: 'info', html: `Não deu para refazer o trânsito para este horário (${esc(S.route.gErr2)}). O tempo de viagem é o da saída das ${hhmm(S.route.dep)}.`});
+  if(S.route.trafficUnavailable) notes.push({ic:'road',html:'O trânsito ainda não foi confirmado para este horário. A chegada usa a duração da última rota disponível.'});
   if(Traf.has() || (S.route.google && S.route.drive && S.route.sku === 2)){
     const nS = S.samples.length, spanOf = i => (S.samples[Math.min(nS - 1, i + 1)].dist - S.samples[Math.max(0, i - 1)].dist) / 2;
     let slow = 0, jam = 0, worst = -1, missing = 0;
@@ -232,7 +233,7 @@ function factsText(trip){
 /* "Todos" junta as duas fontes: a chance vem dos simulações e a força, dos modelos detalhados.
    Os outros botões mostram a previsão de um único modelo detalhado. */
 const isAll = () => S.source === 'consenso';
-const modelP = p => (p.per[S.source] ? p.per[S.source].p : null);
+const modelP = p => p.per?.[S.source]?.p ?? null;
 /* para o mapa, a lista e a leitura: força da chuva se chover + classe de chance */
 /* o resultado principal (mapa, lista, leitura e gráfico) vem sempre das simulações */
 /* força da chuva mostrada no trecho: o volume, se há chance; zero (seco), se há previsão e a chance é baixa; nulo só quando
@@ -276,6 +277,7 @@ function renderVerdict(){
   $('#v-notes').innerHTML = v.notes.map(n => `<li>${n.sign ? `<span class="mini-sign">${icon(n.ic)}</span>` : icon(n.ic)}<span>${n.html}</span></li>`).join('');
   updateSaveBtn();
   Visibility.sync();
+  if(typeof Lightning !== "undefined") Lightning.sync();
 }
 
 function renderSources(){
@@ -311,6 +313,8 @@ const visText = v => v < 100 ? 'menos de 100 m' : v < 1000 ? `${nf(Math.round(v)
 
 function renderReadout(){
   if(typeof WeatherNext !== 'undefined') WeatherNext.sync();
+  if(typeof WNChart !== 'undefined') WNChart.sync();
+  if(typeof Radar !== 'undefined') Radar.sync();
   const i = S.scrub, p = S.trip.pts[i], s = S.samples[i], last = S.samples.length - 1;
   const v = srcVal(p), k = srcKlass(p), c = v == null ? -1 : (k ? Math.max(1, catOf(v)) : 0), km = nf(Math.round(p.km));
   const near = nearName(i);
@@ -619,7 +623,9 @@ function renderRuler(){
     (!hasGoogle && pts.some((p,i) => !p.past && Goog.at(i,p.t)?.pop != null) ? '<br><span>A linha superior mostra a chance do Google.</span>' : '') +
     (hasConditional ? '<br><span>As barras de volume mostram a mediana e o percentil 90 (P90) dos cenários com chuva.</span>' : '') +
     (hasVol ? '<br><span>A linha de volume mostra o acumulado horário previsto pelo Google.</span>' : '') +
-    (Traf.has() ? `<br><span>Trânsito:</span><span>${sw('--muted', 0.5)}livre</span><span>${sw('--a1')}lento</span><span>${sw('--a3')}congestionado</span>` : Traf.row() ? '<br><span>Trânsito: o Google não informou a intensidade por trecho nesta consulta; o tempo de viagem já considera o trânsito.</span>' : '') +
+    (Traf.has() ? `<br><span>Trânsito:</span><span>${sw('--muted', 0.5)}livre</span><span>${sw('--a1')}lento</span><span>${sw('--a3')}congestionado</span>` :
+      Traf.row() && (S.route.trafficUnavailable || S.route.gErr2) ? '<br><span>Trânsito sem confirmação para este horário.</span>' :
+      Traf.row() ? '<br><span>O Google considerou o trânsito no tempo de viagem, sem detalhar a intensidade por trecho.</span>' : '') +
     (windy ? `<br><span>Vento (rajadas):</span><span>${sw('--a1')}35 km/h ou mais</span><span>${sw('--a2')}50</span><span>${sw('--a3')}70</span>` : '') +
     (S.extra.road ? `<br><span>Pista:</span><span>${sw('--a2')}simples</span><span>${sw('--muted', 0.5)}dupla ou sentido único</span><span>${sw('--soft')}sem informação</span>` : '') +
     (RL ? `<br><span>Relevo: de ${nf(Math.round(RL.min / 10) * 10)} a ${nf(Math.round(RL.max / 10) * 10)} m${RL.src === 'terreno' ? `, com altitude lida a cada ${nf(RL.fine.step)} m` : RL.src === 'om' ? `, com altitude em ${nf(RL.pts.length)} pontos` : ''}.</span><span>${sw('--a1')}ondulado</span><span>${sw('--a2')}serra</span>` : '') +
@@ -659,17 +665,17 @@ function renderModels(){
     const a = xa(i), w = bwid(i), v = vals[i], hi = tops[i];
     if(isAll() && hi != null && hi >= 0.05 && (v == null || hi > v + 0.05)) g += `<rect x="${a}" y="${Y(hi)}" width="${w}" height="${f1(bot - Y(hi))}" fill="${catColor(Math.max(1, catOf(hi)))}" opacity=".24"/>`;
     if(v != null && v >= 0.05) g += `<rect x="${a}" y="${Math.min(Y(v), bot - 1.5)}" width="${w}" height="${Math.max(1.5, f1(bot - Y(v)))}" fill="${catColor(Math.max(1, catOf(v)))}"/>`;
-    if(v == null && gVol[i] == null && (pts[i].past || !pts[i].n || pts[i].klass)) g += missing(i,top,ph);
+    if(v == null) g += `<rect x="${a}" y="${top}" width="${w}" height="${ph}" fill="${pts[i].past ? soft : none}" opacity=".45"><title>${pts[i].past ? 'Trecho percorrido' : 'Sem dado do modelo'}</title></rect>`;
   }
   if(!vals.some(v => v != null && v >= 0.05) && !(isAll() && tops.some(v => v != null && v >= 0.05))){
-    g += `<text x="${f1(L + pw / 2)}" y="${f1(top + ph / 2 + 4)}" text-anchor="middle">Sem volume indicado ${isAll() ? 'nos modelos detalhados' : 'neste modelo'}</text>`;
+    g += `<text x="${f1(L + pw / 2)}" y="${f1(top + ph / 2 + 4)}" text-anchor="middle">${vals.some(Number.isFinite) ? 'Chuva abaixo de 0,05 mm nos dados válidos' : 'Sem previsão de volume'}</text>`;
   }
   let y = bot + 10;
   const rowH = 11;
   for(const m of models){
     g += `<text class="s${S.source === m.id ? ' b' : ''}" x="${L - 7}" y="${y + rowH - 1.5}" text-anchor="end">${m.short}</text>`;
     for(let i = 0; i < n; i++){
-      const c = catOf(pts[i].per[m.id].p);
+      const c = catOf(pts[i].per?.[m.id]?.p ?? null);
       g += c < 0 ? `<rect x="${xa(i)}" y="${y + rowH - 2}" width="${bwid(i)}" height="2" fill="${none}"/>`
         : `<rect x="${xa(i)}" y="${y}" width="${bwid(i)}" height="${rowH}" fill="${c === 0 ? soft : catColor(c)}"/>`;
     }

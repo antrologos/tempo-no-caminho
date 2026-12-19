@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-  <meta name="app-version" content="5.1">
+  <meta name="app-version" content="5.2">
 <title>Tempo no caminho</title>
 <meta name="description" content="Previsão do tempo ao longo de um trajeto: a chance e a força da chuva em cada trecho, na hora em que você passa por ele.">
 <meta name="theme-color" content="#F1F3F4" media="(prefers-color-scheme: light)">
@@ -181,6 +181,7 @@
           <span><b>Iniciar acompanhamento</b><small>Ao vivo, pelo GPS: onde você está e o que vem pela frente</small></span>
         </button>
         <div class="live" id="live" hidden aria-live="polite"></div>
+        <p class="observation" id="lightning" role="status" hidden></p>
         <div class="live" id="short-live" hidden aria-live="polite"></div>
         <p id="data-age" class="conf-status" role="status" hidden></p>
         <div class="alts" id="alts" hidden role="group" aria-label="Rotas possíveis"></div>
@@ -191,6 +192,10 @@
         <p id="v-sub" class="v-sub"></p>
         <p id="v-facts" class="facts"></p>
         <p id="station-visibility" class="v-sub" role="status" hidden></p>
+        <details id="radar-panel" hidden>
+          <summary>Radar de chuva</summary>
+          <div id="radar-content"></div>
+        </details>
         <details id="wn-panel" hidden>
           <summary>Comparar com WeatherNext 3</summary>
           <p>Consulta experimental do trecho selecionado na régua. Envia somente esse ponto ao Open-Meteo. A média e os percentis da hora ajudam a comparar cenários. Não alteram os avisos.</p>
@@ -233,6 +238,20 @@
         <div class="chart" id="ruler-chart" tabindex="0" role="slider" aria-label="Ponto do trajeto" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></div>
         <div class="legend" id="legend"></div>
         <p class="cap" id="ruler-cap"></p>
+        <button type="button" class="link" id="wn-chart-open" aria-controls="wn-chart-panel" hidden>Comparar volumes com WeatherNext 3</button>
+        <details class="models" id="wn-chart-panel" hidden>
+          <summary>Gráfico experimental · WeatherNext 3</summary>
+          <p class="lede">Volume de chuva na hora, em mm. A faixa vai do percentil 10 ao 90 dos volumes previstos. Esses valores não indicam a chance de chover.</p>
+          <p class="lede">Só para estudo antes de iniciar o acompanhamento, sem efeito na previsão principal ou nos avisos. Não use para decidir se é seguro viajar. Ao consultar, confirme que pode usar os dados conforme os <a href="https://storage.googleapis.com/weathernext-public/terms-of-use.pdf" target="_blank" rel="noopener noreferrer">termos do Google</a>.</p>
+          <p id="wn-chart-description" class="lede"></p>
+          <div class="wn-choices">
+            <button type="button" class="btn-conf" id="wn-chart-one">Ver este ponto</button>
+            <button type="button" class="btn-conf" id="wn-chart-trip">Comparar o trajeto</button>
+          </div>
+          <p id="wn-chart-status" class="cap" role="status"></p>
+          <div id="wn-plot"></div>
+          <small>Google DeepMind WeatherNext 3 via Open-Meteo. © 2024-6 Google LLC, whose machine learning models were used to create the experimental data made available under the following licence terms https://storage.googleapis.com/weathernext-public/terms-of-use.pdf. This data is intended for experimental modelling only and is not intended, validated, or approved for real world use.</small>
+        </details>
         <details class="models" id="models" hidden>
           <summary>Comparar com os modelos detalhados</summary>
           <p class="lede">Os quatro modelos de malha mais fina, um de cada centro: europeu (ECMWF), americano (GFS), alemão (ICON) e britânico (UKMO). Cada um é uma previsão só. Eles já entram no conjunto, junto com outros cinco modelos e as simulações.</p>
@@ -260,8 +279,10 @@
         <select id="pref-step"><option value="5">5 minutos de viagem</option><option value="7">7 minutos de viagem</option><option value="10">10 minutos de viagem</option></select>
       </label>
       <p class="conf-status" id="pref-cost"></p>
+      <label><input id="pref-lightning" type="checkbox"> Atividade elétrica perto do caminho</label>
+      <p class="conf-status">GOES-19 da NOAA. Busca nacional para viagens atuais, sem enviar o trajeto. Descarta sinais com mais de 20 min. A posição óptica é aproximada e inclui raios dentro das nuvens. Não substitui avisos oficiais.</p>
       <label><input id="pref-visibility" type="checkbox"> Visibilidade em aeroportos próximos (experimental)</label>
-      <p class="conf-status">Consulta METAR da Iowa Environmental Mesonet sem enviar o trajeto. Até 5 km de distância, 100 m de desnível e 60 minutos de idade. Um aeroporto pode ficar em outra vertente. <a href="https://satelite.cptec.inpe.br/nevoeiro/" target="_blank" rel="noopener noreferrer">Ver nevoeiro noturno no CPTEC/INPE</a></p>
+      <p class="conf-status">METAR/SPECI da NOAA e, em caso de indisponibilidade, da Iowa Environmental Mesonet. A consulta é nacional, sem enviar o trajeto. Até 5 km, 100 m de desnível e 60 min. Em relevo acidentado, até 2 km, 50 m e 30 min. A pista pode ter condições diferentes. <a href="https://satelite.cptec.inpe.br/nevoeiro/" target="_blank" rel="noopener noreferrer">Ver nevoeiro noturno no CPTEC/INPE</a></p>
     </section>
 
     <section class="gsrc" id="gsrc" hidden>
@@ -366,7 +387,7 @@
       </section>
       <section class="menu-sec" id="coverage-sec">
         <h3><a href="https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/coverage.md" target="_blank" rel="noopener noreferrer">Cobertura das estações</a></h3>
-        <p>O relatório experimental mostra a disponibilidade de medições nas estações meteorológicas. A precisão das previsões ainda está em avaliação.</p>
+        <p>O relatório experimental mostra a disponibilidade de medições nas estações meteorológicas. A precisão das previsões ainda está em avaliação. <a href="https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/seasonal.md" target="_blank" rel="noopener noreferrer">Resultados por trimestre</a></p>
       </section>
       <section class="menu-sec">
         <h3>Instalar como aplicativo</h3>

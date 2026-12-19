@@ -49,8 +49,12 @@ As 27 UFs tiveram pelo menos uma medição válida de chuva. Os 20 instrumentos 
 
 A primeira execução conservou 34.080 registros de previsão por ponto, modelo e hora, todos ainda futuros no corte. Nenhum deles permitia concluir qual modelo venceu. O histórico de 30 dias já tinha 8.779 medições de precipitação no painel nacional, com concentração máxima de 2,98% e cobertura de 17,42% das horas potenciais. O painel começou durante essa janela e não há retrospectiva completa.
 
+## Reforço no Norte e no Nordeste
+
+Acrescentamos dez pluviômetros do Cemaden em cada uma dessas duas regiões. Cada instrumento tem a sua própria previsão. Uma estação próxima não preenche a série de outra. Na [janela de 24 horas encerrada às 07 UTC de 19/12/2026](https://github.com/antrologos/tempo-no-caminho/blob/0b135db/reports/coverage.md), foram 1.870 de 2.160 horas-estação, incluindo 1.762 zeros e 108 medições de pelo menos 0,2 mm. A maior participação individual caiu para 1,28%. O Norte teve 487 de 576 horas e o Nordeste, 505 de 576. As 290 lacunas continuam sinalizadas. O período e a rede diferem dos da rodada anterior.
+
 ## O que ainda exige investigação
 
-Os 70 instrumentos não representam todas as estradas, serras ou áreas urbanas. Células convectivas podem atingir a estrada sem alcançar a estação. Nevoeiro observado em aeroporto, trovoada nas proximidades e precipitação no pluviômetro respondem a perguntas distintas. A ausência de observação de relâmpago não comprova ausência de trovoada. Reforçar a amostragem em áreas com baixa cobertura, validar visibilidade em trechos de serra e medir falsos avisos em viagens reais continuam prioridades. Qualquer ampliação deve preservar o cadastro histórico e impedir que a escolha de estações dependa do desempenho dos modelos.
+Os 90 instrumentos não representam todas as estradas, serras ou áreas urbanas. Células convectivas podem atingir a estrada sem alcançar a estação. Nevoeiro observado em aeroporto, trovoada nas proximidades e precipitação no pluviômetro respondem a perguntas distintas. A ausência de observação de relâmpago não comprova ausência de trovoada. Reforçar a amostragem em áreas com baixa cobertura, validar visibilidade em trechos de serra e medir falsos avisos em viagens reais continuam prioridades. Qualquer ampliação deve preservar o cadastro histórico e impedir que a escolha de estações dependa do desempenho dos modelos.
 
 O painel mede disponibilidade. O acerto exige previsões guardadas antes do evento, observações posteriores, comparação em horas comuns, incerteza por blocos de tempo e repetição em períodos e regiões reservados. Um lote inicial não demonstra ganho de previsão.

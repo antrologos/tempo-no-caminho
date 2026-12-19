@@ -5,6 +5,7 @@ const fs = require('node:fs'), path = require('node:path');
 const src = f => fs.readFileSync(path.join(__dirname, '../src', f + '.js'), 'utf8');
 const MIN = 60000, HOUR = 60 * MIN, t0 = Date.UTC(2026,10,2,10);
 let stalled=false, alternate=false, sent, cancelled=false, gps=true, malformed=false, pageFailure=false;
+let regionOnly=false, newTiming=false, contradictory=false;
 const events = {};
 let now = t0, nextPage = true, serviceError = 0, on = true, pending = null;
 const iso = ms => new Date(ms).toISOString(), interval = (a,b) => ({startTime: iso(a), endTime: iso(b)});
@@ -33,7 +34,7 @@ async function fetch(url, options){
   if(u.pathname.endsWith('createSession')) return ok({session:'mock', expiry:now/1000+86400});
   if(u.hostname==='routes.googleapis.com'){
     sent = JSON.parse(options.body);
-    return ok({routes:[{distanceMeters:180000,duration:'7600s',polyline:{encodedPolyline:'mock'}}]});
+    return ok({routes:[{distanceMeters:newTiming?135000:180000,duration:newTiming?'11400s':'7600s',polyline:{encodedPolyline:'mock'}}]});
   }
   if(serviceError) return {ok:false, status:serviceError};
   if(u.pathname.endsWith('hours:lookup')){
@@ -49,10 +50,11 @@ async function fetch(url, options){
   if(u.pathname.endsWith('minutes:lookup')){
     if(nextPage && !token) return ok({segments:[], nextPageToken:'a&b'});
     assert.equal(token,'a&b');
-    return ok({segments:[{timeFrame:interval(now,now+2*HOUR),intensity:'HEAVY',type:'RAIN',probability:80,
+    return ok({segments:[{timeFrame:interval(now,now+2*HOUR),intensity:'HEAVY',type:contradictory?'NONE':'RAIN',probability:80,
       qpf:{quantity:3,unit:'MILLIMETERS'}}]});
   }
   assert.match(u.pathname,/publicAlerts/);
+  if(regionOnly) return ok({regionCode:'BR'});
   if(pageFailure && token) return {ok:false,status:503};
   if(pageFailure) return ok({weatherAlerts:[warning],nextPageToken:'next'});
   return ok({weatherAlerts:[warning, ...(cancelled ? [{...warning,status:'ACTUAL',messageType:'CANCEL'}] : []),
@@ -66,7 +68,7 @@ const ctx = {API:{}, S, MIN, HOUR, DAY:24*HOUR, $, URLSearchParams, AbortControl
   Prefs:{get:()=>({})}, document:{addEventListener:(name,fn)=>{events[name]=fn;}}, window:{addEventListener:noop},
   localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
   clamp:(x,a,b)=>Math.max(a, Math.min(b,x)),startOfDay:t=>t0-10*HOUR,primGoogle:()=>true,
-  decodePolyline:()=>[[-44,-22],[alternate?-44.04:-44,-22.09],[-44,-22.18]],
+  decodePolyline:()=>newTiming ? [[-44,-22.045],[-44,-22.18]] : [[-44,-22],[alternate?-44.04:-44,-22.09],[-44,-22.18]],
   Live:{on:()=>on,hasFix:()=>gps,etaPaused:()=>false,render:()=>ctx.Short.render()}, nf:String, dayLabel:iso,hhmm:t=>iso(t).slice(11,16),
   esc:s=>String(s).replaceAll('<','&lt;').replaceAll('>','&gt;')};
 const part = (name,a,b) => src(name).slice(src(name).indexOf(a),src(name).indexOf(b,src(name).indexOf(a)));
@@ -171,6 +173,13 @@ vm.runInNewContext(part('app.1','function hav(', 'const measureCtx') +
   assert.match(view.innerHTML,/cobertura parcial/);
   assert.doesNotMatch(view.innerHTML,/Nenhum aviso/);
   Short.stop(); pageFailure=false;
+  // O Google pode enviar só regionCode quando falta um campo obrigatório da autoridade.
+  regionOnly=contradictory=true;
+  await Short.refresh(0);
+  assert.match(view.innerHTML,/cobertura parcial/);
+  assert.doesNotMatch(view.innerHTML,/Nenhum aviso|Sem precipitação prevista/);
+  assert.doesNotMatch(Short.alerts().join(' '), /Sem precipitação prevista/);
+  Short.stop(); regionOnly=contradictory=false;
   const beforeKey = await Goog.load({from:6,force:true});
   S.alts=[{bundle:{goog:beforeKey},stat:1},{bundle:{goog:beforeKey},stat:2}];
   pending=new Promise(resolve=>{done=resolve;});
@@ -198,13 +207,27 @@ vm.runInNewContext(part('app.1','function hav(', 'const measureCtx') +
   const beforeDep=S.route.dep;
   assert.equal(await Traf.retime(now+HOUR,()=>false),null);
   assert.equal(S.route.dep,beforeDep);
+  S.route.gErr2='rede';
+  assert.equal(Traf.has(),false);
+  assert.equal(Traf.at(0),null);
+  delete S.route.gErr2;
+  S.route.trafficUnavailable=true;
+  assert.equal(Traf.has(),false);
+  assert.equal(Traf.at(0),null);
   const sampleTraffic=tcat=>Traf.sampleCats({cumDist:[0,100,200],dist:200,tcat},[{dist:0}])[0];
   assert.equal(sampleTraffic([null,0]),null);
   assert.equal(sampleTraffic([null,2]),2);
   assert.equal(sampleTraffic([0,0]),0);
   assert.equal(await Traf.live(S.from,0), 'same');
+  assert.equal(S.route.trafficUnavailable,undefined);
   assert.equal(Traf.at(0),null);
   assert.equal(Traf.has(),false);
+  // Recálculo no meio de um segmento. A duração remanescente deve ser a da resposta nova.
+  newTiming=true;
+  assert.equal(await Traf.live(samples[5],45000), 'same');
+  assert.equal(Math.round(S.route.dur-Traf.tAtDist(S.route,45000)),11400);
+  assert.equal(Math.round(S.route.dur-Traf.tAtDist(S.route,112500)),5700);
+  newTiming=false;
   stalled=true;
   ctx.setTimeout=cb=>queueMicrotask(cb);
   await assert.rejects(Traf.routes(S.from,S.to,'car',now), /tempo de espera/);

@@ -4,11 +4,16 @@ Previsão do tempo ao longo de um trajeto. Você informa de onde sai, para onde 
 
 É um app de página única, que roda inteiro no navegador. Não tem servidor próprio nem cadastro.
 
-## [Abrir a versão 5.1](https://antrologos.github.io/tempo-no-caminho/)
+## [Abrir a versão 5.2](https://antrologos.github.io/tempo-no-caminho/)
 
 O aplicativo permanece experimental. Considere o trecho, o intervalo de validade, a fonte e a idade dos dados antes de decidir. Consulte também a Defesa Civil e o INMET. Alertas no celular dependem da tela ativa, das permissões, da rede e da cobertura dos serviços.
 
 ### O que mudou
+
+- No planejamento, abra **Gráfico experimental · WeatherNext 3** para ver quanto pode chover no horário de passagem e nas horas vizinhas. Os dados experimentais ficam separados dos alertas e do gráfico principal.
+- O **Radar de chuva** mostra a evolução observada. No trecho dos próximos 30 minutos, o aplicativo também procura atividade elétrica recente a até 20 km do caminho. A comparação opcional com aeroportos ficou mais restritiva na serra.
+- Durante o acompanhamento, o aplicativo corrige horários entre pontos, volta a consultar fontes interrompidas pela perda de GPS e descarta a situação do trânsito de outra hora. Um boletim incompleto de avisos oficiais fica identificado.
+- O [balanço por trimestre meteorológico](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/seasonal.md) compara previsões nas mesmas horas observadas. A avaliação exige diversidade de estações e dias antes de admitir uma mudança de peso.
 
 - Em **Menu → Cobertura das estações**, acompanhe [as medições nas cinco regiões e nas 27 UFs](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/coverage.md). O painel informa o que chegou, inclusive zeros e falhas de transmissão. A [auditoria da primeira coleta](lab/AUDITORIA.md) explica a concentração em Castanhal.
 - Uma falha na consulta de avisos oficiais fica visível. O aplicativo evita declarar trânsito livre quando há trechos desconhecidos. Ele verifica o traçado antes de reaplicar tempos do Google. A comparação por amostragem ainda pode perder desvios breves ou entre vias muito próximas.
@@ -20,7 +25,7 @@ O aplicativo permanece experimental. Considere o trecho, o intervalo de validade
 - A maior chance por ponto do Google e a probabilidade de pegar chuva em algum trecho do conjunto aberto têm significados diferentes. A segunda exige cenários completos. O gráfico de saída compara probabilidades, sem converter chances horárias em minutos de chuva.
 - O volume do Google é o acumulado informado para o intervalo. O valor condicional dos modelos abertos descreve os cenários com chuva. Os dois ficam separados.
 - O diário opcional permite conferir os trechos com os próprios relatos. A atualização remove registros restritos do Google e desativa o antigo ajuste por imagem de satélite. Quando é possível separar os dados abertos, a migração os mantém no aparelho. Observações legadas ficam fora do novo cálculo de Brier.
-- Os [testes do laboratório](lab/README.md) funcionam mesmo com o aplicativo fechado. A coleta cobre 30 pontos em dez corredores e 70 locais de instrumentos, com 50 estações do INMET e 20 pluviômetros do Cemaden. O arquivo da NOAA complementa horas ausentes. O [relatório de avaliação](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/latest.json) e o [histórico](https://github.com/antrologos/tempo-no-caminho/tree/lab-open-data/data) são públicos. O painel usa apenas referências fixas e fontes independentes da chave do celular.
+- Os [testes do laboratório](lab/README.md) funcionam mesmo com o aplicativo fechado. A coleta cobre 30 pontos em dez corredores e 90 locais de instrumentos, com 50 estações do INMET e 40 pluviômetros do Cemaden. O arquivo da NOAA complementa horas ausentes. O [relatório de avaliação](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/latest.json) e o [histórico](https://github.com/antrologos/tempo-no-caminho/tree/lab-open-data/data) são públicos. O painel usa apenas referências fixas e fontes independentes da chave do celular.
 
 ### Modelos e limites da avaliação
 
@@ -30,7 +35,11 @@ O [protocolo científico](lab/science/README.md) compara referências individuai
 
 ### WeatherNext 3
 
-No celular, abra **Detalhes** e procure **Comparar com WeatherNext 3**. No computador, procure a opção no resumo. Escolha o trecho pela régua. Essa consulta pessoal usa o identificador `google_weathernext3_ensemble_mean` do Open-Meteo. As estatísticas não entram na previsão de segurança. P90 descreve um volume, sem indicar 90% de chance de chover. Os termos do serviço se aplicam.
+No celular, toque em **Gráfico → Comparar volumes com WeatherNext 3**. Outra opção é escolher o trecho pela régua e abra **Gráfico experimental · WeatherNext 3** em **Detalhes** no celular ou **Gráfico** no computador. Toque no botão com o km para consultar sete horas no ponto. Com uma rota aberta, **Comparar o trajeto** consulta até 20 pontos nos respectivos horários de passagem. Em rota Google, a consulta é individual. Cada consulta envia ao Open-Meteo as coordenadas correspondentes, sem a chave do Google.
+
+A tabela e o gráfico mostram o volume em mm na hora completa, inclusive a média, a mediana e os percentis 10 e 90. O quadrado indica a mediana dos modelos abertos detalhados onde houver dados. P90 é um volume, não uma chance de chuva de 90%. Vários pontos podem descrever a mesma hora. Somar os valores superestimaria o acumulado. Em **Comparar com WeatherNext 3**, no resumo, há também temperatura, orvalho, vento e nuvens.
+
+A consulta pessoal usa `google_weathernext3_ensemble_mean` do [Open-Meteo](https://open-meteo.com/en/docs/google-weathernext3-api), fica temporariamente em memória e é desativada no acompanhamento. O gráfico não reaproveita as linhas históricas de estações fixas do laboratório. Os dados experimentais destinam-se a estudo e não alteram a previsão principal, os pesos ou os avisos. Aplicam-se os [termos do DeepMind](https://storage.googleapis.com/weathernext-public/terms-of-use.pdf).
 
 Para pesquisa com os 64 cenários do DeepMind, consulte o [adaptador histórico](lab/direct/README.md). O acesso depende da aprovação da conta Google Cloud e é separado da Weather API. O comando padrão só valida o pedido. O acesso ao armazenamento do conjunto exige projeto com faturamento e opção explícita de cobrança. O GitHub Actions não usa essa conta. As consultas históricas públicas do laboratório são separadas da avaliação prospectiva.
 
@@ -48,19 +57,25 @@ Toque em **Iniciar acompanhamento** com a tela ligada. O GPS corrige o horário 
 
 Com cobertura e rede, o app tenta renovar o trânsito a cada 5 minutos, a previsão horária do Google a cada 15 minutos e as fontes abertas a cada 3 horas. Os relógios das tentativas e dos dados são separados. Alertas oficiais e chuva por minuto são opções independentes, desligadas inicialmente, consultadas em até quatro pontos por produto a cada 10 minutos. Cada página pode gerar custo. O sinal sonoro é opcional. O navegador ou o sistema pode suspender a execução em segundo plano. Não interaja com a tela ao dirigir.
 
+### Observações recentes
+
+- Em **Resumo** ou **Detalhes**, o [Radar de chuva](https://www.rainviewer.com/api.html) é opcional e destinado a uso pessoal e educacional. Mostra até seis imagens com cerca de dez minutos de intervalo. Com o painel aberto, tenta renovar a consulta a cada cinco minutos. Envia apenas a área aproximada escolhida, arredondada a 0,5°. O GPS para o radar exige uma escolha separada. A imagem expira em 30 minutos. Pode haver áreas descobertas. O radar não projeta a tempestade para a frente.
+- O aplicativo baixa [boletins nacionais](https://github.com/antrologos/tempo-no-caminho/actions/workflows/agora.yml) do GitHub e cruza a posição com as observações no aparelho. A rotina do GitHub Actions está programada a cada dez minutos e pode atrasar. A atividade elétrica é exibida por padrão e pode ser desativada em **Detalhe da consulta**. As detecções ópticas do GOES-19 expiram em 20 minutos. Podem ocorrer dentro das nuvens e não comprovam que um raio atingiu o solo. A falta de detecções não exclui tempestades.
+- Ative **Visibilidade em aeroportos próximos** para comparar boletins com o terreno e o horário de passagem. Observe a distância e a idade da medição. A observação do aeroporto não garante a visibilidade na estrada.
+
 ## De onde vêm os dados
 
 | O quê | Serviço | Observações |
 |---|---|---|
 | Caminho e tempo de viagem | Google Routes API (com chave) ou OSRM nos servidores da FOSSGIS | sem chave, o caminho é o do OpenStreetMap, sem trânsito |
 | Tempo com chave | Google Maps Weather API | Até sete dias no aplicativo. O serviço não identifica o modelo por variável. Dados compatíveis do conjunto aberto podem complementar lacunas. |
-| Visibilidade | Google, Open-Meteo e boletins METAR opcionais via IEM | O aeroporto deve estar a até 5 km, com desnível de até 100 m e boletim de até 60 minutos. A pista pode ter outras condições. |
+| Visibilidade | Google, Open-Meteo e boletins METAR/SPECI opcionais da NOAA/AWC com alternativa via IEM | Limites de 5 km, 100 m de desnível e 60 min na passagem. Em relevo acidentado, 2 km, 50 m e 30 min. |
 | Previsão do tempo, sem chave ou além de 7 dias | Open-Meteo: simulações (ensembles) do ECMWF, GFS e ICON e modelos detalhados de até nove centros | uso gratuito não comercial, 10.000 chamadas por dia por rede |
 | Tipo de pista, faixas e piso | Overpass API (dados do OpenStreetMap) | lidos em dois pontos por trecho do caminho |
 | Relevo | Terrain Tiles (Mapzen, no programa de dados abertos da Amazon): dados SRTM, com malha de 30 m. Reserva: Open-Meteo Elevation (Copernicus, malha de 90 m) | altitude lida a cada 50 a 300 m do caminho, em até 32 imagens por viagem, sem chave e sem limite de uso; se as imagens não vierem, até 200 pontos no Open-Meteo |
 | Nomes de lugares | Photon (Komoot) | |
 | Mapa de fundo | Google Map Tiles API quando a rota é do Google; OpenFreeMap nos outros casos. Desenhado com MapLibre GL JS | os termos do Google exigem que a rota dele apareça sobre um mapa dele; se a Map Tiles API não estiver liberada na chave, o app usa mapa e rota do OpenStreetMap e avisa |
-| Chuva observada no laboratório | NOAA GHCNh e importação de arquivos horários do INMET | Somente registros horários válidos. Boletins METAR e SPECI têm outra função e não substituem o pluviômetro. |
+| Chuva observada no laboratório | INMET via WIS2, Cemaden, NOAA GHCNh e importação de arquivos horários do INMET | Somente registros horários válidos. Boletins METAR e SPECI têm outra função e não substituem o pluviômetro. |
 
 ## Privacidade e chaves
 
@@ -88,19 +103,19 @@ python3 build.py
 Lê `src/` e escreve o site em `docs/`: um `index.html` com o CSS, o JavaScript e a fonte embutidos, mais o manifesto, o service worker e os ícones.
 
 - `src/template.html`, `src/styles.css`: página e estilos.
-- `build.py` define a ordem dos módulos de previsão, visibilidade, diário, Google, alertas, telas e acompanhamento. O módulo `src/weathernext.js` é independente do cálculo da rota.
+- `build.py` define a ordem dos módulos de previsão, visibilidade, diário, Google, alertas, telas e acompanhamento. Os módulos `src/weathernext.js` e `src/wnchart.js` são independentes do cálculo da rota.
 - `src/sw.js`, `src/manifest.webmanifest`: funcionamento sem conexão e instalação.
 
 ## Testar
 
-A suíte inclui simulações controladas, testes de fronteira de horários e atualização com servidor local efêmero. Use `CHROMIUM_PATH` para selecionar um Chromium instalado. Para reproduzir a migração, indique em `TNC_OLD` a pasta `docs` da versão 5.0. A simulação não mede precisão em campo. Para testar a leitura de arquivos Zarr, instale as dependências opcionais em ambiente virtual de Python 3.12.
+A suíte inclui simulações controladas, testes de fronteira de horários e atualização com servidor local efêmero. Use `CHROMIUM_PATH` para selecionar um Chromium instalado. Para reproduzir a migração, indique em `TNC_OLD` a pasta `docs` da versão 5.1. A simulação não mede precisão em campo. Para testar a leitura de arquivos Zarr, instale as dependências opcionais em ambiente virtual de Python 3.12.
 
 ```
 npm install
 npx playwright install chromium
 python3 build.py
 npm test
-python3 -m pip install -r lab/requirements.txt -r lab/direct/requirements.txt
+python3 -m pip install -r lab/requirements.txt -r lab/direct/requirements.txt h5py==3.16.0
 python3 -m unittest discover -s lab -t .
 ```
 

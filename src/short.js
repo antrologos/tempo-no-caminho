@@ -68,6 +68,9 @@ const Short = (() => {
           records.push(a);
         }
       }else if(name !== 'official' || entries != null || !j?.regionCode) throw new Error('resposta incompleta');
+      // A Weather API também devolve somente regionCode se faltar um campo
+      // obrigatório da autoridade. Essa resposta não confirma ausência de avisos.
+      else partial = true;
       if(!j.nextPageToken) return {name, ...point, when, records, partial};
       if(tokens.has(j.nextPageToken)) break;
       tokens.add(j.nextPageToken);
@@ -106,10 +109,12 @@ const Short = (() => {
       q.quantity * ({MILLIMETERS:1, INCHES:25.4}[q.unit] ?? NaN) : null;
     const strength = intensity[seg.intensity];
     if(!kind && !strength && prob == null && !Number.isFinite(mm)) return null;
-    const what = (kind || 'Precipitação') + (strength && seg.type !== 'NONE' ? ' ' + strength : '');
+    const conflict = seg.type === 'NONE' && (mm > 0 || strength || prob > 0);
+    const what = conflict ? 'Precipitação incerta (dados divergentes)' :
+      (kind || 'Precipitação') + (strength && seg.type !== 'NONE' ? ' ' + strength : '');
     const line = what + ' no ' + label(row.i) + ', ' + hhmm(start) + '–' + hhmm(end) +
       (prob == null ? '' : ', chance de ' + nf(prob) + '%') + (Number.isFinite(mm) ? ', ' + nf(mm, 2) + ' mm no intervalo' : '');
-    return {i: row.i, line, end, risk: seg.type === 'HAIL' || ['HEAVY','MID_HEAVY','MODERATE'].includes(seg.intensity)};
+    return {i: row.i, line, end, risk: !conflict && (seg.type === 'HAIL' || ['HEAVY','MID_HEAVY','MODERATE'].includes(seg.intensity))};
   }
   const plain = s => typeof s === 'string' ? s : '';
   const cancelled = a => /CANCEL/i.test(a?.status || '') || /CANCEL/i.test(a?.messageType || '');
@@ -136,7 +141,7 @@ const Short = (() => {
     const now = Date.now(), seen = new Map(), rain = [], gaps = new Set(incomplete);
     rows = rows.filter(r => Goog.fresh(r) && r.i >= (S.liveFrom || 0));
     for(const row of rows){
-      if(row.partial) gaps.add('Avisos oficiais com cobertura parcial (resposta incompleta)');
+      if(row.partial) gaps.add('Avisos oficiais com cobertura parcial (resposta incompleta ou sem confirmação da autoridade)');
       const eta = Math.max(now, S.trip.pts[row.i].t);
       if(row.name === 'rain'){
         const item = minute(row, eta, now);
@@ -224,8 +229,9 @@ const Short = (() => {
       }));
       if(!active()){ if(controller === task) due = 0; return; }
       /* Um erro de rede não cancela um aviso anterior ainda válido. */
-      const prior = rows.filter(r => r.name === 'official' && errors.some(e => e.startsWith(services.official.label)) &&
-        !results.some(q => q.name === r.name && q.i === r.i));
+      const prior = rows.filter(r => r.name === 'official' &&
+        (errors.some(e => e.startsWith(services.official.label)) || results.some(q => q.name === r.name && q.i === r.i && q.partial)) &&
+        !results.some(q => q.name === r.name && q.i === r.i && !q.partial));
       // Um cancelamento em qualquer ponto invalida o mesmo ID em outras páginas e nas cópias anteriores.
       const cancelledIds = new Set(results.filter(r => r.name === 'official')
         .flatMap(r => r.records.filter(cancelled).map(a => a.alertId)));

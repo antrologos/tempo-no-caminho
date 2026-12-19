@@ -5,10 +5,11 @@ import base64, pathlib, shutil, sys
 
 root = pathlib.Path(__file__).parent
 src = root / 'src'
-PARTS = ('app.1.js', 'app.1b.js', 'app.1c.js', 'visibility.js', 'app.1d.js', 'app.1e.js', 'short.js', 'app.1f.js', 'app.2.js', 'weathernext.js', 'app.3.js')
+PARTS = ('app.1.js', 'app.1b.js', 'app.1c.js', 'snapshots.js', 'nearby.js', 'visibility.js', 'lightning.js', 'app.1d.js', 'app.1e.js', 'short.js', 'app.1f.js', 'app.2.js', 'weathernext.js', 'wnchart.js', 'radar.js', 'app.3.js')
 
 font = base64.b64encode((src / 'fonts' / 'overpass-latin-wght-normal.woff2').read_bytes()).decode()
 css = (src / 'styles.css').read_text(encoding='utf-8').replace('__FONT__', font)
+css += (src / 'radar.css').read_text(encoding='utf-8')
 js = ''.join((src / f).read_text(encoding='utf-8') for f in PARTS)
 assert '</script' not in js.lower(), 'o JavaScript não pode conter a marca de fechamento de script'
 html = (src / 'template.html').read_text(encoding='utf-8').replace('/*__CSS__*/', css).replace('/*__JS__*/', js)

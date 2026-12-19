@@ -465,7 +465,7 @@ const Traf = (() => {
   async function retime(dep, valid){
     const R = S.route;
     if(!R || !R.google || !R.drive || S.demo || !mode()) return null;
-    if(Math.abs(Math.max(dep, Date.now() + 2 * MIN) - R.dep) < 20 * MIN) return null;
+    if(!R.liveAt && !R.trafficUnavailable && !R.gErr2 && Math.abs(Math.max(dep, Date.now() + 2 * MIN) - R.dep) < 20 * MIN) return null;
     const rid = S.routeId, r2 = await route(S.from, S.to, S.routeMode, dep, {inter: interOrder(S.vias || [], S.pins || [], R), anchors: R.anchors || []});
     if(!r2 || rid !== S.routeId || (valid && !valid())) return null;
     if(Math.abs(r2.dist - R.dist) > R.dist * 0.03 || !compatible(R, r2)) return 'replan';
@@ -478,6 +478,7 @@ const Traf = (() => {
       return r2.cumDur[lo] + (r2.cumDur[hi] - r2.cumDur[lo]) * f;
     };
     R.cumDur = R.cumDist.map(tAt); R.dur = r2.dur; R.stat = r2.stat; R.dep = r2.dep; R.fetchedAt = r2.fetchedAt;
+    delete R.liveAt; delete R.liveTiming; delete R.trafficUnavailable; delete R.gErr2;
     const N = S.samples.length;
     S.samples.forEach(s => { s.t = tAt(s.dist); });
     S.samples.forEach((s, i) => { const a = i ? (S.samples[i - 1].t + s.t) / 2 : s.t, b = i < N - 1 ? (s.t + S.samples[i + 1].t) / 2 : s.t; s.w = Math.max(1, b - a); });
@@ -488,6 +489,10 @@ const Traf = (() => {
   }
   /* instante (s) do perfil da rota a uma distância d do início */
   function tAtDist(R, d){
+    // A posição do GPS quase sempre fica entre vértices. Interpolar os tempos
+    // alterados dos dois vértices deslocaria o próprio início do recálculo.
+    const live = R.liveTiming;
+    if(live && d >= live.d) return live.t + tAtDist(live.profile, (d - live.d) * live.ratio);
     const cd = R.cumDist;
     let lo = 0, hi = cd.length - 1;
     while(hi - lo > 1){ const m = (lo + hi) >> 1; if(cd[m] <= d) lo = m; else hi = m; }
@@ -508,23 +513,29 @@ const Traf = (() => {
     const R = S.route;
     if(!R || !R.google || !R.drive || S.demo || !mode()) return null;
     const remain = R.dist - dHere;
-    if(remain < 800) return 'same';
+    if(remain < 800) return null;
     /* só as paradas e os pontos de passagem que ainda estão à frente */
     const ahead = (list, dists) => (list || []).filter((p, k) => (dists && dists[k] != null ? dists[k] : Infinity) > dHere);
     const rid = S.routeId, r2 = await route(pos, S.to, S.routeMode, Date.now(), {inter: interOrder(ahead(S.vias, S.viaDist), ahead(S.pins, (S.pins || []).map(p => p.d)), R), anchors: ahead(R.anchors, (R.anchors || []).map(p => p.d))});
     if(!r2 || rid !== S.routeId || (valid && !valid())) return null;
     if(Math.abs(r2.dist - remain) > Math.max(1500, remain * 0.06) || !compatible(R, r2, dHere)) return 'replan';
     const ratio = r2.dist / remain, tHere = tAtDist(R, dHere), tmp = {cumDist: r2.cumDist, cumDur: r2.cumDur};
+    R.liveTiming = {d:dHere, t:tHere, ratio, profile:tmp};
     for(let j = 0; j < R.cumDist.length; j++) if(R.cumDist[j] > dHere) R.cumDur[j] = tHere + tAtDist(tmp, (R.cumDist[j] - dHere) * ratio);
     R.dur = R.cumDur[R.cumDur.length - 1]; R.liveAt = Date.now();
+    delete R.trafficUnavailable; delete R.gErr2;
     const cats = r2.tcat && sampleCats({tcat: r2.tcat, cumDist: r2.cumDist.map(v => dHere + v / ratio), dist: R.dist}, S.samples);
     R.scat = S.samples.map((sm, i) => sm.dist >= dHere ? (cats?.[i] ?? null) : (R.scat?.[i] ?? null));
     if(R.scat.every(c => c == null)) R.scat = null;
     resync();
     return 'same';
   }
-  const at = i => { const R = S.route; return R && R.google && R.scat ? R.scat[i] : null; };
-  const has = () => { const R = S.route; return !!(R && R.google && R.scat && R.scat.some(c => c != null)); };
+  const categories = () => {
+    const R = S.route;
+    return R?.google && !R.trafficUnavailable && !R.gErr2 ? R.scat : null;
+  };
+  const at = i => categories()?.[i] ?? null;
+  const has = () => !!categories()?.some(c => c != null);
   const row = () => { const R = S.route; return !!(R && R.google && R.drive); };      /* a faixa de trânsito aparece sempre que a rota de carro é do Google */
-  return {mode, route, routes, retime, live, sampleCats, usage, at, has, row, STOP};
+  return {mode, route, routes, retime, live, tAtDist, sampleCats, usage, at, has, row, STOP};
 })();

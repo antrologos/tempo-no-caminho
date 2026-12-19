@@ -4,14 +4,15 @@ const WeatherNext = (() => {
   const model = 'google_weathernext3_ensemble_mean';
   const base = 'https://ensemble-api.open-meteo.com/';
   const fields = ['precipitation','precipitation_p10','precipitation_p50','precipitation_p90','temperature_2m','dew_point_2m','wind_speed_10m','cloud_cover'];
-  let key = '', generation = 0;
+  let key = '', generation = 0, expiry;
   const panel = $('#wn-panel'), out = $('#wn-result'), button = $('#wn-check');
   const point = () => S.trip?.pts[S.scrub];
   function sync(){
     const p = point();
-    panel.hidden = !p || S.demo || p.past === true;
-    const next = panel.hidden ? '' : [S.routeId, S.scrub, Math.floor(p.t / HOUR)].join('/');
+    panel.hidden = !p || S.demo || p.past === true || Live.on();
+    const next = panel.hidden ? '' : [S.routeId, S.scrub, Math.floor(p.t / HOUR), Math.round(p.t / HOUR)].join('/');
     if(next !== key){
+      clearTimeout(expiry);
       key = next; generation++; out.textContent = ''; button.disabled = false;
     }
     if(p) button.textContent = 'Consultar km ' + nf(Math.round(p.km)) + ' · ' + hhmm(p.t);
@@ -39,6 +40,7 @@ const WeatherNext = (() => {
     const days = Math.floor((p.t + HOUR) / DAY) - Math.floor(Date.now() / DAY) + 1;
     if(days > 16 || days < 1){ out.textContent = 'Fora do prazo de consulta.'; return; }
     if(Budget.wait(1)){ out.textContent = 'Limite local de consultas atingido.'; return; }
+    clearTimeout(expiry);
     button.disabled = true; out.textContent = 'Consultando WeatherNext 3…';
     try{
       const params = new URLSearchParams({latitude: sm.lat.toFixed(4), longitude: sm.lon.toFixed(4),
@@ -60,7 +62,11 @@ const WeatherNext = (() => {
         const date = t => new Date(t).toLocaleString('pt-BR', {dateStyle:'short',timeStyle:'short'});
         lines.push('Última rodada informada pelo serviço · ' + date(init) + ', disponível em ' + date(avail) + '. A série pode combinar rodadas.');
       } else lines.push('Rodada sem confirmação.');
+      lines.push('Consulta às ' + hhmm(Date.now()) + '.');
       out.textContent = lines.join('\n');
+      expiry = setTimeout(() => {
+        if(run === generation) out.textContent = 'A consulta expirou. Consulte novamente.';
+      }, HOUR / 2);
     }catch(_){ if(run === generation) out.textContent = 'WeatherNext 3 indisponível agora. A previsão da viagem segue independente.'; }
     finally{ if(run === generation) button.disabled = false; }
   }
