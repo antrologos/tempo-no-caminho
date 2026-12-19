@@ -14,6 +14,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Rodada oportunista, independente da cota e do resultado científico.
+  # O próprio coletor pula as fontes já atualizadas por outra execução.
+  observacoes:
+    if: github.ref_name == 'main' && vars.LAB_DISABLED != 'true' && vars.AGORA_DISABLED != 'true'
+    uses: ./.github/workflows/agora.yml
+    with:
+      complementar: true
   avaliar:
     if: github.ref_name == github.event.repository.default_branch && vars.LAB_DISABLED != 'true'
     runs-on: ubuntu-latest

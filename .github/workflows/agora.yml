@@ -4,8 +4,14 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/agora.yml'
+      - 'lab/agora.py'
       - 'lab/lightning.py'
       - 'lab/visibility.py'
+  workflow_call:
+    inputs:
+      complementar:
+        type: boolean
+        default: false
   workflow_dispatch:
   schedule:
     - cron: '4,14,24,34,44,54 * * * *'
@@ -23,31 +29,13 @@ jobs:
     timeout-minutes: 7
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
-      - name: Preparar leitores
+      - name: Conferir o ramo exclusivo e consultar a idade de cada boletim
+        id: cache
         run: |
-          python3 -m venv "$RUNNER_TEMP/agora"
-          echo "$RUNNER_TEMP/agora/bin" >> "$GITHUB_PATH"
-          mkdir -p "$RUNNER_TEMP/atual"
-      - name: Validar leitores e baixar observações em paralelo
-        id: coleta
-        continue-on-error: true
-        run: |
-          # A instalação do leitor de satélite pode falhar sem bloquear os aeroportos.
-          (python3 -m unittest lab.test_visibility &&
-           python3 -m lab.visibility --output "$RUNNER_TEMP/atual/visibility.json") &
-          metar=$!
-          (python3 -m pip install --only-binary=:all: h5py==3.16.0 &&
-           python3 -m unittest lab.test_lightning &&
-           python3 -m lab.lightning --output "$RUNNER_TEMP/atual/lightning.json") &
-          glm=$!
-          status=0
-          wait "$metar" || status=1
-          wait "$glm" || status=1
-          exit "$status"
-      - name: Atualizar somente o cache descartável do aplicativo
-        run: |
-          # Este ramo exclusivo mantém um único instantâneo, sem acumular
-          # dezenas de gigabytes. Nunca substituir contribuições manuais.
+          python3 -m unittest lab.test_agora
+          mkdir -p "$RUNNER_TEMP/anterior" "$RUNNER_TEMP/atual"
+          # Nunca substituir contribuições manuais. O lease da publicação
+          # deve usar exatamente o estado verificado antes das consultas.
           ref=refs/heads/meteo-agora
           marker=tempo-no-caminho-public-cache-v1
           remote=$(git ls-remote --heads origin "$ref")
@@ -58,32 +46,56 @@ jobs:
             test "$(git show "$old":.cache-id)" = "$marker"
             test "$(git show -s --format=%ae "$old")" = "41898282+github-actions[bot]@users.noreply.github.com"
             test "$(git ls-tree --name-only "$old" | paste -sd, -)" = ".cache-id,README.md,lightning.json,visibility.json"
+            for file in lightning.json visibility.json; do
+              git show "$old:$file" > "$RUNNER_TEMP/anterior/$file"
+            done
           fi
-          # Se um leitor não chegou a escrever, preserve o último arquivo sem
-          # alterar o horário de emissão. O aplicativo descarta dados vencidos.
-          for file in lightning.json visibility.json; do
-            if [ ! -s "$RUNNER_TEMP/atual/$file" ] && [ -n "$old" ]; then
-              git show "$old:$file" > "$RUNNER_TEMP/atual/$file"
-              echo "::warning::$file sem renovação"
-            fi
-          done
+          echo "old=$old" >> "$GITHUB_OUTPUT"
+          python3 -m lab.agora "$RUNNER_TEMP/anterior" --output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY"
+      - name: Validar leitores e baixar somente as fontes pendentes
+        id: coleta
+        if: steps.cache.outputs.due != ''
+        continue-on-error: true
+        env:
+          DUE: ${{ steps.cache.outputs.due }}
+        run: |
+          # Instalar o leitor de satélite em paralelo sem bloquear os aeroportos.
+          jobs=()
+          if [[ "$DUE" == *visibility* ]]; then
+            (python3 -m unittest lab.test_visibility &&
+             python3 -m lab.visibility --output "$RUNNER_TEMP/novo-metar" &&
+             mv "$RUNNER_TEMP/novo-metar" "$RUNNER_TEMP/atual/visibility.json") &
+            jobs+=("$!")
+          fi
+          if [[ "$DUE" == *lightning* ]]; then
+            (python3 -m venv "$RUNNER_TEMP/agora" &&
+             py="$RUNNER_TEMP/agora/bin/python3" &&
+             "$py" -m pip install --only-binary=:all: h5py==3.16.0 &&
+             "$py" -m unittest lab.test_lightning &&
+             "$py" -m lab.lightning --output "$RUNNER_TEMP/novo-glm" &&
+             mv "$RUNNER_TEMP/novo-glm" "$RUNNER_TEMP/atual/lightning.json") &
+            jobs+=("$!")
+          fi
+          status=0
+          for pid in "${jobs[@]}"; do wait "$pid" || status=1; done
+          exit "$status"
+      - name: Selecionar novos boletins sem recuar no tempo
+        id: escolha
+        if: steps.cache.outputs.due != ''
+        env:
+          DUE: ${{ steps.cache.outputs.due }}
+        run: |
+          python3 -m lab.agora "$RUNNER_TEMP/anterior" --current "$RUNNER_TEMP/atual" --due "$DUE" \
+            --output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY"
+      - name: Atualizar somente o cache descartável do aplicativo
+        if: steps.escolha.outputs.publish == 'true'
+        env:
+          OLD: ${{ steps.cache.outputs.old }}
+        run: |
+          ref=refs/heads/meteo-agora
           cd "$RUNNER_TEMP/atual"
-          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
-          import json
-          from pathlib import Path
-          for file, label, field in [('lightning.json', 'GOES-19 GLM', 'flashes'),
-                                     ('visibility.json', 'NOAA AWC', 'stations')]:
-              data = json.loads(Path(file).read_bytes())
-              n = len(data[field])
-              if field == 'stations':
-                  abroad = len(data.get('international', []))
-                  print(f"- {label} · {data['generated_at']} · {n + abroad} estações "
-                        f"({n} no Brasil, {abroad} no exterior)")
-              else:
-                  print(f"- {label} · {data['generated_at']} · {n} registros")
-          PY
           test -s lightning.json && test -s visibility.json || exit 1
-          echo "$marker" > .cache-id
+          echo "tempo-no-caminho-public-cache-v1" > .cache-id
           echo "Observações experimentais NOAA GOES-19 GLM e NOAA Aviation Weather Center. Horários UTC. Ausência de dados não indica segurança. Cache automático descartável. Não editar. https://github.com/antrologos/tempo-no-caminho/tree/main/lab" > README.md
           cd "$GITHUB_WORKSPACE"
           export GIT_INDEX_FILE="$RUNNER_TEMP/instant.index"
@@ -93,7 +105,9 @@ jobs:
           done
           tree=$(git write-tree)
           new=$(git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit-tree "$tree" -m "Observações NOAA $(date -u +%FT%TZ)")
-          git push --force-with-lease="$ref:$old" origin "$new:$ref"
+          git push --force-with-lease="$ref:$OLD" origin "$new:$ref"
       - name: Sinalizar indisponibilidade de uma das fontes
-        if: steps.coleta.outcome != 'success'
-        run: exit 1
+        if: steps.coleta.outcome == 'failure' || steps.escolha.outputs.failures != ''
+        run: |
+          echo "::warning::Uma das fontes de observações não foi renovada."
+          if [ "${{ inputs.complementar }}" != true ]; then exit 1; fi
