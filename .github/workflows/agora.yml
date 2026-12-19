@@ -27,16 +27,18 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/agora"
           echo "$RUNNER_TEMP/agora/bin" >> "$GITHUB_PATH"
-          "$RUNNER_TEMP/agora/bin/python" -m pip install --only-binary=:all: h5py==3.16.0
           mkdir -p "$RUNNER_TEMP/atual"
       - name: Validar leitores e baixar observações em paralelo
         id: coleta
         continue-on-error: true
         run: |
-          python3 -m unittest lab.test_lightning lab.test_visibility
-          python3 -m lab.visibility --output "$RUNNER_TEMP/atual/visibility.json" &
+          # A instalação do leitor de satélite pode falhar sem bloquear os aeroportos.
+          (python3 -m unittest lab.test_visibility &&
+           python3 -m lab.visibility --output "$RUNNER_TEMP/atual/visibility.json") &
           metar=$!
-          python3 -m lab.lightning --output "$RUNNER_TEMP/atual/lightning.json" &
+          (python3 -m pip install --only-binary=:all: h5py==3.16.0 &&
+           python3 -m unittest lab.test_lightning &&
+           python3 -m lab.lightning --output "$RUNNER_TEMP/atual/lightning.json") &
           glm=$!
           status=0
           wait "$metar" || status=1
@@ -57,7 +59,23 @@ jobs:
             test "$(git show -s --format=%ae "$old")" = "41898282+github-actions[bot]@users.noreply.github.com"
             test "$(git ls-tree --name-only "$old" | paste -sd, -)" = ".cache-id,README.md,lightning.json,visibility.json"
           fi
+          # Se um leitor não chegou a escrever, preserve o último arquivo sem
+          # alterar o horário de emissão. O aplicativo descarta dados vencidos.
+          for file in lightning.json visibility.json; do
+            if [ ! -s "$RUNNER_TEMP/atual/$file" ] && [ -n "$old" ]; then
+              git show "$old:$file" > "$RUNNER_TEMP/atual/$file"
+              echo "::warning::$file sem renovação"
+            fi
+          done
           cd "$RUNNER_TEMP/atual"
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+          for file, label, field in [('lightning.json', 'GOES-19 GLM', 'flashes'),
+                                     ('visibility.json', 'NOAA AWC', 'stations')]:
+              data = json.loads(Path(file).read_bytes())
+              print(f"- {label} · {data['generated_at']} · {len(data[field])} registros")
+          PY
           test -s lightning.json && test -s visibility.json || exit 1
           echo "$marker" > .cache-id
           echo "Observações experimentais NOAA GOES-19 GLM e NOAA Aviation Weather Center. Horários UTC. Ausência de dados não indica segurança. Cache automático descartável. Não editar. https://github.com/antrologos/tempo-no-caminho/tree/main/lab" > README.md
