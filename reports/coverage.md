@@ -1,6 +1,6 @@
 # Cobertura das estações brasileiras
 
-Intervalos de 1 h encerrados de **2026-12-18T21:00:00Z** até **2026-12-19T20:00:00Z** (UTC). Início da rodada em 2026-12-19T22:30:47Z. Relatório gerado em 2026-12-19T22:30:49Z. Margem de duas horas para transmissão.
+Intervalos de 1 h encerrados de **2026-12-18T22:00:00Z** até **2026-12-19T21:00:00Z** (UTC). Início da rodada em 2026-12-19T23:40:36Z. Relatório gerado em 2026-12-19T23:42:18Z. Margem de duas horas para transmissão.
 
 **147 de 150 instrumentos** com pelo menos uma medida de chuva em **27 de 27 UFs**. 104 instrumentos com 18 horas ou mais. Foram 2973 de 3600 horas-estação, em 24 horários distintos.
 
@@ -12,28 +12,28 @@ Maior participação individual em 24 h de **0.81%** (CM9726).
 
 | Recorte | Ativos | Horas medidas | Cobertura | Zero | Traço (abaixo de 0,2 mm) | ≥0,2 mm | Lacunas |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Centro-Oeste | 30/30 | 594/720 | 82.5% | 543 | 0 | 51 | 126 |
-| Nordeste | 29/30 | 581/720 | 80.69% | 570 | 0 | 11 | 139 |
+| Centro-Oeste | 30/30 | 594/720 | 82.5% | 539 | 0 | 55 | 126 |
+| Nordeste | 29/30 | 581/720 | 80.69% | 571 | 0 | 10 | 139 |
 | Norte | 28/30 | 569/720 | 79.03% | 556 | 0 | 13 | 151 |
-| Sudeste | 30/30 | 593/720 | 82.36% | 571 | 0 | 22 | 127 |
-| Sul | 30/30 | 636/720 | 88.33% | 497 | 0 | 139 | 84 |
-| Total | 147/150 | 2973/3600 | 82.58% | 2737 | 0 | 236 | 627 |
+| Sudeste | 30/30 | 593/720 | 82.36% | 566 | 0 | 27 | 127 |
+| Sul | 30/30 | 636/720 | 88.33% | 493 | 0 | 143 | 84 |
+| Total | 147/150 | 2973/3600 | 82.58% | 2725 | 0 | 248 | 627 |
 
 ## Chuva por rede
 
 | Recorte | Ativos | Horas medidas | Cobertura | Zero | Traço (abaixo de 0,2 mm) | ≥0,2 mm | Lacunas |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Cemaden | 100/100 | 2397/2400 | 99.88% | 2219 | 0 | 178 | 3 |
-| INMET | 47/50 | 576/1200 | 48.0% | 518 | 0 | 58 | 624 |
-| Total | 147/150 | 2973/3600 | 82.58% | 2737 | 0 | 236 | 627 |
+| Cemaden | 100/100 | 2397/2400 | 99.88% | 2213 | 0 | 184 | 3 |
+| INMET | 47/50 | 576/1200 | 48.0% | 512 | 0 | 64 | 624 |
+| Total | 147/150 | 2973/3600 | 82.58% | 2725 | 0 | 248 | 627 |
 
 ## Chuva por grupo do painel
 
 | Recorte | Ativos | Horas medidas | Cobertura | Zero | Traço (abaixo de 0,2 mm) | ≥0,2 mm | Lacunas |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Painel original | 87/90 | 1535/2160 | 71.06% | 1440 | 0 | 95 | 625 |
-| Ampliação | 60/60 | 1438/1440 | 99.86% | 1297 | 0 | 141 | 2 |
-| Total | 147/150 | 2973/3600 | 82.58% | 2737 | 0 | 236 | 627 |
+| Painel original | 87/90 | 1535/2160 | 71.06% | 1432 | 0 | 103 | 625 |
+| Ampliação | 60/60 | 1438/1440 | 99.86% | 1293 | 0 | 145 | 2 |
+| Total | 147/150 | 2973/3600 | 82.58% | 2725 | 0 | 248 | 627 |
 
 ## Chuva por UF
 
@@ -47,26 +47,26 @@ Maior participação individual em 24 h de **0.81%** (CM9726).
 | CE | 3/3 | 60/72 | 83.33% | 60 | 0 | 0 | 12 |
 | DF | 3/3 | 48/72 | 66.67% | 46 | 0 | 2 | 24 |
 | ES | 6/6 | 119/144 | 82.64% | 119 | 0 | 0 | 25 |
-| GO | 9/9 | 179/216 | 82.87% | 169 | 0 | 10 | 37 |
+| GO | 9/9 | 179/216 | 82.87% | 168 | 0 | 11 | 37 |
 | MA | 3/3 | 59/72 | 81.94% | 57 | 0 | 2 | 13 |
-| MG | 9/9 | 176/216 | 81.48% | 174 | 0 | 2 | 40 |
-| MS | 9/9 | 177/216 | 81.94% | 151 | 0 | 26 | 39 |
-| MT | 9/9 | 190/216 | 87.96% | 177 | 0 | 13 | 26 |
+| MG | 9/9 | 176/216 | 81.48% | 172 | 0 | 4 | 40 |
+| MS | 9/9 | 177/216 | 81.94% | 147 | 0 | 30 | 39 |
+| MT | 9/9 | 190/216 | 87.96% | 178 | 0 | 12 | 26 |
 | PA | 8/8 | 140/192 | 72.92% | 136 | 0 | 4 | 52 |
 | PB | 3/3 | 57/72 | 79.17% | 57 | 0 | 0 | 15 |
 | PE | 3/4 | 72/96 | 75.0% | 67 | 0 | 5 | 24 |
-| PI | 3/3 | 59/72 | 81.94% | 55 | 0 | 4 | 13 |
-| PR | 10/10 | 204/240 | 85.0% | 147 | 0 | 57 | 36 |
-| RJ | 7/7 | 143/168 | 85.12% | 140 | 0 | 3 | 25 |
+| PI | 3/3 | 59/72 | 81.94% | 56 | 0 | 3 | 13 |
+| PR | 10/10 | 204/240 | 85.0% | 146 | 0 | 58 | 36 |
+| RJ | 7/7 | 143/168 | 85.12% | 139 | 0 | 4 | 25 |
 | RN | 3/3 | 59/72 | 81.94% | 59 | 0 | 0 | 13 |
 | RO | 4/4 | 83/96 | 86.46% | 83 | 0 | 0 | 13 |
 | RR | 2/2 | 48/48 | 100.0% | 48 | 0 | 0 | 0 |
-| RS | 11/11 | 251/264 | 95.08% | 205 | 0 | 46 | 13 |
-| SC | 9/9 | 181/216 | 83.8% | 145 | 0 | 36 | 35 |
+| RS | 11/11 | 251/264 | 95.08% | 204 | 0 | 47 | 13 |
+| SC | 9/9 | 181/216 | 83.8% | 143 | 0 | 38 | 35 |
 | SE | 2/2 | 35/48 | 72.92% | 35 | 0 | 0 | 13 |
-| SP | 8/8 | 155/192 | 80.73% | 138 | 0 | 17 | 37 |
+| SP | 8/8 | 155/192 | 80.73% | 136 | 0 | 19 | 37 |
 | TO | 4/4 | 72/96 | 75.0% | 69 | 0 | 3 | 24 |
-| Total | 147/150 | 2973/3600 | 82.58% | 2737 | 0 | 236 | 627 |
+| Total | 147/150 | 2973/3600 | 82.58% | 2725 | 0 | 248 | 627 |
 
 ## Onde faltaram medidas nas 24 horas
 
@@ -102,167 +102,167 @@ O painel original reúne 50 estações do INMET e 40 do Cemaden. A ampliação a
 
 | Rede ou grupo | Ativos | Horas medidas | Cobertura |
 |---|---:|---:|---:|
-| Cemaden | 100/100 | 9994/72000 | 13.88% |
-| INMET | 50/50 | 7118/36000 | 19.77% |
-| Painel original | 90/90 | 11495/64800 | 17.74% |
-| Ampliação | 60/60 | 5617/43200 | 13.0% |
+| Cemaden | 100/100 | 10094/72000 | 14.02% |
+| INMET | 50/50 | 7163/36000 | 19.9% |
+| Painel original | 90/90 | 11580/64800 | 17.87% |
+| Ampliação | 60/60 | 5677/43200 | 13.14% |
 
 ## Disponibilidade de chuva em cada ponto
 
 | UF | Estação | Rede | Grupo | ID | 24 h | 30 dias | Último fim UTC em 30 dias |
 |---|---|---|---|---|---:|---:|---|
 | AC | Feijó | INMET | Painel original | IN81924 | 0/24 | 228/720 | 2026-12-16T19:00:00Z |
-| AC | Rio Branco · AC Oca | Cemaden | Painel original | CM3152 | 24/24 | 112/720 | 2026-12-19T20:00:00Z |
-| AC | Feijó · G2-120030202A | Cemaden | Painel original | CM17602 | 24/24 | 107/720 | 2026-12-19T20:00:00Z |
-| AC | Cruzeiro do Sul · G2-120020302A | Cemaden | Painel original | CM17595 | 24/24 | 107/720 | 2026-12-19T20:00:00Z |
-| AL | Maceió | INMET | Painel original | IN81998 | 12/24 | 259/720 | 2026-12-19T20:00:00Z |
-| AL | Palmeira dos Índios · G2-270630703A | Cemaden | Painel original | CM18454 | 24/24 | 107/720 | 2026-12-19T20:00:00Z |
-| AL | Feliz Deserto · Centro | Cemaden | Ampliação | CM8830 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| AM | Parintins | INMET | Painel original | IN81703 | 0/24 | 245/720 | 2026-12-16T19:00:00Z |
-| AM | Presidente Figueiredo · Praça das Torres | Cemaden | Painel original | CM9726 | 24/24 | 112/720 | 2026-12-19T20:00:00Z |
-| AM | Parintins · São José | Cemaden | Painel original | CM9723 | 24/24 | 107/720 | 2026-12-19T20:00:00Z |
-| AM | Benjamin Constant · Coimbra | Cemaden | Painel original | CM9683 | 23/24 | 106/720 | 2026-12-19T20:00:00Z |
-| AM | São Gabriel da Cachoeira · Cachoeirinha | Cemaden | Ampliação | CM9730 | 24/24 | 92/720 | 2026-12-19T20:00:00Z |
-| AP | Oiapoque | INMET | Painel original | IN81609 | 11/24 | 254/720 | 2026-12-19T20:00:00Z |
-| AP | Macapá · Congões | Cemaden | Painel original | CM9117 | 24/24 | 107/720 | 2026-12-19T20:00:00Z |
-| AP | Pracuúba · G2-160055002A | Cemaden | Ampliação | CM18115 | 24/24 | 93/720 | 2026-12-19T20:00:00Z |
-| BA | Correntina | INMET | Painel original | IN86671 | 12/24 | 203/720 | 2026-12-19T20:00:00Z |
-| BA | Salvador | INMET | Painel original | IN86678 | 12/24 | 154/720 | 2026-12-19T20:00:00Z |
-| BA | Lauro de Freitas · Itinga | Cemaden | Painel original | CM3249 | 24/24 | 112/720 | 2026-12-19T20:00:00Z |
-| BA | Vitória da Conquista · Centro | Cemaden | Painel original | CM3035 | 24/24 | 107/720 | 2026-12-19T20:00:00Z |
-| BA | Jacobina · Feliz Tomaz | Cemaden | Ampliação | CM8846 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| BA | Itamaraju · Centro | Cemaden | Ampliação | CM8844 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| CE | Morada Nova | INMET | Painel original | IN81832 | 12/24 | 29/720 | 2026-12-19T20:00:00Z |
-| CE | Fortaleza · Antonio Bezerra2 | Cemaden | Painel original | CM2989 | 24/24 | 112/720 | 2026-12-19T20:00:00Z |
-| CE | Crato · Granjeiro | Cemaden | Painel original | CM3592 | 24/24 | 107/720 | 2026-12-19T20:00:00Z |
-| DF | Brasília | INMET | Painel original | IN86715 | 12/24 | 262/720 | 2026-12-19T20:00:00Z |
-| DF | Águas Emendadas | INMET | Painel original | IN86716 | 12/24 | 28/720 | 2026-12-19T20:00:00Z |
-| DF | Brasília · Cidade Estrutural | Cemaden | Painel original | CM7876 | 24/24 | 112/720 | 2026-12-19T20:00:00Z |
-| ES | Alegre | INMET | Painel original | IN86828 | 11/24 | 198/720 | 2026-12-19T20:00:00Z |
-| ES | Linhares | INMET | Painel original | IN86805 | 12/24 | 176/720 | 2026-12-19T20:00:00Z |
-| ES | Vitória · Jardim Camburi | Cemaden | Painel original | CM6208 | 24/24 | 112/720 | 2026-12-19T20:00:00Z |
-| ES | Mucurici · Nitiva | Cemaden | Ampliação | CM9781 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| ES | Mantenópolis · Centro | Cemaden | Ampliação | CM4584 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| ES | Conceição da Barra · Centro | Cemaden | Ampliação | CM9770 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| GO | Luziânia | INMET | Painel original | IN86736 | 12/24 | 262/720 | 2026-12-19T20:00:00Z |
-| GO | Goiás | INMET | Painel original | IN86712 | 11/24 | 259/720 | 2026-12-19T20:00:00Z |
-| GO | Morrinhos | INMET | Painel original | IN86755 | 12/24 | 30/720 | 2026-12-19T20:00:00Z |
-| GO | Alexânia · Centro | Cemaden | Painel original | CM6761 | 24/24 | 112/720 | 2026-12-19T20:00:00Z |
-| GO | Jataí · Prefeitura | Cemaden | Ampliação | CM7873 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| GO | Guarani de Goiás · G2-520940802A | Cemaden | Ampliação | CM18203 | 24/24 | 92/720 | 2026-12-19T20:00:00Z |
-| GO | Niquelândia · Belo Horizonte | Cemaden | Ampliação | CM6862 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| GO | Catalão · Restaurante Comunitario | Cemaden | Ampliação | CM7882 | 24/24 | 92/720 | 2026-12-19T20:00:00Z |
-| GO | Mineiros · Unifimes | Cemaden | Ampliação | CM6858 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| MA | Caxias | INMET | Painel original | IN81792 | 11/24 | 255/720 | 2026-12-19T20:00:00Z |
-| MA | São Luís · Jardim Calhau | Cemaden | Painel original | CM8040 | 24/24 | 107/720 | 2026-12-19T20:00:00Z |
-| MA | São Félix de Balsas · Centro | Cemaden | Ampliação | CM8102 | 24/24 | 92/720 | 2026-12-19T20:00:00Z |
-| MG | Salinas | INMET | Painel original | IN86741 | 10/24 | 222/720 | 2026-12-19T20:00:00Z |
-| MG | São João del-Rei | INMET | Painel original | IN86849 | 11/24 | 208/720 | 2026-12-19T20:00:00Z |
-| MG | Araxá | INMET | Painel original | IN86796 | 11/24 | 191/720 | 2026-12-19T20:00:00Z |
-| MG | Belo Horizonte · Pampulha | Cemaden | Painel original | CM3064 | 24/24 | 112/720 | 2026-12-19T20:00:00Z |
-| MG | Itajubá · São Vicente | Cemaden | Ampliação | CM9347 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| MG | Pirapora · Distrito Industrial | Cemaden | Ampliação | CM9394 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| MG | Virgolândia · Centro | Cemaden | Ampliação | CM9434 | 24/24 | 91/720 | 2026-12-19T20:00:00Z |
-| MG | Januária · Centro | Cemaden | Ampliação | CM3073 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| MG | Lagoa Grande · Planalto | Cemaden | Ampliação | CM9357 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| MS | Campo Grande | INMET | Painel original | IN86810 | 11/24 | 28/720 | 2026-12-19T20:00:00Z |
-| MS | Paranaíba | INMET | Painel original | IN86792 | 11/24 | 182/720 | 2026-12-19T20:00:00Z |
-| MS | Ponta Porã | INMET | Painel original | IN86857 | 11/24 | 28/720 | 2026-12-19T20:00:00Z |
-| MS | Dourados · Centro | Cemaden | Painel original | CM7919 | 24/24 | 112/720 | 2026-12-19T20:00:00Z |
-| MS | Bonito · G2-500220901A | Cemaden | Ampliação | CM17402 | 24/24 | 93/720 | 2026-12-19T20:00:00Z |
-| MS | Corumbá · Cravo Vermelho | Cemaden | Ampliação | CM7916 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| MS | Coxim · Prefeitura Municipal | Cemaden | Ampliação | CM7917 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| MS | Bataguassu · Jardim São Francisco | Cemaden | Ampliação | CM7909 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| MS | Bela Vista · SAAE | Cemaden | Ampliação | CM7910 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| MT | Campo Verde | INMET | Painel original | IN86707 | 11/24 | 27/720 | 2026-12-19T20:00:00Z |
-| MT | Tangará da Serra | INMET | Painel original | IN86682 | 11/24 | 27/720 | 2026-12-19T20:00:00Z |
-| MT | Chapada dos Guimarães · Hospital Municipal | Cemaden | Painel original | CM7889 | 24/24 | 112/720 | 2026-12-19T20:00:00Z |
-| MT | Nova Canaã do Norte · Centro | Cemaden | Ampliação | CM7896 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| MT | Comodoro · Câmara Municipal | Cemaden | Ampliação | CM7890 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| MT | Colniza · G2-510325401A | Cemaden | Ampliação | CM17392 | 24/24 | 93/720 | 2026-12-19T20:00:00Z |
-| MT | Barra do Garças · Centro | Cemaden | Ampliação | CM7886 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| MT | Santa Terezinha · Prefeitura Municipal | Cemaden | Ampliação | CM7903 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| MT | Rondonópolis · Colina Verde | Cemaden | Ampliação | CM7902 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| PA | Tomé-Açu | INMET | Painel original | IN81711 | 11/24 | 257/720 | 2026-12-19T20:00:00Z |
-| PA | Itaituba | INMET | Painel original | IN81778 | 11/24 | 247/720 | 2026-12-19T20:00:00Z |
-| PA | Belém | INMET | Painel original | IN81680 | 11/24 | 247/720 | 2026-12-19T20:00:00Z |
-| PA | Pacajá | INMET | Painel original | IN81742 | 11/24 | 231/720 | 2026-12-19T20:00:00Z |
-| PA | Belém · Pedreira | Cemaden | Painel original | CM9091 | 24/24 | 112/720 | 2026-12-19T20:00:00Z |
-| PA | Altamira · Preme | Cemaden | Painel original | CM9080 | 24/24 | 107/720 | 2026-12-19T20:00:00Z |
-| PA | Monte Alegre · Planalto | Cemaden | Ampliação | CM9097 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| PA | Rio Maria · Posto Estratégia Saúde da Família Noemia Gomes de Morais | Cemaden | Ampliação | CM6802 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
+| AC | Rio Branco · AC Oca | Cemaden | Painel original | CM3152 | 24/24 | 113/720 | 2026-12-19T21:00:00Z |
+| AC | Feijó · G2-120030202A | Cemaden | Painel original | CM17602 | 24/24 | 108/720 | 2026-12-19T21:00:00Z |
+| AC | Cruzeiro do Sul · G2-120020302A | Cemaden | Painel original | CM17595 | 24/24 | 108/720 | 2026-12-19T21:00:00Z |
+| AL | Maceió | INMET | Painel original | IN81998 | 12/24 | 260/720 | 2026-12-19T21:00:00Z |
+| AL | Palmeira dos Índios · G2-270630703A | Cemaden | Painel original | CM18454 | 24/24 | 108/720 | 2026-12-19T21:00:00Z |
+| AL | Feliz Deserto · Centro | Cemaden | Ampliação | CM8830 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| AM | Parintins | INMET | Painel original | IN81703 | 0/24 | 244/720 | 2026-12-16T19:00:00Z |
+| AM | Presidente Figueiredo · Praça das Torres | Cemaden | Painel original | CM9726 | 24/24 | 113/720 | 2026-12-19T21:00:00Z |
+| AM | Parintins · São José | Cemaden | Painel original | CM9723 | 24/24 | 108/720 | 2026-12-19T21:00:00Z |
+| AM | Benjamin Constant · Coimbra | Cemaden | Painel original | CM9683 | 23/24 | 107/720 | 2026-12-19T21:00:00Z |
+| AM | São Gabriel da Cachoeira · Cachoeirinha | Cemaden | Ampliação | CM9730 | 24/24 | 93/720 | 2026-12-19T21:00:00Z |
+| AP | Oiapoque | INMET | Painel original | IN81609 | 11/24 | 255/720 | 2026-12-19T21:00:00Z |
+| AP | Macapá · Congões | Cemaden | Painel original | CM9117 | 24/24 | 108/720 | 2026-12-19T21:00:00Z |
+| AP | Pracuúba · G2-160055002A | Cemaden | Ampliação | CM18115 | 24/24 | 94/720 | 2026-12-19T21:00:00Z |
+| BA | Correntina | INMET | Painel original | IN86671 | 12/24 | 204/720 | 2026-12-19T21:00:00Z |
+| BA | Salvador | INMET | Painel original | IN86678 | 12/24 | 155/720 | 2026-12-19T21:00:00Z |
+| BA | Lauro de Freitas · Itinga | Cemaden | Painel original | CM3249 | 24/24 | 113/720 | 2026-12-19T21:00:00Z |
+| BA | Vitória da Conquista · Centro | Cemaden | Painel original | CM3035 | 24/24 | 108/720 | 2026-12-19T21:00:00Z |
+| BA | Jacobina · Feliz Tomaz | Cemaden | Ampliação | CM8846 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| BA | Itamaraju · Centro | Cemaden | Ampliação | CM8844 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| CE | Morada Nova | INMET | Painel original | IN81832 | 12/24 | 30/720 | 2026-12-19T21:00:00Z |
+| CE | Fortaleza · Antonio Bezerra2 | Cemaden | Painel original | CM2989 | 24/24 | 113/720 | 2026-12-19T21:00:00Z |
+| CE | Crato · Granjeiro | Cemaden | Painel original | CM3592 | 24/24 | 108/720 | 2026-12-19T21:00:00Z |
+| DF | Brasília | INMET | Painel original | IN86715 | 12/24 | 263/720 | 2026-12-19T21:00:00Z |
+| DF | Águas Emendadas | INMET | Painel original | IN86716 | 12/24 | 29/720 | 2026-12-19T21:00:00Z |
+| DF | Brasília · Cidade Estrutural | Cemaden | Painel original | CM7876 | 24/24 | 113/720 | 2026-12-19T21:00:00Z |
+| ES | Alegre | INMET | Painel original | IN86828 | 11/24 | 199/720 | 2026-12-19T21:00:00Z |
+| ES | Linhares | INMET | Painel original | IN86805 | 12/24 | 177/720 | 2026-12-19T21:00:00Z |
+| ES | Vitória · Jardim Camburi | Cemaden | Painel original | CM6208 | 24/24 | 113/720 | 2026-12-19T21:00:00Z |
+| ES | Mucurici · Nitiva | Cemaden | Ampliação | CM9781 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| ES | Mantenópolis · Centro | Cemaden | Ampliação | CM4584 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| ES | Conceição da Barra · Centro | Cemaden | Ampliação | CM9770 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| GO | Luziânia | INMET | Painel original | IN86736 | 12/24 | 263/720 | 2026-12-19T21:00:00Z |
+| GO | Goiás | INMET | Painel original | IN86712 | 11/24 | 260/720 | 2026-12-19T21:00:00Z |
+| GO | Morrinhos | INMET | Painel original | IN86755 | 12/24 | 31/720 | 2026-12-19T21:00:00Z |
+| GO | Alexânia · Centro | Cemaden | Painel original | CM6761 | 24/24 | 113/720 | 2026-12-19T21:00:00Z |
+| GO | Jataí · Prefeitura | Cemaden | Ampliação | CM7873 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| GO | Guarani de Goiás · G2-520940802A | Cemaden | Ampliação | CM18203 | 24/24 | 93/720 | 2026-12-19T21:00:00Z |
+| GO | Niquelândia · Belo Horizonte | Cemaden | Ampliação | CM6862 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| GO | Catalão · Restaurante Comunitario | Cemaden | Ampliação | CM7882 | 24/24 | 93/720 | 2026-12-19T21:00:00Z |
+| GO | Mineiros · Unifimes | Cemaden | Ampliação | CM6858 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| MA | Caxias | INMET | Painel original | IN81792 | 11/24 | 256/720 | 2026-12-19T21:00:00Z |
+| MA | São Luís · Jardim Calhau | Cemaden | Painel original | CM8040 | 24/24 | 108/720 | 2026-12-19T21:00:00Z |
+| MA | São Félix de Balsas · Centro | Cemaden | Ampliação | CM8102 | 24/24 | 93/720 | 2026-12-19T21:00:00Z |
+| MG | Salinas | INMET | Painel original | IN86741 | 10/24 | 223/720 | 2026-12-19T21:00:00Z |
+| MG | São João del-Rei | INMET | Painel original | IN86849 | 11/24 | 209/720 | 2026-12-19T21:00:00Z |
+| MG | Araxá | INMET | Painel original | IN86796 | 11/24 | 192/720 | 2026-12-19T21:00:00Z |
+| MG | Belo Horizonte · Pampulha | Cemaden | Painel original | CM3064 | 24/24 | 113/720 | 2026-12-19T21:00:00Z |
+| MG | Itajubá · São Vicente | Cemaden | Ampliação | CM9347 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| MG | Pirapora · Distrito Industrial | Cemaden | Ampliação | CM9394 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| MG | Virgolândia · Centro | Cemaden | Ampliação | CM9434 | 24/24 | 92/720 | 2026-12-19T21:00:00Z |
+| MG | Januária · Centro | Cemaden | Ampliação | CM3073 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| MG | Lagoa Grande · Planalto | Cemaden | Ampliação | CM9357 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| MS | Campo Grande | INMET | Painel original | IN86810 | 11/24 | 29/720 | 2026-12-19T21:00:00Z |
+| MS | Paranaíba | INMET | Painel original | IN86792 | 11/24 | 183/720 | 2026-12-19T21:00:00Z |
+| MS | Ponta Porã | INMET | Painel original | IN86857 | 11/24 | 29/720 | 2026-12-19T21:00:00Z |
+| MS | Dourados · Centro | Cemaden | Painel original | CM7919 | 24/24 | 113/720 | 2026-12-19T21:00:00Z |
+| MS | Bonito · G2-500220901A | Cemaden | Ampliação | CM17402 | 24/24 | 94/720 | 2026-12-19T21:00:00Z |
+| MS | Corumbá · Cravo Vermelho | Cemaden | Ampliação | CM7916 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| MS | Coxim · Prefeitura Municipal | Cemaden | Ampliação | CM7917 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| MS | Bataguassu · Jardim São Francisco | Cemaden | Ampliação | CM7909 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| MS | Bela Vista · SAAE | Cemaden | Ampliação | CM7910 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| MT | Campo Verde | INMET | Painel original | IN86707 | 11/24 | 28/720 | 2026-12-19T21:00:00Z |
+| MT | Tangará da Serra | INMET | Painel original | IN86682 | 11/24 | 28/720 | 2026-12-19T21:00:00Z |
+| MT | Chapada dos Guimarães · Hospital Municipal | Cemaden | Painel original | CM7889 | 24/24 | 113/720 | 2026-12-19T21:00:00Z |
+| MT | Nova Canaã do Norte · Centro | Cemaden | Ampliação | CM7896 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| MT | Comodoro · Câmara Municipal | Cemaden | Ampliação | CM7890 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| MT | Colniza · G2-510325401A | Cemaden | Ampliação | CM17392 | 24/24 | 94/720 | 2026-12-19T21:00:00Z |
+| MT | Barra do Garças · Centro | Cemaden | Ampliação | CM7886 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| MT | Santa Terezinha · Prefeitura Municipal | Cemaden | Ampliação | CM7903 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| MT | Rondonópolis · Colina Verde | Cemaden | Ampliação | CM7902 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| PA | Tomé-Açu | INMET | Painel original | IN81711 | 11/24 | 258/720 | 2026-12-19T21:00:00Z |
+| PA | Itaituba | INMET | Painel original | IN81778 | 11/24 | 248/720 | 2026-12-19T21:00:00Z |
+| PA | Belém | INMET | Painel original | IN81680 | 11/24 | 248/720 | 2026-12-19T21:00:00Z |
+| PA | Pacajá | INMET | Painel original | IN81742 | 11/24 | 232/720 | 2026-12-19T21:00:00Z |
+| PA | Belém · Pedreira | Cemaden | Painel original | CM9091 | 24/24 | 113/720 | 2026-12-19T21:00:00Z |
+| PA | Altamira · Preme | Cemaden | Painel original | CM9080 | 24/24 | 108/720 | 2026-12-19T21:00:00Z |
+| PA | Monte Alegre · Planalto | Cemaden | Ampliação | CM9097 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| PA | Rio Maria · Posto Estratégia Saúde da Família Noemia Gomes de Morais | Cemaden | Ampliação | CM6802 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
 | PB | Cabaceiras | INMET | Painel original | IN81915 | 9/24 | 204/720 | 2026-12-19T20:00:00Z |
-| PB | Campina Grande · Sandra Cavalcante | Cemaden | Painel original | CM6816 | 24/24 | 107/720 | 2026-12-19T20:00:00Z |
-| PB | Coremas · DNOCS | Cemaden | Ampliação | CM8860 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
+| PB | Campina Grande · Sandra Cavalcante | Cemaden | Painel original | CM6816 | 24/24 | 108/720 | 2026-12-19T21:00:00Z |
+| PB | Coremas · DNOCS | Cemaden | Ampliação | CM8860 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
 | PE | Arcoverde | INMET | Painel original | IN81953 | 0/24 | 225/720 | 2026-12-16T19:00:00Z |
-| PE | Camaragibe · Timbi | Cemaden | Painel original | CM2997 | 24/24 | 112/720 | 2026-12-19T20:00:00Z |
-| PE | Arcoverde · G2-260120102A | Cemaden | Painel original | CM18499 | 24/24 | 107/720 | 2026-12-19T20:00:00Z |
-| PE | Petrolina · Gercino Coelho | Cemaden | Painel original | CM8213 | 24/24 | 107/720 | 2026-12-19T20:00:00Z |
-| PI | Castelo do Piauí | INMET | Painel original | IN81829 | 11/24 | 201/720 | 2026-12-19T20:00:00Z |
-| PI | Teresina · Santa Isabel | Cemaden | Painel original | CM8066 | 24/24 | 107/720 | 2026-12-19T20:00:00Z |
-| PI | Bom Jesus · G2-220190301A | Cemaden | Ampliação | CM18152 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| PR | Curitiba | INMET | Painel original | IN86933 | 13/24 | 59/720 | 2026-12-19T20:00:00Z |
-| PR | Maringá | INMET | Painel original | IN86899 | 11/24 | 31/720 | 2026-12-19T20:00:00Z |
-| PR | Clevelândia | INMET | Painel original | IN86939 | 12/24 | 29/720 | 2026-12-19T20:00:00Z |
-| PR | Paranaguá · Vila do Povo | Cemaden | Painel original | CM6358 | 24/24 | 112/720 | 2026-12-19T20:00:00Z |
-| PR | Curitiba · Novo Mundo | Cemaden | Painel original | CM7297 | 24/24 | 112/720 | 2026-12-19T20:00:00Z |
-| PR | Foz do Iguaçu · Porto Belo | Cemaden | Ampliação | CM8901 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| PR | Prudentópolis · Bombeiro Comunitário | Cemaden | Ampliação | CM7312 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| PR | Querência do Norte · Centro | Cemaden | Ampliação | CM8905 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| PR | Guaraniaçu · Centro | Cemaden | Ampliação | CM6387 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| PR | União da Vitória · Rio da Praia | Cemaden | Ampliação | CM6384 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| RJ | Resende | INMET | Painel original | IN86874 | 12/24 | 205/720 | 2026-12-19T20:00:00Z |
-| RJ | Nova Friburgo | INMET | Painel original | IN86889 | 11/24 | 160/720 | 2026-12-19T20:00:00Z |
-| RJ | Petrópolis · Morin | Cemaden | Painel original | CM3321 | 24/24 | 112/720 | 2026-12-19T20:00:00Z |
-| RJ | Angra dos Reis · Vila do Abraão | Cemaden | Ampliação | CM3445 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| RJ | São João da Barra · G2-330500003A | Cemaden | Ampliação | CM18799 | 24/24 | 93/720 | 2026-12-19T20:00:00Z |
-| RJ | Aperibé · Verdes Campos | Cemaden | Ampliação | CM9798 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| RJ | São Francisco de Itabapoana · Barra de Itabapoana | Cemaden | Ampliação | CM9758 | 24/24 | 93/720 | 2026-12-19T20:00:00Z |
-| RN | Caicó | INMET | Painel original | IN81875 | 11/24 | 71/720 | 2026-12-19T20:00:00Z |
-| RN | Tibau do Sul · G2-241420903A | Cemaden | Painel original | CM19735 | 24/24 | 112/720 | 2026-12-19T20:00:00Z |
-| RN | Mossoró · Marechal Floriano | Cemaden | Painel original | CM4218 | 24/24 | 107/720 | 2026-12-19T20:00:00Z |
-| RO | Cacoal | INMET | Painel original | IN86622 | 11/24 | 34/720 | 2026-12-19T20:00:00Z |
-| RO | Porto Velho · AC São Sebastião | Cemaden | Painel original | CM3151 | 24/24 | 107/720 | 2026-12-19T20:00:00Z |
-| RO | Guajará-Mirim · G2-110010601A | Cemaden | Painel original | CM17352 | 24/24 | 106/720 | 2026-12-19T20:00:00Z |
-| RO | Costa Marques · G2-110008001A | Cemaden | Ampliação | CM17350 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| RR | Boa Vista · Caranã | Cemaden | Painel original | CM9741 | 24/24 | 112/720 | 2026-12-19T20:00:00Z |
-| RR | Pacaraima · G2-140045601A | Cemaden | Painel original | CM18271 | 24/24 | 106/720 | 2026-12-19T20:00:00Z |
-| RS | Porto Alegre | INMET | Painel original | IN86988 | 21/24 | 96/720 | 2026-12-19T20:00:00Z |
-| RS | Santo Augusto | INMET | Painel original | IN86952 | 21/24 | 67/720 | 2026-12-19T20:00:00Z |
-| RS | Canela | INMET | Painel original | IN86980 | 21/24 | 50/720 | 2026-12-19T20:00:00Z |
-| RS | Passo Fundo | INMET | Painel original | IN86963 | 21/24 | 48/720 | 2026-12-19T20:00:00Z |
-| RS | Caxias do Sul · G2-430510806A | Cemaden | Painel original | CM17784 | 24/24 | 112/720 | 2026-12-19T20:00:00Z |
-| RS | Cambará do Sul · G2-430360802A | Cemaden | Ampliação | CM17896 | 23/24 | 93/720 | 2026-12-19T20:00:00Z |
-| RS | Quaraí · Vila José Carlos | Cemaden | Ampliação | CM8922 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| RS | Santa Vitória do Palmar · G2-431730103A | Cemaden | Ampliação | CM17043 | 24/24 | 93/720 | 2026-12-19T20:00:00Z |
-| RS | Capão do Leão · Centro | Cemaden | Ampliação | CM8916 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| RS | Santa Maria · G2-Lorenzi | Cemaden | Ampliação | CM7371 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| RS | São Borja · Passo | Cemaden | Ampliação | CM7374 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| SC | Itajaí | INMET | Painel original | IN86948 | 12/24 | 29/720 | 2026-12-19T20:00:00Z |
-| SC | São Joaquim | INMET | Painel original | IN86969 | 12/24 | 29/720 | 2026-12-19T20:00:00Z |
-| SC | Curitibanos | INMET | Painel original | IN86956 | 13/24 | 30/720 | 2026-12-19T20:00:00Z |
-| SC | Florianópolis · Areias Campeche | Cemaden | Painel original | CM6291 | 24/24 | 112/720 | 2026-12-19T20:00:00Z |
-| SC | Urubici · Esquina | Cemaden | Ampliação | CM6285 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| SC | Papanduva · Lagoa Seca | Cemaden | Ampliação | CM6975 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| SC | Águas de Chapecó · Centro | Cemaden | Ampliação | CM6906 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| SC | Joaçaba · N. S. de Lourdes | Cemaden | Ampliação | CM6959 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| SC | José Boiteux · Centro | Cemaden | Ampliação | CM8909 | 24/24 | 91/720 | 2026-12-19T20:00:00Z |
-| SE | Itabaianinha | INMET | Painel original | IN86638 | 11/24 | 119/720 | 2026-12-19T20:00:00Z |
-| SE | Aracaju · Industrial | Cemaden | Painel original | CM8219 | 24/24 | 107/720 | 2026-12-19T20:00:00Z |
-| SP | Presidente Prudente | INMET | Painel original | IN86863 | 13/24 | 203/720 | 2026-12-19T20:00:00Z |
-| SP | Itapeva | INMET | Painel original | IN86905 | 11/24 | 211/720 | 2026-12-19T20:00:00Z |
-| SP | Itapira | INMET | Painel original | IN86869 | 12/24 | 222/720 | 2026-12-19T20:00:00Z |
-| SP | Santos · Vila Mathias | Cemaden | Painel original | CM3886 | 24/24 | 112/720 | 2026-12-19T20:00:00Z |
-| SP | Cunha · ETA 1 | Cemaden | Ampliação | CM4352 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| SP | São José do Rio Preto · Jardim Novo Aeroporto | Cemaden | Ampliação | CM7277 | 23/24 | 92/720 | 2026-12-19T20:00:00Z |
-| SP | Jaú · Jardim Sanzovo | Cemaden | Ampliação | CM7244 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| SP | Marília · Avenida Carlos Artencio | Cemaden | Ampliação | CM4379 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
-| TO | Araguatins | INMET | Painel original | IN81821 | 12/24 | 29/720 | 2026-12-19T20:00:00Z |
-| TO | Palmas | INMET | Painel original | IN86607 | 12/24 | 29/720 | 2026-12-19T20:00:00Z |
-| TO | Araguaína · Pedra Alta | Cemaden | Painel original | CM9481 | 24/24 | 107/720 | 2026-12-19T20:00:00Z |
-| TO | Formoso do Araguaia · Centro | Cemaden | Ampliação | CM9486 | 24/24 | 94/720 | 2026-12-19T20:00:00Z |
+| PE | Camaragibe · Timbi | Cemaden | Painel original | CM2997 | 24/24 | 113/720 | 2026-12-19T21:00:00Z |
+| PE | Arcoverde · G2-260120102A | Cemaden | Painel original | CM18499 | 24/24 | 108/720 | 2026-12-19T21:00:00Z |
+| PE | Petrolina · Gercino Coelho | Cemaden | Painel original | CM8213 | 24/24 | 108/720 | 2026-12-19T21:00:00Z |
+| PI | Castelo do Piauí | INMET | Painel original | IN81829 | 11/24 | 202/720 | 2026-12-19T21:00:00Z |
+| PI | Teresina · Santa Isabel | Cemaden | Painel original | CM8066 | 24/24 | 108/720 | 2026-12-19T21:00:00Z |
+| PI | Bom Jesus · G2-220190301A | Cemaden | Ampliação | CM18152 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| PR | Curitiba | INMET | Painel original | IN86933 | 13/24 | 60/720 | 2026-12-19T21:00:00Z |
+| PR | Maringá | INMET | Painel original | IN86899 | 11/24 | 32/720 | 2026-12-19T21:00:00Z |
+| PR | Clevelândia | INMET | Painel original | IN86939 | 12/24 | 30/720 | 2026-12-19T21:00:00Z |
+| PR | Paranaguá · Vila do Povo | Cemaden | Painel original | CM6358 | 24/24 | 113/720 | 2026-12-19T21:00:00Z |
+| PR | Curitiba · Novo Mundo | Cemaden | Painel original | CM7297 | 24/24 | 113/720 | 2026-12-19T21:00:00Z |
+| PR | Foz do Iguaçu · Porto Belo | Cemaden | Ampliação | CM8901 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| PR | Prudentópolis · Bombeiro Comunitário | Cemaden | Ampliação | CM7312 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| PR | Querência do Norte · Centro | Cemaden | Ampliação | CM8905 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| PR | Guaraniaçu · Centro | Cemaden | Ampliação | CM6387 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| PR | União da Vitória · Rio da Praia | Cemaden | Ampliação | CM6384 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| RJ | Resende | INMET | Painel original | IN86874 | 12/24 | 206/720 | 2026-12-19T21:00:00Z |
+| RJ | Nova Friburgo | INMET | Painel original | IN86889 | 11/24 | 161/720 | 2026-12-19T21:00:00Z |
+| RJ | Petrópolis · Morin | Cemaden | Painel original | CM3321 | 24/24 | 113/720 | 2026-12-19T21:00:00Z |
+| RJ | Angra dos Reis · Vila do Abraão | Cemaden | Ampliação | CM3445 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| RJ | São João da Barra · G2-330500003A | Cemaden | Ampliação | CM18799 | 24/24 | 94/720 | 2026-12-19T21:00:00Z |
+| RJ | Aperibé · Verdes Campos | Cemaden | Ampliação | CM9798 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| RJ | São Francisco de Itabapoana · Barra de Itabapoana | Cemaden | Ampliação | CM9758 | 24/24 | 94/720 | 2026-12-19T21:00:00Z |
+| RN | Caicó | INMET | Painel original | IN81875 | 11/24 | 72/720 | 2026-12-19T21:00:00Z |
+| RN | Tibau do Sul · G2-241420903A | Cemaden | Painel original | CM19735 | 24/24 | 113/720 | 2026-12-19T21:00:00Z |
+| RN | Mossoró · Marechal Floriano | Cemaden | Painel original | CM4218 | 24/24 | 108/720 | 2026-12-19T21:00:00Z |
+| RO | Cacoal | INMET | Painel original | IN86622 | 11/24 | 35/720 | 2026-12-19T21:00:00Z |
+| RO | Porto Velho · AC São Sebastião | Cemaden | Painel original | CM3151 | 24/24 | 108/720 | 2026-12-19T21:00:00Z |
+| RO | Guajará-Mirim · G2-110010601A | Cemaden | Painel original | CM17352 | 24/24 | 107/720 | 2026-12-19T21:00:00Z |
+| RO | Costa Marques · G2-110008001A | Cemaden | Ampliação | CM17350 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| RR | Boa Vista · Caranã | Cemaden | Painel original | CM9741 | 24/24 | 113/720 | 2026-12-19T21:00:00Z |
+| RR | Pacaraima · G2-140045601A | Cemaden | Painel original | CM18271 | 24/24 | 107/720 | 2026-12-19T21:00:00Z |
+| RS | Porto Alegre | INMET | Painel original | IN86988 | 21/24 | 97/720 | 2026-12-19T21:00:00Z |
+| RS | Santo Augusto | INMET | Painel original | IN86952 | 21/24 | 68/720 | 2026-12-19T21:00:00Z |
+| RS | Canela | INMET | Painel original | IN86980 | 21/24 | 51/720 | 2026-12-19T21:00:00Z |
+| RS | Passo Fundo | INMET | Painel original | IN86963 | 21/24 | 49/720 | 2026-12-19T21:00:00Z |
+| RS | Caxias do Sul · G2-430510806A | Cemaden | Painel original | CM17784 | 24/24 | 113/720 | 2026-12-19T21:00:00Z |
+| RS | Cambará do Sul · G2-430360802A | Cemaden | Ampliação | CM17896 | 23/24 | 94/720 | 2026-12-19T21:00:00Z |
+| RS | Quaraí · Vila José Carlos | Cemaden | Ampliação | CM8922 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| RS | Santa Vitória do Palmar · G2-431730103A | Cemaden | Ampliação | CM17043 | 24/24 | 94/720 | 2026-12-19T21:00:00Z |
+| RS | Capão do Leão · Centro | Cemaden | Ampliação | CM8916 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| RS | Santa Maria · G2-Lorenzi | Cemaden | Ampliação | CM7371 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| RS | São Borja · Passo | Cemaden | Ampliação | CM7374 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| SC | Itajaí | INMET | Painel original | IN86948 | 12/24 | 30/720 | 2026-12-19T21:00:00Z |
+| SC | São Joaquim | INMET | Painel original | IN86969 | 12/24 | 30/720 | 2026-12-19T21:00:00Z |
+| SC | Curitibanos | INMET | Painel original | IN86956 | 13/24 | 31/720 | 2026-12-19T21:00:00Z |
+| SC | Florianópolis · Areias Campeche | Cemaden | Painel original | CM6291 | 24/24 | 113/720 | 2026-12-19T21:00:00Z |
+| SC | Urubici · Esquina | Cemaden | Ampliação | CM6285 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| SC | Papanduva · Lagoa Seca | Cemaden | Ampliação | CM6975 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| SC | Águas de Chapecó · Centro | Cemaden | Ampliação | CM6906 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| SC | Joaçaba · N. S. de Lourdes | Cemaden | Ampliação | CM6959 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| SC | José Boiteux · Centro | Cemaden | Ampliação | CM8909 | 24/24 | 92/720 | 2026-12-19T21:00:00Z |
+| SE | Itabaianinha | INMET | Painel original | IN86638 | 11/24 | 120/720 | 2026-12-19T21:00:00Z |
+| SE | Aracaju · Industrial | Cemaden | Painel original | CM8219 | 24/24 | 108/720 | 2026-12-19T21:00:00Z |
+| SP | Presidente Prudente | INMET | Painel original | IN86863 | 13/24 | 204/720 | 2026-12-19T21:00:00Z |
+| SP | Itapeva | INMET | Painel original | IN86905 | 11/24 | 212/720 | 2026-12-19T21:00:00Z |
+| SP | Itapira | INMET | Painel original | IN86869 | 12/24 | 223/720 | 2026-12-19T21:00:00Z |
+| SP | Santos · Vila Mathias | Cemaden | Painel original | CM3886 | 24/24 | 113/720 | 2026-12-19T21:00:00Z |
+| SP | Cunha · ETA 1 | Cemaden | Ampliação | CM4352 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| SP | São José do Rio Preto · Jardim Novo Aeroporto | Cemaden | Ampliação | CM7277 | 23/24 | 93/720 | 2026-12-19T21:00:00Z |
+| SP | Jaú · Jardim Sanzovo | Cemaden | Ampliação | CM7244 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| SP | Marília · Avenida Carlos Artencio | Cemaden | Ampliação | CM4379 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
+| TO | Araguatins | INMET | Painel original | IN81821 | 12/24 | 30/720 | 2026-12-19T21:00:00Z |
+| TO | Palmas | INMET | Painel original | IN86607 | 12/24 | 30/720 | 2026-12-19T21:00:00Z |
+| TO | Araguaína · Pedra Alta | Cemaden | Painel original | CM9481 | 24/24 | 108/720 | 2026-12-19T21:00:00Z |
+| TO | Formoso do Araguaia · Centro | Cemaden | Ampliação | CM9486 | 24/24 | 95/720 | 2026-12-19T21:00:00Z |
 
-Em 30 dias há **17112** horas-estação distintas, das quais 5758 complementadas pelo arquivo da NOAA.
+Em 30 dias há **17257** horas-estação distintas, das quais 5757 complementadas pelo arquivo da NOAA.
 
 Fontes — [INMET via WIS2](https://registry.opendata.aws/wis2-global-cache/), [GHCNh/NOAA](https://registry.opendata.aws/noaa-ghcnh/) e [Cemaden/MCTI](https://mapainterativo.cemaden.gov.br/) (dados provisórios). Coletas instrumentais programadas a cada duas horas. METAR e os antigos pontos de estrada ficam fora deste quadro.
 
