@@ -50,6 +50,10 @@ jobs:
         continue-on-error: true
         timeout-minutes: 25
         run: python3 -m lab.collect network --data "$DATABASE/data"
+      - name: Recuperar somente dados históricos do WeatherNext após falhas de transporte
+        id: recovery
+        continue-on-error: true
+        run: python3 -m lab.recover --data "$DATABASE/data" --output "$GITHUB_OUTPUT"
       - name: Verificar lacunas simultâneas e disponibilidade por rede, região, UF e instrumento
         if: steps.rotation.outputs.capture == 'true'
         id: coverage
@@ -58,7 +62,7 @@ jobs:
           python3 -m lab.coverage --data "$DATABASE/data" --output "$DATABASE/reports"
           head -n 22 "$DATABASE/reports/coverage.md" >> "$GITHUB_STEP_SUMMARY"
       - name: Verificar os manifestos e avaliar o software
-        if: steps.rotation.outputs.capture == 'true'
+        if: steps.rotation.outputs.capture == 'true' || steps.recovery.outputs.changed == 'true'
         id: score
         continue-on-error: true
         run: |
@@ -76,7 +80,7 @@ jobs:
             date -u +%Y-%m > "$DATABASE/reports/training-month.txt"
           fi
       - name: Guardar fotografias, falhas e métricas experimentais
-        if: steps.rotation.outputs.capture == 'true'
+        if: steps.rotation.outputs.capture == 'true' || steps.recovery.outputs.changed == 'true'
         run: |
           mkdir -p "$DATABASE/panels/v1"
           cp lab/panels/v1/cemaden.csv "$DATABASE/panels/v1/"
@@ -95,7 +99,7 @@ jobs:
           fi
       - name: Sinalizar interrupções e lacunas
         if: >-
-          steps.rotation.outputs.capture == 'true' &&
-          (steps.capture.outcome != 'success' || steps.coverage.outcome != 'success' ||
-           steps.score.outcome != 'success' || steps.training.outcome != 'success')
+          steps.recovery.outcome == 'failure' || steps.score.outcome == 'failure' ||
+          steps.capture.outcome == 'failure' || steps.coverage.outcome == 'failure' ||
+          steps.training.outcome == 'failure'
         run: exit 1

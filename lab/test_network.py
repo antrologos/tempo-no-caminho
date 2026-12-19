@@ -159,3 +159,31 @@ class Network(TestCase):
         files,panels = batches(self.root,END,NOW+HOUR,Counter())
         self.assertEqual(len(files["cemaden"]),1)
         self.assertEqual(panels[s.digest(old.read_bytes())],"cemaden.csv")
+
+    def test_retrospective_recovery_preserves_issuance_and_prevents_duplicates(self):
+        from .recover import recover
+        first = self.cm
+        src = self.root/"2026/01/01/hindcasts-cemaden-02.json"
+        error = {"reason":"URLError","product":"history","points":[first["point_id"]]}
+        c.save(src,"hindcasts",[],[],[error],NOW,panel=s.CEMADEN)
+        before = src.read_bytes()
+        later = NOW+3*HOUR
+        def recoverable(url):
+            self.assertIn("forecast_hours=0",url)
+            return {"latitude":first["latitude"],"longitude":first["longitude"],
+                    "utc_offset_seconds":0,"hourly":{"time":[s.iso(NOW+i*HOUR)[:-1] for i in range(-8,4)],
+                    "precipitation_p50":[0]*12},"hourly_units":{"precipitation_p50":"mm"}},"sha",later
+        results = recover(self.root,recoverable,lambda:later)
+        self.assertEqual(results[0]["records"],6)
+        self.assertEqual(results[0]["decision_at"],s.iso(later))
+        self.assertEqual(recover(self.root,recoverable,lambda:later+HOUR),[])
+        self.assertEqual(before,src.read_bytes())
+        self.assertEqual(results[0]["requests"][0]["original_manifest_sha256"],s.digest(before))
+        data = list(c.read(next(self.root.rglob("hindcasts-recovered-*.jsonl.gz"))))
+        self.assertTrue(all(d["kind"]=="hindcast" and d["valid_at"]<s.iso(NOW) for d in data))
+
+    def test_never_recover_future_predictions_or_throttled_sources(self):
+        from .recover import recover
+        error = {"reason":"HTTP 429","product":"history","points":[self.cm["point_id"]]}
+        c.save(self.root/"2026/01/01/hindcasts-cemaden-02.json","hindcasts",[],[],[error],NOW,panel=s.CEMADEN)
+        self.assertEqual(recover(self.root,lambda _: self.fail(),lambda:NOW),[])

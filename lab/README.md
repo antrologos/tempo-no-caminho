@@ -28,7 +28,9 @@ O coletor também aceita tarefas individuais `forecasts`, `observations`, `ghcnh
 
 O fluxo `.github/workflows/laboratorio.yml` executa no ramo padrão quando o arquivo do fluxo é publicado, manualmente e às 01h37, 07h37, 13h37 e 19h37 UTC, com uma execução por vez. Há tentativas adicionais duas e quatro horas depois. A automação primeiro verifica se houve coleta completa no período e se a cota comporta uma rodada inteira. Só então consulta as fontes. A recuperação usa o horário real da nova consulta. Atrasos podem ser cobertos nas séries de observação até o limite de retenção de cada serviço. Previsões perdidas não são reconstruídas como se tivessem sido capturadas antes do evento. O token efêmero do próprio GitHub precisa apenas de `contents: write` para persistir no ramo dedicado `lab-open-data`. Nenhuma chave meteorológica é necessária. A variável do repositório `LAB_DISABLED=true` suspende o trabalho. Falhas de publicação, cotas e indisponibilidade aparecem em Actions. Verifique a data da última execução. O [cron pode se atrasar ou ser desativado](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) após 60 dias de inatividade em repositório público.
 
-O ramo de dados guarda os lotes públicos em `data/`, os relatórios em `reports/` e a versão atual do painel. Para analisar uma cópia use `--data` apontando para o diretório `data` daquele ramo. Os relatórios são recalculados em cada execução. No dia 1 a partir das 07h UTC o fluxo também tenta treinar candidatos, com bloqueio de amostra insuficiente. Não publica coeficientes no aplicativo. Uma rodada inicial não tem previsões vencidas a pontuar. O relatório sai vazio até haver pares elegíveis.
+O ramo de dados guarda os lotes públicos em `data/`, os relatórios em `reports/` e a versão atual do painel. Para analisar uma cópia use `--data` apontando para o diretório `data` daquele ramo. Os relatórios são recalculados em cada execução. No dia 1 a partir das 07h UTC o fluxo também tenta treinar candidatos, com bloqueio de amostra insuficiente. Não publica coeficientes no aplicativo. Quando uma consulta histórica do WeatherNext falha por transporte ou erro temporário do provedor, `lab.recover` verifica as últimas 24 horas. Recupera somente valores ainda ausentes em um suplemento com o horário de recebimento real e vínculo ao manifesto inicial. Bloqueio de acesso ou cota do provedor interrompe a recuperação. A rotina preserva a falha original e não retroage a disponibilidade de nenhuma previsão.
+
+Uma rodada inicial não tem previsões vencidas a pontuar. O relatório sai vazio até haver pares elegíveis.
 
 ## Fontes, permissões e escalas
 
@@ -71,3 +73,8 @@ O ramo dedicado serve ao piloto. Verificar semanalmente os custos, latência e c
 python3 -m pip install duckdb==1.4.4
 python3 -m lab.archive --data lab/data --output caminho/privado
 ```
+
+
+## Observações atuais no aplicativo
+
+A rotina independente [Observações recentes do Brasil](https://github.com/antrologos/tempo-no-caminho/actions/workflows/agora.yml) tenta obter um extrato nacional do [GOES-19 GLM](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/LIGHTNING.md) e de [METAR e SPECI](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/VISIBILITY.md) a cada dez minutos. Atrasos do GitHub ou do provedor podem ocorrer. O aplicativo valida a data de cada produto e descarta leituras antigas. O ramo meteo-agora serve de cache descartável, conserva somente o último instantâneo e recusa a substituição de ramos sem o marcador e o autor esperados. O arquivo de pesquisa lab-open-data fica separado. A variável AGORA_DISABLED=true pausa as observações rápidas. LAB_DISABLED=true pausa ambos os fluxos.
