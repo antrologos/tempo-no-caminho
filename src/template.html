@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-  <meta name="app-version" content="4.7">
+  <meta name="app-version" content="5.0">
 <title>Tempo no caminho</title>
 <meta name="description" content="Previsão do tempo ao longo de um trajeto: a chance e a força da chuva em cada trecho, na hora em que você passa por ele.">
 <meta name="theme-color" content="#F1F3F4" media="(prefers-color-scheme: light)">
@@ -58,7 +58,7 @@
       <button type="button" class="menubtn" data-menu aria-label="Abrir o menu"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg><span>Menu</span></button>
     </header>
     <div class="banner" id="banner" hidden>
-      <p><strong>Exemplo com dados inventados.</strong> <span class="banner-more">Este ambiente bloqueou o acesso aos serviços de mapa, rota e previsão (é o que acontece dentro do Claude). Publique os arquivos e abra pelo navegador para usar com dados reais.</span></p>
+      <p><strong>Exemplo com dados inventados.</strong> <span class="banner-more">Serviços indisponíveis. Não use este exemplo para uma viagem. Verifique a conexão e tente novamente.</span></p>
       <button type="button" id="retry" class="link">Tentar conectar de novo</button>
     </div>
   </div>
@@ -181,6 +181,8 @@
           <span><b>Iniciar acompanhamento</b><small>Ao vivo, pelo GPS: onde você está e o que vem pela frente</small></span>
         </button>
         <div class="live" id="live" hidden aria-live="polite"></div>
+        <div class="live" id="short-live" hidden aria-live="polite"></div>
+        <p id="data-age" class="conf-status" role="status" hidden></p>
         <div class="alts" id="alts" hidden role="group" aria-label="Rotas possíveis"></div>
         <p class="alts-key" id="alts-key" hidden><i class="k-sel"></i>rota escolhida<i class="k-alt"></i>outras rotas, com o tempo de cada uma</p>
         <h2 id="v-head"></h2>
@@ -188,6 +190,19 @@
         <div class="alerts" id="v-alerts"></div>
         <p id="v-sub" class="v-sub"></p>
         <p id="v-facts" class="facts"></p>
+        <p id="station-visibility" class="v-sub" role="status" hidden></p>
+        <details id="wn-panel" hidden>
+          <summary>Comparar com WeatherNext 3</summary>
+          <p>Consulta experimental do trecho selecionado na régua. Envia somente esse ponto ao Open-Meteo. A média e os percentis da hora ajudam a comparar cenários. Não alteram os avisos.</p>
+          <p>Somente para estudo. Não use o resultado experimental para dirigir ou decidir se a viagem é segura. Consulte os avisos das autoridades. Confirme que pode usar o serviço conforme os <a href="https://storage.googleapis.com/weathernext-public/terms-of-use.pdf" target="_blank" rel="noopener noreferrer">termos do Google</a> antes de consultar.</p>
+          <button type="button" id="wn-check" class="btn-conf">Consultar este trecho</button>
+          <p id="wn-result" role="status"></p>
+          <small>Google DeepMind · <a href="https://developers.google.com/weathernext" target="_blank" rel="noopener noreferrer">WeatherNext</a> via <a href="https://open-meteo.com/en/docs/ensemble-api" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. Uso pessoal, sujeito aos <a href="https://storage.googleapis.com/weathernext-public/terms-of-use.pdf" target="_blank" rel="noopener noreferrer">termos experimentais</a>. Consulte os avisos das autoridades locais.</small>
+          <details class="terms"><summary>Licença dos dados experimentais</summary>
+            <p>Google DeepMind WeatherNext 3 via Open-Meteo. © 2024-6 Google LLC, whose machine learning models were used to create the experimental data made available under the following licence terms https://storage.googleapis.com/weathernext-public/terms-of-use.pdf. This data is intended for experimental modelling only and is not intended, validated, or approved for real world use.</p>
+            <p>Consulta feita pelo seu navegador. O aplicativo seleciona o ponto e a hora estimada da passagem e arredonda os valores para uma casa decimal. Não publique os dados em tempo real.</p>
+          </details>
+        </details>
         <button type="button" class="savebtn" id="save-trip" hidden><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg><span>Salvar esta viagem</span></button>
         <button type="button" class="savebtn" id="swap-btn" hidden><svg class="ic" aria-hidden="true"><use href="#i-swap"/></svg><span>Inverter origem e destino</span></button>
         <ul id="v-notes" class="notes"></ul>
@@ -229,7 +244,7 @@
 
     <section class="depart" id="depart" hidden>
       <h3>E se eu sair em outro horário?</h3>
-      <p class="lede">Minutos de viagem debaixo de chuva, em média, para cada horário de saída no mesmo dia. O traço fino mostra a faixa entre as simulações. Arraste o marcador amarelo ou toque numa barra.</p>
+      <p class="lede">Compare horários de saída no fuso do aparelho. Com o Google, cada barra indica a maior chance horária no trajeto. Com os modelos, indica a chance de chuva em algum trecho. Arraste o marcador ou toque numa barra.</p>
       <div class="chart" id="depart-chart"></div>
       <p class="cap" id="depart-cap"></p>
     </section>
@@ -245,11 +260,13 @@
         <select id="pref-step"><option value="5">5 minutos de viagem</option><option value="7">7 minutos de viagem</option><option value="10">10 minutos de viagem</option></select>
       </label>
       <p class="conf-status" id="pref-cost"></p>
+      <label><input id="pref-visibility" type="checkbox"> Visibilidade em aeroportos próximos (experimental)</label>
+      <p class="conf-status">Consulta METAR da Iowa Environmental Mesonet sem enviar o trajeto. Até 5 km de distância, 100 m de desnível e 60 minutos de idade. Um aeroporto pode ficar em outra vertente. <a href="https://satelite.cptec.inpe.br/nevoeiro/" target="_blank" rel="noopener noreferrer">Ver nevoeiro noturno no CPTEC/INPE</a></p>
     </section>
 
     <section class="gsrc" id="gsrc" hidden>
       <h3>Segunda fonte: Google</h3>
-      <p class="lede">O Google tem uma previsão própria, feita com inteligência artificial e imagens de satélite. Com uma chave pessoal, ela aparece como uma linha no gráfico de chance, ao lado da previsão do app, e entra na conferência. A chave fica só neste aparelho.</p>
+      <p class="lede">Com chave pessoal e mapa Google ativo, o app prioriza a previsão horária da Weather API. O WeatherNext 3 tem uma consulta experimental independente. A chave fica neste aparelho.</p>
       <div class="conf-btns">
         <input type="password" id="gkey" class="gkey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Cole aqui a chave" aria-label="Chave do Google">
         <button type="button" class="btn-conf" id="gkey-save">Salvar e testar</button>
@@ -257,15 +274,15 @@
       </div>
       <label class="pref">Chance de chuva mostrada
         <select id="pref-prim">
-          <option value="g">A do Google; os modelos só entram se ele não cobrir a viagem</option>
+          <option value="g">Google, com reserva dos modelos abertos</option>
           <option value="app">A do conjunto de modelos</option>
         </select>
       </label>
       <label class="pref">Uso do Google
         <select id="pref-guse">
-          <option value="eco">Econômico: até 17 pontos, limite de 9.000 chamadas por mês, sem cobrança</option>
-          <option value="full30">Completo: todos os trechos, limite de 30.000 por mês, até uns US$ 3</option>
-          <option value="full100">Completo: todos os trechos, limite de 100.000 por mês, até uns US$ 14</option>
+          <option value="eco">Econômico: até 17 pontos, limite de 9.000 chamadas por mês</option>
+          <option value="full30">Completo: todos os trechos, limite de 30.000 por mês</option>
+          <option value="full100">Completo: todos os trechos, limite de 100.000 por mês</option>
         </select>
       </label>
       <label class="pref">Rota e trânsito
@@ -278,16 +295,24 @@
       <p class="conf-status" id="gtraf-status" role="status"></p>
       <p class="conf-status" id="gkey-status" role="status"></p>
       <p class="conf-status" id="gkey-usage"></p>
+      <fieldset>
+        <legend>Durante o acompanhamento</legend>
+        <p class="hint">Com a chave e o mapa do Google, cada opção consulta até quatro pontos a cada 10 min e envia suas coordenadas. Pode haver cobrança por ponto e página. A franquia é compartilhada com outros usos da conta. Ative apenas se aceitar os custos e configure cotas no Google Cloud.</p>
+        <label><input type="checkbox" id="short-rain"> Ativar chuva por minuto (Pro)</label><br>
+        <label><input type="checkbox" id="short-official"> Ativar avisos oficiais (Essentials)</label>
+        <p id="short-usage" class="hint"></p>
+      </fieldset>
     </section>
 
     <section class="conf" id="conf" hidden>
-      <h3>Verificação das previsões</h3>
-      <p class="lede">O app guarda neste aparelho o que previu em cada consulta e, umas 7 horas depois da viagem, pode comparar com a chuva observada por satélite. Também pode testar os modelos nos últimos 10 dias do trajeto. Nada disso roda durante a consulta: só quando você toca nos botões.</p>
+      <h3>Diário da viagem</h3>
+      <p class="lede">Opcional. Guarda neste aparelho até 40 viagens de fontes abertas, com horários e coordenadas aproximadas. Registre chuva ou tempo seco na hora indicada. Relatos pessoais ajudam a conferir a previsão e ficam fora do ajuste científico.</p>
+      <label><input type="checkbox" id="conf-opt"> Guardar consultas de rotas e previsões abertas</label>
       <div class="conf-btns">
         <button type="button" class="btn-conf" id="conf-run">Verificar minhas consultas</button>
-        <button type="button" class="btn-conf" id="conf-retro">Testar com as chuvas dos últimos 10 dias</button>
-        <button type="button" class="btn-conf" id="conf-toggle" hidden>Desligar o ajuste</button>
+        <button type="button" class="btn-conf" id="conf-clear">Apagar diário</button>
       </div>
+      <div id="conf-rows"></div>
       <p class="conf-status" id="conf-status" role="status"></p>
       <div id="conf-out"></div>
       <button type="button" class="btn-conf" id="conf-copy" hidden>Copiar relatório</button>
@@ -300,30 +325,30 @@
         <div class="about-body">
           <p><strong>O que o app faz.</strong> Traça a rota, calcula a que horas você passa por cada ponto e busca a previsão daquele ponto para aquela hora. Por isso a previsão muda ao longo do caminho.</p>
           <p><strong>Modelo e simulação.</strong> Um modelo é o programa de previsão de um centro meteorológico. Cada centro publica uma previsão principal, detalhada. Como a atmosfera é sensível a pequenas diferenças, alguns centros também rodam o modelo dezenas de vezes, cada vez com um ponto de partida levemente alterado: são as simulações.</p>
-          <p><strong>O conjunto de previsões.</strong> O app junta tudo num conjunto só: 122 simulações de três centros (europeu, americano e alemão), com malha de uns 25 km, e os modelos detalhados de até nove centros, com malha de 9 a 25 km, mais a rodada da véspera dos quatro principais. As simulações medem melhor a incerteza; os modelos detalhados enxergam melhor a chuva isolada e os picos. Perto da viagem, cada modelo detalhado pesa como seis simulações; com três dias de antecedência, como duas.</p>
+          <p><strong>O conjunto de previsões.</strong> O conjunto aberto reúne até 122 simulações de ECMWF, GFS e ICON, quatro modelos principais, outros modelos e rodadas anteriores quando disponíveis. São séries relacionadas. Os pesos do conjunto são heurísticos. Nenhum ajuste automático por viagem está ativo.</p>
           <p><strong>Vizinhança.</strong> A previsão de chuva isolada costuma errar um pouco o lugar e a hora. Por isso cada modelo detalhado entra com a hora de passagem e também com a hora vizinha e o trecho vizinho, com peso menor.</p>
-          <p><strong>Chance de chuva (gráfico de cima).</strong> É a fração do conjunto em que chove naquele trecho, naquela hora, com os pesos acima. A chance de chuva no caminho conta as previsões em que chove em qualquer ponto da viagem.</p>
-          <p><strong>Se chover, quanta chuva (gráfico de baixo).</strong> A barra cheia é o volume em geral previsto quando chove (a mediana das previsões com chuva); a parte clara vai até o volume dos casos mais fortes (só um décimo das previsões com chuva passa dele). O gráfico só mostra barras onde a chuva é ao menos possível, com 30% de chance ou mais. As faixas: garoa abaixo de 0,5 mm/h, fraca até 2, moderada de 2 a 6, forte de 6 a 15 e muito forte acima de 15.</p>
+          <p><strong>Chance de chuva (gráfico de cima).</strong> A chance do conjunto é a fração ponderada dos cenários com pelo menos 0,2 mm na hora. A chance de pegar chuva em algum trecho usa apenas cenários completos. O Google informa probabilidades por ponto. O maior valor ao longo do caminho não é uma probabilidade para a viagem inteira.</p>
+          <p><strong>Se chover, quanta chuva (gráfico de baixo).</strong> Para o Google, o volume é o acumulado do intervalo informado. Para o conjunto, mostramos a mediana de volume dos cenários com chuva. Evite comparar essas duas medidas diretamente.</p>
           <p><strong>Chuva isolada ou generalizada.</strong> Os modelos informam que parte da chuva é do tipo convectivo, a que se forma com o calor e atinge áreas pequenas. Quando essa parte passa de 60%, o app chama de chuva isolada: atinge alguns pontos, por pouco tempo, pode ser forte e tem horário menos certo. Nesses casos, a leitura mostra o período de horas com risco naquele ponto. Abaixo de 30%, é chuva generalizada, ligada a frentes: cobre uma área grande, dura mais e é mais fácil de prever.</p>
-          <p><strong>Incerteza.</strong> As faixas mostradas, na força da chuva e nos minutos de chuva, vão do valor que 10% das previsões não alcançam ao que só 10% ultrapassam. São intervalos de previsão, não garantias, e costumam sair mais estreitos do que deveriam.</p>
-          <p><strong>Conferência.</strong> No fim desta tela, o app compara as previsões guardadas com a chuva observada por satélite (o produto IMERG, da NASA, com um ponto a cada 11 km, de meia em meia hora). A nota de erro vai de 0, perfeito, a 1. O satélite também erra, sobretudo em chuva fraca, então a nota é um guia e não uma sentença.</p>
-          <p><strong>Teste e ajuste.</strong> O teste compara as previsões que os modelos fizeram na véspera com a chuva observada nos últimos 10 dias, no próprio trajeto. Com dados reais, ele mostrou que os modelos avisam chuva mais vezes do que chove. O teste também calcula um ajuste que desconta esse excesso, medido em dias que ficaram de fora do cálculo. O ajuste é um experimento feito para este app, com poucos dias de dados: fica desligado, e as chances mostradas são as dos modelos, a menos que você o ligue.</p>
-          <p><strong>Google.</strong> Com uma chave pessoal, o app também busca a previsão horária do Google, que combina modelos de inteligência artificial, previsão de curtíssimo prazo e modelos tradicionais. Ela não se mistura com a previsão do app: aparece como uma linha nos dois gráficos e uma frase na leitura, para comparar, e entra na verificação. <strong>Qual previsão o app mostra.</strong> Com a chave, e para viagens nos próximos 7 dias, a previsão vem toda do Google: chance de chuva, volume esperado, trovoada, temperatura, vento, visibilidade e dia ou noite. O Google não tem um aviso próprio de neblina no Brasil, e a visibilidade prevista por ele raramente cai o bastante. Por isso a neblina vem de duas fontes, e basta uma delas: a visibilidade do Google (até 1 km, ou até 2 km com o ar quase saturado) e os modelos do Open-Meteo (código de neblina ou visibilidade abaixo de 1 km), numa consulta leve, só disso. A leitura de cada ponto diz de onde veio o aviso. Fora a neblina, os modelos não são consultados nem aparecem na tela, e o limite gratuito do Open-Meteo só é usado para a neblina e a altitude do caminho. Os modelos entram quando o Google não cobre a viagem: sem chave, além de 7 dias ou se ele não responder. No menu dá para voltar à chance do conjunto de modelos. Nos números da viagem inteira, com o Google, o app mostra a maior chance num trecho, os quilômetros com 30% ou mais e os minutos de chuva esperados (a soma, trecho a trecho, da chance pela duração). <strong>Por que os números diferem.</strong> A chance do app é a parte das previsões do conjunto em que chove naquele trecho e hora; ela ainda não é ajustada pelas chuvas observadas e costuma sair alta. A do Google é a chance que o Google publica para aquele ponto e hora, já ajustada por ele. Nenhuma das duas é garantia, e só a verificação, depois da viagem, mostra qual chegou mais perto neste caminho. No volume, o app mostra quanto os modelos preveem quando chove; o Google informa o volume esperado na hora, que já desconta a chance de não chover, e por isso costuma ser menor. Vale para viagens nos próximos 7 dias. No uso econômico, consulta de 7 a 17 pontos do trajeto; no completo, todos os trechos. O Google entrega 24 horas por chamada e por ponto, e não cobra até 10.000 chamadas por mês.</p>
+          <p><strong>Incerteza.</strong> Os percentis 10 e 90 descrevem a dispersão das estimativas disponíveis de volume. Uma previsão horária não diz por quantos minutos chove.</p>
+          <p><strong>Conferência.</strong> O diário local é opcional e exclui rotas e previsões do Google. As antigas observações por imagem ficam separadas porque uma área transparente pode representar informação ausente.</p>
+          <p><strong>Teste e ajuste.</strong> O laboratório acompanha pontos públicos nas cinco regiões. Não recebe sua viagem nem sua chave. Só uma mudança validada fora da amostra deve entrar no aplicativo.</p>
+          <p><strong>Google.</strong> A Weather API pode ser a fonte principal com o mapa Google ativo. Campos ausentes recebem dados compatíveis dos modelos abertos quando disponíveis. Com o WeatherNext 3, a comparação é manual e experimental, sem influência nos avisos.</p>
           <p><strong>Modelos principais.</strong> Os quatro modelos de malha mais fina (ECMWF, GFS, ICON e UKMO) aparecem num quadro recolhido, para quem quiser comparar. Quando indicam algo mais forte do que o conjunto, o app avisa.</p>
           <p><strong>De onde vêm os dados.</strong> As medições (estações, balões, aviões, navios, radares e, principalmente, satélites) são trocadas entre os países. Cada centro meteorológico usa essas medições para montar o retrato da atmosfera e rodar o seu modelo. Este app recebe as previsões de até nove centros (europeu, americano, alemão, britânico, coreano, canadense, australiano, chinês e francês) por um único distribuidor, o Open-Meteo. Onde há menos medições e mais chuva isolada, como em boa parte do Brasil, a hora e o lugar exatos da chuva são menos confiáveis.</p>
-          <p><strong>No mapa.</strong> A linha segue a estrada de verdade. A cor é a força da chuva: quanto mais forte, mais funda e mais viva (do azul pálido da chuva fraca ao violeta da muito forte). Quanto menor a chance, mais apagada a cor, até o cinza de trecho seco. As etiquetas amarelas marcam trovoada, neblina ou vento forte possíveis: toque para ver a hora e o lugar.</p>
+          <p><strong>No mapa.</strong> Escolha uma camada para ver o risco em cada trecho. Quando faltar informação, consulte as lacunas no resumo. Os ícones assinalam também trovoada, calor, vento, neblina e baixa visibilidade.</p>
           <p><strong>Limites.</strong> Nenhum desses modelos tem malha fina o bastante para prever cada chuva isolada: há um limite para a precisão de lugar e hora. Os pesos do conjunto são um ponto de partida, ainda não ajustado com observações brasileiras: a conferência serve para isso. O serviço gratuito de previsão aceita umas 15 consultas novas por dia neste aparelho; repetir a mesma consulta em até 40 minutos, ou trocar a data dentro de três dias, não gasta.</p>
-          <p><strong>Outras camadas.</strong> Os botões sobre o mapa trocam o que a linha mostra: chuva, vento, noite, neblina, trovoada, relevo ou tipo de pista. No gráfico, tudo aparece junto, uma faixa por assunto. O relevo tem três classes: plano ou suave, ondulado e serra. A altitude é lida a cada 50 a 300 m do caminho em mapas de terreno abertos (dados SRTM, com malha de 30 m). O terreno não é a pista: antes de classificar, o app tira do perfil o morro que fica por cima de um túnel e o vale que fica por baixo de um viaduto, que aparecem como uma rampa de mais de 12% que foge 12 m ou mais do que uma estrada conseguiria fazer. Serra é subida ou descida sustentada (3% ou mais, medidos em 2 km) ou um sobe-e-desce forte, e só vale com pelo menos 1,5 km e 100 m de desnível somado. Ondulado é rampa de 2% a 3%, ou um sobe-e-desce em que subidas e descidas somam 20 m ou mais por quilômetro. Túnel longo sob morro de encosta suave ainda pode aparecer como subida. Se os mapas de terreno não responderem, o app usa o método anterior, mais grosseiro: até 200 pontos do trajeto, com classes medidas em trechos de cerca de 2 km; a legenda do gráfico diz qual dos dois valeu. O tipo de pista vem dos dados de cada via no OpenStreetMap, lidos em dois pontos por trecho do caminho traçado: via de mão dupla numa pista só é pista simples; autoestrada ou via com sentidos separados é pista dupla. Onde o mapa não tem a via, o trecho fica sem informação. A qualidade depende de como a estrada foi cadastrada no mapa.</p>
+          <p><strong>Outras camadas.</strong> O relevo é uma estimativa do terreno e pode diferir da pista em pontes e túneis. Uma via de sentido único não garante pista dupla. Baixa visibilidade pode resultar de nevoeiro, chuva, fumaça ou outros fatores.</p>
           <p><strong>Trechos e consultas.</strong> Você escolhe de quantos em quantos minutos de viagem vai um trecho: 5, 7 ou 10. Os modelos detalhados são pedidos em no máximo 48 pontos, porque a malha deles é de 9 a 25 km, e as simulações, uma vez por célula de 25 km. Cada consulta nova gasta por volta de 600 do limite gratuito diário de 10.000 do Open-Meteo, que não pede cadastro nem cartão.</p>
-          <p><strong>Rota e trânsito.</strong> Com a chave do Google, o caminho, a distância e o tempo de viagem são calculados pelo Google (Routes API, que precisa estar ativada no projeto e liberada na chave). De carro, o tempo já considera o trânsito previsto para o horário de saída; ao trocar o horário, o app pede o tempo de novo, sem buscar outra vez a previsão do clima. Na opção com intensidade, o Google informa onde o trânsito deve estar livre, lento ou parado, o que vira uma camada no mapa e uma faixa no gráfico; o app reparte o atraso entre os trechos lentos e parados por uma regra própria, e o tempo total é sempre o do Google. O gráfico de outros horários de saída usa o tempo de viagem do horário escolhido. O Google não informa se a pista é simples ou dupla: essa estimativa continua vindo do OpenStreetMap e é levada para o caminho do Google onde os dois traçados coincidem. Sem chave, ou se o Google falhar, o caminho é o do OpenStreetMap, sem trânsito, e o app avisa.</p>
-          <p><strong>Acompanhar a viagem.</strong> Com o app aberto num endereço seguro (https) ou instalado, o botão "Acompanhar a viagem" usa o GPS do aparelho, com a tela ligada. A posição é levada ao ponto mais próximo do caminho; a hora de cada trecho à frente passa a contar a partir de agora, e o painel mostra o que vem em 10, 30 e 60 minutos (5, 15 e 30 a pé ou de bicicleta) e o próximo aviso. Durante o acompanhamento o app se atualiza sozinho: o trânsito, a partir da sua posição, a cada 5 minutos; a chuva pelo Google nos trechos à frente, a cada 15 minutos; os modelos e as simulações, a cada 3 horas, porque mudam poucas vezes por dia e o serviço gratuito é limitado. Se você ficar a mais de 800 m do caminho traçado por mais de três minutos, a rota é refeita a partir de onde você está, no máximo a cada 15 minutos e 8 vezes por viagem, porque cada rota refeita gasta uma consulta inteira de previsão. O painel mostra a hora da última atualização de cada dado.</p>
+          <p><strong>Rota e trânsito.</strong> No modo Google, o trajeto e o trânsito dependem das APIs habilitadas e da cobertura. No modo aberto, a rota vem do OSRM com dados do OpenStreetMap. Considere folga para as paradas.</p>
+          <p><strong>Acompanhar a viagem.</strong> Autorize o GPS e mantenha o aplicativo aberto e a tela ligada. O celular pode suspender a localização e as consultas em segundo plano. O app tenta atualizar o trânsito a cada 5 minutos, o tempo do Google a cada 15 minutos e os modelos abertos a cada 3 horas. Sinal fraco, rede, cotas ou fontes indisponíveis podem interromper a atualização. Confira os horários de cada fonte. Só interaja com o celular em local seguro.</p>
           <p><strong>Partida, chegada e horário.</strong> Tanto a partida quanto a chegada podem ser a sua localização, lida pelo GPS do aparelho: escolha "Minha localização" na lista que aparece ao tocar no campo. Isso só funciona com o app aberto no endereço https ou instalado. O horário de saída começa sempre em "agora" e não pode ficar no passado; para outro horário, altere o dia e a hora.</p>
           <p><strong>Paradas, pontos no mapa e rotas alternativas.</strong> Você pode incluir até 8 paradas entre a partida e a chegada e mudar a ordem arrastando pelo ícone de três traços; a partida e a chegada entram na mesma ordem. Para marcar um ponto no mapa, toque nele (fora da linha da rota) e escolha partir dali, passar por ali ou chegar ali. Para mudar só um trecho, puxe a linha da rota com o mouse (no computador) ou use “Passar por aqui”: o app pede ao Google que passe pelo ponto novo e mantenha o resto do caminho, guardando alguns pontos da rota atual. O ponto de passagem aparece como uma bolinha branca; clicar nela o retira. O app primeiro traça o caminho e mostra as rotas possíveis; a previsão do tempo só é buscada depois que você confirma o caminho, para não gastar consultas enquanto a rota ainda está sendo definida. Quando não há paradas, o app pede também as rotas alternativas e mostra cada uma com o tempo e a distância; a previsão é buscada para a rota escolhida, e para as outras só quando você toca nelas, porque cada rota gasta uma consulta inteira de previsão.</p>
-          <p><strong>Mapa de fundo.</strong> Quando a rota é do Google, o mapa de fundo também é o do Google (Map Tiles API): é uma exigência dos termos dele, e evita que a linha da rota saia do desenho da estrada. Se essa API não estiver liberada na chave, o app usa o mapa e a rota do OpenStreetMap e avisa. Sem chave, tudo vem do OpenStreetMap. No celular, o botão “Mapa” recolhe o painel e deixa o mapa à vista; o botão de mira, sobre o mapa, volta para a sua posição.</p>
-          <p><strong>Tempo de viagem.</strong> A rota vem do OpenStreetMap e não enxerga trânsito ao vivo, obras nem paradas. Use a folga para aproximar da sua realidade. Os horários seguem o fuso do seu aparelho.</p>
+          <p><strong>Mapa de fundo.</strong> Para consultar o Google com chave pessoal, habilite Weather API, Map Tiles API e Routes API. Se o mapa Google não abrir, o app recorre às alternativas abertas.</p>
+          <p><strong>Tempo de viagem.</strong> O horário de passagem é estimado. Os horários aparecem no fuso configurado no aparelho, inclusive ao cruzar fusos.</p>
           <p><strong>Prazo.</strong> Quanto mais distante a data, menos confiáveis são a hora e o lugar exatos da chuva. Além de dois ou três dias, vale mais a tendência do que o detalhe. Confira de novo perto da saída.</p>
-          <p><strong>O que não aparece aqui.</strong> Interdições, quedas de barreira, alagamentos e avisos oficiais. Antes de pegar a estrada, veja os alertas do INMET e da Defesa Civil e as condições da rodovia com a PRF ou a concessionária.</p>
-          <p><strong>Instalar e guardar.</strong> No Android, abra o menu do navegador e escolha instalar o app ou adicionar à tela inicial. As viagens salvas ficam só neste aparelho. Sem conexão, o app mostra a última previsão que baixou para a mesma viagem.</p>
+          <p><strong>O que não aparece aqui.</strong> Interdições e deslizamentos podem ficar de fora. Avisos oficiais opcionais dependem da cobertura e podem atrasar. Consulte a Defesa Civil e o INMET. Nunca use esta previsão como garantia de segurança.</p>
+          <p><strong>Instalar e guardar.</strong> No Android, abra o menu do navegador e escolha instalar o app ou adicionar à tela inicial. As viagens salvas ficam só neste aparelho. Sem internet, o aplicativo pode abrir em modo de exemplo. Cópias das previsões abertas têm limite de seis horas e dependem da mesma consulta e do armazenamento disponível.</p>
           <p class="credits">Segunda fonte, quando há chave: Google Weather API. Previsão: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). Rota: <a href="https://project-osrm.org/" target="_blank" rel="noopener">OSRM</a> nos servidores da FOSSGIS. Busca de lugares: <a href="https://photon.komoot.io/" target="_blank" rel="noopener">Photon</a>. Altitude: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a> (Mapzen); dados globais GMTED2010 e SRTM, cortesia do U.S. Geological Survey, e ETOPO1, da NOAA. Mapa: <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> e <a href="https://maplibre.org/" target="_blank" rel="noopener">MapLibre</a>. Dados de mapa © colaboradores do <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>.</p>
         </div>
       </details>
@@ -368,8 +393,8 @@
       </section>
       <section class="menu-sec">
         <h3>Google: para que serve e como ativar</h3>
-        <p>Sem chave, o app funciona só com serviços gratuitos: o caminho vem do OpenStreetMap, sem trânsito, e a previsão vem de um conjunto de modelos de vários centros. Com uma chave do Google, o caminho e o tempo de viagem passam a vir do Google, com trânsito e rotas alternativas, e a previsão do Google aparece ao lado da do app, para comparar.</p>
-        <p>A chave é uma senha de uso, criada na sua conta do Google. Fica guardada só neste aparelho. O Google exige uma conta de faturamento, com cartão, mas não cobra dentro do uso mensal gratuito, e o app para sozinho antes desse limite.</p>
+        <p>Sem chave, a rota usa dados do OpenStreetMap e a previsão usa o Open-Meteo. Com chave, ative o mapa Google para consultar o trânsito e a previsão do Google.</p>
+        <p>A chave de API é pessoal. Restrinja o uso no Google Cloud e configure cotas. O faturamento é compartilhado com outros aparelhos e projetos da conta. O limite local não garante gratuidade.</p>
         <details>
           <summary>Passo a passo para criar a chave</summary>
           <ol>
@@ -381,7 +406,7 @@
             <li>Abra a chave criada. Em “API restrictions”, escolha “Restrict key” e marque só essas três APIs. Em “Application restrictions”, escolha “Websites” e acrescente o endereço deste site, terminado em /*.</li>
             <li>Copie a chave, cole no campo “Chave do Google”, logo abaixo, e toque em “Salvar e testar”.</li>
           </ol>
-          <p>Uso mensal sem cobrança, pelo que consta nas páginas do Google: 10.000 consultas de clima; 5.000 rotas com trânsito; 1.000 rotas com a intensidade do trânsito por trecho; 100.000 imagens do mapa de fundo.</p>
+          <p>Confira as <a href="https://developers.google.com/maps/billing-and-pricing/pricing" target="_blank" rel="noopener noreferrer">tarifas por produto</a> antes de ativar. A previsão por minuto é cobrada em categoria própria.</p>
         </details>
       </section>
       <div id="drawer-slots"></div>

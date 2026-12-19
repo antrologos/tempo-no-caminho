@@ -11,11 +11,13 @@ const M = { viewport: { width: 390, height: 844 }, dpr: 2, touch: true };
     console.log('SEM TESTE', JSON.stringify(await g(), null, 1));
     await o.page.screenshot({ path: 'shots/v33-peek.png' });
     await o.page.locator('#sheetbar button[data-sheet=full]').click(); await o.page.waitForTimeout(400);
-    await o.page.locator('#conf-retro').scrollIntoViewIfNeeded(); await o.page.locator('#conf-retro').click();
-    await o.page.waitForFunction(() => !document.querySelector('#conf-retro').disabled, null, { timeout: 60000 }); await o.page.waitForTimeout(500);
+    await o.page.locator('#conf-opt').check();
+    await o.page.locator('#conf-run').click();
+    require('node:assert/strict').equal(await o.page.evaluate(() => window.__tempoNoCaminho.Calib.active()), null);
+    require('node:assert/strict').equal(o.log.requests.filter(u => /gibs/.test(u)).length, 0);
     const r = await g(); console.log('COM HISTÓRICO', JSON.stringify({ sub: r.sub, ro: r.ro }, null, 1));
     await o.page.evaluate(() => document.querySelector('#readout').scrollIntoView()); await o.page.waitForTimeout(300); await o.page.screenshot({ path: 'shots/v33-full.png' });
-  } catch (e) { console.log('FALHA', e.message.slice(0, 300)); }
+  } catch (e) { process.exitCode = 1; console.log('FALHA', e.message.slice(0, 300)); }
   console.log('erros:', JSON.stringify(o.log.errors.filter(e => !/Failed to load resource/.test(e)).slice(0, 5)));
   await o.browser.close();
 })();

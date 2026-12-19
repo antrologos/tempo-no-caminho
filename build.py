@@ -5,7 +5,7 @@ import base64, pathlib, shutil, sys
 
 root = pathlib.Path(__file__).parent
 src = root / 'src'
-PARTS = ('app.1.js', 'app.1b.js', 'app.1c.js', 'app.1d.js', 'app.1e.js', 'app.1f.js', 'app.2.js', 'app.3.js')
+PARTS = ('app.1.js', 'app.1b.js', 'app.1c.js', 'visibility.js', 'app.1d.js', 'app.1e.js', 'short.js', 'app.1f.js', 'app.2.js', 'weathernext.js', 'app.3.js')
 
 font = base64.b64encode((src / 'fonts' / 'overpass-latin-wght-normal.woff2').read_bytes()).decode()
 css = (src / 'styles.css').read_text(encoding='utf-8').replace('__FONT__', font)

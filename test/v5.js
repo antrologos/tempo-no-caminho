@@ -14,19 +14,12 @@ const snap = p => p.evaluate(() => { const { S, Calib } = window.__tempoNoCaminh
     console.log('ANTES DO AJUSTE', JSON.stringify(await snap(o.page), null, 1));
     await o.page.locator('#sheetbar button[data-sheet=full]').click(); await o.page.waitForTimeout(500);
     console.log('À ESPERA:', await o.page.evaluate(() => document.querySelector('#conf-out').innerText.replace(/\n+/g, ' | ').slice(0, 420)));
-    await o.page.locator('#conf-retro').scrollIntoViewIfNeeded(); await o.page.locator('#conf-retro').click();
-    await o.page.waitForFunction(() => !document.querySelector('#conf-retro').disabled, null, { timeout: 60000 }); await o.page.waitForTimeout(600);
-    console.log('STATUS:', await o.page.evaluate(() => document.querySelector('#conf-status').textContent));
-    console.log('QUADRO:', await o.page.evaluate(() => document.querySelector('#conf-out').innerText.replace(/\n+/g, ' | ')).then(s => s.slice(0, 1500)));
-    console.log('DEPOIS DO AJUSTE', JSON.stringify(await snap(o.page), null, 1));
-    await o.page.locator('#conf').scrollIntoViewIfNeeded(); await o.page.screenshot({ path: 'shots/v31-conf.png' });
-    await o.page.locator('#conf-toggle').click(); await o.page.waitForTimeout(500);
-    console.log('DESLIGADO:', JSON.stringify((await snap(o.page)).pops), await o.page.evaluate(() => document.querySelector('#conf-toggle').textContent + ' / ' + document.querySelector('#conf-status').textContent));
-    await o.page.locator('#conf-toggle').click(); await o.page.waitForTimeout(400);
-    await o.page.locator('#conf-copy').click(); await o.page.waitForTimeout(400);
-    console.log('COPIAR:', await o.page.evaluate(() => document.querySelector('#conf-status').textContent + ' || ' + document.querySelector('#conf-report').value.split('\n').slice(0, 14).join(' / ')));
+    await o.page.locator('#conf-opt').check();
+    await o.page.locator('#conf-run').click();
+    require('node:assert/strict').equal(await o.page.evaluate(() => window.__tempoNoCaminho.Calib.active()), null);
+    require('node:assert/strict').equal(o.log.requests.filter(u => /gibs/.test(u)).length, 0);
     await o.page.locator('#sheetbar button[data-sheet=half]').click(); await o.page.waitForTimeout(700); await o.page.screenshot({ path: 'shots/v31-half.png' });
     console.log('imagens:', o.log.requests.filter(u => /gibs/.test(u)).length, '| consulta da véspera:', (o.log.requests.find(u => /past_days/.test(u)) || '').replace(/latitude=[^&]+&longitude=[^&]+/, 'lat/lon').slice(0, 260));
-  } catch (e) { console.log('FALHA', e.message.slice(0, 300)); await o.page.screenshot({ path: 'shots/v31-fail.png' }); }
+  } catch (e) { process.exitCode = 1; console.log('FALHA', e.message.slice(0, 300)); await o.page.screenshot({ path: 'shots/v31-fail.png' }); }
   console.log('erros:', errs(o)); await o.browser.close();
 })();

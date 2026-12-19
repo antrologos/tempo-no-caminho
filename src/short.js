@@ -1,0 +1,227 @@
+/* Consultas opcionais durante o acompanhamento. Só a contagem de páginas é persistida.
+   A previsão de minutos permanece separada da previsão horária. */
+const Short = (() => {
+  const services = {
+    rain: {path: 'forecast/minutes', label: 'Chuva por minuto', field: 'segments'},
+    official: {path: 'publicAlerts', label: 'Avisos oficiais', field: 'weatherAlerts'}
+  };
+  const intensity = {MID_LIGHT: 'muito fraca', LIGHT: 'fraca', MID_MODERATE: 'fraca a moderada',
+    MODERATE: 'moderada', MID_HEAVY: 'moderada a forte', HEAVY: 'forte'};
+  const severity = {EXTREME: 5, SEVERE: 4, MODERATE: 3, MINOR: 2};
+  const selected = name => !!$('#short-' + name)?.checked;
+  const names = () => Object.keys(services).filter(selected);
+  const interval = 10 * MIN;
+  const credits = new Map();
+  let routeId = null, due = 0, controller = null, timer = null, rows = [], incomplete = [], html = '';
+  const label = i => 'km ' + nf(S.samples[i].dist / 1000, 1);
+  const stamp = t => dayLabel(t) + ' às ' + hhmm(t);
+
+  function usage(){
+    const el = $('#short-usage');
+    if(!el) return;
+    const count = n => Goog.usage(n) ?? 'indisponível';
+    el.textContent = 'Páginas neste mês e navegador. Horas ' + count('hours') + ' e avisos ' +
+      count('official') + ' (avisos param em 9.000 no total). Minutos ' + count('rain') +
+      ' de 4.500. Os limites locais não garantem gratuidade.';
+  }
+  /* Somente pontos à frente. Para avisos, incluir o destino mesmo em viagens longas. */
+  function points(name, from, now){
+    const pts = S.trip.pts, last = pts.length - 1, end = pts[last].t;
+    const times = name === 'official' ? [0, 1/3, 2/3, 1].map(x => now + (end - now) * x)
+      : (S.routeMode === 'car' ? [0,10,30,60] : [0,5,15,30]).map(m => Math.min(end, now + m * MIN));
+    const seen = new Set(), out = [];
+    for(const t of times){
+      let i = from;
+      for(let j = from + 1; j <= last; j++) if(Math.abs(pts[j].t - t) < Math.abs(pts[i].t - t)) i = j;
+      const sm = S.samples[i], lat = sm.lat.toFixed(4), lon = sm.lon.toFixed(4), id = lat + ',' + lon;
+      if(seen.has(id)) continue;
+      seen.add(id);
+      out.push({i, lat, lon});
+    }
+    return out;
+  }
+  async function read(name, point, valid, signal){
+    const spec = services[name], query = new URLSearchParams({'location.latitude': point.lat,
+      'location.longitude': point.lon, key: Goog.getKey()});
+    if(name === 'official') query.set('languageCode', 'pt-BR');
+    const records = [], tokens = new Set(), when = Date.now();
+    for(let page = 0; page < 5; page++){
+      if(signal.aborted || !valid()) return null;
+      const j = await Goog.request(name, 'https://weather.googleapis.com/v1/' + spec.path + ':lookup?' + query, signal);
+      const entries = j?.[spec.field];
+      if(Array.isArray(entries)) records.push(...entries);
+      else if(name !== 'official' || !j?.regionCode) throw new Error('resposta incompleta');
+      if(!j.nextPageToken) return {name, ...point, when, records};
+      if(tokens.has(j.nextPageToken)) break;
+      tokens.add(j.nextPageToken);
+      query.set('pageToken', j.nextPageToken);
+    }
+    throw new Error('paginação incompleta');
+  }
+  /* A autoridade já filtra por coordenada. Se houver polígono GeoJSON, conferir também o ponto consultado. */
+  function inside(poly, x, y){
+    try{
+      const geo = typeof poly === 'string' ? JSON.parse(poly) : poly;
+      const ring = a => {
+        let hit = false;
+        for(let i = 0, j = a.length - 1; i < a.length; j = i++){
+          const [xi, yi] = a[i], [xj, yj] = a[j];
+          if((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) hit = !hit;
+        }
+        return hit;
+      };
+      const polygon = a => ring(a[0]) && !a.slice(1).some(ring);
+      if(geo?.type === 'Polygon') return polygon(geo.coordinates);
+      if(geo?.type === 'MultiPolygon') return geo.coordinates.some(polygon);
+    }catch(_){ /* manter o aviso da autoridade se não houver geometria legível */ }
+    return true;
+  }
+  function minute(row, eta, now){
+    const seg = row.records.find(s => Date.parse(s?.timeFrame?.startTime) <= eta && eta < Date.parse(s?.timeFrame?.endTime));
+    if(!seg) return null;
+    const start = Date.parse(seg.timeFrame.startTime), end = Date.parse(seg.timeFrame.endTime);
+    if(end <= now) return null;
+    const kind = {RAIN:'Chuva', SNOW:'Neve', HAIL:'Granizo', NONE:'Sem precipitação prevista'}[seg.type];
+    const prob = Number.isFinite(seg.probability) && seg.probability >= 0 && seg.probability <= 100 ? seg.probability : null;
+    const q = seg.qpf;
+    const mm = Number.isFinite(q?.quantity) && q.quantity >= 0 ?
+      q.quantity * ({MILLIMETERS:1, INCHES:25.4}[q.unit] ?? NaN) : null;
+    const strength = intensity[seg.intensity];
+    if(!kind && !strength && prob == null && !Number.isFinite(mm)) return null;
+    const what = (kind || 'Precipitação') + (strength && seg.type !== 'NONE' ? ' ' + strength : '');
+    const line = what + ' no ' + label(row.i) + ', ' + hhmm(start) + '–' + hhmm(end) +
+      (prob == null ? '' : ', chance de ' + nf(prob) + '%') + (Number.isFinite(mm) ? ', ' + nf(mm, 2) + ' mm no intervalo' : '');
+    return {i: row.i, line, end, risk: seg.type === 'HAIL' || ['HEAVY','MID_HEAVY','MODERATE'].includes(seg.intensity)};
+  }
+  const plain = s => typeof s === 'string' ? s : '';
+  function notice(row, a, eta, now){
+    if(!a?.alertId || a.urgency === 'PAST' || /CANCEL/.test(a.status || a.messageType || '')) return null;
+    const start = a.startTime ? Date.parse(a.startTime) : -Infinity;
+    const end = a.expirationTime ? Date.parse(a.expirationTime) : Infinity;
+    if(!(start <= eta && eta < end && end > now) || !inside(a.polygon, +row.lon, +row.lat)) return null;
+    const title = plain(a.alertTitle?.text || a.alertTitle || a.eventType);
+    const source = plain(a.dataSource?.name), url = plain(a.dataSource?.authorityUri);
+    if(!title || !source) return null;
+    const credit = /^https?:\/\//i.test(url) ? '<a target="_blank" rel="noopener noreferrer" href="' + esc(url) + '">' + esc(source) + '</a>' : esc(source);
+    const line = 'Aviso oficial de ' + title + ' no ' + label(row.i);
+    const details = [a.description, ...(Array.isArray(a.instruction) ? a.instruction : [a.instruction]),
+      ...(Array.isArray(a.safetyRecommendations) ? a.safetyRecommendations.flatMap(r => [r?.directive, r?.subtext]) : [])];
+    const dates = (Number.isFinite(start) ? 'Início ' + stamp(start) + '. ' : '') +
+      (Number.isFinite(end) ? 'Válido até ' + stamp(end) + '.' : 'Sem fim informado.');
+    const part = '<p>' + credit + ' · ' + esc(plain(a.areaName)) +
+      '</p><details><summary>' + esc(line) + '</summary><p>' + esc(dates) + '</p>' +
+      details.map(plain).filter(Boolean).map(d => '<p>' + esc(d) + '</p>').join('') + '</details>';
+    return {id: source + '/' + a.alertId, level: severity[a.severity] || 1, i: row.i, line, end, part, credit};
+  }
+  function current(){
+    const now = Date.now(), seen = new Map(), rain = [], gaps = new Set(incomplete);
+    rows = rows.filter(r => Goog.fresh(r) && r.i >= (S.liveFrom || 0));
+    for(const row of rows){
+      const eta = Math.max(now, S.trip.pts[row.i].t);
+      if(row.name === 'rain'){
+        const item = minute(row, eta, now);
+        if(item) rain.push(item);
+        else gaps.add('Sem previsão por minuto para o ' + label(row.i));
+      }else for(const a of row.records){
+        const item = notice(row, a, eta, now);
+        if(item && !seen.has(item.id)) seen.set(item.id, item);
+      }
+    }
+    for(const name of names()){
+      if(!rows.some(r => r.name === name)) gaps.add(services[name].label + ' sem cobertura confirmada');
+    }
+    const official = [...seen.values()].sort((a, b) => b.level - a.level || a.i - b.i);
+    return {official, rain, gaps: [...gaps]};
+  }
+  function alerts(){
+    credits.clear();
+    if(!Live.on() || !names().length || !S.trip) return [];
+    if(!Goog.allowed()) return ['Recursos de curto prazo do Google indisponíveis'];
+    if(routeId !== S.routeId) return ['Consultas de curto prazo pendentes'];
+    const {official, rain, gaps} = current();
+    for(const a of official) credits.set(a.line, a.credit);
+    for(const a of rain) credits.set(a.line, 'Google Maps');
+    return [...official.map(a => a.line), ...rain.filter(m => m.risk).map(m => m.line), ...gaps];
+  }
+  function formatAlert(line){
+    return esc(line) + (credits.has(line) ? ' · ' + credits.get(line) : '');
+  }
+  function render(){
+    const el = $('#short-live');
+    if(!el) return;
+    const show = Live.on() && S.trip && names().length;
+    el.hidden = !show;
+    let out = '';
+    clearTimeout(timer);
+    if(show && (!Goog.allowed() || routeId !== S.routeId)) out = esc(alerts()[0] || '');
+    else if(show){
+      const {official, rain, gaps} = current();
+      if(selected('official')){
+        out += '<b>Avisos oficiais</b>' + (official.map(a => a.part).join('') ||
+          '<p>Nenhum aviso válido retornado nos pontos consultados.</p>');
+      }
+      if(selected('rain')) out += '<b>Previsão por minuto</b>' + rain.map(m => '<p>' + esc(m.line) + '</p>').join('');
+      out += gaps.map(g => '<p class="live-warn">' + esc(g) + '.</p>').join('');
+      out += '<p class="live-calm">Inclui dados meteorológicos do Google Maps. A consulta por pontos pode deixar lacunas entre eles.' +
+        (rows.length ? ' Coleta mais antiga às ' + hhmm(Math.min(...rows.map(r => r.when))) + '.' : '') + '</p>';
+      const next = Math.min(...rows.map(r => r.when + HOUR), ...[...official, ...rain].map(a => a.end));
+      if(Number.isFinite(next)) timer = setTimeout(() => Live.render(), Math.max(1, next - Date.now()));
+    }
+    if(out !== html){ el.innerHTML = out; html = out; }
+  }
+  function stop(){
+    controller?.abort(); controller = null;
+    clearTimeout(timer);
+    credits.clear();
+    rows = []; routeId = null; due = 0; incomplete = []; html = '';
+    const el = $('#short-live');
+    if(el){ el.innerHTML = ''; el.hidden = true; }
+  }
+  async function refresh(from, valid = () => true){
+    if(!Live.on() || !S.trip || !valid() || !names().length || document.hidden || !Goog.allowed()) return;
+    if(routeId !== S.routeId){ stop(); routeId = S.routeId; }
+    if(controller || Date.now() < due) return;
+    const now = Date.now(), task = new AbortController(), id = routeId;
+    const active = () => valid() && !task.signal.aborted && id === S.routeId && Live.on() && Goog.allowed() && !document.hidden;
+    controller = task; due = now + interval;
+    const results = [], errors = [];
+    try{
+      await Promise.all(names().map(async name => {
+        for(const point of points(name, from, now)){
+          if(!active()) return;
+          try{
+            const row = await read(name, point, active, task.signal);
+            if(row) results.push(row);
+          }catch(e){
+            errors.push(services[name].label + ' com cobertura parcial (' + (/limite mensal/.test(e.message) ? 'limite mensal' : 'falha na consulta') + ')');
+            break;
+          }
+        }
+      }));
+      if(!active()){ if(controller === task) due = 0; return; }
+      /* Um erro de rede não cancela um aviso anterior ainda válido. */
+      const prior = rows.filter(r => r.name === 'official' && errors.some(e => e.startsWith(services.official.label)) &&
+        !results.some(q => q.name === r.name && q.i === r.i));
+      rows = results.concat(prior); incomplete = errors;
+    } finally {
+      if(controller === task){ controller = null; usage(); Live.render(); }
+    }
+  }
+  function bind(){
+    for(const name of Object.keys(services)){
+      const input = $('#short-' + name);
+      if(!input) continue;
+      input.checked = false;
+      input.addEventListener('change', () => { stop(); if(Live.on()) Live.render(); usage(); });
+    }
+    usage();
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
+  window.addEventListener('tnc-goog', usage);
+  window.addEventListener('storage', e => { if(e.key === 'tnc-gkey' || !e.key) stop(); });
+  document.addEventListener('visibilitychange', () => {
+    if(document.hidden){ controller?.abort(); controller = null; }
+    else if(Live.on()) Live.render();
+  });
+  return {refresh, stop, render, alerts, formatAlert};
+})();

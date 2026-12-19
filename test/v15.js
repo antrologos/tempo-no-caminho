@@ -13,6 +13,15 @@ const errs = o => JSON.stringify(o.log.errors.filter(e => !/Failed to load resou
     await ctx.setGeolocation(await at(14));
     const c0 = { rotas: count(/routes\.googleapis/), clima: count(/weather\.googleapis/), om: count(/open-meteo.*start_date/) };
     await o.page.locator('#sheetbar button[data-sheet=full]').click(); await o.page.waitForTimeout(400);
+    // Trocar o sensor do Chromium pode emitir POSITION_UNAVAILABLE. Simule a
+    // segunda leitura pelo callback do próprio watch, sem interromper o sinal.
+    await o.page.evaluate(() => {
+      const geo = navigator.geolocation, watch = geo.watchPosition.bind(geo);
+      geo.watchPosition = (ok, ...args) => {
+        window.emitFix = coords => ok({coords, timestamp: Date.now()});
+        return watch(ok, ...args);
+      };
+    });
     await o.page.locator('#live-btn').scrollIntoViewIfNeeded(); await o.page.locator('#live-btn').click();
     await o.page.evaluate(() => window.__tempoNoCaminho.Live._every({ tick: 700, traf: 1500, goog: 2500, off: 1500, replan: 4000 }));
     await o.page.waitForTimeout(6000);
@@ -22,7 +31,10 @@ const errs = o => JSON.stringify(o.log.errors.filter(e => !/Failed to load resou
     const lastRoute = o.log.requests.filter(u => /routes\.googleapis/.test(u)).length;
     // sair do caminho por um tempo: a rota deve ser refeita a partir da posição
     const p = await at(20); await ctx.setGeolocation({ latitude: p.latitude + 0.03, longitude: p.longitude, accuracy: 15 });
-    await o.page.waitForTimeout(9000);
+    // Acompanhamento exige nova leitura confirmando que o desvio continua.
+    await o.page.waitForTimeout(2500);
+    await o.page.evaluate(coords => window.emitFix(coords), { latitude: p.latitude + 0.031, longitude: p.longitude, accuracy: 15 });
+    await o.page.waitForTimeout(6500);
     s = await state();
     console.log('FORA DO CAMINHO', JSON.stringify({ de: s.de, dist: s.dist, n: s.n, painel: s.painel.slice(-230) }), '| Open-Meteo depois:', count(/open-meteo.*start_date/) - c0.om);
     await o.page.locator('#lm-stop').click(); await o.page.waitForTimeout(300);

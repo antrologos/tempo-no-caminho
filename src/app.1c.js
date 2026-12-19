@@ -72,10 +72,14 @@ async function fetchElevation(route){
     const part = pts.slice(i, i + 100);
     const j = await cachedJSON(API.elev + '?latitude=' + part.map(p => p.lat.toFixed(5)).join(',') + '&longitude=' + part.map(p => p.lon.toFixed(5)).join(','), {timeout: 20000, cost: part.length, ttl: 6 * HOUR});
     if(!j || !Array.isArray(j.elevation) || j.elevation.length !== part.length) throw new Error('Resposta de altitude fora do formato');
-    hs.push(...j.elevation);
+    hs.push(...j.elevation.map(h => Number.isFinite(h) && h >= -450 && h <= 9000 ? h : null));
   }
+  if(hs.filter(h => h == null).length > hs.length * 0.02) throw new Error('Cobertura insuficiente de altitude');
   pts.forEach((p, i) => { p.h = hs[i]; });
-  return Object.assign(relief(pts), {src: 'om'});
+  const r = relief(pts);
+  r.src = 'om';
+  r.sourceProfile = terrainTrace(pts, hs, pts.map(p => p.h), []);
+  return r;
 }
 
 /* ================= relevo detalhado =================
@@ -474,6 +478,15 @@ const Terrain = (() => {
   return {profile, plan, tile, sample, decodePNG, decodeCanvas, BASES};
 })();
 
+/* Perfil completo em memória, separado da redução para a tela. As posições
+   são equidistantes. Um ponto preenchido não é uma medição. */
+function terrainTrace(pts, raw, treated, cuts){
+  const missing = [];
+  raw.forEach((h, i) => { if(!Number.isFinite(h)) missing.push(i); });
+  return {raw, treated, cuts, missing, coverage: 1 - missing.length / raw.length,
+    step: (pts[pts.length - 1].d - pts[0].d) / (pts.length - 1)};
+}
+
 /* relevo pelo perfil detalhado: o mesmo formato do método de reserva, com no máximo uns 600 pontos para as telas */
 async function reliefFine(route){
   const T = await Terrain.profile(route), n = T.pts.length;
@@ -496,20 +509,28 @@ async function reliefFine(route){
   }
   serras.forEach(q => { for(let i = q.a; i < q.b; i++) cls[i] = 2; });
   pts.forEach((p, i) => { p.serra = serras.some(q => i >= q.a && i <= q.b); });
-  return {pts, serras, cls, min: A.min, max: A.max, src: 'terreno', fine: {z: T.z, tiles: T.tiles, step: Math.round(T.step), n, cuts: A.cuts.length, how: T.how}};
+  return {pts, serras, cls, min: A.min, max: A.max, src: 'terreno', sourceProfile: terrainTrace(T.pts, T.raw, A.h, A.cuts), fine: {z: T.z, tiles: T.tiles, step: Math.round(T.step), n, cuts: A.cuts.length, how: T.how}};
+}
+
+/* Uma única partição para os extremos, inclusive se o trânsito mudou os tempos. */
+function routeInterval(samples, i, field){
+  const v = samples[i][field];
+  const a = i ? (samples[i - 1][field] + v) / 2 : v;
+  const b = i + 1 < samples.length ? (samples[i + 1][field] + v) / 2 : v;
+  return [a, b];
 }
 
 /* leva o relevo para as amostras da viagem e prepara os pedaços da rota para o mapa */
 function applyRelief(r){
-  const P = r.pts, m = P.length - 1, end = P[m].t, C = q => (r.cls ? r.cls[q] || 0 : 0);
+  const P = r.pts, m = P.length - 1, C = q => (r.cls ? r.cls[q] || 0 : 0);
   let j = 0;
-  S.samples.forEach(s => {
+  S.samples.forEach((s, i) => {
     while(j < P.length - 2 && P[j + 1].t < s.t) j++;
     const a = P[j], b = P[j + 1], f = b.t > a.t ? clamp((s.t - a.t) / (b.t - a.t), 0, 1) : 0;
     s.alt = a.h + (b.h - a.h) * f;
     /* O trecho conta como serra quando a serra ocupa um quinto dele ou mais, ou quando um terço da serra cai nele;
        como ondulado, quando ondulado e serra somam 40% dele ou mais. */
-    const t0 = Math.max(0, s.t - s.w / 2), t1 = Math.min(end, s.t + s.w / 2), span = Math.max(1, t1 - t0);
+    const [t0, t1] = routeInterval(S.samples, i, 't'), span = Math.max(1, t1 - t0);
     let best = null, bo = 0;
     for(const q of r.serras){
       const o = Math.min(q.t1, t1) - Math.max(q.t0, t0);
@@ -538,8 +559,8 @@ function applyRelief(r){
 /* ================= pista simples ou dupla =================
    Vem dos dados da própria via no OpenStreetMap, lidos em pontos do caminho traçado (seja ele do Google ou não):
    dois pontos por trecho. Em cada ponto, o app pede as vias a até 20 m e fica com a que corre na mesma direção
-   do caminho. Via de mão dupla numa pista só é "simples"; autoestrada ou via de sentido único com pistas
-   separadas é "dupla". Vêm junto o número de faixas e o tipo de piso, quando o mapa informa.
+   do caminho. Apenas indicação explícita de separação física sustenta "dupla".
+   Uma via de mão única pode ser simplesmente uma rua. Vêm junto o número de faixas e o tipo de piso, quando o mapa informa.
    Onde não há via reconhecida, o trecho fica "sem informação": o app não supõe. */
 API.overpass = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 const ROAD_RE = '^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|road)(_link)?$';
@@ -559,9 +580,9 @@ function pointAtDist(route, d){
   return {lon: A[0] + (B[0] - A[0]) * f, lat: A[1] + (B[1] - A[1]) * f, brg: Math.atan2((Q[0] - P[0]) * kx, Q[1] - P[1]) * 180 / Math.PI};
 }
 function roadProbes(route, samples){
-  const out = [], N = samples.length;
+  const out = [];
   samples.forEach((s, i) => {
-    const dA = i ? (samples[i - 1].dist + s.dist) / 2 : s.dist, dB = i < N - 1 ? (s.dist + samples[i + 1].dist) / 2 : s.dist;
+    const [dA, dB] = routeInterval(samples, i, 'dist');
     const ds = dB - dA > 200 ? [dA + (dB - dA) * 0.25, dA + (dB - dA) * 0.75] : [(dA + dB) / 2];
     for(const d of ds) out.push(Object.assign({i}, pointAtDist(route, d)));
   });
@@ -581,8 +602,9 @@ function classifyProbes(probes, ways, N){
       for(let x = x0; x <= x1; x++) for(let y = y0; y <= y1; y++){ const key = x + ':' + y; let arr = grid.get(key); if(!arr) grid.set(key, arr = []); arr.push([wi, k]); }
     }
   });
-  const per = Array.from({length: N}, () => []);
+  const per = Array.from({length: N}, () => []), counts = new Array(N).fill(0);
   for(const p of probes){
+    counts[p.i]++;
     const cx = Math.floor(p.lon / CELL), cy = Math.floor(p.lat / CELL), kx = Math.cos(p.lat * Math.PI / 180) * 111320, ky = 110540;
     let best = null, bs = Infinity;
     for(let x = cx - 1; x <= cx + 1; x++) for(let y = cy - 1; y <= cy + 1; y++){
@@ -595,22 +617,34 @@ function classifyProbes(probes, ways, N){
         if(d > 22 || !L2) continue;
         const brg = Math.atan2(dx, dy) * 180 / Math.PI, diff = Math.abs((((brg - p.brg) % 180) + 270) % 180 - 90);       /* 0 = mesma direção, em qualquer sentido */
         if(diff > 30) continue;
-        const tg = ways[wi].tags || {}, rank = ROAD_RANK[String(tg.highway || '').replace(/_link$/, '')] || 0, score = d - rank * 1.5;
+        const tg = ways[wi].tags || {};
+        const forward = Math.cos((brg - p.brg) * Math.PI / 180) > 0;
+        const implicit = tg.oneway == null && (tg.highway === 'motorway' || tg.junction === 'roundabout');
+        if(forward ? tg.oneway === '-1' : implicit || /^(yes|1|true)$/.test(tg.oneway)) continue;
+        const rank = ROAD_RANK[String(tg.highway || '').replace(/_link$/, '')] || 0, score = d - rank * 1.5;
         if(score < bs){ bs = score; best = tg; }
       }
     }
     if(!best) continue;
-    const hw = String(best.highway || ''), cls = hw.replace(/_link$/, '');
-    const oneway = /^(yes|1|true|-1|reversible)$/.test(String(best.oneway || '')) || cls === 'motorway' || best.junction === 'roundabout';
-    const lanes = parseInt(best.lanes, 10);
-    per[p.i].push({kind: oneway ? ((ROAD_RANK[cls] || 0) >= 2 ? 'dupla' : 'unica') : 'simples', lanes: isFinite(lanes) ? lanes : null, unpaved: UNPAVED_RE.test(String(best.surface || ''))});
+    const hw = String(best.highway || '');
+    const direction = String(best.oneway || '');
+    const oneway = direction ? /^(yes|1|true|-1)$/.test(direction) ? true : /^(no|0|false)$/.test(direction) ? false : null
+      : hw === 'motorway' || best.junction === 'roundabout' ? true : /^.+_link$/.test(hw) ? null : false;
+    const divided = best.dual_carriageway === 'yes';
+    const kind = oneway == null || (divided && !oneway) ? null : divided ? 'dupla' : oneway ? 'unica' : 'simples';
+    const structure = tag => !!tag && tag !== 'no';
+    per[p.i].push({kind, oneway, divided, bridge: structure(best.bridge), tunnel: structure(best.tunnel),
+      layer: /^-?\d+$/.test(best.layer) ? Number(best.layer) : null,
+      lanes: /^[1-9]\d?$/.test(best.lanes) ? Number(best.lanes) : null,
+      unpaved: best.surface ? UNPAVED_RE.test(best.surface) : null});
   }
-  return per.map(list => {
+  return per.map((list, i) => {
     if(!list.length) return null;
-    const n = k => list.filter(x => x.kind === k).length;
-    const kind = n('simples') * 2 >= list.length ? 'simples' : n('dupla') >= n('unica') ? 'dupla' : 'unica';
-    const ls = list.map(x => x.lanes).filter(v => v != null);
-    return {kind, lanes: ls.length ? Math.min(...ls) : null, unpaved: list.some(x => x.unpaved)};
+    const covered = list.length === counts[i];
+    const same = key => covered && list.every(x => x[key] === list[0][key]) ? list[0][key] : null;
+    return {kind: same('kind'), oneway: same('oneway'), divided: same('divided'), lanes: same('lanes'),
+      layer: same('layer'), bridge: list.some(x => x.bridge), tunnel: list.some(x => x.tunnel),
+      unpaved: list.some(x => x.unpaved) ? true : same('unpaved')};
   });
 }
 async function fetchRoadKind(route, samples){
@@ -632,13 +666,22 @@ async function fetchRoadKind(route, samples){
 }
 
 function applyRoad(kinds){
-  S.samples.forEach((s, i) => { const k = kinds ? kinds[i] : null; s.pista = k ? k.kind : null; s.lanes = k ? k.lanes : null; s.unpaved = !!(k && k.unpaved); });
-  S.extra.road = !!kinds && kinds.filter(Boolean).length >= kinds.length * 0.4;
+  S.samples.forEach((s, i) => {
+    const k = kinds && kinds[i];
+    s.roadInfo = k || null;
+    s.pista = k ? k.kind : null;
+    s.lanes = k ? k.lanes : null;
+    s.unpaved = k ? k.unpaved : null;
+  });
+  S.extra.road = !!kinds && kinds.some(Boolean);
+  S.extra.roadCoverage = kinds && kinds.length ? kinds.filter(k => k && k.kind).length / kinds.length : 0;
+  if(!S.extra.road) S.extra.roadErr = 'tipo de pista não confirmado';
 }
 
 async function loadExtras(routeId){
   const route = S.route, profile = S.routeMode;
   await sleep(900);
+  if(routeId !== S.routeId) return;
   try{
     /* primeiro os mapas de terreno (um ponto a cada 50 a 300 m); se falharem, o Open-Meteo (até 200 pontos) */
     let r = null, why = '';
@@ -649,12 +692,16 @@ async function loadExtras(routeId){
     S.extra.reliefErr = why;
     Stats.once(r.src === 'terreno' ? `relevo: mapas de terreno${r.fine && r.fine.how === 'canvas' ? ', lidos pelo canvas' : ''}` : `relevo: Open-Meteo, porque os mapas de terreno falharam (${why || 'sem motivo'})`);
     applyRelief(r); refreshExtras(); window.dispatchEvent(new Event('tnc-goog'));
-  }catch(_){ /* sem relevo desta vez */ }
+  }catch(e){
+    if(routeId !== S.routeId) return;
+    S.extra.reliefErr = (e && e.message) || 'sem resposta';
+    refreshExtras();
+  }
   if(profile !== 'car') return;
   try{
     const kinds = await fetchRoadKind(route, S.samples);
     if(routeId !== S.routeId) return;
-    applyRoad(kinds); S.extra.roadErr = ''; refreshExtras();
+    S.extra.roadErr = ''; applyRoad(kinds); refreshExtras();
   }catch(e){
     if(routeId !== S.routeId) return;
     S.extra.roadErr = (e && e.message) || 'sem resposta'; refreshExtras();

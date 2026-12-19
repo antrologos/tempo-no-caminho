@@ -1,7 +1,7 @@
 /* Tempo no caminho: service worker.
    Guarda o app para abrir sem conexão e a última resposta de cada consulta,
    para que a mesma viagem reabra com a última previsão baixada. */
-const V = 'tnc-v18';
+const V = 'tnc-v19';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 const API_HOSTS = ['api.open-meteo.com', 'ensemble-api.open-meteo.com', 'previous-runs-api.open-meteo.com', 'routing.openstreetmap.de', 'router.project-osrm.org'];
 const PLACE_HOSTS = ['photon.komoot.io'];
@@ -12,10 +12,10 @@ const TERRAIN = 'tnc-terreno';
 const isTerrain = u => (u.hostname === 's3.amazonaws.com' && u.pathname.startsWith('/elevation-tiles-prod/')) || u.hostname === 'elevation-tiles-prod.s3.amazonaws.com';
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(V + '-app').then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(V + '-app').then(c => c.addAll(SHELL.map(path => new Request(path, {cache: "reload"})))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => !k.startsWith(V) && k !== TERRAIN).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => /^tnc-v[0-9]+-/.test(k) && !k.startsWith(V + '-')).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 async function trim(name, max){
@@ -26,15 +26,38 @@ async function put(name, req, res, max){
   if(!res || !(res.ok || res.type === 'opaque')) return;
   const c = await caches.open(name);
   await c.put(req, res);
-  if(max) trim(name, max);
+  if(max) await trim(name, max);
 }
 /* rede primeiro; se falhar ou demorar demais, a última resposta guardada */
-async function netFirst(req, name, max, waitMs){
-  const cached = await caches.match(req, {ignoreSearch: req.mode === 'navigate'});
-  const net = fetch(req).then(res => { put(name, req, res.clone(), max); return res; });
-  if(!cached) return net;
-  const res = await Promise.race([net.catch(() => null), new Promise(r => setTimeout(() => r(null), waitMs || 12000))]);
-  return res || cached;
+async function netFirst(req, name, max, waitMs, weather = false){
+  const cached = await caches.match(req, {cacheName: name, ignoreSearch: req.mode === 'navigate'});
+  const net = fetch(req, weather ? {cache: 'no-store'} : undefined).then(async res => {
+    if(!res.ok || req.cache === 'no-store') return res;
+    try{
+      let copy = res.clone();
+      if(weather){
+        const headers = new Headers(copy.headers);
+        headers.set('X-Tnc-Fetched-At', String(Date.now()));
+        headers.set('X-Tnc-Cached', '1');
+        headers.delete('Content-Encoding'); headers.delete('Content-Length');
+        copy = new Response(copy.body, {headers});
+      }
+      await put(name, req, copy, max);
+    }catch(_){ /* cota de armazenamento cheia não impede a navegação */ }
+    return res;
+  });
+  if(!cached || req.cache === 'no-store') return net;
+  // O retorno de uma cópia preserva a hora original inclusive com navigator.onLine.
+  if(weather){
+    const stamp = Number(cached.headers.get('X-Tnc-Fetched-At')), age = Date.now() - stamp;
+    if(!stamp || !Number.isFinite(age) || age < 0 || age >= 6 * 3600000) return net;
+  }
+  let timer;
+  try{
+    const res = await Promise.race([net.catch(() => null), new Promise(r => { timer = setTimeout(() => r(null), waitMs || 12000); })]);
+    if(weather && res && (res.status >= 500 || res.status === 429)) return cached;
+    return res || cached;
+  }finally{ clearTimeout(timer); }
 }
 async function cacheFirst(req, name, max){
   const cached = await caches.match(req);
@@ -54,9 +77,10 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if(req.method !== 'GET') return;
   const u = new URL(req.url);
-  if(u.origin === self.location.origin){ e.respondWith(netFirst(req, V + '-app', 0, 6000)); return; }
-  /* previsão e rota: a resposta guardada só entra se a rede falhar (ou passar de 40 s), para não mostrar previsão velha como se fosse nova */
-  if(API_HOSTS.includes(u.hostname)){ e.respondWith(netFirst(req, V + '-dados', 16, 40000)); return; }
+  if(u.origin === self.location.origin && u.pathname.startsWith(new URL(self.registration.scope).pathname)){ e.respondWith(netFirst(req, V + '-app', 0, 6000)); return; }
+  // Consulta experimental do WeatherNext fica só em memória, fora do cache compartilhado.
+  if(u.hostname === 'ensemble-api.open-meteo.com' && (u.pathname.includes('weathernext') || u.searchParams.get('models')?.includes('weathernext'))) return;
+  if(API_HOSTS.includes(u.hostname)){ e.respondWith(netFirst(req, V + '-dados', 32, 18000, u.hostname.endsWith('.open-meteo.com'))); return; }
   if(PLACE_HOSTS.includes(u.hostname)){ e.respondWith(netFirst(req, V + '-lugares', 150, 8000)); return; }
   if(LIB_HOSTS.includes(u.hostname)){ e.respondWith(cacheFirst(req, V + '-lib')); return; }
   if(MAP_HOSTS.includes(u.hostname)){ e.respondWith(staleWhile(req, V + '-mapa', 700)); return; }

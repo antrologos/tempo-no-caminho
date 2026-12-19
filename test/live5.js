@@ -1,0 +1,72 @@
+/* Regressões do GPS com relógio, sensores, DOM e rede controlados. Usa o Live real. */
+const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict'), vm = require('node:vm');
+const src = fs.readFileSync(path.join(__dirname, '../src/app.3.js'), 'utf8');
+const live = src.slice(src.indexOf('const Live ='), src.indexOf('/* acesso para testes'));
+const t0 = Date.UTC(2026, 10, 3, 12), MIN = 60000, HOUR = 60 * MIN;
+let time = t0, fix, fail, tick, visibility, plans = 0, attempts = 0, cleared = 0;
+const noop = () => {}, elements = {}, $ = key => elements[key] ||= {
+  querySelector: key => key === '#lm-stop' ? null : ({}), setAttribute: noop, addEventListener: noop, insertAdjacentHTML: noop, innerHTML: '', textContent: ''
+};
+const samples = Array.from({length: 19}, (_, i) => ({dist: i * 10000, t: i * 600}));
+const pts = samples.map(({t}) => ({t: t0 + t * 1000, pop: .01, klass: 0, risks: []}));
+const S = {
+  mode: 'car', routeMode: 'car', slack: 0, pick: {}, departMs: t0, routeId: 7, wxAt: t0, wx: {}, samples,
+  route: {coords: [[0, 0], [1.8, 0]], dist: 180000, cumDist: [0, 180000], cumDur: [0, 10800]},
+  trip: {arr: t0 + 3 * HOUR, pts}
+};
+const ctx = {
+  S, $, MIN, HOUR, Date: class extends Date {static now(){ return time; }},
+  setInterval(f){ tick = f; return 1; }, clearInterval(){ cleared++; }, location: {protocol:'https:'}, window: {},
+  navigator: {geolocation:{watchPosition(f, e){ fix = f; fail = e; return 1; }, clearWatch(){ cleared++; }}},
+  document:{visibilityState:'visible',addEventListener(name, fn){ if(name === 'visibilitychange') visibility = fn; }},
+  isMobile:()=>false, Prefs:{get:()=>({})}, Stats:{each:noop}, MapCtl:{me:noop, meOff:noop}, Short:{formatAlert:s=>s,alerts:()=>[],render:noop,stop:noop,refresh:noop},
+  clamp:(v,a,b)=>Math.max(a,Math.min(v,b)), kmText:String, nf:String, minText:String, durText:String, cap:String, hhmm:t=>new Date(t).toISOString().slice(11,16),
+  esc:String, perto:(_,i)=>'ponto '+i, rainSummary:p=>p.pop==null?'Sem previsão':'Chuva pouco provável', setScrub:noop, lastFix:null,
+  Traf:{at:()=>null}, Goog:{getKey:()=>null}, wxOk:()=>true, recompute:()=>{ S.trip.first=S.liveFrom; },
+  isoLocal:String,pad2:String,els:{date:{},time:{},from:{}},Vias:{set:noop},Pins:{},HERE_LABEL:'aqui',hereObj:()=>({}),
+  plan:async options=>{ plans++;ctx.planned=options; }, refreshWeather:async()=>{ attempts++; throw Error('offline'); }
+};
+vm.runInNewContext(live+'\nthis.live=Live;', ctx);
+const pos = (lon, lat=0, accuracy=10, timestamp=time) => fix({coords:{latitude:lat,longitude:lon,accuracy},timestamp});
+const panel = () => $('#live').innerHTML;
+const mini = () => $('#live-mini').innerHTML;
+(async()=>{
+  const L=ctx.live;
+  pts[1].pop=null;
+  pts[2].risks=[{kind:'thunder',level:3,label:'Trovoadas possíveis'},{kind:'wind',level:2,label:'Rajadas de 97 km/h'}];
+  L.start(); pos(0);
+  assert.match(panel(),/Sem previsão/); assert.match(panel(),/Trovoadas/); assert.match(panel(),/97 km/);
+  assert.match(mini(),/Trovoadas/); assert.doesNotMatch(panel(),/Nenhum aviso|Sem chuva/);
+  pos(0,.01,150); assert.match(panel(),/imprecis/i); assert.doesNotMatch(mini(),/Chegada prevista/);
+  pos(0,.01); await tick(); fail({code:2}); time+=4*MIN; await tick();
+  assert.equal(plans,0); assert.match(mini(),/GPS sem sinal/); assert.doesNotMatch(panel(),/Chegada prevista|em 10 min/);
+  pos(0,.01,10,time-2*MIN); assert.match(panel(),/GPS sem sinal/);
+  pos(0,.01); time+=61000; await tick(); assert.match(panel(),/GPS sem sinal/);
+  S.pins = [{d: 0}, {d: 305}, {d: 90000}];
+  pos(0,.01); await tick(); assert.equal(plans,0);
+  for(let i=0;i<5;i++){ time+=40000; pos(0,.01); await tick(); }
+  assert.equal(plans,1); assert.match(panel(),/rota anterior/); assert.doesNotMatch(panel(),/Rota refeita/);
+  assert.deepEqual(ctx.planned.pins.map(p=>p.d), [305,90000]);
+  pos(.6); assert.equal(S.liveFrom,6); assert.ok(Math.abs(S.liveDistance-60000)<.01);
+  ctx.document.visibilityState='hidden'; visibility();
+  ctx.document.visibilityState='visible'; visibility();
+  assert.doesNotMatch(mini(),/Chegada prevista/);
+  time+=4*HOUR; pos(.6); await tick(); await tick();
+  assert.equal(S.wxAt,t0); assert.equal(attempts,1);
+  pos(1.79); S.trip.arr=time+2*MIN; L.render(); assert.match(panel(),/chegada/i); assert.doesNotMatch(panel(),/em 10 min/);
+  const oldFix=fix; L.stop(); assert.ok(cleared>=2); assert.equal(S.liveFrom,0);
+  L.start(); oldFix( {coords:{longitude:1.8,latitude:0,accuracy:5}, timestamp:time} );
+  assert.doesNotMatch(mini(),/Chegada prevista/); L.stop();
+  // Um aviso de serviço sem cobertura não deve ocultar uma rajada iminente.
+  ctx.Short.alerts=()=>['Consultas de curto prazo pendentes'];
+  S.routeMode='foot'; S.trip.arr=time + 35 * MIN; S.wxAt=time;
+  pts.forEach((p,i)=>{ p.t=time + i*MIN*2; });
+  let resolve;
+  ctx.Goog={getKey:()=>true, allowed:()=>true, load:opt=>new Promise(done=>{ resolve=()=>{ assert.equal(opt.valid(), false); done(null); }; })};
+  L.start(); pos(0); assert.match(mini(),/Trovoadas/);
+  assert.match(panel(),/em 5 min/); assert.match(panel(),/em 15 min/); assert.doesNotMatch(panel(),/em 60 min/);
+  L.stop(); resolve(); await Promise.resolve();
+  assert.equal(L.on(),false);
+  assert.equal($('#live').hidden,true);
+  console.log('GPS, risco, cache e reinício validados');
+})().catch(e=>{ console.error(e);process.exitCode=1; });

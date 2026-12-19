@@ -75,6 +75,13 @@ async function getJSON(url, {timeout = 15000, signal} = {}){
       e.status = res.status; e.body = body; throw e;
     }
     if(body == null) throw new Error('Resposta vazia');
+    if(typeof body === 'object'){
+      const stamp = Number(res.headers.get('X-Tnc-Fetched-At'));
+      Object.defineProperties(body, {
+        __fetchedAt: {value: stamp > 0 && stamp <= Date.now() ? stamp : Date.now()},
+        __cached: {value: res.headers.get('X-Tnc-Cached') === '1'}
+      });
+    }
     return body;
   } finally {
     clearTimeout(timer);
@@ -104,9 +111,9 @@ const Budget = (() => {
 const memo = new Map();
 async function cachedJSON(url, {timeout = 30000, cost = 0, ttl = 40 * MIN} = {}){
   const hit = memo.get(url);
-  if(hit && Date.now() - hit.at < ttl) return hit.body;
+  if(hit && hit.at <= Date.now() && Date.now() - hit.at < ttl) return hit.body;
   const body = await getJSON(url, {timeout});
-  memo.set(url, {at: Date.now(), body});
+  if(!body.__cached) memo.set(url, {at: body.__fetchedAt || Date.now(), body});
   if(memo.size > 14) memo.delete(memo.keys().next().value);
   if(cost) Budget.spend(cost);
   return body;
@@ -417,7 +424,7 @@ async function fetchModel(modelId, samples, startDate, endDate){
   }
   const hasRain = data.precipitation.some(a => a && a.some(x => x != null));
   if(!hasRain){ const e = new Error('Modelo sem dados para esse período'); e.empty = true; throw e; }
-  return {t0: times[0], n: times.length, data};
+  return {...weatherMeta(j), t0: times[0], n: times.length, data};
 }
 
 /* valor de uma variável para a amostra si no instante t.
@@ -427,7 +434,7 @@ function valueAt(m, v, si, t, how){
   const rows = m.data[v]; const arr = rows && rows[si];
   if(!arr) return null;
   const x = (t - m.t0) / HOUR;
-  if(how === 'bucket'){ const k = Math.max(0, Math.ceil(x - 1e-9)); return (x >= -1 && k < arr.length) ? arr[k] : null; }
+  if(how === 'bucket'){ const k = hourIdx({t0: m.t0, n: arr.length}, t); return k < 0 ? null : arr[k]; }
   if(how === 'near'){ const k = Math.round(x); return (k >= 0 && k < arr.length) ? arr[k] : null; }
   const k0 = Math.floor(x);
   if(k0 < 0 || k0 >= arr.length) return null;

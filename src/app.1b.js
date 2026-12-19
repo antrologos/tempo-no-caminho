@@ -66,6 +66,14 @@ function ensCells(samples){
   return {cells, idx};
 }
 
+/* Preservar o horário da resposta mais antiga ao reunir consultas. */
+function weatherMeta(j){ return {cached: !!j.__cached, fetchedAt: j.__fetchedAt || Date.now()}; }
+function weatherAge(groups){
+  const sources = groups.flatMap(group => Object.values(group)).filter(Boolean);
+  const times = sources.map(d => d.fetchedAt).filter(Number.isFinite);
+  return {cached: sources.some(d => d.cached), fetchedAt: times.length ? Math.min(...times) : null};
+}
+
 async function fetchEnsemble(modelId, grid, startDate, endDate){
   const u = API.ens +
     '?latitude=' + grid.cells.map(c => c.lat.toFixed(2)).join(',') +
@@ -80,7 +88,7 @@ async function fetchEnsemble(modelId, grid, startDate, endDate){
   if(!keys.length || arr[0].hourly.time.length < 2) throw new Error('Sem membros na resposta');
   const cellRows = arr.map(loc => keys.map(k => (loc.hourly && loc.hourly[k]) || []));
   if(!cellRows.some(r => r.some(a => a.some(x => x != null)))){ const e = new Error('Sem dados para esse período'); e.empty = true; throw e; }
-  return {t0: arr[0].hourly.time[0] * 1000, n: arr[0].hourly.time.length, m: keys.length, rows: grid.idx.map(c => cellRows[c])};
+  return {...weatherMeta(j), t0: arr[0].hourly.time[0] * 1000, n: arr[0].hourly.time.length, m: keys.length, rows: grid.idx.map(c => cellRows[c])};
 }
 
 /* vários modelos numa consulta só: menos pedidos simultâneos e menos peso no limite gratuito */
@@ -104,9 +112,9 @@ async function fetchModels(models, vars, samples, startDate, endDate, base){
         return h[`${v}_${m.id}`] || (models.length === 1 ? h[v] : null) || null;
       });
     }
-    /* o modelo respondeu se trouxe chuva; numa consulta sem chuva (só a da neblina), se trouxe a primeira variável pedida */
-    const pr = data.precipitation || data[vars[0].replace(/_previous_day\d+$/, '')];
-    out[m.id] = (pr && pr.some(a => a && a.some(x => x != null))) ? {t0: times[0] * 1000, n: times.length, data} : null;
+    /* Uma variável ausente não invalida as demais. */
+    const pr = Object.values(data).flat();
+    out[m.id] = (pr && pr.some(a => a && a.some(x => x != null))) ? {...weatherMeta(j), t0: times[0] * 1000, n: times.length, data} : null;
   }
   out.elev = arr.map(loc => (typeof loc.elevation === 'number' ? loc.elevation : null));
   return out;
@@ -126,7 +134,7 @@ function expandDet(d, map){
   if(!map || !d) return d;
   const data = {};
   for(const v in d.data){ const rows = d.data[v]; data[v] = rows ? map.map(k => rows[k]) : rows; }
-  return {t0: d.t0, n: d.n, data};
+  return {...d, data};
 }
 
 /* quando a previsão vem toda do Google, os modelos não são consultados: fica este conjunto vazio no lugar */
@@ -194,7 +202,7 @@ async function loadWeather(samples, dep, routeDur){
       throw new AppError('O serviço de previsão não respondeu.' + why + ' Tente de novo em instantes.');
     }
   }
-  return wx;
+  return Object.assign(wx, weatherAge([wx.models, wx.extra.data, wx.lag.data, wx.ens.data]));
 }
 /* Neblina quando a previsão vem toda do Google. Fora do Japão e da Coreia o Google não dá aviso de neblina, só a
    visibilidade prevista, que raramente cai o bastante. Então a neblina vem também dos modelos do Open-Meteo, como era
@@ -218,14 +226,14 @@ async function loadFog(samples, dep, routeDur){
   }
   const fog = {models: {}, list: [], pts: Q.length, span: [Date.parse(startDate + 'T00:00:00Z'), Date.parse(endDate + 'T23:00:00Z')]};
   list.forEach(m => { const d = r[m.id]; if(d){ fog.models[m.id] = expandDet(d, sub.map); fog.list.push(m); } });
-  return fog.list.length ? fog : null;
+  return fog.list.length ? Object.assign(fog, weatherAge([fog.models])) : null;
 }
 
 /* a previsão carregada cobre uma viagem que sai em dep? */
 const wxCovers = (wx, dep, dur) => !!(wx && wx.span && dep >= wx.span[0] && dep + dur * 1000 * 1.3 <= wx.span[1]);
 
 /* a hora (índice) de um conjunto de dados que cobre o instante t; -1 se estiver fora */
-const hourIdx = (d, t) => { const x = (t - d.t0) / HOUR; if(x < -1) return -1; const h = Math.max(0, Math.ceil(x - 1e-9)); return h < d.n ? h : -1; };
+const hourIdx = (d, t) => { const x = (t - d.t0) / HOUR; if(x < -1) return -1; const h = Math.floor(x) + 1; return h < d.n ? h : -1; };
 
 /* os modelos detalhados que entram no conjunto, com o peso de cada um */
 function detMembers(W){
@@ -243,7 +251,7 @@ function detMembers(W){
 function ensAt(i, t){
   const W = S.wx, E = W.ens, N = S.samples.length, cal = Calib.active(), lagged = cal && Calib.needsLags();
   const K = detWorth(Math.max(0, (t - Date.now()) / HOUR));
-  const pairs = [], lagPairs = [];                    /* [valor, peso, limiar de chuva] */
+  const pairs = [];                    /* [valor, peso, limiar de chuva] */
   let nE = 0, wetE = 0, tb = 0, wb = 0, ta = 0, wa = 0, tm = 0, sm = 0;
   /* para a curva do ajuste: a chuva prevista 2 a 4 h antes e depois, e o volume na hora */
   const side = (arr, h, n, w, th) => {
@@ -252,9 +260,9 @@ function ensAt(i, t){
       const hh = h + dk;
       if(hh < 0 || hh >= n) continue;
       const v = arr[hh];
-      if(v == null) continue;
-      if(dk < 0){ tb += w; if(v >= th){ wb += w; lagPairs.push([v, w, th]); } }
-      else { ta += w; if(v >= th){ wa += w; lagPairs.push([v, w, th]); } }
+      if(!Number.isFinite(v) || v < 0) continue;
+      if(dk < 0){ tb += w; if(v >= th) wb += w; }
+      else { ta += w; if(v >= th) wa += w; }
     }
   };
   if(E && E.list.length) for(const e of E.list){
@@ -263,7 +271,7 @@ function ensAt(i, t){
     const rows = d.rows[i], th = Calib.thr(e.id);
     for(let m = 0; m < rows.length; m++){
       const v = rows[m][h];
-      if(v == null) continue;
+      if(!Number.isFinite(v) || v < 0) continue;
       pairs.push([v, 1, th]); nE++;
       if(v >= WET) wetE++;
       if(lagged){ tm += 1; sm += Math.cbrt(Math.min(v, 20)); side(rows[m], h, d.n, 1, th); }
@@ -274,12 +282,14 @@ function ensAt(i, t){
     const d = mem.d, h = hourIdx(d, t);
     if(h < 0) continue;
     const P = d.data.precipitation, th = Calib.thr(mem.id);
+    /* Um vizinho não preenche uma lacuna na hora e no ponto avaliados. */
+    if(!Number.isFinite(P[i]?.[h]) || P[i][h] < 0) continue;
     let got = false;
     for(const nb of NB){
       const j = i + nb[0], hh = h + nb[1];
-      if(j < 0 || j >= N || hh < 0 || hh >= d.n || !P[j]) continue;
+      if(j < (S.liveFrom || 0) || j >= N || hh < 0 || hh >= d.n || !P[j]) continue;
       const v = P[j][hh];
-      if(v == null) continue;
+      if(!Number.isFinite(v) || v < 0) continue;
       pairs.push([v, nb[2] * mem.w * K, th]); got = true;
     }
     if(got) nD++;
@@ -290,7 +300,7 @@ function ensAt(i, t){
     }
   }
   if(nE < 10 && nD < 2) return null;
-  let tot = 0, wet = 0, wetT = 0, w2 = 0, w6 = 0;
+  let tot = 0, wet = 0, wetT = 0, w2 = 0, w6 = 0, w15 = 0;
   const wetPairs = [];
   for(const q of pairs){
     tot += q[1];
@@ -298,33 +308,33 @@ function ensAt(i, t){
     if(q[0] >= q[2]){ wetT += q[1]; wetPairs.push(q); }
     if(q[0] >= 2) w2 += q[1];
     if(q[0] >= 6) w6 += q[1];
+    if(q[0] >= 15) w15 += q[1];
   }
   const popRaw = wet / tot, xT = wetT / tot;
   const pop = cal ? Calib.prob([xT, tb ? wb / tb : 0, ta ? wa / ta : 0, tm ? sm / tm : 0]) : popRaw;
-  let p2 = w2 / tot, p6 = w6 / tot;
-  if(cal){ const r = xT > 0 ? pop / xT : 0; p2 = Math.min(pop, p2 * r); p6 = Math.min(p2, p6 * r); }    /* as chances de chuva moderada e forte encolhem na mesma proporção */
-  const src = wetPairs.length ? wetPairs : lagPairs;        /* sem chuva prevista na hora, a força vem da chuva prevista nas horas vizinhas */
-  return {n: nE, nDet: nD, pop, popRaw, cal: !!cal, p2, p6,
+  let p2 = w2 / tot, p6 = w6 / tot, p15 = w15 / tot;
+  if(cal){ const r = xT > 0 ? pop / xT : 0; p2 = Math.min(pop, p2 * r); p6 = Math.min(p2, p6 * r); p15 = Math.min(p6, p15 * r); }    /* as chances de chuva moderada e forte encolhem na mesma proporção */
+  return {n: nE, nDet: nD, pop, popRaw, cal: !!cal, p2, p6, p15,
     popSim: nE >= 10 ? wetE / nE : null,            /* só as simulações, como era antes: fica guardado para a conferência */
-    wetMed: src.length ? wqtl(src.slice(), 0.5) : null, wetQ90: src.length ? wqtl(src, 0.9) : null};
+    wetMed: wetPairs.length ? wqtl(wetPairs.slice(), 0.5) : null, wetQ90: wetPairs.length ? wqtl(wetPairs, 0.9) : null};
 }
 
-/* a viagem inteira em cada previsão: cada simulação e cada modelo é uma história coerente no espaço e no tempo,
-   então "chove em algum ponto?" e "quantos minutos?" são contados por previsão, não trecho a trecho */
-function ensTrip(dep){
-  const W = S.wx, E = W.ens, k = 1 + S.slack, N = S.samples.length, mins = [], peaks = [], ws = [];
+/* Contar apenas cenários completos, percorrendo cada membro sem misturar pontos de cenários
+   diferentes. Um acumulado horário não informa quantos minutos chove durante o trajeto. */
+function ensTrip(dep, first = S.liveFrom || 0){
+  const W = S.wx, E = W.ens, k = 1 + S.slack, N = S.samples.length, wetPath = [], peaks = [], ws = [];
   const K = detWorth(Math.max(0, (dep - Date.now()) / HOUR));
   const walk = (get, w, th) => {
-    let wet = 0, peak = 0, known = 0;
-    for(let i = 0; i < N; i++){
+    let wet = false, peak = 0, known = 0;
+    for(let i = first; i < N; i++){
       const v = get(i);
-      if(v == null) continue;
+      if(!Number.isFinite(v) || v < 0) continue;
       known++;
-      if(v >= th) wet += S.samples[i].w * k;
+      if(v >= th) wet = true;
       if(v > peak) peak = v;
     }
-    if(known < N * 0.9) return 0;
-    mins.push(wet / 60); peaks.push(peak); ws.push(w);
+    if(!known || known !== N - first) return 0;
+    wetPath.push(wet); peaks.push(peak); ws.push(w);
     return 1;
   };
   const hs = new Int32Array(N);
@@ -340,38 +350,60 @@ function ensTrip(dep){
     for(let i = 0; i < N; i++) hs[i] = hourIdx(d, dep + S.samples[i].t * 1000 * k);
     nD += walk(i => (hs[i] < 0 || !P[i]) ? null : P[i][hs[i]], mem.w * K, Calib.thr(mem.id));
   }
-  const n = mins.length;
   if(nE < 10 && nD < 2) return null;
-  let tot = 0, mean = 0;
-  for(let q = 0; q < n; q++){ tot += ws[q]; mean += mins[q] * ws[q]; }
-  const share = f => { let a = 0; for(let q = 0; q < n; q++) if(f(q)) a += ws[q]; return a / tot; };
-  const pairs = () => mins.map((v, q) => [v, ws[q]]);
-  return {n: nE, nDet: nD, pAny: share(q => mins[q] > 0), pMod: share(q => peaks[q] >= 2), pHeavy: share(q => peaks[q] >= 6),
-    minMean: mean / tot, minQ10: wqtl(pairs(), 0.1), minQ50: wqtl(pairs(), 0.5), minQ90: wqtl(pairs(), 0.9)};
+  const total = ws.reduce((a,w) => a+w, 0);
+  const share = f => ws.reduce((a,w,q) => a + (f(q) ? w : 0), 0) / total;
+  return {n:nE, nDet:nD, pAny:share(q => wetPath[q]), pMod:share(q => peaks[q] >= 2),
+    pHeavy:share(q => peaks[q] >= 6), pVeryHeavy:share(q => peaks[q] >= 15)};
 }
 
-/* A chance de chuva principal é a do Google, onde ela existe (com chave e viagem nos próximos 7 dias): nas verificações
-   feitas com este app, ela errou bem menos que a do conjunto de modelos. O conjunto continua dando o volume "se chover",
-   o tipo de chuva e a chance das viagens que o Google não alcança. */
-const primGoogle = () => !S.demo && Prefs.get().prim !== 'app' && !!Goog.getKey();
+const primGoogle = () => !S.demo && Prefs.get().prim !== 'app' && Goog.allowed();
+const validPop = x => Number.isFinite(x) && x >= 0 && x <= 1;
+const passStart = t => Math.floor(t / HOUR) * HOUR;
+
+/* Uma informação por fenômeno e intervalo. Cada tela pode encurtar o texto, mantendo o mesmo critério. */
+function pointRisks(p){
+  const out = [];
+  const add = (kind, level, label, source, evidence) => out.push({
+    kind, level, label, source, evidence, from: p.from, to: p.to, t: p.t, i: p.i,
+    when: source === 'Google' ? p.googleAt : p.modelsAt, partial: p.partial
+  });
+  if(p.thunder) add('thunder', 3, 'Trovoada possível' + (p.th != null && p.th >= 40 ? ' (' + nf(p.th) + '%)' : ''), p.thunderSource, p.th);
+  if(p.wind) add('wind', 3, 'Rajadas de ' + nf(Math.round(p.gust)) + ' km/h', p.gustSource, p.gust);
+  if(p.lowVis) add('visibility', p.vis <= 1000 ? 3 : 2, 'Visibilidade reduzida (' + visText(p.vis) + ')', p.visSource, p.vis);
+  if(p.fog) add('fog', 2, 'Neblina possível', p.fogBy.m ? 'Open-Meteo' : 'Google', p.fogBy);
+  if(p.heat) add('heat', 2, 'Calor de ' + nf(Math.round(p.temp)) + ' °C', p.tempSource, p.temp);
+  if(p.gqpf >= 2) add('rain', p.gqpf >= 6 ? 3 : 2, nf(p.gqpf, 1) + ' mm previstos em uma hora', 'Google', p.gqpf);
+  else if(p.ens && p.ens.p2 >= 0.3){
+    const strong = p.ens.p6 >= 0.3;
+    add('rain', strong ? 3 : 2, pct(strong ? p.ens.p6 : p.ens.p2) + ' de chance de ' + (strong ? '6' : '2') + ' mm ou mais em uma hora', 'Open-Meteo', p.ens.p2);
+  } else if(!p.ens && p.klass >= 2 && p.catIf >= 2 && p.amtSource === 'Open-Meteo'){
+    add('rain', p.catIf >= 3 ? 3 : 2, 'Possibilidade de chuva de ' + nf(p.amt, 1) + ' mm em uma hora', 'Open-Meteo', p.amt);
+  }
+  return out.sort((a,b) => b.level - a.level);
+}
 
 /* ================= a viagem para um horário de saída ================= */
 function computeTrip(dep){
   const k = 1 + S.slack, md = MODES[S.mode], models = S.wx.list, useG = primGoogle();
+  const first = clamp(S.liveFrom || 0, 0, S.samples.length - 1);
   const pts = S.samples.map((s, i) => {
     const t = dep + s.t * 1000 * k;
+    if(i < first) return {i, t, km: s.dist / 1000, past: true, pop: null, amt: null, klass: 0, risks: [],
+      per: Object.fromEntries(models.map(m => [m.id, {p:null, code:null}]))};
     const per = {}, ps = [], temps = [], capes = [], wetHR = [];
     let gust = null, vis = null, night = null, thunder = 0, sky = null, sumP = 0, sumS = 0;
     /* neblina: quantos modelos a preveem (código de neblina ou visibilidade abaixo de 1 km), de quantos com dado */
-    let fogM = 0, fogOf = 0, fogG = false;
+    let fogM = 0, fogOf = 0, fogG = false, codeKnown = false;
     const fogVote = (code, v) => {
       if(code == null && v == null) return;
       fogOf++;
-      if(code === 45 || code === 48 || (v != null && v < 1000)) fogM++;
+      if(code === 45 || code === 48) fogM++;
     };
     for(const m of models){
       const d = S.wx.models[m.id];
-      const p = valueAt(d, 'precipitation', i, t, 'bucket');
+      const raw = valueAt(d, 'precipitation', i, t, 'bucket');
+      const p = Number.isFinite(raw) && raw >= 0 ? raw : null;
       const sh = valueAt(d, 'showers', i, t, 'bucket');
       const cp = valueAt(d, 'cape', i, t, 'near');
       const code = valueAt(d, 'weather_code', i, t, 'bucket');
@@ -388,17 +420,18 @@ function computeTrip(dep){
       if(v != null) vis = vis == null ? v : Math.min(vis, v);
       if(dn != null && night == null) night = dn === 0;
       if(code != null){
+        codeKnown = true;
         if(code >= 95) thunder++;
         if(sky == null && code <= 3) sky = code;
       }
-      fogVote(code, v);
+      fogVote(valueAt(d, 'weather_code', i, t, 'near'), v);
     }
     /* só o Google em uso: a neblina dos modelos vem da consulta leve (loadFog), que chega logo depois da tela */
     if(!models.length && S.wx.fog) for(const m of S.wx.fog.list){
       const d = S.wx.fog.models[m.id];
-      const code = valueAt(d, 'weather_code', i, t, 'bucket'), v = valueAt(d, 'visibility', i, t, 'near');
+      const v = valueAt(d, 'visibility', i, t, 'near');
       if(v != null) vis = vis == null ? v : Math.min(vis, v);
-      fogVote(code, v);
+      fogVote(valueAt(d, 'weather_code', i, t, 'near'), v);
     }
     const n = ps.length;
     const med = n ? median(ps) : null, max = n ? Math.max(...ps) : null, min = n ? Math.min(...ps) : null;
@@ -407,28 +440,29 @@ function computeTrip(dep){
     const ens = ensAt(i, t);
 
     const popApp = ens ? ens.pop : (n ? wetHR.length / n : null);
-    /* a chance mostrada: a do Google, onde ele alcança; senão, a do conjunto de modelos */
-    const gq = useG ? Goog.at(i, t) : null;
-    const pop = gq ? gq.pop : popApp;
-    /* o que os modelos não trouxeram (ou quando só o Google entra) vem do Google: temperatura, rajada, visibilidade, dia ou noite, trovoada */
+    const gq = !S.demo ? Goog.at(i, t) : null;
+    const usePop = !!(useG && gq && validPop(gq.pop));
+    const pop = usePop ? gq.pop : (popApp ?? (gq && validPop(gq.pop) ? gq.pop : null));
+    const gqpf = gq && Number.isFinite(gq.qpf) && gq.qpf >= 0 ? gq.qpf : null;
+    const th = gq && Number.isFinite(gq.th) && gq.th >= 0 && gq.th <= 100 ? gq.th : null;
+    const thunderG = !!(gq && (th >= 40 || /THUNDER/.test(gq.type || '')));
+    const thunderSource = thunderG ? 'Google' : 'Open-Meteo';
+    const open = 'Open-Meteo';
+    let tempSource = open, gustSource = open, visSource = open;
     if(gq){
-      if(temp == null && gq.temp != null) temp = gq.temp;
-      if(gust == null && gq.gust != null) gust = gq.gust;
-      if(gq.vis != null) vis = vis == null ? gq.vis : Math.min(vis, gq.vis);     /* a visibilidade mais baixa entre as fontes */
-      if(night == null && gq.day != null) night = gq.day === false;
-      if(!n && ((gq.th != null && gq.th >= 40) || /THUNDER/.test(gq.type || ''))) thunder++;
-      /* neblina pelo Google: ele não tem um aviso próprio de neblina fora do Japão e da Coreia, só a visibilidade prevista.
-         Conta como neblina possível a visibilidade de até 1 km, ou de até 2 km com o ar quase saturado e sem chuva forte
-         (previsões de visibilidade costumam ficar acima do que se vê na estrada). Soma-se à dos modelos: basta uma fonte. */
-      if(gq.vis != null && (gq.vis <= 1000 || (gq.vis <= 2000 && gq.rh != null && gq.rh >= 95 && !(gq.qpf >= 2)))) fogG = true;
+      if((useG || temp == null) && gq.temp != null){ temp = gq.temp; tempSource = 'Google'; }
+      if(gq.gust != null && (gust == null || gq.gust > gust)){ gust = gq.gust; gustSource = 'Google'; }
+      if(gq.vis != null && (vis == null || gq.vis < vis)){ vis = gq.vis; visSource = 'Google'; }
+      if((useG || night == null) && gq.day != null) night = !gq.day;
+      fogG = /FOG/.test(gq.type || '') || (gq.vis != null && gq.vis <= 2000 && gq.rh >= 95 && gqpf != null && gqpf < 2);
     }
-    let klass = klassOf(pop);
-    let amt = ens ? ens.wetMed : (wetHR.length ? median(wetHR) : null);
-    /* o Google vê chuva e o conjunto não tem volume para dar: usa o volume esperado pelo Google, dividido pela chance */
-    if(klass && amt == null && gq && gq.qpf != null && gq.pop >= 0.1) amt = clamp(gq.qpf / gq.pop, 0.2, 30);
-    if(klass && amt == null) amt = 0.3;
-    if(!klass) amt = null;
-    const hi = !klass ? 0 : ens ? Math.max(amt, ens.wetQ90 || 0) : Math.max(amt, max || 0);
+    const lowVis = vis != null && (vis <= 1000 || (vis <= 2000 && fogG));
+    const klass = klassOf(pop);
+    const conditional = ens ? ens.wetMed : (wetHR.length ? median(wetHR) : null);
+    const googleAmount = gqpf != null && (useG || conditional == null);
+    const amt = googleAmount ? gqpf : conditional;
+    const hi = googleAmount ? gqpf : (ens ? ens.wetQ90 : (wetHR.length ? Math.max(...wetHR) : null));
+    const amtSource = amt == null ? null : googleAmount ? 'Google' : open;
     /* os modelos principais ainda podem destoar do conjunto: 2 = pico mais forte; 1 = chuva onde o conjunto dá pouca chance */
     const hrMore = (!ens || !n) ? 0 : (klass >= 2 && max != null && catOf(max) > catOf(hi)) ? 2 : (!gq && klass < 2 && wetHR.length * 2 >= n) ? 1 : 0;
     /* tipo de chuva: pancada (convectiva, localizada) ou contínua (de frente, espalhada).
@@ -441,62 +475,62 @@ function computeTrip(dep){
       if(!regime && gq && gq.type) regime = /SHOWER|THUNDER/.test(gq.type) ? 'pancada' : /RAIN/.test(gq.type) ? 'continua' : null;
     }
 
-    return {
-      i, t, km: s.dist / 1000, w: s.w * k, per, n, med, max, min, wetN: wetHR.length, cat: catOf(med), prob: null,
-      temp, gust, vis, night: !!night, sky, cape,
-      thunder: thunder > 0, fog: fogM > 0 || fogG,
-      /* de onde veio o aviso de neblina, e se alguma fonte disse algo sobre ela neste trecho */
-      fogBy: {g: fogG, m: fogM, of: fogOf}, fogKnown: fogOf > 0 || !!(gq && gq.vis != null),
-      wind: gust != null && gust >= md.gust,
-      heat: md.heat != null && temp != null && temp >= md.heat,
-      ens, pop, popApp, src: gq ? 'g' : 'app', gqpf: gq ? gq.qpf : null, klass, amt, catIf: klass ? Math.max(1, catOf(amt)) : 0, hi, hrMore,
-      regime, shower: regime === 'pancada' && klass >= 2
+    const from = gq?.start ?? passStart(t), to = gq?.end ?? (from + HOUR);
+    const partial = pop == null || gust == null || temp == null || vis == null ||
+      (!codeKnown && th == null && !thunderG) || (klass > 0 && amt == null);
+    const p = {
+      i, t, from, to, partial, km: s.dist / 1000, w: s.w * k, per, n, med, max, min, wetN: wetHR.length, cat: catOf(med),
+      temp, gust, vis, night, sky, cape, th, lowVis, thunderSource, gustSource, tempSource, visSource,
+      thunder: thunder > 0 || thunderG, thunderKnown: codeKnown || th != null || thunderG, fog: fogM > 0 || fogG,
+      fogBy: {g: fogG, m: fogM, of: fogOf}, fogKnown: fogOf > 0 || vis != null || fogG,
+      wind: gust != null && gust >= md.gust, heat: md.heat != null && temp != null && temp >= md.heat,
+      ens, pop, popApp, src: pop == null ? null : (usePop || popApp == null) ? 'g' : 'app', gqpf, klass, amt, amtSource, conditional,
+      catIf: catOf(amt), hi, hrMore, regime, shower: regime === 'pancada' && klass >= 2,
+      googleAt: gq && gq.when, modelsAt: S.wx.fetchedAt || S.wx.fog?.fetchedAt || S.wxAt,
+      disagreement: !!(gq && ((thunderG && codeKnown && !thunder) || (thunder && th != null && !thunderG) ||
+        (validPop(gq.pop) && popApp != null && Math.abs(gq.pop - popApp) >= 0.3)))
     };
+    p.risks = pointRisks(p);
+    return p;
   });
 
-  /* trechos com chuva possível ou provável (tolera um intervalo curto) */
-  const gapOk = Math.max(2, Math.round(pts.length / 18));
-  const episodes = []; let cur = null;
-  pts.forEach((p, i) => {
-    if(p.klass < 2) return;
-    if(cur && i - cur.b <= gapOk) cur.b = i; else { cur = {a: i, b: i}; episodes.push(cur); }
-  });
-  for(const e of episodes){
-    let pk = e.a, kk = 0, sh = 0, ct = 0;
-    for(let i = e.a; i <= e.b; i++){
-      if((pts[i].amt || 0) > (pts[pk].amt || 0)) pk = i;
-      if(pts[i].klass > kk) kk = pts[i].klass;
-      if(pts[i].klass >= 2){ if(pts[i].regime === 'pancada') sh++; else if(pts[i].regime) ct++; }
-    }
-    e.peak = pk; e.cat = pts[pk].catIf || 1; e.k = kk;
-    e.regime = sh > ct ? 'pancada' : ct > sh ? 'continua' : (sh ? 'mista' : null);
+  /* Uma lacuna ou uma mudança de classe inicia outro episódio. Não unir máximos distintos. */
+  const ahead = pts.slice(first), episodes = [];
+  for(const p of ahead){
+    if(p.klass < 2) continue;
+    const cur = episodes.at(-1);
+    if(cur && cur.b + 1 === p.i && cur.k === p.klass && cur.cat === p.catIf && cur.source === p.src){
+      cur.b = p.i;
+      if(p.pop > pts[cur.peak].pop) cur.peak = p.i;
+    } else episodes.push({a:p.i, b:p.i, peak:p.i, cat:p.catIf, k:p.klass, source:p.src, regime:p.regime});
   }
-  const detMin = pts.filter(p => p.med != null && p.med >= WET).reduce((a, p) => a + p.w, 0) / 60;
-  const et = ensTrip(dep);
-  const peak = pts.reduce((b, p) => (p.amt != null && (b == null || p.amt > b.amt)) ? p : b, null);
-  /* quando quase todos os trechos têm a chance do Google, os números da viagem inteira também saem dela:
-     a maior chance num trecho, os quilômetros com 30% ou mais e os minutos de chuva esperados (soma de chance x duração) */
-  const nG = pts.filter(p => p.src === 'g').length, prim = nG >= pts.length * 0.9 ? 'g' : nG ? 'mix' : 'app';
+  const known = ahead.filter(p => p.pop != null).length, total = ahead.length;
+  const coverage = {known, total, partial: ahead.some(p => p.partial)};
+  const peak = ahead.reduce((b,p) => p.amt != null && (!b || p.amt > b.amt) ? p : b, null);
+  const nG = ahead.filter(p => p.src === 'g').length;
+  const prim = nG === total ? 'g' : nG ? 'mix' : 'app';
+  const et = !nG && known === total ? ensTrip(dep, first) : null;
   let gt = null;
-  if(prim === 'g'){
-    let expSec = 0, iMax = 0, km30 = 0;
-    pts.forEach((p, i) => {
-      if(p.pop == null) return;
-      expSec += p.pop * p.w;
-      if(p.pop > (pts[iMax].pop || 0)) iMax = i;
-      if(p.pop >= 0.3) km30 += (S.samples[Math.min(pts.length - 1, i + 1)].dist - S.samples[Math.max(0, i - 1)].dist) / 2;
+  if(nG){
+    let km30 = 0, iMax = ahead.find(p => p.pop != null).i;
+    ahead.forEach(p => {
+      if(p.pop > pts[iMax].pop) iMax = p.i;
+      if(p.pop < 0.3) return;
+      const i = p.i, left = i === first ? S.liveDistance ?? S.samples[i].dist : (S.samples[i-1].dist + S.samples[i].dist) / 2;
+      const right = (S.samples[i].dist + S.samples[Math.min(i+1,pts.length-1)].dist) / 2;
+      km30 += Math.max(0, right - left);
     });
-    gt = {pMax: pts[iMax].pop || 0, iMax, expMin: expSec / 60, km30};
+    gt = {pMax: pts[iMax].pop, iMax, km30};
   }
-  return {dep, arr: dep + S.route.dur * 1000 * k, k, pts, episodes, et, detMin, prim, gt,
-    rainMin: gt ? gt.expMin : (et ? et.minMean : detMin), peak, hasData: pts.some(p => p.n > 0 || p.ens || p.src === 'g')};
+  return {dep, arr: dep + S.route.dur * 1000 * k, k, pts, episodes, et, prim, gt, peak, first, coverage,
+    hasData: ahead.some(p => p.pop != null || p.amt != null || p.vis != null || p.temp != null || p.gust != null || p.risks.length)};
 }
 
 /* janela de risco num ponto fixo: as horas em volta da passagem em que a chance fica em 30% ou mais */
 function riskWindow(i, t){
   const at = dh => {
     const g = primGoogle() ? Goog.at(i, t + dh * HOUR) : null;
-    if(g) return g.pop;
+    if(g && validPop(g.pop)) return g.pop;
     const e = ensAt(i, t + dh * HOUR); return e ? e.pop : null;
   };
   const p0 = at(0);
@@ -504,43 +538,28 @@ function riskWindow(i, t){
   let a = 0, b = 0;
   while(a > -5){ const p = at(a - 1); if(p == null || p < 0.3) break; a--; }
   while(b < 5){ const p = at(b + 1); if(p == null || p < 0.3) break; b++; }
-  const H = Math.ceil(t / HOUR) * HOUR;                      /* a hora cheia que cobre a passagem */
+  const H = passStart(t) + HOUR;
   return {from: H + (a - 1) * HOUR, to: H + b * HOUR, hours: b - a + 1};
 }
 
 /* resumo para cada horário de saída do dia (passo de 30 min) */
 function exploreDay(day0){
-  const k = 1 + S.slack, models = S.wx.list, now = Date.now(), out = [];
-  const useG = primGoogle() && S.goog && S.goog.pop && S.goog.routeId === S.routeId;
+  const k = 1 + S.slack, now = Date.now(), out = [], first = S.liveFrom || 0;
+  const useG = primGoogle() && S.trip && S.trip.prim !== 'app';
   for(let s = 0; s < 48; s++){
-    const dep = day0 + s * 30 * MIN;
-    let wetSec = 0, peak = 0, known = 0;
-    S.samples.forEach((sm, i) => {
-      const t = dep + sm.t * 1000 * k, ps = [];
-      for(const m of models){ const p = valueAt(S.wx.models[m.id], 'precipitation', i, t, 'bucket'); if(p != null) ps.push(p); }
-      if(!ps.length) return;
-      known++;
-      const med = median(ps);
-      if(med >= WET) wetSec += sm.w * k;
-      if(med > peak) peak = med;
-    });
-    const ok = known >= S.samples.length * 0.9;
+    const dep = day0 + s * 30 * MIN, past = dep < now - 10 * MIN;
     if(useG){
-      /* com o Google como fonte principal, os outros horários também usam a chance dele; onde ele não alcança, fica sem dado */
-      let exp = 0, pmax = 0, kn = 0;
-      S.samples.forEach((sm, i) => { const g = Goog.at(i, dep + sm.t * 1000 * k); if(!g) return; kn++; exp += g.pop * sm.w * k; if(g.pop > pmax) pmax = g.pop; });
-      const okG = kn >= S.samples.length * 0.9;
-      out.push({dep, past: dep < now - 10 * MIN, rainMin: okG ? exp / 60 : null, lo: null, hi: null, pAny: null, pMax: okG ? pmax : null, g: true,
-        cat: okG ? Math.max(pmax >= 0.3 ? 1 : 0, ok ? catOf(peak) : 0) : -1});
-      continue;
+      let pMax = 0;
+      for(let i = first; i < S.samples.length; i++){
+        const g = Goog.at(i, dep + S.samples[i].t * 1000 * k);
+        if(!g || !validPop(g.pop)){ pMax = null; break; }
+        pMax = Math.max(pMax, g.pop);
+      }
+      out.push({dep, past, pMax, g:true});
+    } else {
+      const et = ensTrip(dep, first);
+      out.push({dep, past, pAny: et ? et.pAny : null});
     }
-    const et = ensTrip(dep);
-    out.push({
-      dep, past: dep < now - 10 * MIN,
-      rainMin: et ? et.minMean : (ok ? wetSec / 60 : null),
-      lo: et ? et.minQ10 : null, hi: et ? et.minQ90 : null, pAny: et ? et.pAny : null,
-      cat: ok ? catOf(peak) : (et ? 1 : -1)
-    });
   }
   return out;
 }

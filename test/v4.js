@@ -32,16 +32,19 @@ const snap = p => p.evaluate(() => { const { S, Conf, Budget, detMembers } = win
       const pts = S.samples.filter((_, i) => i % 5 === 0);
       const rows = pts.map((s, k) => [+s.lat.toFixed(3), +s.lon.toFixed(3), Math.round((base + k * 30 * 60e3) / 60e3), k % 3 === 0 ? 0.8 : 0.2, k % 3 === 0 ? 0.6 : 0.3, k % 2 ? 1 : 0]);
       localStorage.setItem('tnc-conf-v1', JSON.stringify({ recs: [{ id: 'teste', made: Math.round((base - 86400e3) / 60e3), rows }] }));
+      window.__tempoNoCaminho.Conf.migrate();
     });
     await o.page.locator('#sheetbar button[data-sheet=full]').click(); await o.page.waitForTimeout(500);
     await o.page.locator('#conf-run').scrollIntoViewIfNeeded(); await o.page.locator('#conf-run').click(); await o.page.waitForTimeout(2500);
     console.log('CONFERIR:', await o.page.evaluate(() => document.querySelector('#conf-status').textContent + ' || ' + document.querySelector('#conf-out').innerText.replace(/\n+/g, ' | ')));
-    await o.page.locator('#conf-retro').click(); await o.page.waitForTimeout(6000);
-    console.log('TESTE 3 DIAS:', await o.page.evaluate(() => document.querySelector('#conf-status').textContent + ' || ' + document.querySelector('#conf-out').innerText.replace(/\n+/g, ' | ')).then(s => s.slice(0, 900)));
+    await o.page.locator('#conf-rows summary').first().click();
+    await o.page.locator('#conf-rows select').first().selectOption('1');
+    require('node:assert/strict').equal(await o.page.evaluate(() => window.__tempoNoCaminho.Conf.stats().n), 1);
+    console.log('DIÁRIO:', await o.page.evaluate(() => document.querySelector('#conf-status').textContent + ' || ' + document.querySelector('#conf-out').innerText.replace(/\n+/g, ' | ')).then(s => s.slice(0, 900)));
     console.log('RELATÓRIO:\n' + (await o.page.evaluate(() => window.__tempoNoCaminho.Conf.report())).slice(0, 900));
     await o.page.locator('#conf').scrollIntoViewIfNeeded(); await o.page.screenshot({ path: 'shots/v3-conf.png' });
     console.log('imagens de satélite pedidas:', o.log.requests.filter(u => /gibs/.test(u)).length, '| exemplo:', (o.log.requests.find(u => /gibs/.test(u)) || '').slice(0, 330));
-  } catch (e) { console.log('FALHA', e.message.slice(0, 300)); await o.page.screenshot({ path: 'shots/v3-fail.png' }); }
+  } catch (e) { process.exitCode = 1; console.log('FALHA', e.message.slice(0, 300)); await o.page.screenshot({ path: 'shots/v3-fail.png' }); }
   console.log('erros:', errs(o)); await o.browser.close();
 
   for (const [name, opt] of [['um modelo principal falha', { fail: ['ukmo_seamless'] }], ['sem simulações', { noEns: true }], ['sem rodada da véspera e sem satélite', { noPrev: true, noGibs: true }], ['seco', { dry: true }]]) {
@@ -50,8 +53,8 @@ const snap = p => p.evaluate(() => { const { S, Conf, Budget, detMembers } = win
       await planTrip(o.page); await o.page.waitForTimeout(2500);
       const s = await snap(o.page);
       console.log('###', name, '=>', JSON.stringify({ det: s.det, lag: s.lag, ens: s.ens, head: s.head, sub: s.sub.slice(0, 110), title: s.title, notes: s.notes.filter(n => /não resp|alcan|simula/.test(n)) }));
-      if (opt.noGibs) { await o.page.locator('#sheetbar button[data-sheet=full]').click(); await o.page.waitForTimeout(400); await o.page.locator('#conf-retro').scrollIntoViewIfNeeded(); await o.page.locator('#conf-retro').click(); await o.page.waitForTimeout(2500); console.log('   conferência sem serviço:', await o.page.evaluate(() => document.querySelector('#conf-status').textContent)); }
-    } catch (e) { console.log('###', name, 'FALHA', e.message.slice(0, 200)); }
+      if (opt.noGibs) { await o.page.locator('#sheetbar button[data-sheet=full]').click(); await o.page.waitForTimeout(400); await o.page.locator('#conf-run').scrollIntoViewIfNeeded(); await o.page.locator('#conf-run').click(); await o.page.waitForTimeout(2500); console.log('   conferência sem serviço:', await o.page.evaluate(() => document.querySelector('#conf-status').textContent)); }
+    } catch (e) { process.exitCode = 1; console.log('###', name, 'FALHA', e.message.slice(0, 200)); }
     console.log('   erros:', errs(o)); await o.browser.close();
   }
   o = await open(Object.assign({ offline: true }, M));

@@ -29,7 +29,9 @@ async function trip(time, label) {
     console.log(label, JSON.stringify(r, null, 1));
     if (r.primeiro) {
       await p.evaluate(i => { const b = document.querySelector(`#rows .row[data-i="${i}"]`); if (b) b.click(); }, r.primeiro.i); await p.waitForTimeout(500);
-      r.leitura = await p.evaluate(() => document.querySelector('#readout').innerText.replace(/\n+/g, ' | ').slice(0, 300));
+      // A aba Gráfico mostra os campos principais. Conferir também os detalhes completos.
+      await p.locator('#sheetbar button[data-sheet=full]').click();
+      r.leitura = await p.evaluate(() => document.querySelector('#readout').innerText.replace(/\n+/g, ' | '));
       console.log('  leitura do primeiro trecho com neblina:', r.leitura);
       await p.locator('#sheetbar button[data-sheet=half]').click(); await p.waitForTimeout(900);
       await p.screenshot({ path: `shots/v52-${label.toLowerCase().replace(/\W+/g, '-')}.png` });
@@ -49,10 +51,10 @@ async function trip(time, label) {
     && a.faixaNeblina && /Neblina/.test(a.camadas) && a.pedidosNeblina === 1 && a.outrosPedidosPrevisao === 0 && a.simulacoes === 0
     && /neblina também pelos modelos do Open-Meteo/.test(a.fatos) && /Neblina \| possível, em \d de \d modelos/.test(a.leitura || '') && /visibilidade de 400 m/.test(a.leitura || '');
   console.log('neblina dos modelos com o Google como fonte:', okA);
-  if (!okA) console.log('FALHA: neblina dos modelos');
+  if (!okA) { process.exitCode = 1; console.log('FALHA: neblina dos modelos'); }
   // meio do dia, sem neblina em fonte nenhuma: a faixa e a camada continuam à vista, vazias
   const b = await trip('12:30', 'MEIO-DIA');
   const okB = b && b.gOnly && b.comNeblina === 0 && b.faixaNeblina && /Neblina/.test(b.camadas) && b.pedidosNeblina === 1;
   console.log('faixa de neblina à vista sem neblina prevista:', okB);
-  if (!okB) console.log('FALHA: faixa de neblina sem neblina');
+  if (!okB) { process.exitCode = 1; console.log('FALHA: faixa de neblina sem neblina'); }
 })();

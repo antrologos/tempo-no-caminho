@@ -350,9 +350,10 @@ function styleJson(name) {
 }
 
 async function open(opt = {}) {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({executablePath: process.env.CHROMIUM_PATH ||
+    (!fs.existsSync(chromium.executablePath()) && fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined)});
   const ctx = await browser.newContext({
-    viewport: opt.viewport || { width: 1280, height: 900 }, deviceScaleFactor: opt.dpr || 1, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo',
+    serviceWorkers: "block", viewport: opt.viewport || { width: 1280, height: 900 }, deviceScaleFactor: opt.dpr || 1, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo',
     colorScheme: opt.dark ? 'dark' : 'light', hasTouch: !!opt.touch, isMobile: !!opt.touch
   });
   const page = await ctx.newPage();
@@ -362,6 +363,7 @@ async function open(opt = {}) {
 
   await page.route(/^https?:\/\//, async route => {
     const url = route.request().url(), u = new URL(url);
+    if (u.hostname === 'localhost' && u.pathname === '/index.html') return route.fulfill({path: path.join(ROOT, 'docs/index.html'), contentType: 'text/html; charset=utf-8'});
     if (opt.offline) return route.abort('blockedbyclient');
     const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/json; charset=utf-8', headers: { 'access-control-allow-origin': '*' }, body: typeof body === 'string' ? body : JSON.stringify(body) });
     try {
@@ -453,7 +455,7 @@ async function open(opt = {}) {
     } catch (e) { log.errors.push('mock: ' + e.message); return route.abort('failed'); }
   });
 
-  await page.goto('file://' + path.join(ROOT, 'docs/index.html') + (opt.hash || ''));
+  await page.goto('http://localhost/index.html' + (opt.hash || ''));
   return { browser, page, log };
 }
 

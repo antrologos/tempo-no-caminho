@@ -392,7 +392,8 @@ input[type="date"].input,input[type="time"].input{font-variant-numeric:tabular-n
 
 /* ---------- ajustes da versão 2.1 ---------- */
 .chart text.t{font-size:11.5px;font-weight:700;fill:var(--ink)}
-.alerts{display:none;flex-wrap:wrap;gap:6px;margin-top:10px}
+.alerts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.alerts:empty{display:none!important}
 .alert{display:inline-flex;align-items:center;gap:8px;height:32px;padding:1px 12px 0 7px;border-radius:999px;border:1px solid var(--line);background:none;font-size:13.5px;font-weight:600;color:var(--ink);white-space:nowrap}
 .alert .mini-sign{margin:0 2px;flex:none}
 .alert > .ic{width:16px;height:16px;color:var(--muted)}
@@ -648,7 +649,7 @@ body.drafting #layers{display:none}
 .mk-pass{width:14px;height:14px;border-radius:50%;background:#fff;border:3px solid #151A20;box-shadow:0 1px 5px rgba(0,0,0,.45);cursor:pointer}
 
 /* ---------- previsão toda do Google: os modelos saem da tela (versão 4.2) ---------- */
-.g-only #models,.g-only #conf-retro,.g-only #conf-toggle{display:none}
+.g-only #models{display:none}
 
 /* ---------- painel "Mapa", botão de centralizar e mapa do Google (versão 4.2) ---------- */
 .livemini{display:none}
@@ -683,3 +684,23 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
 
 /* painel recolhido: aviso de que a pessoa saiu do caminho traçado, ou de que a rota acabou de ser refeita (versão 4.3) */
 .livemini .lm-off{display:block;margin-top:6px;font-size:13.5px;line-height:1.35;color:var(--muted)}
+
+/* Consulta adicional e evidências locais */
+#wn-panel,#conf-rows details{margin:12px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.45}
+#wn-panel summary,#conf-rows summary{cursor:pointer;padding:12px 0;font-weight:650;color:var(--ink)}
+#wn-panel p,#wn-panel small,#conf-out{display:block;margin:4px 0 12px;white-space:pre-line;overflow-wrap:anywhere}
+#wn-panel a,#prefs a{color:var(--focus)}
+#data-age{border-left:4px solid var(--a1);padding:8px 10px;color:var(--ink);background:var(--soft)}
+#gsrc fieldset{min-width:0;border:1px solid var(--line);border-radius:10px;margin:14px 0 0;padding:10px 12px;line-height:1.45}
+#gsrc fieldset label,#prefs label:not(.pref),#conf label{display:flex;align-items:center;gap:8px;min-height:40px;cursor:pointer}
+#gsrc fieldset br{display:none}
+#gsrc fieldset input,#prefs input,#conf input{width:18px;height:18px;flex:none;accent-color:var(--focus)}
+#conf-rows label{flex-wrap:wrap;justify-content:space-between}
+#conf-out{font-size:14px;line-height:1.5}
+
+.alerts .alert{max-width:100%;height:auto;min-height:36px;white-space:normal;text-align:left;line-height:1.24;overflow-wrap:anywhere}
+#wn-panel small{color:var(--muted);font-size:12.5px}
+#wn-result{padding-top:8px}
+#wn-result:empty{display:none}
+#wn-panel .terms{margin-block:8px;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+#wn-check{min-height:40px}

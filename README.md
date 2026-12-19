@@ -4,9 +4,30 @@ Previsão do tempo ao longo de um trajeto. Você informa de onde sai, para onde 
 
 É um app de página única, que roda inteiro no navegador. Não tem servidor próprio nem cadastro.
 
-## Estado do projeto
+## [Abrir a versão 5.0](https://antrologos.github.io/tempo-no-caminho/)
 
-Experimental. A previsão de chuva hora a hora, num ponto, com um dia de antecedência, é pouco confiável em boa parte do Brasil, e o app mede isso em vez de esconder: guarda o que previu e, depois da viagem, compara com a chuva observada por satélite (seção "Verificação das previsões").
+O aplicativo permanece experimental. Considere o trecho, o intervalo de validade, a fonte e a idade dos dados antes de decidir. Consulte também a Defesa Civil e o INMET. Alertas no celular dependem da tela ativa, das permissões, da rede e da cobertura dos serviços.
+
+### O que mudou
+
+- Uma lacuna de previsão fica identificada. O zero continua válido. Trovoadas, rajadas, calor e baixa visibilidade podem produzir avisos mesmo sem chuva.
+- Um horário exato, como 10h00, pertence ao intervalo que começa às 10h00. O aplicativo identifica o fuso usado pelo aparelho. Ao atravessar fusos, confira a diferença para a hora local.
+- A maior chance por ponto do Google e a probabilidade de pegar chuva em algum trecho do conjunto aberto têm significados diferentes. A segunda exige cenários completos. O gráfico de saída compara probabilidades, sem converter chances horárias em minutos de chuva.
+- O volume do Google é o acumulado informado para o intervalo. O valor condicional dos modelos abertos descreve os cenários com chuva. Os dois ficam separados.
+- O diário opcional permite conferir os trechos com os próprios relatos. A atualização remove registros restritos do Google e desativa o antigo ajuste por imagem de satélite. Quando é possível separar os dados abertos, a migração os mantém no aparelho. Observações legadas ficam fora do novo cálculo de Brier.
+- Os [testes do laboratório](lab/README.md) funcionam mesmo com o aplicativo fechado. A coleta cobre 30 pontos fixos em dez corredores. O [relatório de avaliação](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/latest.json) e o [histórico](https://github.com/antrologos/tempo-no-caminho/tree/lab-open-data/data) são públicos. O painel usa apenas referências fixas e fontes independentes da chave do celular.
+
+### Modelos e limites da avaliação
+
+O modo aberto mantém as famílias ECMWF, GFS e ICON, com até 122 membros, quatro modelos principais (incluindo UKMO), até cinco séries adicionais e rodadas anteriores disponíveis. Os pesos herdados são heurísticos. No primeiro dia, cada modelo principal vale seis membros. O peso cai com a antecedência até um membro a partir de cinco dias. As séries extras recebem 60% do peso principal, e as da rodada anterior, 50%. Séries de um mesmo centro podem ter erros correlacionados.
+
+O [protocolo científico](lab/science/README.md) compara referências individuais, combinações calibradas e um modelo bayesiano hierárquico. Ele mede erros, alarmes falsos, eventos perdidos e cobertura por região e antecedência. Nenhum peso treinado é aplicado ao aplicativo automaticamente. A cobertura observacional é desigual e o laboratório ainda não comprovou ganho de precisão.
+
+### WeatherNext 3
+
+No celular, abra **Detalhes** e procure **Comparar com WeatherNext 3**. No computador, procure a opção no resumo. Escolha o trecho pela régua. Essa consulta pessoal usa o identificador `google_weathernext3_ensemble_mean` do Open-Meteo. As estatísticas não entram na previsão de segurança. P90 descreve um volume, sem indicar 90% de chance de chover. Os termos do serviço se aplicam.
+
+Para pesquisa com os 64 cenários do DeepMind, consulte o [adaptador histórico](lab/direct/README.md). O acesso depende da aprovação da conta Google Cloud e é separado da Weather API. O comando padrão só valida o pedido. O acesso ao armazenamento do conjunto exige projeto com faturamento e opção explícita de cobrança. O GitHub Actions não usa essa conta. As consultas históricas públicas do laboratório são separadas da avaliação prospectiva.
 
 ## Como usar
 
@@ -14,30 +35,32 @@ Experimental. A previsão de chuva hora a hora, num ponto, com um dia de anteced
 2. Se quiser, inclua paradas (até 8; a ordem muda arrastando) ou marque os pontos no próprio mapa, tocando nele. Sem paradas, o app mostra também as rotas alternativas, e você escolhe por qual ir. Para mudar só um trecho, puxe a linha da rota com o mouse (no computador) ou toque no mapa e escolha "Passar por aqui".
 3. Toque em "Traçar a rota". O app mostra o caminho e as rotas possíveis; a previsão só é buscada quando você confirma em "Ver o tempo neste caminho".
 4. Leia o resumo, o gráfico (chance de chuva em cima, volume embaixo) e a lista trecho a trecho.
-5. Opcional: no menu, em "Segunda fonte: Google", cole uma chave pessoal do Google Maps Platform com a Weather API e a Routes API liberadas. Com ela, o caminho e o tempo de viagem (com trânsito) passam a vir do Google, e a previsão do Google aparece ao lado da do app.
+5. Para usar o Google, habilite Weather API, Routes API e Map Tiles API e restrinja a chave ao site e a essas APIs. No menu, abra a seção do Google, salve a chave pessoal e escolha a rota do Google. Se o mapa não abrir, o app pode recorrer ao modo aberto. Verifique as [tarifas](https://developers.google.com/maps/billing-and-pricing/pricing) e configure cotas na conta. O contador local não controla o consumo de outros aparelhos.
 
 ## Acompanhar a viagem
 
-Com o site aberto em https ou instalado, o botão "Acompanhar a viagem" usa o GPS do aparelho, com a tela ligada. O painel mostra onde você está no caminho, a chegada prevista, o que vem em 10, 30 e 60 minutos e o próximo aviso. Durante o acompanhamento o app se atualiza sozinho: o trânsito a partir da posição, a cada 5 minutos; a chuva pelo Google nos trechos à frente, a cada 15 minutos; os modelos e as simulações do Open-Meteo (ou, com o Google como fonte, só a neblina dos modelos), a cada 3 horas. Se a pessoa ficar a mais de 800 m do caminho por mais de três minutos, a rota é refeita a partir de onde ela está (no máximo a cada 15 minutos e 8 vezes por viagem).
+Toque em **Iniciar acompanhamento** com a tela ligada. O GPS corrige o horário de passagem à frente. Na perda de posição ou com baixa precisão, a atualização de posição é suspensa. Um desvio persistente requer mais de uma posição confiável para refazer a rota. O app conserva a rota anterior se o recálculo falhar.
+
+Com cobertura e rede, o app tenta renovar o trânsito a cada 5 minutos, a previsão horária do Google a cada 15 minutos e as fontes abertas a cada 3 horas. Os relógios das tentativas e dos dados são separados. Alertas oficiais e chuva por minuto são opções independentes, desligadas inicialmente, consultadas em até quatro pontos por produto a cada 10 minutos. Cada página pode gerar custo. O sinal sonoro é opcional. O navegador ou o sistema pode suspender a execução em segundo plano. Não interaja com a tela ao dirigir.
 
 ## De onde vêm os dados
 
 | O quê | Serviço | Observações |
 |---|---|---|
 | Caminho e tempo de viagem | Google Routes API (com chave) ou OSRM nos servidores da FOSSGIS | sem chave, o caminho é o do OpenStreetMap, sem trânsito |
-| Previsão do tempo, com chave | Google Weather API | viagens nos próximos 7 dias: chance de chuva, volume, trovoada, temperatura, vento, visibilidade e dia ou noite; 10.000 chamadas por mês sem cobrança. Nesse caso os modelos só entram para a neblina (abaixo) |
-| Neblina, com chave | Google Weather API e Open-Meteo | o Google não dá aviso de neblina no Brasil: conta a visibilidade dele (até 1 km, ou até 2 km com o ar quase saturado) e, numa consulta leve ao Open-Meteo, o código do tempo e a visibilidade dos modelos ECMWF, GFS, ICON e UKMO (neblina ou visibilidade abaixo de 1 km). Basta uma fonte |
+| Tempo com chave | Google Maps Weather API | Até sete dias no aplicativo. O serviço não identifica o modelo por variável. Dados compatíveis do conjunto aberto podem complementar lacunas. |
+| Visibilidade | Google, Open-Meteo e boletins METAR opcionais via IEM | O aeroporto deve estar a até 5 km, com desnível de até 100 m e boletim de até 60 minutos. A pista pode ter outras condições. |
 | Previsão do tempo, sem chave ou além de 7 dias | Open-Meteo: simulações (ensembles) do ECMWF, GFS e ICON e modelos detalhados de até nove centros | uso gratuito não comercial, 10.000 chamadas por dia por rede |
 | Tipo de pista, faixas e piso | Overpass API (dados do OpenStreetMap) | lidos em dois pontos por trecho do caminho |
 | Relevo | Terrain Tiles (Mapzen, no programa de dados abertos da Amazon): dados SRTM, com malha de 30 m. Reserva: Open-Meteo Elevation (Copernicus, malha de 90 m) | altitude lida a cada 50 a 300 m do caminho, em até 32 imagens por viagem, sem chave e sem limite de uso; se as imagens não vierem, até 200 pontos no Open-Meteo |
 | Nomes de lugares | Photon (Komoot) | |
 | Mapa de fundo | Google Map Tiles API quando a rota é do Google; OpenFreeMap nos outros casos. Desenhado com MapLibre GL JS | os termos do Google exigem que a rota dele apareça sobre um mapa dele; se a Map Tiles API não estiver liberada na chave, o app usa mapa e rota do OpenStreetMap e avisa |
-| Chuva observada | NASA GIBS, produto IMERG | só na verificação; chega umas 5 horas depois |
+| Chuva observada no laboratório | NOAA GHCNh e importação de arquivos horários do INMET | Somente registros horários válidos. Boletins METAR e SPECI têm outra função e não substituem o pluviômetro. |
 
 ## Privacidade e chaves
 
 - Nada é enviado a um servidor do projeto, porque ele não existe. As consultas saem do seu navegador direto para os serviços acima.
-- Viagens salvas, preferências, a chave do Google e o registro das previsões ficam no armazenamento local do navegador, em cada aparelho.
+- Viagens salvas, preferências, chave e diário permanecem no navegador. Ative o diário se quiser guardar até 40 consultas abertas com horário e coordenadas aproximadas. O diário pode ser apagado na tela de verificação. Consulte também a seção de estatísticas de uso abaixo.
 - **Nunca coloque uma chave no código nem neste repositório.** A chave é digitada na tela e fica só no navegador de quem a digitou. Quem abre o site sem chave usa apenas os serviços gratuitos.
 - Depois de publicar, restrinja a sua chave no Google Cloud ao endereço do site (restrição por site) e às três APIs usadas: Weather API, Routes API e Map Tiles API.
 
@@ -47,7 +70,7 @@ Quem usa o app com uma chave própria responde pelo uso dela perante o Google. T
 
 - **Routes API**: o conteúdo dela não pode ser usado junto com um mapa que não seja do Google. Por isso o app só usa a rota do Google sobre o mapa do Google (Map Tiles API).
 - **Weather API, finalidade**: os termos proíbem usar os dados dela para recriar um produto do Google, e dão como exemplo um aplicativo de previsão do tempo cujo objetivo principal seja informar o tempo. Se este app se enquadra nesse exemplo é uma questão em aberto, que cada pessoa deve avaliar antes de usar a previsão do Google como fonte.
-- **Weather API, guarda de dados**: valores de previsão horária só podem ficar guardados por uma hora. A verificação das previsões guarda a chance do Google por mais tempo, até a chuva observada ficar disponível.
+- A previsão da Weather API é temporária e expira em até uma hora. O diário e o treinamento científico não recebem esses dados. As opções por minuto e de avisos têm contadores próprios. O acesso ao WeatherNext segue os [termos do DeepMind](https://storage.googleapis.com/weathernext-public/terms-of-use.pdf).
 
 ## Montar
 
@@ -60,23 +83,25 @@ python3 build.py
 Lê `src/` e escreve o site em `docs/`: um `index.html` com o CSS, o JavaScript e a fonte embutidos, mais o manifesto, o service worker e os ícones.
 
 - `src/template.html`, `src/styles.css`: página e estilos.
-- `src/app.1.js` a `src/app.3.js`: código, na ordem em que é juntado (dados e rota; previsão combinada; relevo e pista; verificação e ajuste; Google; telas; mapa e fluxo).
+- `build.py` define a ordem dos módulos de previsão, visibilidade, diário, Google, alertas, telas e acompanhamento. O módulo `src/weathernext.js` é independente do cálculo da rota.
 - `src/sw.js`, `src/manifest.webmanifest`: funcionamento sem conexão e instalação.
 
 ## Testar
 
-Os testes abrem o app num navegador controlado (Playwright) com todos os serviços simulados. Eles imprimem o que encontraram; não substituem um teste com os serviços reais. Dois deles rodam sem navegador: `test/relevo.js` (o cálculo de relevo em perfis montados) e `test/sw.js` (o que o service worker guarda). O `test/v31.js` confere o que as estatísticas de uso mandariam para fora do aparelho.
+A suíte inclui simulações controladas, testes de fronteira de horários e atualização com servidor local efêmero. Use `CHROMIUM_PATH` para selecionar um Chromium instalado. Para reproduzir a migração, indique em `TNC_OLD` a pasta `docs` da versão 4.7. A simulação não mede precisão em campo. Para testar a leitura de arquivos Zarr, instale as dependências opcionais em ambiente virtual de Python 3.12.
 
 ```
 npm install
 npx playwright install chromium
 python3 build.py
 npm test
+python3 -m pip install -r lab/direct/requirements.txt
+python3 -m unittest lab.test_collect lab.science.test_science lab.direct.test_adapter
 ```
 
 ## Como atualizar o site
 
-O site publicado é o conteúdo da pasta `docs`. Para atualizar, basta substituir, **dentro da pasta `docs`**, os arquivos `index.html` e `sw.js` pelos novos. Arquivos enviados soltos na raiz do repositório não mudam o site.
+Altere a versão no metadado de `src/template.html` e no `package.json`, incremente a versão de cache em `src/sw.js`, rode a suíte e publique os fontes e a pasta `docs/` gerada em `main`. Verifique o número da versão no site e o novo service worker.
 
 ## Publicar no GitHub Pages
 
@@ -101,17 +126,17 @@ No GoatCounter, em Settings → Data collection, vale deixar "Region" ligado par
 
 ## Instalar no celular
 
-Com o site aberto no Chrome do Android, use o menu e escolha "Instalar app" (ou "Adicionar à tela inicial"). O app abre em tela cheia e guarda a última consulta para uso sem conexão.
+No Chrome do Android, use o menu para instalar. No Safari do iPhone, use Compartilhar e Adicionar à Tela de Início. Sem rede, a interface instalada pode abrir em modo de exemplo. Cópias das previsões abertas só podem reaparecer na mesma consulta, por até seis horas e com indicação da idade.
 
 Não é preciso instalar de novo a cada versão: o app instalado é a própria página do site. Ele confere se há versão nova ao abrir e ao voltar para a tela; no menu, "Versão e atualização" mostra o número da versão e tem o botão "Procurar atualização". O número fica em `src/template.html`, na linha `<meta name="app-version">`, e deve subir a cada publicação.
 
 ## Limitações conhecidas
 
-- A chance de chuva sem ajuste costuma ser alta demais; a verificação mostra o quanto.
+- A calibração das probabilidades depende de observações futuras. Eventos raros, como neblina, chuva extrema e rajadas fortes, precisam de amostras suficientes por região.
 - O tipo de pista depende de como a estrada foi cadastrada no OpenStreetMap.
 - O relevo vem do terreno, e não da pista. O app tira do perfil o morro por cima de um túnel e o vale por baixo de um viaduto quando o terreno sobe ou desce mais do que uma estrada conseguiria (rampa acima de 12%); um túnel longo sob morro de encosta suave ainda pode aparecer como subida, e uma ponte longa sobre um vale largo, como descida.
 - A leitura da altitude nos mapas de terreno e as regras novas de serra (versão 4.5) foram testadas com terreno simulado e com um perfil real reconstruído (a Fernão Dias entre São Paulo e Varginha), não com as imagens reais do serviço.
-- Com a previsão do Google, o aviso de neblina depende da visibilidade prevista por ele (até 1 km, ou até 2 km com o ar quase saturado). Fora do Japão e da Coreia do Sul, a Weather API não tem um aviso próprio de neblina, e não foi medido com que frequência ela indica visibilidade baixa no Brasil.
+- Visibilidade reduzida pode resultar de chuva, nevoeiro ou fumaça. Um aeroporto próximo pode ficar em outra vertente. A análise do terreno não resolve o microclima de uma estrada.
 - A altitude e o tipo de pista não vêm do Google: o serviço de altitude dele é feito para servidores (ou exige carregar a biblioteca Maps JavaScript), e a Routes API não informa pista simples ou dupla, número de faixas nem pavimento.
 - Vários caminhos de dados só foram testados com serviços simulados antes de chegar ao uso real.
 

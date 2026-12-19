@@ -11,6 +11,15 @@ const errs = o => JSON.stringify(o.log.errors.filter(e => !/Failed to load resou
   try {
     await planTrip(p, { dayOffset: 0, time: '23:00' }); await p.waitForTimeout(4500);
     await ctx.setGeolocation(await at(14));
+    // Trocar o sensor do Chromium pode emitir POSITION_UNAVAILABLE. Simule a
+    // segunda leitura pelo callback do próprio watch, sem interromper o sinal.
+    await p.evaluate(() => {
+      const geo = navigator.geolocation, watch = geo.watchPosition.bind(geo);
+      geo.watchPosition = (ok, ...args) => {
+        window.emitFix = coords => ok({coords, timestamp: Date.now()});
+        return watch(ok, ...args);
+      };
+    });
     await p.locator('#live-btn').click();
     /* tempos encurtados para o teste: "fora do caminho" vale depois de 6 s, em vez de 3 minutos */
     await p.evaluate(() => window.__tempoNoCaminho.Live._every({ tick: 700, traf: 600000, goog: 600000, off: 6000, replan: 900000 }));
@@ -23,7 +32,10 @@ const errs = o => JSON.stringify(o.log.errors.filter(e => !/Failed to load resou
     q = await at(20); await ctx.setGeolocation({ latitude: q.latitude + 0.03, longitude: q.longitude, accuracy: 15 }); await p.waitForTimeout(2500);
     const m2 = await mini(); console.log('A 3 KM:', m2.slice(0, 300));
     const rotas0 = o.log.requests.filter(u => /routes\.googleapis/.test(u)).length;
-    await p.waitForTimeout(9000);
+    // A confirmação exige uma nova leitura do GPS depois do prazo de desvio.
+    await p.waitForTimeout(4800);
+    await p.evaluate(coords => window.emitFix(coords), { latitude: q.latitude + 0.031, longitude: q.longitude, accuracy: 15 });
+    await p.waitForTimeout(6500);
     const m3 = await mini(), st = await p.evaluate(() => { const { S } = window.__tempoNoCaminho; return { de: S.from && S.from.label, km: Math.round(S.route.dist / 1000), painel: document.querySelector('#layout').dataset.sheet }; });
     console.log('DEPOIS DO PRAZO (a rota simulada começa a 3 km da posição):', m3.slice(0, 300), '|', JSON.stringify(st), '| rotas novas pedidas:', o.log.requests.filter(u => /routes\.googleapis/.test(u)).length - rotas0);
     // a posição chega ao começo do caminho novo: a linha avisa que a rota foi refeita

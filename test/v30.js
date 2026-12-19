@@ -3,6 +3,8 @@
    método anterior (Open-Meteo, até 200 pontos).
    Na bancada, o terreno é o perfil da Dutra com ruído, um morro de 90 m a 30% do caminho e um vale de 70 m a 52%. */
 const { open, planTrip, profAlt, terrainAlt, TERR, tileLonLat } = require('./harness2');
+/* O tempo para gerar as imagens simuladas varia com a carga do navegador. */
+const ready = p => p.waitForFunction(() => !!window.__tempoNoCaminho.S.extra.relief, null, {timeout: 30000});
 const errs = o => JSON.stringify(o.log.errors.filter(e => !/Failed to load resource/.test(e)).slice(0, 5));
 let fails = 0;
 const check = (ok, what) => { console.log((ok ? 'ok    ' : 'FALHA ') + what); if (!ok) fails++; };
@@ -34,7 +36,7 @@ const serraOk = r => r.serras.length === 1 && r.serras[0].up === true && Math.ab
   {
     const o = await open({ viewport: { width: 1280, height: 900 } }); const p = o.page;
     try {
-      await planTrip(p); await p.waitForTimeout(6000);
+      await planTrip(p); await ready(p);
       const r = await state(p); base = r;
       console.log('A) MAPAS DE TERRENO', JSON.stringify({ src: r.src, fine: r.fine, pontosNaTela: r.n, de: Math.round(r.min), a: Math.round(r.max), serras: r.serras.map(q => `km ${q.km0.toFixed(1)}-${q.km1.toFixed(1)}: ${q.up ? 'subida' : q.up === false ? 'descida' : 'sobe e desce'} ${Math.round(q.dh)} m em ${(q.len / 1000).toFixed(1)} km`), classes: r.runs, pedacosNoMapa: r.slices }));
       console.log('   nota:', r.notas[0], '\n   legenda:', r.legenda, '\n   consumo:', r.custo);
@@ -67,7 +69,12 @@ const serraOk = r => r.serras.length === 1 && r.serras[0].up === true && Math.ab
       await p.screenshot({ path: 'shots/v53-relevo-mapa.png' });
       /* segunda consulta do mesmo caminho: as imagens já estão na memória */
       const before = tl.length;
-      await p.locator('#go').click().catch(() => {}); await p.waitForTimeout(6000);
+      const routeId = await p.evaluate(() => window.__tempoNoCaminho.S.routeId);
+      if (await p.locator('#pill').isVisible()) await p.locator('#pill').click();
+      await p.locator('#go').click();
+      await p.locator('#draft-go').click();
+      await p.waitForFunction(previous => window.__tempoNoCaminho.S.routeId !== previous, routeId);
+      await ready(p);
       const r2 = await state(p);
       check(tiles(o).length === before && r2.src === 'terreno' && serraOk(r2), 'consulta repetida: nenhuma imagem pedida de novo');
     } catch (e) { check(false, 'A: ' + e.message.slice(0, 300)); await p.screenshot({ path: 'shots/v53-fail.png' }); }
@@ -79,11 +86,11 @@ const serraOk = r => r.serras.length === 1 && r.serras[0].up === true && Math.ab
     const o = await open({ viewport: { width: 390, height: 844 }, dpr: 2, touch: true, dark: true }); const p = o.page;
     await p.addInitScript(() => { try { localStorage.setItem('tnc-gkey', 'AIza-x'); } catch (e) {} }); await p.reload();
     try {
-      await planTrip(p); await p.waitForTimeout(6500);
+      await planTrip(p); await ready(p);
       const r = await state(p);
       console.log('B) CELULAR, PREVISÃO DO GOOGLE', JSON.stringify({ src: r.src, fine: r.fine, serras: r.serras.length, amostras: r.amostras }), '\n   consumo:', r.custo);
       check(r.src === 'terreno' && serraOk(r) && elev(o).length === 0, 'relevo pelos mapas de terreno, sem pedido de altitude ao Open-Meteo');
-      check(/A previsão veio toda do Google/.test(r.custo) && !/a altitude do caminho/.test(r.custo) && /Altitude: mapas de terreno abertos/.test(r.custo), 'conta de consumo: a altitude saiu do Open-Meteo');
+      check(/Fonte horária principal · Google/.test(r.custo) && !/a altitude do caminho/.test(r.custo) && /Altitude: mapas de terreno abertos/.test(r.custo), 'conta de consumo: a altitude saiu do Open-Meteo');
       const i = r.amostras.indexOf('2');
       /* escolhe o trecho pela régua, com o teclado (a lista só mostra alguns trechos) */
       await p.evaluate(k => { const rc = document.querySelector('#ruler-chart'), key = q => rc.dispatchEvent(new KeyboardEvent('keydown', { key: q, bubbles: true })); key('Home'); for (let j = 0; j < k; j++) key('ArrowRight'); }, i); await p.waitForTimeout(500);
@@ -100,7 +107,7 @@ const serraOk = r => r.serras.length === 1 && r.serras[0].up === true && Math.ab
   for (const [opt, motivo, nome] of [[{ noTerrain: true }, 'sem conexão com o servidor', 'sem resposta'], [{ terrain403: true }, 'o servidor respondeu 403', 'recusa do servidor']]) {
     const o = await open(Object.assign({ viewport: { width: 1280, height: 900 } }, opt)); const p = o.page;
     try {
-      await planTrip(p); await p.waitForTimeout(6000);
+      await planTrip(p); await ready(p);
       const r = await state(p);
       console.log(`C) MAPAS DE TERRENO FORA (${nome})`, JSON.stringify({ src: r.src, pontos: r.n, serras: r.serras.length, motivo: r.err }), '\n   legenda:', r.legenda, '\n   consumo:', r.custo.slice(-190));
       check(r.src === 'om' && r.n === 200 && r.err === motivo, `reserva: altitude em 200 pontos do Open-Meteo (motivo: ${r.err})`);
@@ -116,7 +123,7 @@ const serraOk = r => r.serras.length === 1 && r.serras[0].up === true && Math.ab
   {
     const o = await open({ viewport: { width: 1280, height: 900 }, terrainAltOnly: true }); const p = o.page;
     try {
-      await planTrip(p); await p.waitForTimeout(6000);
+      await planTrip(p); await ready(p);
       const r = await state(p), tl = tiles(o), h1 = tl.filter(u => /\/\/s3\.amazonaws\.com\//.test(u)).length, h2 = tl.filter(u => /\/\/elevation-tiles-prod\.s3\.amazonaws\.com\//.test(u)).length;
       console.log('C2) SÓ O SEGUNDO ENDEREÇO RESPONDE', JSON.stringify({ src: r.src, serras: r.serras.length, tentativasNoPrimeiro: h1, imagensDoSegundo: h2 }));
       check(r.src === 'terreno' && serraOk(r) && h1 >= 1 && h1 <= 6 && h2 === r.fine.tiles && elev(o).length === 0, `o app passa para o segundo endereço depois de ${h1} tentativas e lê as ${h2} imagens`);
@@ -129,7 +136,7 @@ const serraOk = r => r.serras.length === 1 && r.serras[0].up === true && Math.ab
     const o = await open({ viewport: { width: 1280, height: 900 } }); const p = o.page;
     await p.addInitScript(() => { try { delete window.DecompressionStream; } catch (e) {} }); await p.reload();
     try {
-      await planTrip(p); await p.waitForTimeout(6000);
+      await planTrip(p); await ready(p);
       const r = await state(p);
       const dif = base && r.hs.length === base.hs.length ? Math.max(...r.hs.map((v, i) => Math.abs(v - base.hs[i]))) : NaN;
       console.log('D) SEM DecompressionStream', JSON.stringify({ src: r.src, how: r.fine && r.fine.how, serras: r.serras.length, difParaA: dif }));

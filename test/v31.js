@@ -33,7 +33,7 @@ const leaks = (o, extra = []) => hits(o).filter(h => {
       console.log('A) ABERTURA', JSON.stringify(h0.map(h => [h.p, h.t || '', h.e || '', h.ns || '', h.s || ''])));
       const pv = h0.find(h => h.p === '/tempo-no-caminho/');
       check(!!pv && pv.t === 'Tempo no caminho' && !pv.e && !pv.ns && /^\d+,\d+,\d+(\.\d+)?$/.test(pv.s) && !pv.r, 'abertura contada como a página "/tempo-no-caminho/", com o tamanho da tela e sem origem (aberto direto)');
-      check(h0.some(h => h.p === P + 'versão 4.7' && h.e === 'true' && !h.ns), 'versão contada como evento, uma vez por visita');
+      check(h0.some(h => h.p === P + 'versão 5.0' && h.e === 'true' && !h.ns), 'versão contada como evento, uma vez por visita');
       check(['aparelhos: novo', 'aparelhos: ativo na semana', 'aparelhos: ativo no mês'].every(n => h0.some(h => h.p === P + n && h.e === 'true' && h.ns === '1')), 'aparelho novo, ativo na semana e ativo no mês');
       check(h0.every(h => h.p === '/tempo-no-caminho/' || h.p.startsWith(P)), 'tudo leva "tempo-no-caminho" no nome (o painel é o mesmo de outros sites)');
       check(h0.every(h => h.host === 'teste.goatcounter.com'), 'tudo vai para o painel do app no GoatCounter');
