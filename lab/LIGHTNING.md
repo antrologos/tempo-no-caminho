@@ -12,6 +12,16 @@ A área de uso deste projeto é uma aproximação conservadora, definida entre 5
 
 O recorte inclui a maior parte da América do Sul, o Caribe, a América Central, o México, parte dos EUA e o sul do Canadá em torno de Toronto. Vancouver e Ushuaia ficam de fora. A aplicação só usa o produto se houver pontos elegíveis no trecho percorrido nos próximos 30 minutos. Se o percurso cruzar o limite ou ficar a menos de aproximadamente 20 km da borda, a cobertura aparece como parcial. O navegador aplica o filtro espacial no próprio aparelho. A mudança de área usa as mesmas 30 consultas de arquivos por rodada, sem envio de localização ao serviço.
 
+## Consulta direta durante a viagem
+
+O agendamento do GitHub pode atrasar. A partir da versão 5.12 o aplicativo visível tenta obter o boletim compartilhado a cada cinco minutos em viagens atuais no recorte. Se faltar o boletim, se o último arquivo válido tiver dez minutos ou mais ou se vierem menos de 15 arquivos, `src/glm.js` consulta o catálogo da NOAA no S3. A janela termina no último múltiplo de 20 segundos anterior ao corte de 40 segundos para publicação. A consulta usa apenas a data e a hora UTC. Como em qualquer conexão de rede, o provedor recebe o IP. A localização, o caminho e a chave pessoal ficam fora dessas chamadas.
+
+O navegador escolhe entre os 15 intervalos de 20 segundos dos cinco minutos finais da janela. Uma amostra por faixa de 100 segundos prioriza o arquivo mais novo da faixa. A opção ampliada busca os quinze intervalos. Quando o navegador indica economia de dados, só uma amostra pode ser lida. Os respectivos limites de tamanho acumulado dos arquivos nessa rodada são 1,8 MB, 7,5 MB e 0,6 MB, além do catálogo, dos boletins do GitHub e do código do leitor. São limites, e o tamanho real varia com a atividade observada. O prazo de consulta direta é de 30 segundos.
+
+O navegador processa os arquivos em um Web Worker, com até três downloads simultâneos. O leitor incorporado usa jsfive e pako, com licenças em `src/vendor/glm-hdf5.js`. O resultado sempre indica cobertura parcial na janela de dez minutos. A amostra pode perder flashes. A falta de sinal em uma amostra não apaga uma detecção válida dos boletins anteriores. Até cinco boletins ficam apenas na memória. A cada atualização, o app confronta os sinais com o trecho atual, observa a validade individual de 20 minutos e pausa a comparação se perder a posição durante o acompanhamento.
+
+Os testes `node test/glm-decode.js` e `node test/agora.js` usam um arquivo sintético para verificar leitura HDF5, horário, catálogo, orçamento, ausência de dados, interrupção e retorno da conexão. Na conferência com 24 arquivos reais da NOAA, o leitor do navegador e a rotina Python concordaram nos 7.459 sinais admitidos. Essa comparação avalia a leitura dos arquivos, sem aferir a precisão geográfica das detecções.
+
 ## Executar
 
 Em ambiente virtual Python 3.11 ou 3.12, na raiz do projeto, sem credenciais ou GPS pessoal.

@@ -2,7 +2,8 @@
 const Lightning = (() => {
   const MAX_AGE = 20 * MIN, RANGE = 20000;
   const checkbox = $('#pref-lightning'), box = $('#lightning');
-  let data = null, request = null, next = 0, timer, failed = false, mini = '';
+  const expanded = $('#pref-glm-expanded');
+  let bulletins = [], request = null, next = 0, timer, failed = false, mini = '';
   const utc = s => typeof s === 'string' && s.endsWith('Z') ? Date.parse(s) : NaN;
   // Mesmo recorte conservador de lab/lightning.py. O campo útil do GLM
   // não cobre os cantos do retângulo dos extremos de latitude e longitude.
@@ -47,7 +48,7 @@ const Lightning = (() => {
       if(!pts.some(p=> Math.abs(lat-p.lat)<.19 && Math.abs(lon-p.lon)<.30 && hav([lon,lat],[p.lon,p.lat])<=RANGE)) continue;
       count++; last=Math.max(time,last); expire=Math.min(expire,time+MAX_AGE);
     }
-    return {count,last,latest,begin,expire,partial};
+    return {count,last,latest,begin,expire,partial,direct:d.direct===true,received:d.received};
   }
   function describe(summary, now){
     if(!summary) return 'Atividade elétrica sem dados recentes. Não é possível excluir raios.';
@@ -55,9 +56,11 @@ const Lightning = (() => {
     const when = summary.count ? ' Sinal mais recente há ' + age(summary.last) + ' min.' : '';
     const where = ' perto do trajeto (até 20 km)';
     const observed = summary.count ? 'Atividade elétrica detectada' + where + '.' + when +
-      ' Pode ocorrer entre nuvens ou atingir o solo.' :
+      ' Pode ocorrer entre nuvens ou atingir o solo.' : summary.partial ?
+      'A cobertura é incompleta. Pode haver relâmpagos fora da amostra.' :
       'Sem detecção' + where + ' nos arquivos recebidos. Isso não exclui raios.';
-    return observed + ' Último boletim há ' + age(summary.latest) + ' min.' +
+    const source = summary.direct ? ' Consulta direta à NOAA · ' + summary.received + ' de 30 intervalos de 20 s.' : '';
+    return observed + source + ' Último boletim há ' + age(summary.latest) + ' min.' +
       (summary.partial ? ' Cobertura parcial.' : '');
   }
   function corridor(trip,route,now){
@@ -94,13 +97,50 @@ const Lightning = (() => {
     if(request){ request.abort(); next=0; }
     request=null;
   }
-  async function refresh(){
+  // Uma amostra parcial mais recente não apaga uma detecção ainda válida.
+  // Reavaliar a posição de cada sinal sempre que o motorista avança.
+  function remember(item,points){
+    const now=Date.now(), result=analyse(item,points,now);
+    if(!result) return null;
+    const latest=result.latest;
+    if(!bulletins.some(b=>utc(b.latest_at)===latest && b.received>=item.received)){
+      bulletins=[item,...bulletins.filter(b=>utc(b.latest_at)!==latest && now-utc(b.latest_at)<MAX_AGE)]
+        .sort((a,b)=>utc(b.latest_at)-utc(a.latest_at)).slice(0,5);
+    }
+    return result;
+  }
+  function currentResult(points,now){
+    let newest=null;
+    for(const b of bulletins){
+      // O próximo boletim não pode conter um sinal posterior ao que já achamos.
+      if(newest && newest.last>=utc(b.latest_at)) break;
+      const result=analyse(b,points,now);
+      if(!result) continue;
+      if(!newest) newest=result;
+      if(result.count && result.last>newest.last){
+        newest={...newest,count:result.count,last:result.last,expire:Math.min(newest.expire,result.expire)};
+      }
+    }
+    return newest;
+  }
+  async function refresh(points){
     const current=request=new AbortController();
     next=Date.now()+5*MIN;
     try{
-      const item = await Snapshots.get('lightning',{signal:current.signal});
+      const options={signal:current.signal};
+      let latest=null;
+      try{
+        const item=await Snapshots.get('lightning',options);
+        if(request!==current) return;
+        latest=remember(item,points);
+      }catch(_){ /* O satélite pode estar disponível mesmo se o GitHub estiver fora. */ }
       if(request !== current) return;
-      data=item; failed=false;
+      if(!latest || Date.now()-latest.latest>=10*MIN || latest.received<15){
+        const live=await DirectGLM.collect({...options,expanded:!!expanded?.checked});
+        if(request!==current) return;
+        if(!remember(live,points)) throw Error('Observação inválida');
+      }
+      failed=false;
     }catch(_){
       if(request !== current) return;
       failed=true;
@@ -114,21 +154,30 @@ const Lightning = (() => {
   function sync(){
     if(!checkbox || !box) return;
     clearTimeout(timer); mini='';
-    if(!checkbox.checked || document.hidden || S.demo || !S.trip || !S.route || Live.on() && Live.etaPaused()){
+    if(!checkbox.checked || document.hidden || S.demo || !S.trip || !S.route || Live.on() && (!Live.hasFix() || Live.etaPaused())){
       cancel(); display(''); return;
     }
     const now=Date.now(), points=corridor(S.trip,S.route,now);
-    if(!points.length || !points.some(p=>inBounds(p.lat,p.lon))){ cancel(); display(''); return; }
-    if(!request && now>=next) refresh();
-    const result=analyse(data,points,now);
-    if(result?.count) mini='Atividade elétrica perto do trajeto · GOES-19, há ' + Math.floor((now-result.last)/MIN) + ' min.';
-    if(request && !data) display('Buscando atividade elétrica nos próximos 30 min de trajeto…');
+    if(!points.length || !points.some(p=>inBounds(p.lat,p.lon))){
+      cancel(); display('');
+      if(S.trip.arr>=now && !Live.on()){
+        const wait=S.trip.dep-now-30*MIN;
+        timer=setTimeout(()=>sync(),wait>0 ? Math.min(wait,24*60*MIN) : MIN);
+      }
+      return;
+    }
+    if(!request && now>=next) refresh(points);
+    const result=currentResult(points,now);
+    if(result?.count) mini='Atividade elétrica perto do trajeto · GOES-19, há ' + Math.floor((now-result.last)/MIN) + ' min.' +
+      (result.partial ? ' Cobertura parcial.' : '');
+    if(request && !result) display('Buscando atividade elétrica nos próximos 30 min de trajeto…');
     else {
       const warning = failed ? 'Falha ao atualizar. ' : '';
       const brief = !result ? 'Sem informação recente sobre raios.' :
         (result.count ? 'Relâmpagos a até 20 km do trajeto há ' + Math.floor((now-result.last)/MIN) + ' min. O sinal pode vir de dentro das nuvens.' :
+        result.partial ? 'Os dados cobrem só parte do período. Pode haver raios.' :
         'Sem relâmpagos detectados perto do caminho. Ainda pode haver raios.') +
-        (result.partial ? ' Cobertura parcial.' : '');
+        (result.count && result.partial ? ' Cobertura parcial.' : '');
       display(warning + 'Trecho dos próximos 30 min. ' + describe(result,now),!!result?.count,warning + brief);
     }
     timer=setTimeout(()=>{ if(Live.on()) Live.render(); else sync(); },
@@ -136,12 +185,22 @@ const Lightning = (() => {
   }
   if(checkbox && box){
     checkbox.checked = Prefs.get().lightning !== false;
+    if(expanded){
+      expanded.checked=Prefs.get().glmExpanded===true;
+      expanded.disabled=!checkbox.checked;
+      expanded.addEventListener('change',()=>{
+        Prefs.set({glmExpanded:expanded.checked});
+        cancel(); next=0; sync();
+      });
+    }
     checkbox.addEventListener('change',()=>{
       Prefs.set({lightning:checkbox.checked});
-      if(!checkbox.checked){ data=null; next=0; failed=false; }
+      if(expanded) expanded.disabled=!checkbox.checked;
+      if(!checkbox.checked){ bulletins=[]; next=0; failed=false; }
       if(Live.on()) Live.render(); else sync();
     });
     document.addEventListener('visibilitychange',()=>sync());
+    window.addEventListener('online',()=>{ if(failed){ next=0; sync(); } });
   }
   return {inBounds,analyse,describe,corridor,sync,mini:()=>mini};
 })();

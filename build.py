@@ -5,7 +5,7 @@ import base64, json, pathlib, shutil, sys
 
 root = pathlib.Path(__file__).parent
 src = root / 'src'
-PARTS = ('app.1.js', 'vendor/tz.js', 'vendor/zones.js', 'solar.js', 'journey.js', 'app.1b.js', 'app.1c.js', 'snapshots.js', 'nearby.js', 'visibility.js', 'lightning.js', 'app.1d.js', 'app.1e.js', 'short.js', 'app.1f.js', 'app.2.js', 'weathernext.js', 'wnchart.js', 'compare.js', 'radar.js', 'camera.js', 'vehicle.js', 'deviation.js', 'places-br.js', 'places.js', 'app.3.js')
+PARTS = ('app.1.js', 'vendor/tz.js', 'vendor/zones.js', 'solar.js', 'journey.js', 'app.1b.js', 'app.1c.js', 'snapshots.js', 'nearby.js', 'visibility.js', 'glm.js', 'lightning.js', 'app.1d.js', 'app.1e.js', 'short.js', 'app.1f.js', 'app.2.js', 'weathernext.js', 'wnchart.js', 'compare.js', 'radar.js', 'camera.js', 'vehicle.js', 'deviation.js', 'places-br.js', 'places.js', 'app.3.js')
 
 font = base64.b64encode((src / 'fonts' / 'overpass-latin-wght-normal.woff2').read_bytes()).decode()
 css = (src / 'styles.css').read_text(encoding='utf-8').replace('__FONT__', font)
@@ -25,6 +25,8 @@ html = (src / 'template.html').read_text(encoding='utf-8').replace('/*__CSS__*/'
 out = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else root / 'docs'
 out.mkdir(parents=True, exist_ok=True)
 (out / 'index.html').write_text(html, encoding='utf-8')
+worker = ('vendor/glm-hdf5.js', 'glm-decode.js', 'glm-worker.js')
+(out / 'glm-worker.js').write_text('\n'.join((src / f).read_text(encoding='utf-8') for f in worker), encoding='utf-8')
 for f in ('manifest.webmanifest', 'sw.js', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'):
     shutil.copy(src / f, out / f)
 (out / '.nojekyll').write_text('', encoding='utf-8')

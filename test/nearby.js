@@ -11,15 +11,22 @@ const record = {id:'SBCT',kind:'METAR',lat:-25.53,lon:-49.17,alt:914,
 const snapshot = {schema:1,source:'NOAA-AWC',generated_at:'2026-12-19T09:12:00Z',stations:[record]};
 const tick = ()=>new Promise(resolve=>setImmediate(resolve));
 function app(snapshotFn){
-  const state = {now, calls:[], refresh:[], active:false, fix:true, paused:false};
+  const state = {now, calls:[], refresh:[], active:false, fix:true, paused:false, batches:[], events:{}};
   const S = {trip:{dep:now,arr:now+60*minute,k:1},samples:[{dist:0}],extra:{relief:{pts:profile}}};
   const Live = {on:()=>state.active,hasFix:()=>state.fix,etaPaused:()=>state.paused};
   const attrs = {};
   const opt = {checked:false, addEventListener:(_,fn)=>{attrs.change=fn;}};
   const output = {hidden:true,textContent:''};
   const document = {querySelector:id=>id==='#pref-visibility'?opt:output,addEventListener:()=>{}};
+  const window = {addEventListener:(event,fn)=>{state.events[event]=fn;}};
+  const fetch = async (url,options)=>{
+    state.batches.push({url,options});
+    if(!state.world) throw new Error('sem rede');
+    return {ok:true,headers:{get:()=>null},text:async()=>state.world};
+  };
   const getJSON = async url=>{
     state.calls.push(url);
+    if(state.fail) throw new Error('sem rede');
     return url.includes('currents') ? {features:[{properties:{
       station:'SBCT',lat:-25.53,lon:-49.17,utc_valid:record.observed_at,
       raw:'SBCT 190900Z VRB02KT 9999 VCFG BKN004 10/10 Q1010'
@@ -30,12 +37,13 @@ function app(snapshotFn){
     state.refresh.push(options.signal);
     return snapshotFn ? snapshotFn() : snapshot;
   }};
-  const {Visibility,Nearby} = new Function('S','document','getJSON','Prefs','Date','setTimeout','clearTimeout','Live','Snapshots',
+  const {Visibility,Nearby} = new Function('S','document','getJSON','Prefs','Date','setTimeout','clearTimeout','Live','Snapshots','fetch','window',
     core.slice(core.indexOf('const MIN ='),core.indexOf('const measureCtx')) +
+    read('vendor/tz.js') + '\n' + read('vendor/zones.js') + '\n' +
     read('nearby.js') + read('visibility.js') + '\nreturn {Visibility,Nearby};')(S,document,getJSON,
     {get:()=>({}),set:()=>{}},class Clock extends Date { static now(){return state.now;} },
-    (fn,ms)=>{state.timer = fn; state.delay = ms; return 1;},()=>{state.timer=null;},Live,loader);
-  return {S, output, state, Visibility, Nearby, enable:value=>{opt.checked=value; attrs.change();}};
+    (fn,ms)=>{state.timer = fn; state.delay = ms; return 1;},()=>{state.timer=null;},Live,loader,fetch,window);
+  return {S, document, output, state, Visibility, Nearby, enable:value=>{opt.checked=value; attrs.change();}};
 }
 
 async function run(){
@@ -127,6 +135,94 @@ async function run(){
   elsewhere.enable(true); await tick();
   assert.equal(elsewhere.state.calls.length,0,'Fora do Brasil não pedir dados IEM brasileiros');
   assert.match(elsewhere.output.textContent,/Sem observações disponíveis/);
+  assert.equal(elsewhere.state.batches.length,1);
+  const file = '#DEBUG: Time Zone -> UTC\nstation\tvalid\tlon\tlat\televation\tmetar\n';
+  const row = '1AB\t2026-12-19 09:08\t-120.9549\t37.6254\t25.00\tK1AB 190908Z AUTO 27005KT M1/4SM FG BKN002';
+  const one = (line,at=now)=>Visibility.decodeWorld(file+line,at)[0];
+  assert.equal(one(row).id,'K1AB');
+  assert.equal(one(row).bound,'below');
+  assert.equal(one(row).metres,403);
+  assert.equal(one(row).fog,true);
+  assert.equal(one(row.replace('M1/4SM FG','1 1/2SM BR')).metres,2414);
+  assert.equal(one(row.replace('M1/4SM FG','P6SM')).bound,'above');
+  assert.equal(one(row.replace('M1/4SM FG','P6SM')).metres,9656);
+  assert.equal(one(row.replace('M1/4SM FG','10SM')).bound,'atleast');
+  assert.equal(one(row.replace('M1/4SM FG','9999 VCFG RMK FG')).fog,false);
+  assert.equal(one(row.replace('M1/4SM FG','0000 FZFG')).fogType,'FZFG');
+  for(const bad of ['0SM','1/0SM','2/2SM','M2 1/2SM','2 3SM','72SM','1/2SMX','ABC'])
+    assert.equal(one(row.replace('M1/4SM',bad)),undefined,bad);
+  for(const bad of [['K1AB','P1AB'],['K1AB','K1AC'],['190908','180908'],['25.00',''],['25.00','M'],
+       ['37.6254','92'],['-120.9549','-181'],['-120.9549',''],['09:08','09:80'],['FG','FG RMK VISNO']])
+    assert.equal(one(row.replace(...bad)),undefined,bad.join(' '));
+  assert.equal(one(row,now-8*minute),undefined);
+  assert.equal(one(row,now+54*minute),undefined);
+  assert.deepEqual(Visibility.decodeWorld('ERROR\n'+row,now),[]);
+  assert.equal(one(row+'\n'+row.replace('M1/4SM FG','9999')),undefined);
+  assert.equal(one(row+'\n'+row.replace('K1AB','COR K1AB').replace('M1/4SM FG','9999')).metres,10000);
+  assert.equal(one(row+'\n'+row.replace('190908','190903').replace('09:08','09:03').replace('M1/4SM FG','9999')).metres,403);
+  const relay = 'SBCT\t2026-12-19 09:00\t-49.17\t-25.53\t914\tSBCT 190900Z 02002KT 0600 BR';
+  assert.equal(one(relay).mist,true);
+  const neighbour = app(()=>null);
+  neighbour.S.extra.relief.pts=[{...point,lat:-34.82,lon:-58.5358,h:20}];
+  neighbour.state.world=file+'SAEZ\t2026-12-19 09:00\t-58.5358\t-34.8222\t20.00\tSAEZ 190900Z 12009KT CAVOK';
+  neighbour.enable(true); await tick();
+  assert.equal(neighbour.state.calls.length,0,'Ezeiza está no retângulo, mas não é Brasil');
+  assert.match(neighbour.output.textContent,/SAEZ.*pelo menos 10 km/);
+
+  // Retomada após falha da rede. Nem a URL nem os cabeçalhos contêm o trajeto.
+  elsewhere.state.world = file+row;
+  elsewhere.state.events.online(); await tick();
+  const query = elsewhere.state.batches.at(-1);
+  assert.equal(query.url,'https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py?data=metar&hours=1&latlon=yes&elev=yes&format=tdf&tz=UTC&report_type=3&report_type=4');
+  assert.equal(query.options.referrerPolicy,'no-referrer');
+  assert.equal(query.options.credentials,'omit');
+  assert.match(elsewhere.output.textContent,/IEM.*K1AB.*menos de 403 m/);
+  // O planejador aberto, sem GPS, deve consultar novamente o cache e
+  // descartar os vencidos, sem repetir a carga mundial a cada 10 minutos.
+  elsewhere.S.extra.relief.pts[0].t=15*60;
+  elsewhere.state.now += 10*minute;
+  elsewhere.state.timer(); await tick();
+  assert.equal(elsewhere.state.refresh.length,3);
+  assert.equal(elsewhere.state.batches.length,2);
+  assert.match(elsewhere.output.textContent,/K1AB/);
+  elsewhere.S.extra.relief.pts[0].t=55*60;
+  elsewhere.state.now = now+55*minute;
+  elsewhere.state.timer(); await tick();
+  assert.doesNotMatch(elsewhere.output.textContent,/K1AB/);
+  assert.equal(elsewhere.state.batches.length,2);
+  elsewhere.S.trip.arr += 30*minute;
+  elsewhere.S.extra.relief.pts[0].t=65*60;
+  elsewhere.state.now = now+65*minute;
+  elsewhere.state.world=file+row.replace('09:08','10:08').replace('190908','191008');
+  elsewhere.state.timer(); await tick();
+  assert.equal(elsewhere.state.batches.length,3);
+  assert.match(elsewhere.output.textContent,/K1AB.*menos de 403 m/);
+
+  // Atrasos, revisões, empates entre as duas fontes e interrupções.
+  const stale = app(()=>({...snapshot,generated_at:'2026-12-19T09:02:00Z'}));
+  stale.enable(true); await tick();
+  assert.equal(stale.state.calls.length,2);
+  assert.equal(stale.Visibility.matches().length,1);
+  assert.match(stale.output.textContent,/NOAA\/AWC.*800 m/);
+  const older = app(()=>({...snapshot,generated_at:'2026-12-19T09:02:00Z',
+      stations:[{...record,observed_at:'2026-12-19T08:55:00Z'}]}));
+  older.enable(true); await tick();
+  assert.match(older.output.textContent,/IEM.*pelo menos 10 km/);
+  older.state.fail = true;
+  older.state.events.online(); await tick();
+  assert.match(older.output.textContent,/IEM.*pelo menos 10 km/);
+  older.document.hidden=true;
+  older.Visibility.sync();
+  assert.equal(older.output.hidden,true);
+  assert.deepEqual(older.Visibility.matches(),[]);
+  const later = app();
+  later.S.trip.dep = now+65*minute;
+  later.enable(true); await tick();
+  assert.equal(later.state.refresh.length,0);
+  assert.equal(later.state.delay,5*minute);
+  later.state.now += 10*minute;
+  later.state.timer(); await tick();
+  assert.equal(later.state.refresh.length,1);
   const clear = [...us]; clear.splice(7,3,16093,'atleast','');
   const [high] = Nearby.decode({...snapshot,stations:[],international:[clear]},now);
   assert.match(Visibility.describe({...high,distance:0,km:0,delta:0},now),/pelo menos 16.093 m/);

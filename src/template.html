@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-  <meta name="app-version" content="5.11">
+  <meta name="app-version" content="5.12">
 <title>Tempo no caminho</title>
 <meta name="description" content="Previsão do tempo ao longo de um trajeto: a chance e a força da chuva em cada trecho, na hora em que você passa por ele.">
 <meta name="theme-color" content="#F1F3F4" media="(prefers-color-scheme: light)">
@@ -348,9 +348,11 @@
       </label>
       <p class="conf-status" id="pref-cost"></p>
       <label><input id="pref-lightning" type="checkbox"> Atividade elétrica perto do caminho</label>
-      <p class="conf-status">GOES-19 da NOAA. Consulta regional nas Américas para viagens atuais, sem enviar o trajeto. Descarta sinais com mais de 20 min. A posição óptica é aproximada e inclui raios dentro das nuvens. Não substitui avisos oficiais.</p>
+      <p class="conf-status">O satélite GOES-19 observa parte das Américas. Os sinais expiram em 20 min e podem vir de dentro das nuvens. Se o boletim atrasar, o app consulta uma amostra da NOAA a cada 5 min, sem enviar o trajeto. A amostra pode perder relâmpagos.</p>
+      <label><input id="pref-glm-expanded" type="checkbox"> Ampliar a busca de raios quando o boletim atrasar</label>
+      <p class="conf-status">A consulta direta usa até 1,8 MB em arquivos de satélite por rodada ou até 7,5 MB com a busca ampliada. Com a economia de dados do navegador, o limite cai para 0,6 MB. A detecção é aproximada e não substitui avisos oficiais.</p>
       <label><input id="pref-visibility" type="checkbox"> Visibilidade em aeroportos próximos (experimental)</label>
-      <p class="conf-status">METAR/SPECI da NOAA e, em caso de indisponibilidade, da Iowa Environmental Mesonet. A consulta da NOAA é mundial. A fonte de reserva cobre o Brasil. O trajeto fica no aparelho. Até 5 km, 100 m de desnível e 60 min. Em relevo acidentado, até 2 km, 50 m e 30 min. A pista pode ter condições diferentes. <a href="https://satelite.cptec.inpe.br/nevoeiro/" target="_blank" rel="noopener noreferrer">Ver nevoeiro noturno no CPTEC/INPE</a></p>
+      <p class="conf-status">Boletins de aeroportos da NOAA e, se necessário, da Iowa Environmental Mesonet, no Brasil e no exterior. O trajeto fica no aparelho. Até 5 km, 100 m de desnível e 60 min. Em relevo acidentado, até 2 km, 50 m e 30 min. A pista pode ter condições diferentes. <a href="https://satelite.cptec.inpe.br/nevoeiro/" target="_blank" rel="noopener noreferrer">Ver nevoeiro noturno no CPTEC/INPE</a></p>
     </section>
 
     <section class="gsrc" id="gsrc" hidden>

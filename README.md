@@ -4,9 +4,15 @@ Previsão do tempo ao longo de um trajeto. Você informa de onde sai, para onde 
 
 É um app de página única, que roda inteiro no navegador. Não tem servidor próprio nem cadastro.
 
-## [Abrir a versão 5.11](https://antrologos.github.io/tempo-no-caminho/)
+## [Abrir a versão 5.12](https://antrologos.github.io/tempo-no-caminho/)
 
 O aplicativo permanece experimental. Considere o trecho, o intervalo de validade, a fonte e a idade dos dados antes de decidir. Consulte também a Defesa Civil e o INMET. Alertas no celular dependem da tela ativa, das permissões, da rede e da cobertura dos serviços.
+
+### O que mudou na versão 5.12
+
+- **Raios.** Se o boletim atrasar, o app aberto consulta o satélite GOES-19 diretamente pela NOAA. O aparelho filtra o trecho dos próximos 30 minutos. Uma coleta parcial pode perder relâmpagos. Em **Detalhe da consulta**, você pode ampliar a amostra ou desativar a consulta de atividade elétrica.
+- **Visibilidade.** Com a opção ligada, o app também pode buscar boletins de aeroportos da Iowa State University no Brasil e no exterior. A atualização continua no planejamento de uma viagem próxima. Durante o acompanhamento, a comparação pausa quando o GPS perde a posição.
+- **Coleta automática.** O laboratório também verifica se é preciso renovar os boletins. Uma fonte indisponível mantém o último arquivo válido com a hora original. O celular rejeita medições vencidas. Essas consultas não usam unidades do Open-Meteo.
 
 ### O que mudou na versão 5.11
 
@@ -135,6 +141,7 @@ Com cobertura e rede, o app tenta renovar o trânsito a cada 5 minutos, a previs
 
 - Em **Gráfico** no computador ou **Detalhes** no celular, abaixo da previsão da viagem, o [Radar de chuva](https://www.rainviewer.com/api.html) é opcional e destinado a uso pessoal e educacional. Mostra até seis imagens com cerca de dez minutos de intervalo. Com o painel aberto, tenta renovar a consulta a cada cinco minutos. Envia apenas a área aproximada escolhida, arredondada a 0,5°. O GPS para o radar exige uma escolha separada. A imagem expira em 30 minutos. Pode haver áreas descobertas. O radar não projeta a tempestade para a frente.
 - O aplicativo baixa [boletins de visibilidade e raios](https://github.com/antrologos/tempo-no-caminho/actions/workflows/agora.yml) do GitHub e cruza a posição com as observações no aparelho. A rotina do GitHub Actions está programada a cada dez minutos e pode atrasar. A atividade elétrica é exibida por padrão e pode ser desativada em **Detalhe da consulta**. As detecções ópticas do GOES-19 expiram em 20 minutos. Podem ocorrer dentro das nuvens e não comprovam que um raio atingiu o solo. A falta de detecções não exclui tempestades.
+- Se o boletim estiver indisponível, incompleto com menos de 15 arquivos ou atrasado em pelo menos dez minutos, a consulta direta usa uma amostra dos últimos cinco minutos disponíveis. Em cada rodada, o limite dos arquivos do satélite é 1,8 MB por padrão, 7,5 MB com a busca ampliada e 0,6 MB quando o navegador sinaliza economia de dados. O índice de arquivos, o código do leitor e os boletins do GitHub usam tráfego adicional. [Método e limitações da consulta direta](lab/LIGHTNING.md).
 - Ative **Visibilidade em aeroportos próximos** para comparar boletins com o terreno e o horário de passagem. Observe a distância e a idade da medição. A observação do aeroporto não garante a visibilidade na estrada.
 
 ## De onde vêm os dados
