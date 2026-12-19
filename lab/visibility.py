@@ -25,9 +25,9 @@ MAX_SIZE = 20_000_000
 FIELDS = {'raw_text', 'station_id', 'observation_time', 'latitude', 'longitude',
           'elevation_m', 'metar_type', 'no_signal', 'maintenance_indicator_on',
           'corrected', 'present_weather_sensor_off'}
+VIS_TOKEN = (r'(CAVOK|\d{4}(?:NDV)?|[MP]?(?:\d{1,2} )?\d{1,2}(?:/\d{1,2})?SM)(?=\s|$|=)')
 GROUP = re.compile(r'\b(?:\d{3}|VRB)\d{2,3}(?:G\d{2,3})?(?:KT|MPS)\s+'
-                   r'(?:\d{3}V\d{3}\s+)?(CAVOK|\d{4}(?:NDV)?|'
-                   r'[MP]?(?:\d{1,2} )?\d{1,2}(?:/\d{1,2})?SM)(?=\s|$|=)')
+                   r'(?:\d{3}V\d{3}\s+)?' + VIS_TOKEN)
 
 
 def unpack(payload):
@@ -89,7 +89,8 @@ def visibility(token, raw):
     return round(metres), ''
 
 
-def observed(row, stamp, site):
+def verified_report(row, stamp, site):
+    """Valida o boletim antes de examinar qualquer variável individual."""
     if (row['no_signal'] or row['maintenance_indicator_on']):
         return None
     lat, lon, alt = (float(row[k]) for k in ('latitude', 'longitude', 'elevation_m'))
@@ -103,21 +104,38 @@ def observed(row, stamp, site):
     if (kind not in ('METAR', 'SPECI') or 'NIL' in raw.split()
             or not re.match(rf'^{kind}\s+(?:COR\s+)?{code}\s+{stamp:%d%H%M}Z\b', raw)):
         return None
-    match = GROUP.search(raw)
+    return raw, lat, lon, alt
+
+
+def visibility_group(raw, pattern=GROUP):
+    match = pattern.search(raw)
     if not match:
         return None
     vis = match[1].removesuffix('NDV')
     metres, bound = visibility(vis, raw)
+    return match, vis, metres, bound
+
+
+def observed(row, stamp, site):
+    report = verified_report(row, stamp, site)
+    if report is None:
+        return None
+    raw, lat, lon, alt = report
+    group = visibility_group(raw)
+    if group is None:
+        return None
+    match, vis, metres, bound = group
     # "VCFG" indica vizinhança. Não deduzir nevoeiro de chuva ou visibilidade ruim.
     wx = raw[match.end():] if not row['present_weather_sensor_off'] and vis != 'CAVOK' else ''
     fog = re.search(r'\b(?:MI|BC|PR|FZ)?FG\b', wx)
     mist = bool(re.search(r'\bBR\b', wx))
-    return {'id': code, 'kind': kind, 'observed_at': s.iso(stamp),
+    return {'id': row['station_id'], 'kind': row['metar_type'], 'observed_at': s.iso(stamp),
             'lat': lat, 'lon': lon, 'alt': alt, 'metres': metres,
             'bound': bound, 'fog': bool(fog), 'fog_type': fog[0] if fog else '', 'mist': mist}
 
 
-def parse(rows, stations, now):
+def latest_reports(rows, stations, now, decode):
+    """Uma revisão por estação, sem combinar campos de boletins diferentes."""
     stats = Counter()
     latest = {}
     for row in rows:
@@ -129,7 +147,7 @@ def parse(rows, stations, now):
             if stamp.tzinfo is None:
                 raise ValueError('Instante sem fuso')
             stamp = stamp.astimezone(s.UTC)
-        except (TypeError, AttributeError, ValueError):
+        except (TypeError, AttributeError, ValueError, OverflowError):
             stats['invalid_time'] += 1
             continue
         if not timedelta(0) <= now - stamp <= MAX_AGE:
@@ -140,7 +158,7 @@ def parse(rows, stations, now):
         if previous and rank < previous[0]:
             continue
         try:
-            reading = observed(row, stamp, stations[key])
+            reading = decode(row, stamp, stations[key])
         except (TypeError, ValueError):
             reading = None
         if previous and rank == previous[0] and reading != previous[1]:
@@ -148,18 +166,28 @@ def parse(rows, stations, now):
             reading = None
         # Uma revisão inválida ou sem valor retira a anterior.
         latest[key] = rank, reading
-    selected = [r for _, (_, r) in sorted(latest.items()) if r]
+    selected = {key: r for key, (_, r) in sorted(latest.items()) if r}
     stats.update(catalogue=len(stations), invalid=len(latest)-len(selected), used=len(selected))
     return selected, stats
 
 
-def snapshot(download=s.download):
+def parse(rows, stations, now):
+    selected, stats = latest_reports(rows, stations, now, observed)
+    return list(selected.values()), stats
+
+
+def load_reports(download, *, extra_fields=()):
     meta, meta_sha, _ = download(STATIONS)
     index = catalogue(meta)
     payload, sha, now = download(REPORTS)
     reader = csv.DictReader(io.StringIO(unpack(payload)))
-    if not FIELDS.issubset(reader.fieldnames or ()):
+    if not FIELDS.union(extra_fields).issubset(reader.fieldnames or ()):
         raise ValueError('Esquema de METAR mudou')
+    return index, reader, now, {'catalogue': meta_sha, 'metars': sha}
+
+
+def snapshot(download=s.download):
+    index, reader, now, hashes = load_reports(download)
     rows, stats = parse(reader, index, now)
     # O cliente 5.3 continua recebendo sua lista brasileira em metros. Fora do
     # Brasil, empacotar só campos necessários sem republicar o boletim bruto.
@@ -177,7 +205,7 @@ def snapshot(download=s.download):
                  countries=len({index[row['id']][3] for row in rows}))
     return {'schema': 1, 'source': 'NOAA-AWC', 'generated_at': s.iso(now),
             'stations': brazil, 'international': international,
-            'counts': stats, 'sha256': {'catalogue': meta_sha, 'metars': sha}}
+            'counts': stats, 'sha256': hashes}
 
 
 def main():

@@ -86,6 +86,13 @@ jobs:
         run: |
           python3 -m lab.collect verify --data "$DATABASE/data" --recent-days 2
           python3 -m lab.science --data "$DATABASE/data" --output "$DATABASE/reports/latest.json" --seasonal-output "$DATABASE/reports/seasonal.md"
+      - name: Conferir o GFS em aeródromos do mundo por arquivos em lote
+        id: world
+        continue-on-error: true
+        timeout-minutes: 6
+        run: |
+          python3 -m lab.world --root "$DATABASE"
+          head -n 16 "$DATABASE/reports/world.md" >> "$GITHUB_STEP_SUMMARY"
       - name: Reavaliar candidatos uma vez por mês
         if: steps.rotation.outputs.capture == 'true'
         id: training
@@ -110,7 +117,10 @@ jobs:
           if [ -d benchmarks ]; then
             git add -- 'benchmarks/20??/??/??/*.json*'
           fi
-          for file in operational.json operational.md seasonal.md seasonal-history.md latest.json coverage.md coverage.json training.json training-month.txt; do
+          if [ -d world ]; then
+            git add -- 'world/20??/??/??/*.json.gz'
+          fi
+          for file in operational.json operational.md seasonal.md seasonal-history.md latest.json coverage.md coverage.json world.md world.json training.json training-month.txt; do
             if [ -f "reports/$file" ]; then git add -- "reports/$file"; fi
           done
           if ! git diff --cached --quiet; then
@@ -121,7 +131,8 @@ jobs:
         if: >-
           steps.recovery.outcome == 'failure' || steps.score.outcome == 'failure' ||
           steps.capture.outcome == 'failure' || steps.coverage.outcome == 'failure' ||
-          steps.training.outcome == 'failure' || steps.operational.outcome == 'failure'
+          steps.training.outcome == 'failure' || steps.operational.outcome == 'failure' ||
+          steps.world.outcome == 'failure'
         env:
           CAPTURE: ${{ steps.capture.outcome }}
           RECOVERY: ${{ steps.recovery.outcome }}
@@ -129,8 +140,9 @@ jobs:
           COVERAGE: ${{ steps.coverage.outcome }}
           SCORE: ${{ steps.score.outcome }}
           TRAINING: ${{ steps.training.outcome }}
+          WORLD: ${{ steps.world.outcome }}
         run: |
-          for stage in CAPTURE RECOVERY OPERATIONAL COVERAGE SCORE TRAINING; do
+          for stage in CAPTURE RECOVERY OPERATIONAL COVERAGE SCORE TRAINING WORLD; do
             if [ "${!stage}" = failure ]; then
               echo "::error::Falha na etapa $stage. Consulte o registro dessa etapa."
             fi
