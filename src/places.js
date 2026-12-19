@@ -1,8 +1,41 @@
 /* Sugestões no aparelho. O histórico não alimenta a consulta ao Photon.
    A frequência conta escolhas, nunca teclas, leituras de GPS ou recálculos. */
 const Places = (() => {
-  let pending=new WeakSet();
-  const KEY='tnc-lugares-v1', OFF='tnc-lugares-desativado', LIMIT=40, TTL=90*DAY;
+  let pending=new WeakSet(), selected=new WeakMap();
+  const KEY='tnc-lugares-v1', OFF='tnc-lugares-desativado', LIMIT=40;
+  const roles=['from','to','via'], WEEK=7*24, SAMPLES=16;
+  function expiresAt(at){
+    const date=new Date(at);
+    // Dois anos de calendário. Em ano comum o aniversário de 29/2 é 28/2.
+    if(date.getUTCMonth()===1 && date.getUTCDate()===29) date.setUTCDate(28);
+    return date.setUTCFullYear(date.getUTCFullYear()+2);
+  }
+  // O formulário usa o fuso do aparelho. Guardar só a hora na semana
+  // e o tipo do campo, sem guardar datas de viagem nem trajetos.
+  function slot(role){
+    const now=S.pendingWhen?.now ?? S.nowMode;
+    const at=S.pendingWhen?.when?.ms ?? S.when?.ms;
+    const d=new Date(!now && Number.isFinite(at) ? at : Date.now());
+    return roles.indexOf(role)*WEEK + d.getDay()*24 + d.getHours();
+  }
+  function routine(samples, current){
+    if(!samples || samples.length<2) return 0;
+    const day=hour=>Math.floor((hour%WEEK)/24);
+    const weekend=hour=>day(hour)===0 || day(hour)===6;
+    let count=0, matches=0, weight=0;
+    for(const hour of samples){
+      if(Math.floor(hour/WEEK)!==Math.floor(current/WEEK)) continue;
+      count++;
+      const diff=Math.abs(hour-current);
+      const gap=Math.min(diff,WEEK-diff); // inclui a virada de sábado para domingo
+      const clock=Math.min(diff%24,24-diff%24);
+      if(gap<=1){matches++;weight+=gap===0 ? 1 : .85;}
+      else if(weekend(hour)===weekend(current) && clock<=1){matches++;weight+=.45;}
+      else if(day(hour)===day(current)) weight+=.15;
+    }
+    // É um desempate gradual. Uma única escolha não estabelece rotina.
+    return matches>=2 ? 14*weight/Math.max(3,count) : 0;
+  }
   const within=p=>p && Number.isFinite(p.lat) && Number.isFinite(p.lon) &&
     Math.abs(p.lat)<=90 && Math.abs(p.lon)<=180;
   const distance=(a,b)=>hav([a.lon,a.lat],[b.lon,b.lat]);
@@ -65,9 +98,11 @@ const Places = (() => {
       const list=[];
       for(const r of raw.slice(0,LIMIT)){
         const p=clean(r?.p);
-        if(!p || !Number.isFinite(r.at) || r.at>now || now-r.at>=TTL) continue;
+        if(!p || !Number.isFinite(r.at) || r.at>now || !(expiresAt(r.at)>now)) continue;
+        const samples=Array.isArray(r.samples) ? r.samples.slice(0,SAMPLES)
+          .filter(t=>Number.isInteger(t) && t>=0 && t<roles.length*WEEK) : [];
         list.push({p,at:r.at,uses:Number.isSafeInteger(r.uses) ? clamp(r.uses,1,100) : 1,
-          role:['from','to','via'].includes(r.role) ? r.role : ''});
+          role:roles.includes(r.role) ? r.role : '',samples});
       }
       if(list.length!==raw.length) Store.setItem(KEY,JSON.stringify(list));
       return list;
@@ -77,9 +112,14 @@ const Places = (() => {
     const p=clean(place);
     if(!p || !enabled()) return;
     const list=history(), index=list.findIndex(r=>same(r.p,p));
-    const uses=index<0 ? 1 : Math.min(100,list.splice(index,1)[0].uses+1);
-    list.unshift({p,at:Date.now(),uses,role});
-    try{ Store.setItem(KEY,JSON.stringify(list.slice(0,LIMIT))); }catch(_){ /* segue sem gravar */ }
+    const previous=index<0 ? null : list.splice(index,1)[0];
+    const uses=Math.min(100,(previous?.uses||0)+1), at=Date.now();
+    const samples=[slot(role),...(previous?.samples||[])].slice(0,SAMPLES);
+    list.unshift({p,at,uses,role,samples});
+    try{
+      Store.setItem(KEY,JSON.stringify(list.slice(0,LIMIT)));
+      selected.set(place,{at,uses});
+    }catch(_){ /* segue sem gravar */ }
   }
   function init(){
     const toggle=$('#places-remember'), clear=$('#places-clear'), status=$('#places-status');
@@ -91,6 +131,7 @@ const Places = (() => {
     };
     const erase=()=>{
       pending=new WeakSet();
+      selected=new WeakMap();
       Store.removeItem(KEY);
       refresh();
       status.textContent='Histórico de lugares apagado. As viagens salvas foram mantidas.';
@@ -199,7 +240,7 @@ const Places = (() => {
     return {score,approx:false};
   }
   function rank(q,role,remote=[]){
-    const centre=anchor(role), terms=words(q), out=[];
+    const centre=anchor(role), terms=words(q), out=[], current=slot(role);
     const other=role==='from' ? S.pick.to : S.pick.from;
     const list=candidates(role,remote), cities=new Map();
     const town=p=>p.city && p.uf ? fold(p.city)+' '+fold(p.uf) : '';
@@ -219,6 +260,7 @@ const Places = (() => {
         if(r.saved) score+=27;
         if(age!=null) score+=12+14/(1+age/7)+6*Math.log2(Math.min(8,r.uses));
         if(r.preferred) score+=5;
+        score+=routine(r.samples,current);
         if(centre) score+=16/(1+distance(centre,p)/25000);
         else if((cities.get(town(p))||0)>=2) score+=6;
       }
@@ -289,7 +331,21 @@ const Places = (() => {
   }
   // Sem toque na lista, só aprender depois que a pessoa confirma a rota.
   function confirm({from,to,vias}){
-    const commit=(p,role)=>{ if(pending.delete(p)) remember(p,role); };
+    const commit=(p,role)=>{
+      if(pending.delete(p)) remember(p,role);
+      const pick=selected.get(p);
+      if(!pick) return;
+      selected.delete(p);
+      // A pessoa pode ter escolhido o endereço antes de acertar o horário.
+      // Corrigir essa escolha sem contar outra visita ou recriar algo apagado.
+      const list=history();
+      const row=list.find(r=>r.at===pick.at && r.uses===pick.uses && same(r.p,p));
+      const current=slot(role);
+      if(!row || !row.samples.length || row.samples[0]===current) return;
+      row.samples[0]=current;
+      row.role=role;
+      try{ Store.setItem(KEY,JSON.stringify(list)); }catch(_){ /* segue sem gravar */ }
+    };
     commit(from,'from');commit(to,'to');
     for(const p of vias||[]) commit(p,'via');
   }

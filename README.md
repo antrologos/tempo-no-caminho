@@ -4,15 +4,21 @@ Previsão do tempo ao longo de um trajeto. Você informa de onde sai, para onde 
 
 É um app de página única, que roda inteiro no navegador. Não tem servidor próprio nem cadastro.
 
-## [Abrir a versão 5.9](https://antrologos.github.io/tempo-no-caminho/)
+## [Abrir a versão 5.10](https://antrologos.github.io/tempo-no-caminho/)
 
 O aplicativo permanece experimental. Considere o trecho, o intervalo de validade, a fonte e a idade dos dados antes de decidir. Consulte também a Defesa Civil e o INMET. Alertas no celular dependem da tela ativa, das permissões, da rede e da cobertura dos serviços.
+
+### O que mudou na versão 5.10
+
+- **Sugestões por horário.** Com o histórico ativo, o app reconhece escolhas repetidas em horários próximos. Para desempatar endereços compatíveis, dá mais peso ao mesmo dia da semana e distingue os dias úteis do fim de semana. Usa o dia e a hora de saída no fuso do aparelho. Em **Agora**, usa o relógio atual. Se você ajustar a hora antes de confirmar a rota, a confirmação corrige o horário da escolha sem contar outra visita.
+- **Dois anos de histórico.** O app mantém os 40 lugares escolhidos mais recentemente neste navegador. Cada escolha renova o prazo daquele lugar por dois anos de calendário. A busca por si só não renova o prazo. Os registros que ainda existem na versão 5.9 continuam valendo. As viagens salvas ficam separadas.
+- **Privacidade.** Para reconhecer hábitos, o app guarda por lugar até 16 combinações de dia da semana, hora inteira e tipo de campo (partida, destino ou parada). Esses dados ficam no aparelho. O app não precisa acompanhar sua movimentação para aprender. Use **Menu → Sugestões de lugares** para desativar ou apagar o histórico.
 
 ### O que mudou na versão 5.9
 
 - **Endereços conhecidos primeiro.** Toque no campo de partida, chegada ou parada para ver os lugares sugeridos. A partir de duas letras, o app filtra os lugares das viagens salvas e os que você já escolheu neste navegador. A partir de três caracteres, busca também no Photon. A ordem considera o texto, a frequência e a data das escolhas, o uso como partida, chegada ou parada e a proximidade. Se não há referência geográfica, as cidades mais usadas ajudam no desempate.
 - **Ruas com nomes iguais.** Confira o bairro, a cidade e o número. Se você escrever “Rua das Flores, 321, Curitiba”, as escolhas em São Paulo não devem substituir Curitiba. Sugestões marcadas como **Completar**, **Na via** ou **Aproximado** exigem seleção explícita. A cobertura de números e CEPs depende do cadastro do serviço. Confira o ponto no mapa antes de confirmar a rota.
-- **Controle do histórico.** Em **Menu → Sugestões de lugares**, apague o histórico ou desative a gravação. A opção vem ligada e guarda neste navegador até 40 lugares escolhidos. Após 90 dias sem nova escolha, o app descarta o registro no próximo acesso ao histórico. As viagens salvas continuam disponíveis. No formulário de viagem, as sugestões locais continuam disponíveis se a busca online falhar. Ao abrir o app sem conexão, ele pode entrar no modo de demonstração, que desativa a busca.
+- **Controle do histórico.** Em **Menu → Sugestões de lugares**, apague o histórico ou desative a gravação. A opção vem ligada. O app descarta registros vencidos no próximo acesso ao histórico. As viagens salvas continuam disponíveis. No formulário de viagem, as sugestões locais continuam disponíveis se a busca online falhar. Ao abrir o app sem conexão, ele pode entrar no modo de demonstração, que desativa a busca.
 - **Edição da viagem.** O formulário aberto durante um recálculo permanece disponível quando a resposta chega. O mapa reposiciona os avisos e as alternativas no próprio redesenho para reduzir sobreposições.
 
 ### O que mudou na versão 5.8
@@ -171,7 +177,7 @@ Lê `src/` e escreve o site em `docs/`: um `index.html` com o CSS, o JavaScript 
 
 ## Testar
 
-A suíte inclui simulações controladas, testes de fronteira de horários e atualização com servidor local efêmero. Use `CHROMIUM_PATH` para selecionar um Chromium instalado. Para reproduzir a migração, indique em `TNC_OLD` a pasta `docs` da versão 5.8. Para conferir a alternativa sem mapa interativo em outros navegadores, instale os binários do Playwright e execute `TNC_ENGINE=firefox node test/compat57.js` e `TNC_ENGINE=webkit node test/compat57.js`. A simulação não mede precisão em campo. Para testar a leitura de arquivos Zarr, instale as dependências opcionais em ambiente virtual de Python 3.12.
+A suíte inclui simulações controladas, testes de fronteira de horários e atualização com servidor local efêmero. Use `CHROMIUM_PATH` para selecionar um Chromium instalado. Para reproduzir a migração, indique em `TNC_OLD` a pasta `docs` da versão 5.9. Para conferir a alternativa sem mapa interativo em outros navegadores, instale os binários do Playwright e execute `TNC_ENGINE=firefox node test/compat57.js` e `TNC_ENGINE=webkit node test/compat57.js`. A simulação não mede precisão em campo. Para testar a leitura de arquivos Zarr, instale as dependências opcionais em ambiente virtual de Python 3.12.
 
 ```
 npm install

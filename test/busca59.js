@@ -181,18 +181,55 @@ const gate=()=>{
     await menu();
     await remember.check();
     await close();
+    // Mesma rua e mesmo número, com saídas planejadas para dias diferentes.
+    // As datas são as do formulário, no fuso do navegador.
+    const depart=async(weekday,time,week=0)=>{
+      const date=await p.evaluate(([weekday,week])=>{
+        const d=new Date();
+        d.setDate(d.getDate()+((weekday-d.getDay()+7)%7||7)+week*7);
+        return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+      },[weekday,week]);
+      await p.locator('#date').fill(date);
+      await p.locator('#time').fill(time);
+    };
+    down=false;
+    for(const week of [0,1]){
+      await depart(1,'08:10',week);
+      await query('Rua das Flores 321');
+      await choices('São Paulo').tap();
+      await depart(6,'08:10',week);
+      await query('Rua das Flores 321');
+      await choices('Curitiba').tap();
+    }
+    await p.reload();
+    await depart(1,'08:45');
+    await query('Rua das Flores 321');
+    assert.match(await top(),/São Paulo/,'dia útil com os resultados online');
+    await to.press('Escape');
+    await depart(6,'08:45');
+    down=true;
+    await to.fill('Rua das Flo');
+    assert.match(await top(),/Curitiba/,'sábado sem rede');
+    await to.press('Escape');
+    await menu();
+    await p.locator('#places-clear').tap();
+    await close();
+    const setTime=iso=>p.evaluate(t=>{Date.now=()=>t;},Date.parse(iso));
+    await setTime('2027-01-01T16:25:30.123Z');
     down=false;
     await to.fill('Rua das Flores');
     await choices('São Paulo').tap();
     down=true;
-    const now=await p.evaluate(()=>Date.now());
-    const advance=days=>p.evaluate(t=>{Date.now=()=>t;},now+days*86400000);
-    await advance(89);
+    await setTime('2028-02-29T16:25:30.123Z');
+    await to.fill('Rua das Flo');
+    await local.tap();
+    // Já passou o aniversário da primeira escolha. O último toque renovou o prazo.
+    await setTime('2030-02-28T16:25:30.122Z');
     await to.fill('Rua das Flo');
     assert.match(await top(),/São Paulo/);
-    await advance(91);
+    await setTime('2030-02-28T16:25:30.123Z');
     await to.fill('Rua das Flores');
-    assert.equal(await choices('São Paulo').count(),0,'retenção acima de 90 dias');
+    assert.equal(await local.count(),0,'a consulta renovou o histórico no aniversário de dois anos');
     assert.deepEqual(log.errors.filter(e=>e.startsWith('pageerror:')),[]);
     console.log('OK · desambiguação, favoritos, histórico local, paradas, teclado, privacidade e busca sem rede.');
   }finally{

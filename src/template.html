@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-  <meta name="app-version" content="5.9">
+  <meta name="app-version" content="5.10">
 <title>Tempo no caminho</title>
 <meta name="description" content="Previsão do tempo ao longo de um trajeto: a chance e a força da chuva em cada trecho, na hora em que você passa por ele.">
 <meta name="theme-color" content="#F1F3F4" media="(prefers-color-scheme: light)">
@@ -485,11 +485,12 @@
       <section class="menu-sec" id="places-sec">
         <h3>Sugestões de lugares</h3>
         <label class="pref"><input type="checkbox" id="places-remember"> Lembrar lugares escolhidos neste aparelho</label>
-        <p>O app dá prioridade aos lugares que você escolhe e aos das viagens salvas. O histórico guarda até 40 lugares por 90 dias desde o último uso. Desativar esta opção apaga o histórico e mantém as viagens salvas.</p>
+        <p>Se você costuma ir a um lugar na segunda de manhã, ele pode aparecer primeiro nesse horário. Para uma viagem planejada, vale o dia e a hora de saída que você escolheu.</p>
+        <p>O histórico guarda os 40 lugares mais recentes por até dois anos desde a última escolha. Desativar esta opção apaga o histórico e mantém as viagens salvas.</p>
         <div class="conf-btns"><button type="button" class="btn-conf" id="places-clear">Apagar histórico de lugares</button></div>
         <p class="conf-status" id="places-status" role="status"></p>
         <details><summary>Como a busca usa a localização</summary>
-          <p>Ao digitar, a busca online envia o texto ao Photon. Se já houver uma partida, uma chegada ou uma posição recente do GPS, a busca pode usar uma referência arredondada a duas casas decimais. A lista do histórico fica neste navegador. O app não pede acesso à localização ao digitar.</p>
+          <p>Ao digitar, a busca online envia o texto ao Photon. Se já houver uma partida, uma chegada ou uma posição recente do GPS, a busca pode usar uma referência arredondada a duas casas decimais. O histórico e os hábitos de horário ficam neste navegador. O app não pede acesso à localização ao digitar.</p>
         </details>
       </section>
       <section class="menu-sec" id="stats-sec">
