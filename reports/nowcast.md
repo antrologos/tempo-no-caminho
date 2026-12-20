@@ -2,7 +2,9 @@
 
 Ensaio experimental sem uso nos aplicativos. Horários em UTC.
 
-De 2026-12-13T17:42:04Z até 2026-12-20T17:42:04Z. Emissões registradas · 1.
+De 2026-12-13T17:46:12Z até 2026-12-20T17:46:12Z. Emissões registradas · 2.
+
+Desde 2026-12-20T17:45:00Z, faltaram 0 de 2 janelas. O placar considera só janelas emitidas.
 
 Rodadas com dados disponíveis para o ensaio, antes de validar cada ponto.
 
@@ -10,9 +12,11 @@ Rodadas com dados disponíveis para o ensaio, antes de validar cada ponto.
 - GOES-19 RRQPE · 0
 - GOES-19 GLM · 1
 - Radar · 0
-- RRQPE · catálogo sem quadros elegíveis · 1
+- AlertaBlu · tempo de resposta excedido · 1
+- AlertaBlu · indisponível, sem diagnóstico · 1
+- RRQPE · catálogo sem quadros elegíveis · 2
 
-Última emissão concluída em 2026-12-20T17:42:04Z. Janelas imediatas a partir de 2026-12-20T17:44:00Z. Janelas para verificação a partir de 2026-12-20T17:45:00Z.
+Última emissão concluída em 2026-12-20T17:46:12Z. Janelas imediatas a partir de 2026-12-20T17:48:00Z. Janelas para verificação a partir de 2026-12-20T18:00:00Z.
 
 Os acumulados imediatos estão no campo `latest.rows[ponto].immediate` do [JSON](nowcast.json), com a duração em minutos. Confira as datas antes de interpretar os dados.
 
