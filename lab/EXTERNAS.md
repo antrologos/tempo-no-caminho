@@ -12,6 +12,12 @@ Em cada execução do laboratório, os dois serviços aparecem no resumo dos rel
 
 Uma chuva breve pode ter parado quando saiu o boletim. Um acumulado de 0,2 mm durante uma hora pode significar garoa ou uma pancada muito curta. Cada pergunta exige uma medição diferente. O laboratório não soma os três resultados nem mistura os sinais do teste com notificações de usuários. Nenhum desses dados alimenta o treinamento, a validação ou a escolha automática de modelos de inteligência artificial.
 
+## Arquivo de previsões por rodada
+
+O [estudo retrospectivo](retrospective/RESULTADOS.md) usa um arquivo público independente de WeatherNext 3 em dynamical.org, com ciclo de origem conhecido. Os dados históricos seguem a licença da fonte. A [leitura direta das estatísticas no Google Cloud](direct/ESTATISTICAS.md) é opcional. Nenhum dos dois exige a chave da Weather API.
+
+A [seção 3.2.3(c)(vii)](https://cloud.google.com/maps-platform/terms) restringe o uso de conteúdo do Google Maps para melhorar, treinar, testar ou validar modelos de aprendizado de máquina. A [seção 22](https://cloud.google.com/maps-platform/terms/maps-service-terms) também restringe a retenção e a reprodução de um serviço climático, inclusive em apps dedicados ao tempo. O conteúdo da Weather API fica fora dos experimentos de calibração. Para guardar previsões emitidas ou ampliar o uso em aplicativos, [consulte o Google](https://cloud.google.com/contact-maps) sobre um acordo escrito que cubra finalidade, retenção, publicação de métricas e uso em modelos.
+
 ## Ativação do Google Weather
 
 A chave de navegador pertence ao perfil que a cadastrou. O servidor não lê o celular. Para participar da avaliação, o responsável pelo projeto deve autorizar as consultas e configurar **uma chave dedicada ao laboratório**. O cadastro do segredo indicado abaixo ativa o teste nas próximas rodadas. Sem o segredo o custo de chamadas ao Google é zero.
