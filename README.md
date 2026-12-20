@@ -4,7 +4,7 @@ Previsão do tempo ao longo de um trajeto. Você informa de onde sai, para onde 
 
 É um app de página única, que roda inteiro no navegador. Não tem servidor próprio nem cadastro.
 
-## [Tempo no Caminho 5.16.0](https://antrologos.github.io/tempo-no-caminho/) · [Tempo no Ponto](https://antrologos.github.io/tempo-no-ponto/)
+## [Tempo no Caminho 5.16.1](https://antrologos.github.io/tempo-no-caminho/) · [Tempo no Ponto](https://antrologos.github.io/tempo-no-ponto/)
 
 São dois aplicativos instaláveis, com ícones, identificadores e caches próprios. O navegador pode aproveitar a permissão de localização e a chave do Google no mesmo perfil. Viagens, favoritos, consultas, preferências e dados offline de cada aplicativo ficam separados.
 
@@ -15,6 +15,10 @@ São dois aplicativos instaláveis, com ícones, identificadores e caches própr
 3. Se o Android abrir links no Caminho antigo, você também pode entrar em **Configurações → Aplicativos → No caminho → Abrir por padrão** e desativar **Abrir links compatíveis**, quando essa opção existir. Isso afeta também links do Caminho. Não é necessário limpar os dados do site.
 
 Para outros navegadores, [abra o instalador](https://antrologos.github.io/tempo-no-ponto/instalar.html). No iPhone, use **Safari → Compartilhar → Adicionar à Tela de Início**.
+
+### O que mudou na versão 5.16.1
+
+Na chuva por minuto e nos avisos oficiais do Google, uma rota pode passar duas vezes pelas mesmas coordenadas. O app usa a mesma consulta para conferir separadamente os horários das duas passagens selecionadas. Uma indicação de tempo seco na ida podia ocultar chuva ou um aviso vigente só na volta. Se a previsão por minuto trouxer intervalos sobrepostos para a mesma passagem, o aplicativo informa a lacuna.
 
 ### O que mudou na versão 5.16.0
 

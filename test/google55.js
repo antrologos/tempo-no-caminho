@@ -5,7 +5,7 @@ const src = f => require('node:fs').readFileSync(require('node:path').join(__dir
 const MIN=60000, HOUR=60*MIN, now=Date.UTC(2026,0,1,10), iso=t=>new Date(t).toISOString();
 const noop=()=>{}, elements={}, $=id=>elements[id] ||= {addEventListener:noop};
 const storage=new Map([['tnc-gkey','fake']]), calls=[];
-let gps=true, paused=false, status=404, invalid=false;
+let gps=true, paused=false, status=404, invalid=false, loop=false;
 const samples=[0,1].map(i=>({lat:-22-i,lon:-44,dist:10000*i,t:600*i}));
 const S={samples,routeId:1,routeMode:'car',route:{},trip:{dep:now,arr:now+10*MIN,pts:samples.map(s=>({t:now+s.t*1000}))}};
 const hour=t=>({interval:{startTime:iso(t),endTime:iso(t+HOUR)},wind:{speed:{value:24}},thunderstormProbability:80});
@@ -16,6 +16,13 @@ async function fetch(url){
   const ok=body=>({ok:true,json:async()=>body});
   if(u.pathname.endsWith('createSession')) return ok({session:'mock'});
   calls.push(url);
+  if(loop){
+    const startTime=iso(now+HOUR), endTime=iso(now+HOUR+MIN);
+    if(u.pathname.endsWith('minutes:lookup')) return ok({segments:[
+      {timeFrame:{startTime:iso(now),endTime:startTime},type:'NONE'},
+      {timeFrame:{startTime,endTime},type:first?'HAIL':'NONE'}]});
+    return ok({weatherAlerts:first?[{...warning,startTime,expirationTime:endTime}]:[]});
+  }
   if(q.has('pageToken')) return {ok:false,status:q.get('pageToken')==='blocked'?429:503};
   if(u.pathname.endsWith('hours:lookup')){
     if(invalid) return ok({forecastHours:[bad]});
@@ -79,5 +86,27 @@ vm.runInNewContext(src('app.1e')+'\n'+src('short')+'\nObject.assign(this,{Short,
   storage.set('tnc-guso','{');
   await assert.rejects(Goog.load({force:true}),/contador indisponível/);
   assert.equal(calls.length,n+3);
+  // Na ida e na volta consultamos as mesmas coordenadas, com horários diferentes.
+  Short.stop(); storage.delete('tnc-guso'); loop=true;
+  $('#short-rain').checked=true;
+  S.routeId++;
+  S.samples=[0,10,30,60].map(m=>({lat:m===60?-22:-22-m/100,lon:-44,dist:m*1000,t:m*60}));
+  S.trip={dep:now,arr:now+HOUR,pts:S.samples.map(s=>({t:now+s.t*1000}))};
+  const firstCall=calls.length;
+  await Short.refresh(0);
+  assert.equal(calls.length-firstCall,6,'três locais por serviço');
+  assert.match(view.innerHTML,/Granizo no km 60/);
+  assert.match(view.innerHTML,/Vendaval no km 60/);
+  assert.doesNotMatch(view.innerHTML,/Granizo no km 0|Vendaval no km 0/);
+  assert.match(view.innerHTML,/Sem precipitação prevista no km 0/);
+  S.liveFrom=1;
+  Short.render();
+  assert.doesNotMatch(view.innerHTML,/no km 0,/);
+  assert.equal(Short.alerts().filter(s=>s.includes('no km 60')).length,2);
+  S.trip.pts[3].t+=MIN; // fim exclusivo, nova estimativa de passagem
+  assert.ok(!Short.alerts().some(s=>/Granizo|Vendaval/.test(s)));
+  assert.equal(calls.length-firstCall,6);
+  Short.stop();
+  assert.equal(view.innerHTML,'');
   console.log('Google 5.5 · relógio por ponto, páginas parciais, cancelamento, GPS e avisos adiante conferidos.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

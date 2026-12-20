@@ -29,16 +29,17 @@ const Short = (() => {
     const pts = S.trip.pts, last = pts.length - 1, end = pts[last].t;
     const times = name === 'official' ? [0, 1/3, 2/3, 1].map(x => now + (end - now) * x)
       : (S.routeMode === 'car' ? [0,10,30,60] : [0,5,15,30]).map(m => Math.min(end, now + m * MIN));
-    const seen = new Set(), out = [];
+    // Uma única consulta por coordenada, inclusive em rotas de ida e volta.
+    // Cada passagem usa o próprio horário previsto e pode ter um aviso diferente.
+    const locations = new Map();
     for(const t of times){
       let i = from;
       for(let j = from + 1; j <= last; j++) if(Math.abs(pts[j].t - t) < Math.abs(pts[i].t - t)) i = j;
       const sm = S.samples[i], lat = sm.lat.toFixed(4), lon = sm.lon.toFixed(4), id = lat + ',' + lon;
-      if(seen.has(id)) continue;
-      seen.add(id);
-      out.push({i, lat, lon});
+      if(!locations.has(id)) locations.set(id, {i, lat, lon, visits:new Set()});
+      locations.get(id).visits.add(i);
     }
-    return out;
+    return locations.values();
   }
   async function read(name, point, valid, signal){
     const spec = services[name], query = new URLSearchParams({'location.latitude': point.lat,
@@ -105,8 +106,10 @@ const Short = (() => {
     return true;
   }
   function minute(row, eta, now){
-    const seg = row.records.find(s => Goog.instant(s?.timeFrame?.startTime) <= eta && eta < Goog.instant(s?.timeFrame?.endTime));
-    if(!seg) return null;
+    // Segmentos sobrepostos não dão uma resposta única para a passagem.
+    const active = row.records.filter(s => Goog.instant(s?.timeFrame?.startTime) <= eta && eta < Goog.instant(s?.timeFrame?.endTime));
+    if(active.length !== 1) return null;
+    const [seg] = active;
     const start = Goog.instant(seg.timeFrame.startTime), end = Goog.instant(seg.timeFrame.endTime);
     if(end <= now) return null;
     const kind = {RAIN:'Chuva', SNOW:'Neve', HAIL:'Granizo', NONE:'Sem precipitação prevista'}[seg.type];
@@ -224,11 +227,11 @@ const Short = (() => {
     const results = [], errors = [];
     try{
       await Promise.all(names().map(async name => {
-        for(const point of points(name, from, now)){
+        for(const {visits, ...point} of points(name, from, now)){
           if(!active()) return;
           try{
             const row = await read(name, point, active, task.signal);
-            if(row) results.push(row);
+            if(row) for(const i of visits) results.push({...row, i});
             if(row?.blocked) break;
           }catch(e){
             const blocked = Goog.globalError(e);
@@ -249,7 +252,7 @@ const Short = (() => {
       const identity = a => plain(a.dataSource?.name) + '/' + a.alertId;
       const cancelledIds = new Set(results.filter(r => r.name === 'official')
         .flatMap(r => r.records.filter(cancelled).map(identity)));
-      rows = results.concat(prior);
+      rows = results.concat(prior).sort((a,b) => a.i - b.i);
       if(cancelledIds.size) for(const r of rows) if(r.name === 'official'){
         r.records = r.records.filter(a => !cancelledIds.has(identity(a)) && !cancelledIds.has('/' + a.alertId));
       }

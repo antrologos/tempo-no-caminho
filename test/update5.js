@@ -46,7 +46,7 @@ const server = http.createServer((req,res) => {
     assert.equal(await cached(),true);
     latest = true;
     const check = await page.evaluate(()=>window.__tempoNoCaminho.Updater.check());
-    assert(check.has); assert.equal(check.latest,'5.16.0');
+    assert(check.has); assert.equal(check.latest,'5.16.1');
     await page.evaluate(()=>{ void window.__tempoNoCaminho.Updater.apply(); });
     await page.waitForFunction(v=>document.querySelector('meta[name="app-version"]')?.content===v,check.latest);
     // O documento novo pode abrir antes de o evento activate concluir a limpeza.
@@ -54,10 +54,10 @@ const server = http.createServer((req,res) => {
     let keys;
     do{
       keys=await page.evaluate(()=>caches.keys());
-      if(keys.includes('tnc-v39-app') && !keys.some(k=>k.startsWith(oldCache+'-'))) break;
+      if(keys.includes('tnc-v40-app') && !keys.some(k=>k.startsWith(oldCache+'-'))) break;
       await page.waitForTimeout(100);
     }while(Date.now()<deadline);
-    assert.ok(keys.includes('tnc-v39-app') && !keys.some(k=>k.startsWith(oldCache+'-')),keys.join(', '));
+    assert.ok(keys.includes('tnc-v40-app') && !keys.some(k=>k.startsWith(oldCache+'-')),keys.join(', '));
     assert.equal(await cached(),false);
     assert.deepEqual(await page.evaluate(()=>['tnc-gkey','tempo-no-caminho:viagens','tnc-conf-v1'].map(k=>localStorage.getItem(k))),['key-test',saved,null]);
     assert.equal(await page.evaluate(()=>localStorage.getItem('tnc-lugares-v1')),places);
