@@ -1,5 +1,13 @@
 # As correções melhoram as próximas previsões?
 
+<!-- external-comparison -->
+> [Google Weather e WeatherNext 3 · resultados e cobertura](external.md) · 2026-12-20T20:44:42Z
+>
+> **Google Weather** · 4 pares no teste de minutos. Comparação com boletins de aeroportos concluída.
+>
+> **WeatherNext 3** · 0 pares com consulta antecipada confirmada, 4 blocos de dez locais pendentes e 1621 pares históricos. Os testes usam alvos diferentes.
+<!-- /external-comparison -->
+
 Corte de 2026-12-20T20:44:11Z · Horários em UTC · Ensaio br-rain-v1.
 
 **Os aplicativos continuam com as previsões originais.** As alternativas ficam registradas antes de cada hora. Um candidato só entra na comparação se houver medição correspondente.

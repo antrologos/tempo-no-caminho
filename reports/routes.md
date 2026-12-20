@@ -1,6 +1,6 @@
 # Chuva em passagens simuladas
 
-De 2026-12-19T06:00:00Z até 2026-12-20T18:14:46Z. Horários em UTC. As saídas regulares são às 00h, 06h, 12h e 18h. As outras usam as 20 horas restantes.
+De 2026-12-19T06:00:00Z até 2026-12-20T20:44:25Z. Horários em UTC. As saídas regulares são às 00h, 06h, 12h e 18h. As outras usam as 20 horas restantes.
 
 ## Houve previsão e medição em todo o percurso?
 
@@ -9,9 +9,9 @@ Chuva de pelo menos 0,2 mm na hora. Contamos saídas encerradas. A disponibilida
 | Percursos e saídas | Encerradas | Com previsão | Com medição | Com ambas | Parciais | Sem par |
 |---|---:|---:|---:|---:|---:|---:|
 | 10 originais · regulares | 60 | 36 | 27 | 20 | 20 | 20 |
-| 14 adicionais · regulares | 84 | 45 | 55 | 33 | 23 | 28 |
-| 10 originais · outras | 270 | 155 | 125 | 87 | 95 | 88 |
-| 14 adicionais · outras | 370 | 210 | 249 | 153 | 95 | 122 |
+| 14 adicionais · regulares | 84 | 45 | 61 | 39 | 17 | 28 |
+| 10 originais · outras | 290 | 175 | 132 | 94 | 106 | 90 |
+| 14 adicionais · outras | 398 | 238 | 260 | 164 | 111 | 123 |
 
 Uma saída parcial tem ao menos uma passagem com previsão e medição, mas falta algum dado para avaliar o percurso inteiro. Os adicionais têm só dois pontos e foram escolhidos pela disponibilidade de medições. Compare cada grupo com ele próprio.
 
@@ -22,9 +22,9 @@ Os primeiros lotes elegíveis foram gerados em 2026-12-19T15:15:11Z. As saídas 
 | Percursos e saídas | Previsão desde o primeiro lote | Medição desde o primeiro lote | Ambas desde o primeiro lote | Ambas após definir regras |
 |---|---:|---:|---:|---:|
 | 10 originais · regulares | 36/40 | 21/40 | 20/40 | — |
-| 14 adicionais · regulares | 45/56 | 39/56 | 33/56 | — |
-| 10 originais · outras | 155/190 | 97/190 | 87/190 | — |
-| 14 adicionais · outras | 210/258 | 186/258 | 153/258 | — |
+| 14 adicionais · regulares | 45/56 | 45/56 | 39/56 | — |
+| 10 originais · outras | 175/210 | 104/210 | 94/210 | — |
+| 14 adicionais · outras | 238/286 | 197/286 | 164/286 | — |
 
 ### Últimos horários regulares com percursos encerrados
 
@@ -37,7 +37,7 @@ Em cada grupo, a primeira coluna conta as saídas com previsão em todo o percur
 | 19/12 18h | 10/10 | 4/10 | 14/14 | 10/14 |
 | 20/12 00h | 10/10 | 4/10 | 14/14 | 13/14 |
 | 20/12 06h | 6/10 | 7/10 | 3/14 | 9/14 |
-| 20/12 12h | 10/10 | 6/10 | 14/14 | 7/14 |
+| 20/12 12h | 10/10 | 6/10 | 14/14 | 13/14 |
 
 ## Avisos em viagens completas
 
@@ -47,12 +47,12 @@ Um aviso exige pelo menos 30% de probabilidade em algum ponto. A chuva pode ter 
 |---|---|---:|---:|---:|---:|---:|
 | 10 originais · regulares | ≥ 0,2 | 20/60 | 2 | 1 | 0 | 17 |
 | 10 originais · regulares | ≥ 6 | 20/60 | 0 | 0 | 1 | 19 |
-| 14 adicionais · regulares | ≥ 0,2 | 33/84 | 1 | 12 | 1 | 19 |
-| 14 adicionais · regulares | ≥ 6 | 33/84 | 0 | 0 | 0 | 33 |
-| 10 originais · outras | ≥ 0,2 | 87/270 | 6 | 14 | 4 | 63 |
-| 10 originais · outras | ≥ 6 | 87/270 | 0 | 0 | 1 | 86 |
-| 14 adicionais · outras | ≥ 0,2 | 153/370 | 14 | 50 | 7 | 82 |
-| 14 adicionais · outras | ≥ 6 | 153/370 | 0 | 0 | 2 | 151 |
+| 14 adicionais · regulares | ≥ 0,2 | 39/84 | 2 | 14 | 1 | 22 |
+| 14 adicionais · regulares | ≥ 6 | 39/84 | 0 | 0 | 0 | 39 |
+| 10 originais · outras | ≥ 0,2 | 94/290 | 6 | 19 | 4 | 65 |
+| 10 originais · outras | ≥ 6 | 94/290 | 0 | 0 | 1 | 93 |
+| 14 adicionais · outras | ≥ 0,2 | 164/398 | 14 | 54 | 7 | 89 |
+| 14 adicionais · outras | ≥ 6 | 164/398 | 0 | 0 | 2 | 162 |
 
 ## Passagens verificadas individualmente
 
@@ -64,18 +64,18 @@ Cada par compara previsão e medição na mesma estação e hora. As passagens d
 | 10 originais · regulares | ≥ 0,2 | Das parciais | 31/53 | 0 | 4 | 0 | 27 | 0/8 |
 | 10 originais · regulares | ≥ 6 | Todas | 74/144 | 0 | 0 | 1 | 73 | 1/71 |
 | 10 originais · regulares | ≥ 6 | Das parciais | 31/53 | 0 | 0 | 0 | 31 | 0/30 |
-| 14 adicionais · regulares | ≥ 0,2 | Todas | 89/168 | 2 | 22 | 1 | 64 | 0/10 |
-| 14 adicionais · regulares | ≥ 0,2 | Das parciais | 23/46 | 1 | 3 | 0 | 19 | 0/1 |
-| 14 adicionais · regulares | ≥ 6 | Todas | 89/168 | 0 | 0 | 1 | 88 | 1/83 |
-| 14 adicionais · regulares | ≥ 6 | Das parciais | 23/46 | 0 | 0 | 1 | 22 | 1/20 |
-| 10 originais · outras | ≥ 0,2 | Todas | 324/645 | 7 | 37 | 8 | 272 | 1/105 |
-| 10 originais · outras | ≥ 0,2 | Das parciais | 131/241 | 2 | 14 | 2 | 113 | 0/44 |
-| 10 originais · outras | ≥ 6 | Todas | 324/645 | 0 | 0 | 1 | 323 | 1/313 |
-| 10 originais · outras | ≥ 6 | Das parciais | 131/241 | 0 | 0 | 0 | 131 | 0/128 |
-| 14 adicionais · outras | ≥ 0,2 | Todas | 401/740 | 21 | 87 | 10 | 283 | 0/47 |
-| 14 adicionais · outras | ≥ 0,2 | Das parciais | 95/190 | 7 | 15 | 3 | 70 | 0/15 |
-| 14 adicionais · outras | ≥ 6 | Todas | 401/740 | 0 | 0 | 4 | 397 | 3/366 |
-| 14 adicionais · outras | ≥ 6 | Das parciais | 95/190 | 0 | 0 | 2 | 93 | 2/88 |
+| 14 adicionais · regulares | ≥ 0,2 | Todas | 95/168 | 3 | 24 | 1 | 67 | 0/10 |
+| 14 adicionais · regulares | ≥ 0,2 | Das parciais | 17/34 | 1 | 3 | 0 | 13 | 0/1 |
+| 14 adicionais · regulares | ≥ 6 | Todas | 95/168 | 0 | 0 | 1 | 94 | 1/89 |
+| 14 adicionais · regulares | ≥ 6 | Das parciais | 17/34 | 0 | 0 | 1 | 16 | 1/14 |
+| 10 originais · outras | ≥ 0,2 | Todas | 353/693 | 7 | 48 | 8 | 290 | 1/108 |
+| 10 originais · outras | ≥ 0,2 | Das parciais | 146/270 | 2 | 16 | 2 | 126 | 0/45 |
+| 10 originais · outras | ≥ 6 | Todas | 353/693 | 0 | 0 | 1 | 352 | 1/338 |
+| 10 originais · outras | ≥ 6 | Das parciais | 146/270 | 0 | 0 | 0 | 146 | 0/141 |
+| 14 adicionais · outras | ≥ 0,2 | Todas | 439/796 | 23 | 101 | 10 | 305 | 0/47 |
+| 14 adicionais · outras | ≥ 0,2 | Das parciais | 111/222 | 9 | 22 | 3 | 77 | 0/14 |
+| 14 adicionais · outras | ≥ 6 | Todas | 439/796 | 0 | 0 | 4 | 435 | 3/402 |
+| 14 adicionais · outras | ≥ 6 | Das parciais | 111/222 | 0 | 0 | 2 | 109 | 2/104 |
 
 ### Erros recentes para pelo menos 6 mm em uma hora
 
@@ -121,9 +121,8 @@ Viagens com aviso e chuva · 2. Sem coincidência de ponto · 0. Diferença abso
 
 ### Por que faltam medições?
 
-- Boletim sem medições · 36
+- Boletim sem medições · 37
 - Boletim sem medida de chuva · 4
-- Sem boletim, hora encerrada há menos de 2 h · 1
 
 ### Chuva de pelo menos 0,2 mm por percurso
 
@@ -145,25 +144,24 @@ Viagens com aviso e chuva · 2. Sem coincidência de ponto · 0. Diferença abso
 <details>
 <summary>14 adicionais · saídas regulares por região, rede e percurso</summary>
 
-Saídas completas sem reserva · 30. Com reserva · 33. Pares válidos · 72 sem reserva e 89 com reserva. Passagens com chuva medida e sem previsão · 4.
+Saídas completas sem reserva · 36. Com reserva · 39. Pares válidos · 78 sem reserva e 95 com reserva. Passagens com chuva medida e sem previsão · 4.
 
-Viagens com aviso e chuva · 1. Sem coincidência de ponto · 0. Diferença absoluta média entre primeiro aviso e primeira chuva · 3,00 h.
+Viagens com aviso e chuva · 2. Sem coincidência de ponto · 0. Diferença absoluta média entre primeiro aviso e primeira chuva · 1,50 h.
 
 | Região ou rede | Passagens | Com previsão | Dessas, de reserva | Com medição | Pares válidos |
 |---|---:|---:|---:|---:|---:|
-| Centro-Oeste | 24 | 15 | 3 | 19 | 12 |
-| Nordeste | 36 | 22 | 4 | 31 | 19 |
-| Norte | 48 | 28 | 4 | 40 | 25 |
-| Sudeste | 24 | 14 | 2 | 19 | 12 |
+| Centro-Oeste | 24 | 15 | 3 | 20 | 13 |
+| Nordeste | 36 | 22 | 4 | 33 | 21 |
+| Norte | 48 | 28 | 4 | 42 | 27 |
+| Sudeste | 24 | 14 | 2 | 20 | 13 |
 | Sul | 36 | 22 | 4 | 30 | 21 |
-| CEMADEN | 102 | 62 | 11 | 96 | 56 |
+| CEMADEN | 102 | 62 | 11 | 102 | 62 |
 | INMET | 66 | 39 | 6 | 43 | 33 |
 
 ### Por que faltam medições?
 
 - Boletim sem medições · 20
 - Boletim sem medida de chuva · 3
-- Sem boletim, hora encerrada há menos de 2 h · 6
 
 ### Chuva de pelo menos 0,2 mm por percurso
 
@@ -171,15 +169,15 @@ Viagens com aviso e chuva · 1. Sem coincidência de ponto · 0. Diferença abso
 |---|---|---:|---:|---:|---:|---:|
 | Norte | Araguaína → Araguatins | 3/6 | 1 | 3 | 0 | 7/12 |
 | Norte | Altamira → Pacajá | 2/6 | 2 | 2 | 0 | 6/12 |
-| Norte | Feijó → Cruzeiro do Sul | 2/6 | 2 | 1 | 0 | 6/12 |
-| Norte | Porto Velho → Guajará-Mirim | 2/6 | 2 | 1 | 0 | 6/12 |
+| Norte | Feijó → Cruzeiro do Sul | 3/6 | 1 | 2 | 0 | 7/12 |
+| Norte | Porto Velho → Guajará-Mirim | 3/6 | 1 | 1 | 0 | 7/12 |
 | Nordeste | Teresina → Caxias | 3/6 | 1 | 0 | 0 | 7/12 |
-| Nordeste | Camaragibe → Tibau do Sul | 2/6 | 2 | 0 | 0 | 6/12 |
-| Nordeste | Petrolina → Crato | 2/6 | 2 | 0 | 0 | 6/12 |
+| Nordeste | Camaragibe → Tibau do Sul | 3/6 | 1 | 0 | 0 | 7/12 |
+| Nordeste | Petrolina → Crato | 3/6 | 1 | 0 | 0 | 7/12 |
 | Centro-Oeste | Campo Verde → Chapada dos Guimarães | 3/6 | 1 | 0 | 0 | 7/12 |
-| Centro-Oeste | Campo Grande → Dourados | 1/6 | 3 | 0 | 0 | 5/12 |
+| Centro-Oeste | Campo Grande → Dourados | 2/6 | 2 | 0 | 0 | 6/12 |
 | Sudeste | Belo Horizonte → São João del-Rei | 3/6 | 1 | 1 | 0 | 7/12 |
-| Sudeste | Itapira → Santos | 1/6 | 3 | 0 | 0 | 5/12 |
+| Sudeste | Itapira → Santos | 2/6 | 2 | 1 | 0 | 6/12 |
 | Sul | Itajaí → Florianópolis | 3/6 | 1 | 0 | 0 | 7/12 |
 | Sul | Santo Augusto → Passo Fundo | 3/6 | 1 | 2 | 0 | 7/12 |
 | Sul | Caxias do Sul → São Joaquim | 3/6 | 1 | 2 | 1 | 7/12 |

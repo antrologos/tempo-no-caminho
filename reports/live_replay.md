@@ -1,6 +1,6 @@
 # O que apareceria durante a viagem?
 
-Reconstituição de 2026-12-19T16:00:00Z até 2026-12-20T18:15:08Z com o Caminho 5.16.2 e a regra do Ponto 1.1.1.
+Reconstituição de 2026-12-19T16:00:00Z até 2026-12-20T20:44:40Z com o Caminho 5.16.2 e a regra do Ponto 1.1.1.
 
 Avaliamos o código atual com previsões abertas que já existiam antes de cada hora. A viagem, o áudio e o GPS são simulados. Não há registros pessoais nem notificações reais.
 
@@ -10,25 +10,25 @@ Conferimos sinais de intensidade com o acumulado de pelo menos 6 mm na hora. Uma
 
 | Indicação | Pares | Detectadas | Sinais falsos | Perdas | Seco correto |
 |---|---:|---:|---:|---:|---:|
-| Caminho · risco visual no trecho | 1726 | 0 | 0 | 13 | 1713 |
-| Ponto · indicação de chuva forte | 1726 | 1 | 4 | 12 | 1709 |
+| Caminho · risco visual no trecho | 1818 | 0 | 0 | 13 | 1805 |
+| Ponto · indicação de chuva forte | 1818 | 1 | 4 | 12 | 1801 |
 
 ## Chuva moderada ou mais intensa ao dirigir
 
-Em 544 saídas simuladas nos 24 trajetos, 1177 passagens foram programadas. Houve previsão suficiente em 1063, medição em 955 e ambas em 888.
+Em 592 saídas simuladas nos 24 trajetos, 1281 passagens foram programadas. Houve previsão suficiente em 1167, medição em 1028 e ambas em 961.
 
 Para conferir o aviso de chuva moderada ou mais intensa, usamos pelo menos 2 mm na hora iniciada na passagem. Um aviso que aparece várias vezes conta uma vez por passagem. A coluna de perdas indica quantas horas atingiram esse volume sem o sinal correspondente.
 
 | Indicação | Pares | Detectadas | Sinais falsos | Perdas | Seco correto |
 |---|---:|---:|---:|---:|---:|
-| Risco calculado na saída | 888 | 0 | 0 | 15 | 873 |
-| Risco atualizado na passagem | 888 | 0 | 0 | 15 | 873 |
-| Apareceu no painel principal | 888 | 0 | 0 | 15 | 873 |
-| Acionaria som por chuva | 888 | 0 | 0 | 15 | 873 |
+| Risco calculado na saída | 961 | 0 | 0 | 16 | 945 |
+| Risco atualizado na passagem | 961 | 0 | 0 | 16 | 945 |
+| Apareceu no painel principal | 961 | 0 | 0 | 16 | 945 |
+| Acionaria som por chuva | 961 | 0 | 0 | 16 | 945 |
 
-Das 15 passagens com 2 mm ou mais, 12 tinham chance de chuva comum de pelo menos 30% no ponto e 7 exibiram trovoada no painel (1 antes da passagem). Essas indicações podem coincidir e não contam como avisos de intensidade.
+Das 16 passagens com 2 mm ou mais, 13 tinham chance de chuva comum de pelo menos 30% no ponto e 8 exibiram trovoada no painel (2 antes da passagem). Essas indicações podem coincidir e não contam como avisos de intensidade.
 
-Nas passagens com dados completos, houve 109 atualizações e 0 mudanças no nível de risco. Em 0 passagens o painel deixou de indicar chuva até a chegada ao ponto. Foram 0 toques adicionais, inclusive agravamentos.
+Nas passagens com dados completos, houve 128 atualizações e 0 mudanças no nível de risco. Em 0 passagens o painel deixou de indicar chuva até a chegada ao ponto. Foram 0 toques adicionais, inclusive agravamentos.
 
 - Painel nas detecções corretas com 0 antecipadas e 0 só na passagem, sem mediana.
 - Som nas detecções corretas com 0 antecipadas e 0 só na passagem, sem mediana.

@@ -1,23 +1,23 @@
 # Quando a chuva supera a previsão
 
 <!-- external-comparison -->
-> [Google Weather e WeatherNext 3 · resultados e cobertura](external.md) · 2026-12-20T18:15:12Z
+> [Google Weather e WeatherNext 3 · resultados e cobertura](external.md) · 2026-12-20T20:44:42Z
 >
 > **Google Weather** · 4 pares no teste de minutos. Comparação com boletins de aeroportos concluída.
 >
-> **WeatherNext 3** · 0 pares com consulta antecipada confirmada, 6 blocos de dez locais pendentes e 1621 pares históricos. Os testes usam alvos diferentes.
+> **WeatherNext 3** · 0 pares com consulta antecipada confirmada, 4 blocos de dez locais pendentes e 1621 pares históricos. Os testes usam alvos diferentes.
 <!-- /external-comparison -->
 
-De 2026-12-19T16:00:00Z até 2026-12-20T18:14:24Z. Horários em UTC. Pares com medição em 87 instrumentos e 25 horas distintas.
+De 2026-12-19T16:00:00Z até 2026-12-20T20:44:09Z. Horários em UTC. Pares com medição em 87 instrumentos e 28 horas distintas.
 
 Uma única previsão por estação e hora, registrada antes do início do intervalo. Aviso experimental a partir de 30%. As regras completas do celular podem produzir avisos diferentes.
 
-Das 2340 combinações de estação e hora do calendário, 2340 tinham previsão de chuva e 2340 tinham previsão do risco de pelo menos 6 mm. Este teste aceita atualizações até o início de cada hora, inclusive depois da partida simulada. Ele não mede disponibilidade no celular.
+Das 2520 combinações de estação e hora do calendário, 2520 tinham previsão de chuva e 2520 tinham previsão do risco de pelo menos 6 mm. Este teste aceita atualizações até o início de cada hora, inclusive depois da partida simulada. Ele não mede disponibilidade no celular.
 
 | Chuva em 1 h | Pares válidos | Acertos com chuva | Perdas | Falsos avisos | Previsões de zero com medição | Ocorrências entre esses zeros |
 |---|---:|---:|---:|---:|---:|---:|
-| ≥ 0,2 mm | 1726 | 56 | 28 | 302 | 345 | 1 |
-| ≥ 6 mm | 1726 | 0 | 13 | 0 | 1629 | 12 |
+| ≥ 0,2 mm | 1818 | 58 | 28 | 343 | 355 | 1 |
+| ≥ 6 mm | 1818 | 0 | 13 | 0 | 1712 | 12 |
 
 Zero significa que o cálculo não atribuiu peso a cenários que atingissem o limiar. Ainda pode chover mais do que todos os cenários indicam.
 
@@ -29,8 +29,8 @@ Simulação exploratória com os mesmos pares. Se nenhum cenário atinge o limia
 
 | Chuva | Avisos adicionais corretos | Falsos avisos adicionais | Perdas que restariam |
 |---|---:|---:|---:|
-| ≥ 0,2 mm | 27 | 996 | 1 |
-| ≥ 6 mm | 1 | 96 | 12 |
+| ≥ 0,2 mm | 27 | 1035 | 1 |
+| ≥ 6 mm | 1 | 105 | 12 |
 
 ## Comparação nas mesmas estações e horas
 
@@ -38,10 +38,10 @@ Inclui apenas pares com probabilidade do aplicativo e três conjuntos completos.
 
 | Chuva | Cálculo | Pares | Perdas | Falsos avisos | Brier |
 |---|---|---:|---:|---:|---:|
-| ≥ 0,2 mm | Aplicativo | 1056 | 14 | 271 | 0,0921 |
-| ≥ 0,2 mm | Referência | 1056 | 14 | 266 | 0,0921 |
-| ≥ 6 mm | Aplicativo | 1056 | 11 | 0 | 0,0104 |
-| ≥ 6 mm | Referência | 1056 | 11 | 0 | 0,0104 |
+| ≥ 0,2 mm | Aplicativo | 1122 | 14 | 310 | 0,0996 |
+| ≥ 0,2 mm | Referência | 1122 | 14 | 303 | 0,0989 |
+| ≥ 6 mm | Aplicativo | 1122 | 11 | 0 | 0,0098 |
+| ≥ 6 mm | Referência | 1122 | 11 | 0 | 0,0098 |
 
 ## Registros mais recentes de pelo menos 6 mm em uma hora
 

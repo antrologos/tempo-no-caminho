@@ -1,6 +1,6 @@
 # O que o WeatherNext 3 acrescenta à detecção de chuva?
 
-Corte exclusivo em 2026-12-20T18:15:05Z. Chuva significa pelo menos 0,2 mm na hora e chuva forte, pelo menos 6 mm. As duas análises podem conter as mesmas estações e horas. Não some seus totais. São diagnósticos exploratórios, sem treinamento, escolha de pesos ou alteração de avisos.
+Corte exclusivo em 2026-12-20T20:44:38Z. Chuva significa pelo menos 0,2 mm na hora e chuva forte, pelo menos 6 mm. As duas análises podem conter as mesmas estações e horas. Não some seus totais. São diagnósticos exploratórios, sem treinamento, escolha de pesos ou alteração de avisos.
 
 **Chuva forte.** O que mudaria se aceitássemos um sinal do P90 a partir de 6 mm, além dos avisos simulados do Caminho a partir de 30%? O traço indica ausência de pares.
 
@@ -11,17 +11,27 @@ Corte exclusivo em 2026-12-20T18:15:05Z. Chuva significa pelo menos 0,2 mm na ho
 
 ## Consulta antecipada com recibo confirmado
 
-Nenhum recibo atingiu o prazo de verificação. Há 6 recibos pendentes e 0 tentativas sem recibo. As tentativas maduras abrangem 0 combinações de estação e hora.
+Recibos com prazo vencido (2) distribuídos por blocos idênticos (0), alterados (0), incompletos (0) e sem histórico (2). Há 4 recibos pendentes e 0 tentativas sem recibo. As tentativas maduras abrangem 20 combinações de estação e hora.
 
 **Risco de viés de seleção.** A mudança de um único campo em uma das dez estações elimina o bloco. Isso pode favorecer tempo estável. O relógio do coletor não certifica a emissão do fornecedor. A decisão aberta precisa estar a até 30 minutos do recibo.
 
-Ainda sem medições elegíveis. O desempenho continua indeterminado.
+### O ajuste congelado do WeatherNext 3 reduziria os dois erros?
+
+O teste exige que as duas previsões tenham sido registradas a partir de 2026-12-20T20:00:00Z. O piloto anterior fica separado. O WeatherNext 3 isolado usa a média e o percentil 90 de chuva. Os coeficientes foram estimados com dados de 2024–2025. Os cortes para chuva, escolhidos com dados do primeiro semestre de 2026, são 45,0% para WN3 isolado e 46,0% para a combinação.
+
+**Transferência exploratória.** O ajuste treinado com GFS da NOAA recebe aqui outro produto, o GFS Seamless do Open-Meteo. Combinamos a média do WN3 com o volume do GFS na hora e seu máximo entre duas horas antes e duas depois. As cinco previsões precisam estar completas no mesmo lote e estação. Exigimos que as cinco horas comecem depois da coleta, o que pode excluir os primeiros horários. O recibo não identifica o ciclo de emissão. A janela de até seis horas após a coleta difere dos prazos do treino.
+
+A chance de chuva forte é a chance de chuva multiplicada pela chance de atingir 6 mm se chover. Testamos o risco de chuva forte a 5% e 30% separadamente.
+
+**Ainda sem pares após a fixação da regra.** O efeito nos avisos continua indeterminado.
+
+Caminho a 30% usa a probabilidade arquivada de cada evento. As outras referências reproduzem os sinais de intensidade dos dois apps com fontes abertas na estação. Uma pancada breve pode gerar um sinal forte e acumular menos de 6 mm na hora. O ensaio não inclui Google Weather, GPS ou sons da navegação. O JSON separa a combinação por horário de início do intervalo (faixas de seis horas em UTC) e pela antecedência entre a disponibilidade das duas previsões e o início da hora avaliada.
 
 ## Histórico retrospectivo
 
 **Emissão desconhecida.** O histórico chegou pelo menos uma hora após o fim do intervalo. A comparação com previsões abertas anteriores à hora não demonstra ganho em tempo real.
 
-Desde 2026-12-19T16:00:00Z, 1621 de 1726 medições entraram com os dois volumes abertos e os cinco percentis. Foram 87 estações e 23 horas distintas. A amostra inclui 81 de 84 chuvas e **13 de 13 fortes**.
+Desde 2026-12-19T16:00:00Z, 1621 de 1818 medições entraram com os dois volumes abertos e os cinco percentis. Foram 87 estações e 23 horas distintas. A amostra inclui 81 de 86 chuvas e **13 de 13 fortes**.
 
 ### O que mudaria ao acrescentar ou trocar um sinal?
 

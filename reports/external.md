@@ -1,11 +1,11 @@
 # Google Weather e WeatherNext 3
 
-Corte em 2026-12-20T18:15:12Z (UTC). Acompanhamento separado do ajuste estatístico.
+Corte em 2026-12-20T20:44:42Z (UTC). Acompanhamento separado do ajuste estatístico.
 
 | Produto e teste | Casos pontuados | O que podemos verificar |
 |---|---:|---|
 | Google Weather · minutos | 4 | Comparação com boletins de aeroportos concluída. |
-| WeatherNext 3 · consulta antecipada | 0 | Volume conferido após a hora. 6 blocos aguardando o fim do prazo. |
+| WeatherNext 3 · consulta antecipada | 0 | Volume conferido após a hora. 4 blocos aguardando o fim do prazo. |
 | WeatherNext 3 · histórico | 1621 | Volume recuperado depois da hora. Emissão desconhecida. |
 
 Cada linha tem um alvo próprio. Um mesmo ponto pode aparecer nos dois ensaios de volume. Os totais não se somam. Não há vencedor declarado.
@@ -32,9 +32,11 @@ Includes data from Google Maps. NOAA/AWC, METAR.
 
 O laboratório guarda assinaturas dos blocos futuros e confere cada uma com o histórico público posterior. O relógio do coletor registra quando a consulta foi gravada. Ele não comprova a hora de publicação pelo fornecedor nem a publicação prévia do recibo no GitHub.
 
-Há 6 recibos de dez estações por hora, com 6 pendentes. Faltou recibo em 0 tentativas. Dos 0 recibos com prazo vencido, 0 coincidiram por inteiro, 0 divergiram, 0 tinham retorno incompleto e 0 ficaram sem histórico.
+Há 6 recibos de dez estações por hora, com 4 pendentes. Faltou recibo em 0 tentativas. Dos 2 recibos com prazo vencido, 0 coincidiram por inteiro, 0 divergiram, 0 tinham retorno incompleto e 2 ficaram sem histórico.
 
 Usamos a primeira resposta histórica recebida ao menos uma hora após o fim do intervalo. O Caminho e o Ponto usam a última rodada do mesmo painel a até 30 minutos do recibo, arquivada antes do início da hora. **Há forte risco de viés** ao reter apenas blocos inalterados. Uma mudança em qualquer estação elimina o bloco inteiro. Este ensaio fica separado da comparação retrospectiva e não seleciona o modelo do aplicativo.
+
+Dos 20 horários de estação com prazo vencido, 0 tinham medição e 0 entraram na comparação (0,0%). Ficaram de fora 0 chuvas observadas, incluindo 0 fortes.
 
 Ainda sem pares confirmados com medição e os dois aplicativos.
 
@@ -42,7 +44,7 @@ Ainda sem pares confirmados com medição e os dois aplicativos.
 
 Comparamos volumes em milímetros para os mesmos pontos e intervalos de uma hora. Os dois aplicativos usam registros abertos anteriores à hora avaliada. O WeatherNext 3 veio do histórico do Open-Meteo pelo menos uma hora após o fim do intervalo. A emissão é desconhecida. Este teste não demonstra desempenho futuro.
 
-De 2340 combinações de estação e hora, 2340 tinham previsão arquivada a tempo e 1726 dessas tinham medição válida. Faltou o P50 em 105 dessas medições. Os volumes do Caminho, do Ponto e o P50 permitem comparar **1621** casos (69,3% do calendário) em 87 estações e 23 horas distintas. O Cemaden fornece leituras provisórias. O arquivo GHCNh pode complementar o INMET.
+De 2520 combinações de estação e hora, 2520 tinham previsão arquivada a tempo e 1818 dessas tinham medição válida. Faltou o P50 em 197 dessas medições. Os volumes do Caminho, do Ponto e o P50 permitem comparar **1621** casos (64,3% do calendário) em 87 estações e 23 horas distintas. O Cemaden fornece leituras provisórias. O arquivo GHCNh pode complementar o INMET.
 
 Nos pares comuns houve 81 ocorrências de pelo menos 0,2 mm, das quais 13 atingiram 6 mm. O P50 é o volume mediano. Aplicamos os mesmos limites aos volumes, sem converter percentis em chances. Um falso sinal excede ou iguala o limite sem ocorrência medida. Uma perda é uma ocorrência medida sem sinal no volume.
 
