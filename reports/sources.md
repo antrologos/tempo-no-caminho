@@ -1,6 +1,6 @@
 # Quando a chance de chuva difere do que foi medido
 
-De 2026-12-19T16:00:00Z até 2026-12-20T16:24:12Z em UTC. 90 instrumentos e 24 horas inteiras no calendário.
+De 2026-12-19T16:00:00Z até 2026-12-20T16:25:18Z em UTC. 90 instrumentos e 24 horas inteiras no calendário.
 
 Cada par é uma previsão do modo aberto e uma medição na mesma estação e hora. O teste marca chance de pelo menos 30% e confere se caiu pelo menos 0,2 mm. O aplicativo usa regras adicionais para avisar quem está na estrada.
 

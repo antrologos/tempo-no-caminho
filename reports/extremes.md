@@ -1,6 +1,6 @@
 # Quando a chuva supera a previsão
 
-De 2026-12-19T16:00:00Z até 2026-12-20T16:24:06Z. Horários em UTC. Pares com medição em 87 instrumentos e 23 horas distintas.
+De 2026-12-19T16:00:00Z até 2026-12-20T16:25:03Z. Horários em UTC. Pares com medição em 87 instrumentos e 23 horas distintas.
 
 Uma única previsão por estação e hora, registrada antes do início do intervalo. Aviso experimental a partir de 30%. As regras completas do celular podem produzir avisos diferentes.
 

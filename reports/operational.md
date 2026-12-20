@@ -1,6 +1,6 @@
 # Previsão do aplicativo nos instrumentos
 
-Corte das observações em 2026-12-20T16:24:02Z. Foram lidos 14 lotes. 12040 previsões de ponto e hora ainda aguardam a validade.
+Corte das observações em 2026-12-20T16:25:02Z. Foram lidos 14 lotes. 12040 previsões de ponto e hora ainda aguardam a validade.
 
 O cálculo usa o código do aplicativo em uma estação por vez. Inclui quatro modelos detalhados e três conjuntos. Ficam de fora deslocamento, pontos vizinhos, modelos extras, rodadas anteriores e a API do Google. A série do Cemaden é provisória.
 
@@ -16,12 +16,13 @@ Cada previsão é de um ponto para uma hora. A versão atual está marcada com �
 
 | Versão e motor | Lotes | Registradas | Pendentes | Sem medição | Duplicatas | Avaliadas antecipadamente | Reconstituídas com medição |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| 5.16.0 · e28c3959 ★ | 2 | 3150 | 3150 | 0 | 0 | 0 | 0 |
+| 5.16.1 · e28c3959 ★ | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 5.4.0 · 3d4eb578 | 4 | 4640 | 1920 | 821 | 0 | 0 | 1899 |
 | 5.7.1 · 2d3a9388 | 2 | 2610 | 1080 | 410 | 0 | 1120 | 0 |
 | 5.9.0 · 45bcfcd4 | 2 | 2560 | 1570 | 186 | 0 | 804 | 0 |
 | 5.14.2 · cf7fb2c8 | 2 | 2610 | 2070 | 237 | 0 | 303 | 0 |
 | 5.15.0 · 218de960 | 2 | 2610 | 2250 | 3 | 270 | 87 | 0 |
+| 5.16.0 · e28c3959 | 2 | 3150 | 3150 | 0 | 0 | 0 | 0 |
 
 ## Calculado antes da hora avaliada
 
@@ -31,8 +32,8 @@ Cada previsão é de um ponto para uma hora. A versão atual está marcada com �
 | 5.14.2 · cf7fb2c | CEMADEN | Centro-Oeste | 1-6h | 6/20 | 2 | 0,142 | 0,182 | 0 / 0 | 12 / 0,079 / 0,083 |
 | 5.14.2 · cf7fb2c | CEMADEN | Nordeste | 0-1h | 11/14 | 0 | 0,002 | 0,002 | 0 / 0 | 14 / 0,011 / 0,029 |
 | 5.14.2 · cf7fb2c | CEMADEN | Nordeste | 1-6h | 33/70 | 0 | 0,007 | 0,005 | 0 / 0 | 42 / 0,002 / 0,029 |
-| 5.14.2 · cf7fb2c | CEMADEN | Norte | 0-1h | 9/14 | 0 | 0,054 | 0,054 | 3 / 0 | 4 / 0,013 / 0,000 |
-| 5.14.2 · cf7fb2c | CEMADEN | Norte | 1-6h | 36/70 | 1 | 0,098 | 0,097 | 15 / 1 | 12 / 0,054 / 0,042 |
+| 5.14.2 · cf7fb2c | CEMADEN | Norte | 0-1h | 9/14 | 0 | 0,054 | 0,054 | 3 / 0 | 14 / 0,132 / 0,021 |
+| 5.14.2 · cf7fb2c | CEMADEN | Norte | 1-6h | 36/70 | 1 | 0,098 | 0,097 | 15 / 1 | 41 / 0,123 / 0,041 |
 | 5.14.2 · cf7fb2c | CEMADEN | Sudeste | 0-1h | 3/4 | 0 | 0,000 | 0,000 | 0 / 0 | 4 / 0,000 / 0,000 |
 | 5.14.2 · cf7fb2c | CEMADEN | Sudeste | 1-6h | 7/20 | 0 | 0,007 | 0,008 | 0 / 0 | 12 / 0,000 / 0,000 |
 | 5.14.2 · cf7fb2c | CEMADEN | Sul | 0-1h | 4/4 | 0 | 0,003 | 0,003 | 0 / 0 | 4 / 0,000 / 0,000 |
@@ -45,7 +46,7 @@ Cada previsão é de um ponto para uma hora. A versão atual está marcada com �
 | 5.14.2 · cf7fb2c | INMET | Sul | 1-6h | 23/50 | 0 | 0,129 | 0,126 | 14 / 0 | 30 / 0,053 / 0,093 |
 | 5.15.0 · 218de96 | CEMADEN | Centro-Oeste | 0-1h | 2/4 | 1 | 0,121 | 0,152 | 0 / 0 | 4 / 0,025 / 0,025 |
 | 5.15.0 · 218de96 | CEMADEN | Nordeste | 0-1h | 8/14 | 0 | 0,013 | 0,013 | 0 / 0 | 14 / 0,000 / 0,029 |
-| 5.15.0 · 218de96 | CEMADEN | Norte | 0-1h | 11/14 | 0 | 0,086 | 0,082 | 5 / 0 | 4 / 0,062 / 0,075 |
+| 5.15.0 · 218de96 | CEMADEN | Norte | 0-1h | 11/14 | 0 | 0,086 | 0,082 | 5 / 0 | 14 / 0,146 / 0,057 |
 | 5.15.0 · 218de96 | CEMADEN | Sudeste | 0-1h | 3/4 | 0 | 0,004 | 0,005 | 0 / 0 | 4 / 0,000 / 0,000 |
 | 5.15.0 · 218de96 | CEMADEN | Sul | 0-1h | 2/4 | 0 | 0,126 | 0,126 | 1 / 0 | 4 / 0,037 / 0,025 |
 | 5.15.0 · 218de96 | INMET | Centro-Oeste | 0-1h | 5/10 | 1 | 0,022 | 0,029 | 0 / 0 | 10 / 2,100 / 2,120 |
@@ -66,7 +67,7 @@ Cada previsão é de um ponto para uma hora. A versão atual está marcada com �
 | 5.7.1 · 2d3a938 | CEMADEN | Norte | 0-1h | 13/14 | 0 | 0,172 | 0,165 | 7 / 0 | 14 / 0,111 / 0,136 |
 | 5.7.1 · 2d3a938 | CEMADEN | Norte | 1-6h | 59/70 | 4 | 0,137 | 0,130 | 23 / 1 | 69 / 0,251 / 0,229 |
 | 5.7.1 · 2d3a938 | CEMADEN | Norte | 12-18h | 9/14 | 2 | 0,177 | 0,182 | 0 / 1 | 14 / 0,054 / 0,043 |
-| 5.7.1 · 2d3a938 | CEMADEN | Norte | 18-24h | 45/70 | 1 | 0,058 | 0,055 | 5 / 1 | 16 / 0,031 / 0,031 |
+| 5.7.1 · 2d3a938 | CEMADEN | Norte | 18-24h | 45/70 | 1 | 0,058 | 0,055 | 5 / 1 | 55 / 0,076 / 0,036 |
 | 5.7.1 · 2d3a938 | CEMADEN | Norte | 6-12h | 34/70 | 0 | 0,066 | 0,060 | 12 / 0 | 70 / 0,047 / 0,167 |
 | 5.7.1 · 2d3a938 | CEMADEN | Sudeste | 0-1h | 3/4 | 0 | 0,106 | 0,105 | 1 / 0 | 4 / 0,262 / 0,000 |
 | 5.7.1 · 2d3a938 | CEMADEN | Sudeste | 1-6h | 17/20 | 3 | 0,155 | 0,158 | 7 / 0 | 20 / 1,512 / 1,485 |

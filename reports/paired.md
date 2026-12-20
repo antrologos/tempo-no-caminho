@@ -1,6 +1,6 @@
 # Comparação de chuva nas mesmas estações e horários
 
-De 2026-12-19T16:00:00Z até 2026-12-20T16:24:10Z em UTC. Das 2160 previsões selecionadas, 1581 tinham medição válida. Foram 87 instrumentos e 23 horários distintos.
+De 2026-12-19T16:00:00Z até 2026-12-20T16:25:15Z em UTC. Das 2160 previsões selecionadas, 1581 tinham medição válida. Foram 87 instrumentos e 23 horários distintos.
 
 Cada par reúne uma previsão arquivada antes da hora e o volume medido na estação. Os avisos abaixo são simulações. A tela dos aplicativos pode considerar outros riscos e fontes. As leituras do Cemaden são provisórias.
 

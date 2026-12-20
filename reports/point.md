@@ -1,6 +1,6 @@
 # Tempo no Ponto · avaliação da previsão principal
 
-Decisões desde 2026-11-20T16:24:19.721518+00:00 até 2026-12-20T16:24:19.721518+00:00 (corte exclusivo). Previsões do Open-Meteo `best_match` coletadas antes dos eventos em locais públicos fixos.
+Decisões desde 2026-11-20T16:25:25.416201+00:00 até 2026-12-20T16:25:25.416201+00:00 (corte exclusivo). Previsões do Open-Meteo `best_match` coletadas antes dos eventos em locais públicos fixos.
 
 [Métricas completas](latest.json) · [Método e limites](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/PONTO.md)
 
