@@ -1,5 +1,9 @@
 # Laboratório meteorológico do Tempo no Caminho
 
+[O que a combinação acrescenta, atraso do radar e testes de temperatura, umidade e vento](VALIDACAO.md) · Evidências, nove artigos e próximos testes
+
+[Calibração regional e WeatherNext 3 em 22 sábados](retrospective/REGIOES.md) · [Pancadas isoladas](PANCADAS.md) · [Radar no Brasil](RADAR_BR.md) · [Lacunas de coleta](IMEDIATO.md#como-reduzir-as-lacunas-sem-inventar-medições)
+
 [O que mudou nos avisos em 22 novas datas](retrospective/AVISOS.md) · [Chuva forte nas próximas duas horas](SHORT_STORM.md) · [Acompanhamento com previsões registradas antes da chuva](CONTRIBUICAO.md)
 
 [O que melhorou e o que ainda falha na previsão de chuva](BALANCO.md) · Comparação de 20/12/2026 com os mesmos dados e instruções para reprodução.
