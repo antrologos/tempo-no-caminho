@@ -1,5 +1,7 @@
 # Google Weather e WeatherNext 3 no laboratório
 
+> **Atualização de 20/12/2026.** A nova [comparação direta](PRODUTOS.md) substitui os ensaios automáticos anteriores. [Ver placar](https://github.com/antrologos/tempo-no-caminho/tree/lab-google). A prova de 84 dias foi suspensa antes do início. O material abaixo documenta a pesquisa anterior. As rotinas de medições continuam ativas.
+
 [Placar atualizado](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/external.md) · [Dados agregados](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/external.json) · [Execuções](https://github.com/antrologos/tempo-no-caminho/actions/workflows/laboratorio.yml)
 
 Em cada execução do laboratório, os dois serviços aparecem no resumo dos relatórios. A tabela distingue os seguintes testes.

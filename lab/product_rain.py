@@ -1,0 +1,112 @@
+"""Volumes de 12 h de dois produtos prontos e dos pluviômetros. Sem ajuste ou mistura."""
+from datetime import datetime, timedelta
+from http.client import HTTPException
+from math import fsum, isfinite
+from urllib.parse import urlencode
+
+from . import cemaden, sources as s
+
+IDS = ("CM3321", "CM3064", "CM3886", "CM9091", "CM2997")
+HOUR = timedelta(hours=1)
+WINDOW = 12 * HOUR
+INVALID = (AttributeError, IndexError, KeyError, OverflowError, TypeError, ValueError)
+UNAVAILABLE = (OSError, HTTPException, *INVALID)
+
+
+def panel():
+    """Petrópolis, Belo Horizonte, Santos, Belém e Camaragibe. Mesma hora local."""
+    sites = {p["point_id"]: p for p in cemaden.points()}
+    return [sites[key] for key in IDS]
+
+
+def _ends(start):
+    """Tanto o Open-Meteo quanto a série horária do Cemaden rotulam o fim da hora."""
+    if start.utcoffset() != timedelta(0) or start.minute or start.second or start.microsecond:
+        raise ValueError("Início exige hora cheia em UTC")
+    return [start + i * HOUR for i in range(1, 13)]
+
+
+def _millimeters(value):
+    return type(value) in (float, int) and isfinite(value) and value >= 0
+
+
+def google_amount(payload, start):
+    """Uma única parte do dia do days:lookup, com início e fim explícitos em UTC."""
+    end = _ends(start)[-1]
+    try:
+        found = []
+        for day in payload["forecastDays"]:
+            for key in ("daytimeForecast", "nighttimeForecast"):
+                part = day.get(key)
+                if not part:
+                    continue
+                interval = part["interval"]
+                begin = datetime.fromisoformat(interval["startTime"].replace("Z", "+00:00"))
+                stop = datetime.fromisoformat(interval["endTime"].replace("Z", "+00:00"))
+                if begin == start and stop == end:
+                    found.append(part)
+        if len(found) == 1:
+            qpf = found[0]["precipitation"]["qpf"]
+            if qpf["unit"] == "MILLIMETERS" and _millimeters(qpf["quantity"]):
+                return float(qpf["quantity"])
+    except INVALID:
+        pass
+    return None
+
+
+def fetch_wn(sites, start):
+    """Somar 12 médias horárias na mesma grade de tempo, em uma só consulta."""
+    times = [t.strftime("%Y-%m-%dT%H:%M") for t in _ends(start)]
+    if not sites:
+        return {}
+    args = {k: ",".join(str(p[k]) for p in sites) for k in ("latitude", "longitude")}
+    args.update(timezone="GMT", models=s.WN3, hourly="precipitation",
+                start_hour=times[0], end_hour=times[-1])
+    try:
+        data, _, received = s.get(s.ENSEMBLE + "?" + urlencode(args, safe=","))
+        if received >= start:
+            return {}
+        if isinstance(data, dict):
+            data = [data]
+        if not isinstance(data, list) or len(data) != len(sites):
+            return {}
+    except UNAVAILABLE:
+        return {}
+    result = {}
+    for i, (site, cell) in enumerate(zip(sites, data)):
+        try:
+            lat, lon = cell["latitude"], cell["longitude"]
+            units, series = cell["hourly_units"], cell["hourly"]
+            values = series["precipitation"]
+            if (cell.get("location_id", 0) != i or cell["utc_offset_seconds"] != 0
+                    or not (-90 <= lat <= 90 and -180 <= lon <= 180)
+                    or s.distance(site, lat, lon) > 25
+                    or units["time"] != "iso8601" or units["precipitation"] != "mm"
+                    or series["time"] != times or not isinstance(values, list)
+                    or len(values) != 12 or not all(map(_millimeters, values))):
+                continue
+            result[site["point_id"]] = fsum(values)
+        except INVALID:
+            continue
+    return result
+
+
+def observations(sites, start, now):
+    """Somar apenas 12 leituras completas, após a espera de estabilização do Cemaden."""
+    ends = _ends(start)
+    if now < ends[-1] + cemaden.DELAY:
+        return {}
+    times = [s.iso(t) for t in ends]
+    result = {}
+    for p in sites:
+        pid = p["point_id"]
+        try:
+            payload, _, received = s.get(f"{cemaden.BASE}/{pid[2:]}/95")
+            rows = [row for row in cemaden.parse(payload, p, received)
+                    if times[0] <= row["valid_at"] <= times[-1]]
+            if ([row["valid_at"] for row in rows] == times
+                    and all(row["quality"] == "ok" for row in rows)):
+                result[pid] = fsum(row["values"]["precipitation_mm"] for row in rows)
+        except UNAVAILABLE:
+            continue
+    return result

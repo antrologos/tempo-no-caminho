@@ -1,11 +1,7 @@
 name: Laboratório meteorológico
+# Pesquisa antiga sob demanda. A rotina principal é produtos.yml.
 on:
-  push:
-    paths:
-      - '.github/workflows/laboratorio.yml'
   workflow_dispatch:
-  schedule:
-    - cron: '37 1-23/2 * * *'
 
 permissions:
   contents: write
@@ -277,7 +273,7 @@ jobs:
         id: google
         env:
           HAS_KEY: ${{ secrets.LAB_GOOGLE_WEATHER_KEY != '' }}
-          DISABLED: ${{ vars.LAB_GOOGLE_DISABLED }}
+          DISABLED: 'true'  # A cota pertence ao ensaio direto de dois produtos.
         run: python3 -m lab.google_check plan --folder "$DATABASE/experiments/google-minutes-v1"
       - name: Verificar Google Weather e WeatherNext 3 em cada rodada
         id: external

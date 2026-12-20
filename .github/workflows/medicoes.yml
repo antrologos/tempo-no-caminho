@@ -1,0 +1,42 @@
+name: Medições para o Tempo no Ponto
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 1-23/2 * * *'
+permissions:
+  contents: write
+# Mesmo escritor da eventual execução manual do laboratório antigo.
+concurrency:
+  group: laboratorio-tempo-no-caminho
+  cancel-in-progress: false
+
+jobs:
+  observar:
+    if: github.ref_name == 'main' && vars.LAB_DISABLED != 'true' && vars.MEDICOES_DISABLED != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 28
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - name: Preparar leitores de medições e conferir o extrato
+        run: |
+          python3 -m venv "$RUNNER_TEMP/medicoes"
+          echo "$RUNNER_TEMP/medicoes/bin" >> "$GITHUB_PATH"
+          grep -E '^(eccodes|duckdb)==' lab/requirements.txt > "$RUNNER_TEMP/leituras.txt"
+          "$RUNNER_TEMP/medicoes/bin/python" -m pip install --only-binary=:all: -r "$RUNNER_TEMP/leituras.txt"
+          echo "DATABASE=$RUNNER_TEMP/painel" >> "$GITHUB_ENV"
+          git fetch --depth=1 origin refs/heads/lab-open-data
+          git worktree add --detach "$RUNNER_TEMP/painel" FETCH_HEAD
+      - name: Recuperar medições de estações e aeroportos
+        run: |
+          python3 -m unittest lab.test_medicoes lab.test_point_obs
+          python3 -m lab.medicoes --data "$DATABASE/data"
+          python3 -m lab.point_obs --data "$DATABASE/data" --output "$DATABASE/reports/point-observations.json"
+      - name: Publicar medições sem substituir contribuições concorrentes
+        run: |
+          cd "$DATABASE"
+          git add -- reports/point-observations.json 'data/20??/??/??/*.json*'
+          if [ -d aeroportos ]; then git add -- aeroportos; fi
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Medições para o Tempo no Ponto $(date -u +%FT%TZ)"
+            git push origin HEAD:refs/heads/lab-open-data
+          fi

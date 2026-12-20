@@ -1,5 +1,7 @@
 # Laboratório meteorológico do Tempo no Caminho
 
+> **Atualização de 20/12/2026.** A nova [comparação direta](PRODUTOS.md) substitui os ensaios automáticos anteriores. [Ver placar](https://github.com/antrologos/tempo-no-caminho/tree/lab-google). A prova de 84 dias foi suspensa antes do início. O material abaixo documenta a pesquisa anterior. As rotinas de medições continuam ativas.
+
 [Os avisos já estão melhores?](DECISAO.md) · [Viagens completas](VIAGENS.md) · [Próximos minutos](IMMEDIATE_SKILL.md) · [Temperatura e vento](EMOS.md) · [Critérios da prova de chuva](PROVA_CONJUNTA.md)
 
 [O que a combinação acrescenta, atraso do radar e testes de temperatura, umidade e vento](VALIDACAO.md) · Evidências, nove artigos e próximos testes

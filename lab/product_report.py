@@ -1,0 +1,120 @@
+"""Resumo de dois produtos prontos. Não exibir previsões nem medições por local."""
+from datetime import datetime, timedelta, timezone
+from math import fsum
+
+from .product_check import LAG as CHECK, SHIFTS as STARTS
+
+BRASILIA = timezone(timedelta(hours=-3))
+SITES = 5
+MODELS = {'google': 'Google Weather API', 'wn3': 'WeatherNext 3'}
+STATUS = {'reserved': 'coleta reservada', 'waiting': 'aguardando medições',
+          'scored': 'comparação concluída', 'expired': 'prazo expirado',
+          'failed': 'falha na coleta', 'missing': 'dados ausentes',
+          'insufficient': 'dados insuficientes', 'readiness': 'checagem de acesso'}
+NOTICE = (
+    "Google Maps Platform Weather API. Pluviômetros do Cemaden/MCTI. "
+    "Google DeepMind WeatherNext 3 via [Open-Meteo](https://open-meteo.com/). "
+    "© 2024-6 Google LLC, whose machine learning models were used to create the "
+    "experimental data made available under the following licence terms "
+    "https://storage.googleapis.com/weathernext-public/terms-of-use.pdf. This data is "
+    "intended for experimental modelling only and is not intended, validated, or approved for real world use."
+)
+
+
+def _stamp(t):
+    return (t.astimezone(BRASILIA).strftime('%d/%m/%Y às %Hh%M de Brasília')
+            + t.astimezone(timezone.utc).strftime(' (%d/%m/%Y às %Hh%M UTC)'))
+
+
+def _mm(value):
+    return f'{round(value, 2) or 0:.2f}'.replace('.', ',')
+
+
+def _scores(scored, n):
+    if not n:
+        return ['**Ainda não há casos comparáveis.** A disponibilidade de uma previsão '
+                'não informa se ela acertou.', '']
+    lines = [f'**{n} casos comparáveis.** Cada caso reúne as duas previsões e a medição '
+             'completa do mesmo local nas mesmas 12 horas.', '',
+             '| Fonte | Erro médio absoluto (mm) | Viés médio (mm) | Menor erro |',
+             '|---|---:|---:|---:|']
+    decisions = ['| Fonte | Chuva detectada | Falso aviso | Chuva perdida | Tempo seco correto |',
+                 '|---|---:|---:|---:|---:|']
+    for key, label in MODELS.items():
+        values = [r['scores'][key] for r in scored]
+        mae = fsum(v['absolute'] for v in values) / n
+        bias = fsum(v['bias'] for v in values) / n
+        wins = sum(r['wins'][key] for r in scored)
+        lines.append(f'| {label} | {_mm(mae)} | {_mm(bias)} | {wins} |')
+        counts = [sum(v[name] for v in values) for name in ('hit', 'false', 'miss', 'dry')]
+        decisions.append('| ' + label + ' | ' + ' | '.join(map(str, counts)) + ' |')
+    ties = sum(r['wins']['ties'] for r in scored)
+    ties_text = {0: 'Não houve empates.', 1: 'Houve um empate.'}.get(ties, f'Houve {ties} empates.')
+    return lines + ['', 'Quanto menor o erro médio absoluto (MAE), mais perto ficou o volume '
+                    'previsto do medido. Viés positivo indica excesso de chuva prevista e negativo, '
+                    'falta. A última coluna conta os casos em que cada fonte ficou mais perto. '
+                    f'{ties_text}', '', *decisions, '',
+                    'Um falso aviso ocorre quando a previsão atinge o limite e a medição fica abaixo. '
+                    'Uma perda é o inverso. Os resultados são descritivos e podem mudar com novas chuvas.', '']
+
+
+def markdown(rows, now):
+    now = now.astimezone(timezone.utc)
+    trials, checks = {}, []
+    for r in rows:
+        if r.get('smoke') or r['state'] == 'readiness':
+            checks.append(r)
+            continue
+        start = datetime.fromisoformat(r['start'].replace('Z', '+00:00'))
+        if start not in STARTS:
+            continue
+        if start in trials:
+            raise ValueError('Turno duplicado')
+        trials[start] = r
+
+    due = [t for t in STARTS if t+CHECK <= now]
+    closed = [trials[t] for t in due if t in trials]
+    scored = [r for r in closed if r['state'] == 'scored']
+    n = sum(r['n'] for r in scored)
+    lines = ['# Chuva em 12 horas · Google Weather API e WeatherNext 3', '',
+             f'Atualizado em {_stamp(now)}. O teste compara o volume de chuva em cinco locais '
+             'nos turnos das 7h às 19h e das 19h às 7h, no horário de Brasília. '
+             'Inícios de 21/12/2026 a 19/01/2027.', '',
+             'Conta como chuva um volume de pelo menos **0,2 mm nas 12 horas**, tanto na previsão '
+             'quanto na medição. Este teste não avalia probabilidades, a hora exata da chuva '
+             'ou os avisos sonoros dos aplicativos.', '', *_scores(scored, n),
+             '## Cobertura e horários', '',
+             'A verificação pode começar duas horas após o fim do turno. O horário de publicação depende da chegada dos dados e da execução da rotina.', '']
+    if due:
+        last = due[-1]
+        state = STATUS[trials[last]['state']] if last in trials else 'sem registro'
+        lines.append(f'- Última conferência prevista em {_stamp(last+CHECK)} · {state}.')
+        lines.append(f'- Dos {len(due)*SITES} casos previstos até essa conferência, '
+                     f'{sum(r.get("common", 0) for r in closed)} tinham as duas previsões, '
+                     f'{sum(r.get("measured", 0) for r in closed)} tinham medição registrada e '
+                     f'{n} entraram na comparação. Dados ausentes não contam como tempo seco.')
+    if len(due) < len(STARTS):
+        lines.append(f'- Próxima conferência a partir de {_stamp(STARTS[len(due)]+CHECK)}.')
+    else:
+        lines.append('- Fim do calendário de conferências.')
+    if scored and scored[-1].get('checked'):
+        checked = datetime.fromisoformat(scored[-1]['checked'].replace('Z', '+00:00'))
+        lines.append(f'- Último resultado registrado em {_stamp(checked)}.')
+    if trials:
+        t = max(trials)
+        last = trials[t]
+        lines.append(f'- Consultas registradas à API do Google nos turnos do teste · '
+                     f'{sum(r.get("requests", 0) for r in trials.values())}.')
+        lines.append(f'- Turno mais recente com registro · início em {_stamp(t)}, '
+                     f'{STATUS[last["state"]]}. Previsões disponíveis em {last.get("google", 0)}/{SITES} '
+                     f'locais para o Google e {last.get("wn3", 0)}/{SITES} para o WeatherNext 3.')
+    if checks:
+        test = checks[-1]
+        lines += ['', '**Checagem de acesso, fora do teste.** '
+                  f'Google em {test.get("google", 0)}/{SITES} locais e WeatherNext 3 em {test.get("wn3", 0)}/{SITES}. '
+                  f'Locais em comum · {test.get("common", 0)}/{SITES}. '
+                  f'Consultas à API do Google · {test.get("requests", 0)}. '
+                  'Nenhum resultado dessa checagem entra nas comparações.']
+    lines += ['', '[Método e critérios de comparação](https://github.com/antrologos/tempo-no-caminho/'
+              'blob/main/lab/PRODUTOS.md)', '', NOTICE, '']
+    return '\n'.join(lines)

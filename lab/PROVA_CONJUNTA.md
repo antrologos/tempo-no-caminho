@@ -1,5 +1,7 @@
 # A combinação melhora os dois aplicativos e supera o WeatherNext 3?
 
+> **Atualização de 20/12/2026.** A nova [comparação direta](PRODUTOS.md) substitui os ensaios automáticos anteriores. [Ver placar](https://github.com/antrologos/tempo-no-caminho/tree/lab-google). A prova de 84 dias foi suspensa antes do início. O material abaixo documenta a pesquisa anterior. As rotinas de medições continuam ativas.
+
 Registro anterior ao início da janela. Protocolo **br-wn3-84-v1**, fixado em 20/12/2026. Esta é uma avaliação da transferência dos coeficientes para a operação com até seis horas de antecedência. Os estudos retrospectivos de 12 a 78 horas e o ensaio de calibração br-rain-v1 têm outras hipóteses e não fornecem observações para esta prova.
 
 ## Desenho

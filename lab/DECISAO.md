@@ -1,5 +1,7 @@
 # Qualidade da previsão e dos avisos de chuva
 
+> **Atualização de 20/12/2026.** A prova de 84 dias foi suspensa antes do início. A [comparação direta de Google Weather API e WeatherNext 3](PRODUTOS.md) passou a ser o único ensaio de previsão agendado. As conclusões abaixo se referem ao piloto anterior.
+
 ## Os avisos já estão melhores?
 
 **Ainda não demonstramos ganho conjunto de segurança e precisão nos aplicativos.** A investigação encontrou sinais úteis para pesquisa e também alternativas que deixariam passar mais chuvas fortes. A regra pública continua a mesma. As simulações a seguir não usam dados pessoais nem representam todas as notificações reais.

@@ -1,0 +1,102 @@
+name: Chuva medida · Google Weather API e WeatherNext 3
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/produtos.yml']
+  workflow_dispatch:
+  schedule:
+    - cron: '13 0,4,7,9,12,16,19,21 * * *'
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: chuva-dois-produtos
+  cancel-in-progress: false
+jobs:
+  conferir:
+    if: github.ref_name == 'main' && vars.LAB_DISABLED != 'true' && vars.LAB_GOOGLE_DISABLED != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - name: Conferir prazo e configuração
+        id: ready
+        env:
+          HAS_KEY: ${{ secrets.LAB_GOOGLE_WEATHER_KEY != '' }}
+        run: |
+          if [[ $(date -u +%Y%m%d) -gt 20270120 ]]; then exit 0; fi
+          if [[ "$HAS_KEY" != true ]]; then echo "::error::Chave do laboratório ausente"; exit 1; fi
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+          echo "DATA=$RUNNER_TEMP/placar" >> "$GITHUB_ENV"
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
+        if: steps.ready.outputs.enabled == 'true'
+      - name: Abrir somente as contagens do ensaio
+        if: steps.ready.outputs.enabled == 'true'
+        id: plan
+        run: |
+          if git ls-remote --exit-code --heads origin refs/heads/lab-google; then
+            git fetch --depth=1 origin refs/heads/lab-google
+            git worktree add --detach "$DATA" FETCH_HEAD
+          else
+            test "$?" = 2
+            git worktree add --detach "$DATA" HEAD
+            git -C "$DATA" switch --orphan lab-google
+          fi
+          python3 -m lab.product_check due "$DATA" > "$RUNNER_TEMP/due"
+          if [[ "$GITHUB_RUN_ATTEMPT" == 1 ]]; then
+            reservation=$(python3 -m lab.product_check plan "$DATA")
+            echo "reservation=$reservation" >> "$GITHUB_OUTPUT"
+          fi
+          if [[ -s "$RUNNER_TEMP/due" || -n "${reservation:-}" ]]; then
+            echo "work=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Testar o protocolo e publicar a reserva antes de gastar cota
+        if: steps.plan.outputs.work == 'true'
+        env:
+          RESERVATION: ${{ steps.plan.outputs.reservation }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/produtos"
+          echo "$RUNNER_TEMP/produtos/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/produtos/bin/python" -m pip install --only-binary=:all: cryptography==46.0.5
+          "$RUNNER_TEMP/produtos/bin/python" -m unittest lab.test_product_check lab.test_product_rain lab.test_product_report
+          if [[ -n "$RESERVATION" ]]; then
+            cd "$DATA"
+            git add -- "turnos/$RESERVATION"
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Reservar até cinco consultas · $RESERVATION"
+            git push origin HEAD:refs/heads/lab-google
+          fi
+      - name: Consultar os dois produtos uma vez por turno
+        if: steps.plan.outputs.reservation != ''
+        env:
+          RESERVATION: ${{ steps.plan.outputs.reservation }}
+          LAB_GOOGLE_WEATHER_KEY: ${{ secrets.LAB_GOOGLE_WEATHER_KEY }}
+        run: python3 -m lab.product_check issue "$DATA"
+      - name: Guardar temporariamente o turno cifrado fora do Git
+        if: steps.plan.outputs.reservation != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: turno
+          path: ${{ runner.temp }}/turno.bin
+          if-no-files-found: ignore
+          retention-days: 1
+      - name: Conferir turnos anteriores com leituras completas
+        if: steps.plan.outputs.work == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LAB_GOOGLE_WEATHER_KEY: ${{ secrets.LAB_GOOGLE_WEATHER_KEY }}
+        run: |
+          while read -r item id; do
+            [[ "$item" =~ ^[0-9]{8}-[0-9]{2}\.json$ && "$id" =~ ^[0-9]+$ ]]
+            rm -f "$RUNNER_TEMP/verificar/turno.bin"
+            gh run download "$id" --name turno --dir "$RUNNER_TEMP/verificar" || echo "::warning::Turno indisponível"
+            DUE="$item" python3 -m lab.product_check close "$DATA"
+            rm -f "$RUNNER_TEMP/verificar/turno.bin"
+          done < "$RUNNER_TEMP/due"
+      - name: Publicar apenas o placar e as contagens
+        if: steps.plan.outputs.work == 'true'
+        run: |
+          python3 -m lab.product_check report "$DATA"
+          cd "$DATA"
+          cat README.md >> "$GITHUB_STEP_SUMMARY"
+          git add -- README.md 'turnos/*.json'
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Comparação das duas fontes $(date -u +%FT%TZ)"
+          git push origin HEAD:refs/heads/lab-google

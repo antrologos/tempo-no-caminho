@@ -3,6 +3,7 @@ import argparse
 from collections import Counter, defaultdict
 from datetime import timedelta
 import gzip
+import json
 from pathlib import Path
 
 from . import coverage, sources as s, world
@@ -69,6 +70,14 @@ def airports(root, now, samples):
     # O extrato mundial já inclui medições separadas dos valores previstos do GFS.
     for i in range(61):
         window = world.window(now) - i*12*HOUR
+        # O coletor de medições guarda somente os campos observados no Brasil.
+        local = root.parent / "aeroportos" / window.strftime("%Y/%m/%d/%H.json")
+        if local.is_file():
+            batch = json.loads(local.read_bytes())
+            known = utc(batch["metar"]["generated_at"])
+            for icao, lat, lon, alt, seconds, temp, wind in batch["readings"]:
+                if seconds <= known.timestamp():
+                    record(known, icao, lat, lon, alt, seconds, temp=temp, wind=wind)
         path = root.parent / "world" / window.strftime("%Y/%m/%d/%H.json.gz")
         if not path.is_file():
             continue

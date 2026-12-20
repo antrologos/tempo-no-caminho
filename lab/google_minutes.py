@@ -74,6 +74,17 @@ def _http_failure(code):
 
 def fetch(site, secret, *, failures=None):
     """Uma página em memória. Falhas não propagam corpo, cabeçalho nem exceção."""
+    return _request(site, secret, URL, {}, failures)
+
+
+def daily(site, secret, *, days=1, failures=None):
+    if days not in (1, 2):
+        raise ValueError("Até dois dias por página")
+    return _request(site, secret, "https://weather.googleapis.com/v1/forecast/days:lookup",
+                    {"days": days, "pageSize": days, "unitsSystem": "METRIC"}, failures)
+
+
+def _request(site, secret, endpoint, params, failures):
     def fail(reason):
         if failures is not None:
             failures[reason] = failures.get(reason, 0) + 1
@@ -86,8 +97,8 @@ def fetch(site, secret, *, failures=None):
     if not (_number(lat) and -90 <= lat <= 90 and _number(lon) and -180 <= lon <= 180):
         return fail("config")
     try:
-        query = urlencode({"location.latitude": lat, "location.longitude": lon})
-        req = Request(URL + "?" + query, headers={"Cache-Control": "no-store"})
+        query = urlencode({"location.latitude": lat, "location.longitude": lon, **params})
+        req = Request(endpoint + "?" + query, headers={"Cache-Control": "no-store"})
         req.add_unredirected_header("X-Goog-Api-Key", secret)
         with build_opener(_NoRedirect()).open(req, timeout=10) as response:
             if response.status != 200:

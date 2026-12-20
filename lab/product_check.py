@@ -1,0 +1,188 @@
+"""Ensaio prospectivo de dois produtos de chuva. Sem treinamento ou combinação."""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+from datetime import datetime, timedelta
+from pathlib import Path
+
+from . import google_minutes, product_rain as rain, sources as s
+from .collect import HOUR, atomic, encode
+from .science.archive import utc
+
+FIRST = datetime(2026, 12, 21, 10, tzinfo=s.UTC)
+SHIFTS = tuple(FIRST + i*12*HOUR for i in range(60))
+TTL = 23*HOUR
+LAG = 14*HOUR
+MAX_GAP = timedelta(minutes=3)
+MARGIN = timedelta(minutes=20)
+RAIN = .2
+PRODUCTS = ('google', 'wn3')
+
+
+def now():
+    return datetime.now(s.UTC)
+
+
+def name(start):
+    return start.strftime('%Y%m%d-%H')
+
+
+def plan(folder, at, run):
+    """Uma reserva imutável por turno. A publicação em Git precede qualquer chamada."""
+    folder.mkdir(exist_ok=True, parents=True)
+    smoke = FIRST-24*HOUR <= at < FIRST-7*HOUR
+    start = FIRST if smoke else next(
+        (t for t in SHIFTS if t-7*HOUR <= at <= t-MARGIN), None)
+    if not start:
+        return None
+    path = folder / ('conexao.json' if smoke else name(start)+'.json')
+    if path.exists():
+        return None
+    entry = dict(start=s.iso(start), created=s.iso(at), state='reserved', smoke=smoke,
+                 run=str(run), requests=0, google=0, wn3=0, common=0, n=0, measured=0)
+    with path.open('xb') as f:
+        f.write(encode(entry))
+    return path
+
+
+def _cache(secret, start):
+    # Uso separado da credencial por domínio e turno. Só o processo autorizado
+    # recupera o pacote temporário. Nenhum token ou valor de previsão vai ao Git.
+    from base64 import urlsafe_b64encode
+    from cryptography.fernet import Fernet
+    from cryptography.hazmat.primitives.hashes import SHA256
+    from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+    kdf = HKDF(algorithm=SHA256(), length=32, salt=name(start).encode(),
+               info=b'tempo-no-caminho/weather-product-cache/v1')
+    return Fernet(urlsafe_b64encode(kdf.derive(secret.encode())))
+
+
+def issue(entry, secret, clock=now):
+    """Consultar as duas fontes praticamente juntas, antes de qualquer observação."""
+    start, began = utc(entry['start']), clock()
+    if (entry['state'] != 'reserved' or not secret or start not in SHIFTS
+            or not utc(entry['created']) <= began < start-MARGIN
+            or (not entry['smoke'] and began < start-7*HOUR)):
+        return dict(entry, state='failed'), None
+    sites = rain.panel()
+    wn = rain.fetch_wn(sites, start)
+    row = dict(entry, began=s.iso(began), wn3=len(wn), failures={})
+    google = {}
+    for p in sites:
+        if not began <= clock() < min(began+MAX_GAP, start-MARGIN):
+            break
+        row['requests'] += 1
+        raw = google_minutes.daily(p, secret, days=2 if entry['smoke'] else 1,
+                                   failures=row['failures'])
+        mm = rain.google_amount(raw, start)
+        del raw
+        if mm is not None:
+            google[p['point_id']] = mm
+    end = clock()
+    common = google.keys() & wn.keys()
+    row.update(frozen=s.iso(end), google=len(google), common=len(common))
+    if not began <= end < min(began+MAX_GAP, start-MARGIN) or len(common) < 2:
+        return dict(row, state='failed'), None
+    if entry['smoke']:
+        return dict(row, state='readiness'), None
+    data = dict(start=entry['start'], run=entry['run'], frozen=row['frozen'],
+                google=google, wn3=wn)
+    return dict(row, state='waiting'), _cache(secret, start).encrypt(encode(data))
+
+
+def score(google, wn3, obs):
+    """Pares completos. A única referência de cada produto é o pluviômetro."""
+    matched = sorted(google.keys() & wn3.keys() & obs.keys())
+    n = len(matched)
+    if n < 2:
+        return dict(n=n, state='insufficient')
+    scores = {k:dict(absolute=0., bias=0., hit=0, false=0, miss=0, dry=0) for k in PRODUCTS}
+    wins = dict(google=0, wn3=0, ties=0)
+    for pid in matched:
+        a, b, y = (round(d[pid], 6) for d in (google, wn3, obs))
+        if not all(math.isfinite(x) and x >= 0 for x in (a,b,y)):
+            raise ValueError('Acumulado inválido')
+        for product, x in zip(PRODUCTS, (a, b)):
+            out = scores[product]
+            out['absolute'] += abs(x-y)
+            out['bias'] += x-y
+            mode = ('hit' if y >= RAIN else 'false') if x >= RAIN else ('miss' if y >= RAIN else 'dry')
+            out[mode] += 1
+        diff = round(abs(a-y)-abs(b-y), 6)
+        wins['google' if diff < 0 else 'wn3' if diff > 0 else 'ties'] += 1
+    return dict(state='scored', n=n, scores=scores, wins=wins)
+
+
+def close(entry, token, secret, clock=now):
+    """Só aceitar o pacote do próprio turno. Nunca recuperar valores vencidos."""
+    from cryptography.fernet import InvalidToken
+    at, start = clock(), utc(entry['start'])
+    if entry['state'] != 'waiting' or at < start+LAG:
+        return entry
+    began, frozen = utc(entry['began']), utc(entry['frozen'])
+    if (start not in SHIFTS or not start-7*HOUR <= began <= frozen < start-MARGIN
+            or frozen-began > MAX_GAP or at >= began+TTL):
+        return dict(entry, state='expired')
+    if not token or not secret:
+        return dict(entry, state='missing')
+    try:
+        data = json.loads(_cache(secret,start).decrypt(token))
+    except (ValueError, InvalidToken):
+        return dict(entry, state='missing')
+    if (any(data[k] != entry[k] for k in ('start', 'run', 'frozen'))
+            or len(data['google'].keys() & data['wn3'].keys()) != entry['common']):
+        return dict(entry, state='missing')
+    obs = rain.observations(rain.panel(), start, at)
+    checked = clock()
+    if not at <= checked < began+TTL:
+        return dict(entry, state='expired')
+    return dict(entry, checked=s.iso(checked), measured=len(obs),
+                **score(data['google'], data['wn3'], obs))
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('step', choices=['plan','issue','due','close','report'])
+    parser.add_argument('directory', type=Path)
+    args = parser.parse_args()
+    root, at = args.directory, now()
+    folder = root/'turnos'
+    records = sorted(folder.glob('*.json'))
+    key = os.environ.pop('LAB_GOOGLE_WEATHER_KEY', '').strip()
+    if args.step == 'plan':
+        path = plan(folder, at, os.environ['GITHUB_RUN_ID'])
+        if path:
+            print(path.name)
+    elif args.step == 'issue':
+        path = folder/os.environ['RESERVATION']
+        item = json.loads(path.read_bytes())
+        if (item['run'] != os.environ['GITHUB_RUN_ID']
+                or os.environ.get('GITHUB_RUN_ATTEMPT','1') != '1'):
+            raise ValueError('Reserva externa ou repetida')
+        row, token = issue(item, key)
+        if token:
+            atomic(Path(os.environ['RUNNER_TEMP'])/'turno.bin', token)
+        atomic(path, encode(row))
+        print(f"Conexão Google {row['google']}/5, WeatherNext 3 {row['wn3']}/5, em comum {row['common']}/5")
+    elif args.step == 'due':
+        for path in records:
+            entry = json.loads(path.read_bytes())
+            if entry['state']=='waiting' and at >= utc(entry['start'])+LAG:
+                print(path.name, int(entry['run']))
+    elif args.step == 'close':
+        path = folder/os.environ['DUE']
+        cache = Path(os.environ['RUNNER_TEMP'])/'verificar'/'turno.bin'
+        token = cache.read_bytes() if cache.is_file() else None
+        row = close(json.loads(path.read_bytes()), token, key)
+        atomic(path, encode(row))
+    else:
+        from .product_report import markdown
+        rows = [json.loads(path.read_bytes()) for path in records]
+        atomic(root/'README.md', markdown(rows, at).encode())
+
+
+if __name__ == '__main__':
+    main()

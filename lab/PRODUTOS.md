@@ -1,0 +1,32 @@
+# Google Weather API ou WeatherNext 3 para prever chuva?
+
+[Placar](https://github.com/antrologos/tempo-no-caminho/tree/lab-google) · [Execuções](https://github.com/antrologos/tempo-no-caminho/actions/workflows/produtos.yml) · [Código](product_check.py)
+
+## O que o teste responde
+
+Qual dos produtos prontos erra menos o **volume de chuva em 12 horas** nos mesmos cinco pluviômetros? A referência para cada produto é a medição do Cemaden/MCTI. Não treinamos modelos, não misturamos fontes e não ajustamos cortes depois de ver as chuvas. O Google [integrou o WeatherNext 3 à Weather API](https://blog.google/innovation-and-ai/models-and-research/google-deepmind/introducing-weathernext-3/). Medimos o produto entregue ao cliente e a saída isolada do modelo distribuída via Open-Meteo. Eles podem ter informações em comum.
+
+O teste não identifica a melhor previsão por minuto ou por hora, a probabilidade para a viagem inteira, o desempenho no celular ou a segurança de um trajeto. O sistema de avisos dos aplicativos tem regras próprias.
+
+## Como reproduzir
+
+- Painel fixo em [cemaden.csv](cemaden.csv). Petrópolis, Morin (CM3321), Belo Horizonte, Pampulha (CM3064), Santos, Vila Mathias (CM3886), Belém, Pedreira (CM9091) e Camaragibe, Timbi (CM2997). Cada instrumento tem peso igual por turno completo. São cinco pontos de três regiões. Não representam todo o Brasil.
+- Inícios diários de 21/12/2026 até 19/01/2027 inclusive, às 07h e às 19h de Brasília. Janelas de 12 horas, incluindo o início e excluindo o fim. Máximo de 300 pares em 60 turnos. O número de tempestades independentes pode ser muito menor.
+- Coleta antes de cada turno, no mesmo dia local do início, com antecedência de 20 minutos a 7 horas. As duas consultas devem terminar em menos de 3 minutos no total. A primeira execução elegível reserva o turno em Git. O cron tenta a coleta a partir de 01h13 ou 13h13 de Brasília. A entrega real pode atrasar. Um teste anterior de conexão pede dois dias para conferir os campos da manhã seguinte. Ele descarta os valores e não entra no placar.
+- [Weather API](https://developers.google.com/maps/documentation/weather/daily-forecast). Uma página de forecast/days:lookup por local com days=1, pageSize=1 e unidades métricas. Somente precipitation.qpf.quantity em milímetros do período diurno ou noturno com início e fim idênticos aos do teste.
+- [WeatherNext 3](https://open-meteo.com/en/docs/google-weathernext3-api). Uma consulta conjunta ao Open-Meteo para a média do conjunto, por hora e ponto. A previsão da primeira hora tem carimbo no fim da primeira hora. Somamos as doze médias, incluindo zeros. Não somamos probabilidades nem percentis. A célula da grade pode diferir da posição do instrumento.
+- [Cemaden](cemaden.py). A série provisória deve ter doze leituras horárias válidas e coincidentes. A conferência começa pelo menos duas horas após o fim do turno para acomodar o atraso dos sensores. Soma das doze medições em mm. Uma lacuna elimina o par para ambas as fontes. Turnos com menos de dois pares ficam fora dos escores. Um erro de rede não se transforma em zero.
+- Medida principal por produto = soma dos desvios absolutos dividida pelo número de pares. O viés usa previsão menos observação. O número de vitórias por menor desvio e as contagens de chuva são complementares. O corte de 0,2 mm de **volume total** separa chuva e seco em ambos os produtos e no pluviômetro, com arredondamento de seis casas para evitar resíduos numéricos. A previsão média pode sinalizar pequenos volumes mesmo com baixa probabilidade. Esse corte não define um alerta de perigo.
+- Comparar também com a estratégia trivial de sempre dizer seco, que perde todas as chuvas. Dias vizinhos e locais próximos podem compartilhar tempestades. Um placar parcial ou uma vitória por pequena diferença não estabelece superioridade. Nenhum produto é promovido automaticamente.
+
+## Limites e proteção
+
+O teste usa somente o segredo do Actions LAB_GOOGLE_WEATHER_KEY. O código limita as consultas a cinco por turno, até dez por dia de coleta mais uma checagem única de até cinco. Não há nova tentativa faturável de uma reserva, mesmo com falha. Uma interrupção pode deixar uma reserva sem contagem final. A cota de faturamento é compartilhada com outros usos. LAB_GOOGLE_DISABLED=true suspende o ensaio. A coleta de previsões se encerra após 30 dias.
+
+Usamos só os valores do dia do início do turno e uma janela operacional de no máximo 23 horas após a captura. O pacote temporário é cifrado, com autenticação por turno, fora do Git, e expira no Actions em um dia. As respostas brutas não são gravadas. A branch lab-google só contém horários, disponibilidade e resultados agregados. Com a previsão horária da Weather API, o prazo de cache de uma hora termina antes de uma hora futura completa ser medida e publicada. Por isso usamos o período diurno ou noturno fornecido pela API.
+
+[Condições do Google Maps Platform, seção 3.2.4](https://cloud.google.com/maps-platform/terms) · [Restrições e retenção, seção 22](https://cloud.google.com/maps-platform/terms/maps-service-terms) · [Protocolo de coleta](product_rain.py) · [Agenda e verificações](../.github/workflows/produtos.yml)
+
+A reprodução prospectiva usa o painel, os parâmetros, os carimbos e os critérios indicados. Consultas refeitas depois podem retornar previsões revisadas. Para conferir o cálculo com dados sintéticos sem chave, instale lab/requirements.txt e execute `python3 -m unittest lab.test_product_check lab.test_product_rain lab.test_product_report`.
+
+Includes data from Google Maps. Cemaden/MCTI. Google DeepMind WeatherNext 3 via [Open-Meteo](https://open-meteo.com/). © 2024-6 Google LLC, whose machine learning models were used to create the experimental data made available under the following licence terms https://storage.googleapis.com/weathernext-public/terms-of-use.pdf. This data is intended for experimental modelling only and is not intended, validated, or approved for real world use.
