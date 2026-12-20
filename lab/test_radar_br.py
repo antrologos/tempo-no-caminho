@@ -34,6 +34,27 @@ class ProbeTests(unittest.TestCase):
             self.assertFalse(out['cangucu']['usable_rate'])
             self.assertIn('error', out['cptec'])
 
+    def test_daily_catalog_monitor_ignores_new_png_and_preserves_last_good_index(self):
+        day = datetime(2026, 12, 20, tzinfo=timezone.utc)
+        sample = b'href="R13537460_202309272350.nc"'
+        picture = b'href="R12578316_202612201550.png"'
+        replies = [sample, picture, OSError(), picture.replace(b'1550', b'1610'),
+                   sample+b' href="another.nc"', picture]
+        with TemporaryDirectory() as folder, patch.object(radar, '_download', side_effect=replies) as read:
+            path = Path(folder)/'radar.json'
+            first = radar.watch(path, day)
+            self.assertEqual(first['indices']['cptec']['numeric_candidates'], 1)
+            self.assertEqual(first['indices']['cangucu']['numeric_candidates'], 0)
+            self.assertEqual(radar.watch(path, day+timedelta(hours=20)), first)
+            self.assertEqual(read.call_count, 2)
+            second = radar.watch(path, day+timedelta(days=1))
+            self.assertIn('error', second['indices']['cptec'])
+            self.assertFalse(second['changed'])
+            third = radar.watch(path, day+timedelta(days=2))
+            self.assertEqual(third['changed'], ['cptec'])
+            self.assertFalse(third['usable_rate'])
+            self.assertEqual(read.call_count, 6)
+
 
 @unittest.skipUnless(h5py, "Extensão opcional de radar requer numpy e h5py")
 class RadarTests(unittest.TestCase):

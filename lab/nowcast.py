@@ -16,7 +16,7 @@ from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
 from . import agora, goes_rain, lightning, radar_br, shadow, short_storm, sources as s
-from . import nowcast_latency as latency
+from . import nowcast_glm, nowcast_latency as latency
 from . import blu as blu_map, nowcast_coverage as coverage, pulse
 from .collect import atomic, encode
 from .science.archive import numeric, utc
@@ -258,7 +258,8 @@ def filename(folder, start):
     return folder/'issues'/start.strftime('%Y-%m/%Y-%m-%dT%H%M.json.gz')
 
 
-def issue(folder, cache, *, clock=s.now, fetch=fetch_blu, goes=None, radar=radar_br.frames):
+def issue(folder, cache, *, clock=s.now, fetch=fetch_blu, goes=None, radar=radar_br.frames,
+          recover_glm=False):
     entered = clock()
     start = next_slot(entered)
     path = filename(folder, start)
@@ -277,8 +278,13 @@ def issue(folder, cache, *, clock=s.now, fetch=fetch_blu, goes=None, radar=radar
         gauges = {}
         blu = dict(status=blu_failure(exc), rows={})
     decision = clock()
-    glm, counts = flashes(cache, decision)
+    if recover_glm:
+        decision, glm, counts = nowcast_glm.recover(cache, decision, start, flashes, clock)
+    else:
+        glm, counts = flashes(cache, decision)
     meta, frames = {'glm':glm, 'blu':blu}, {}
+    if radar is radar_br.frames and not radar_br.configured():
+        radar = None
     for name, provider in [('goes', goes), ('radar', radar)]:
         meta[name], frames[name] = fields(provider, decision)
         if provider is goes_rain.frames:
@@ -440,6 +446,7 @@ def report(folder, now, data=None):
     strong = dict(model=short_storm.MODEL, issues=0, threshold_mm=short_storm.LEVEL,
                   scores={area: short_storm.windows() for area in groups})
     status = {name: Counter() for name in ('blu', 'glm', 'goes', 'radar')}
+    routes = Counter()
     issues = 0
     direct, advance = {}, {}
     showers = pulse.window() if national is not None else None
@@ -447,6 +454,7 @@ def report(folder, now, data=None):
     timing = latency.Audit(DURATIONS)
     for doc in issued(folder, begin, now):
         timing.add(doc)
+        routes[doc['sources']['glm'].get('route', 'cache_only')] += 1
         start = utc(doc['start'])
         issues += 1
         first = first or start
@@ -505,7 +513,7 @@ def report(folder, now, data=None):
 
     extra = coverage.summarize(advance, direct, last, now, SITES, NEIGHBORHOODS, measure)
     return dict(experiment=NAME, since=s.iso(begin), as_of=s.iso(now), publish_allowed=False,
-                latency=timing.summary(slots),
+                latency=timing.summary(slots), glm_routes=routes,
                 first_start=s.iso(first) if first else None, slots=slots, missing_slots=slots-issues,
                 issues=issues, sources=status, scores=blocks, latest=latest, short_storm=strong, advance=extra, pulse=showers)
 
@@ -526,6 +534,23 @@ def markdown(result):
         n = result['sources']['blu'].get(status, 0)
         if n:
             lines.append(f"- AlertaBlu · {label} · {n}")
+    for status, label in [('partial', 'boletim parcial'), ('stale', 'boletim vencido'),
+                          ('unavailable', 'sem boletim válido')]:
+        n = result['sources']['glm'].get(status, 0)
+        if n:
+            lines.append(f"- GLM · {label} · {n}")
+    for route, label in [('cache', 'cache disponível'), ('direct', 'recuperado na NOAA'),
+                         ('failed', 'tentativa sem boletim utilizável'),
+                         ('insufficient_time', 'prazo insuficiente para recuperar')]:
+        n = result.get('glm_routes', {}).get(route, 0)
+        if n:
+            lines.append(f"- GLM · {label} · {n}")
+    for status, label in [('disabled', 'sem fonte de taxa configurada'),
+                          ('stale_or_missing', 'sem sequência válida ou recente'),
+                          ('unavailable', 'falha na leitura')]:
+        n = result['sources']['radar'].get(status, 0)
+        if n:
+            lines.append(f"- Radar · {label} · {n}")
     for status, label in [('no_eligible_scans', 'catálogo sem quadros elegíveis'),
                           ('stale', 'quadro vencido'), ('incomplete', 'sequência incompleta'),
                           ('size_limit', 'tamanho excessivo'), ('disabled', 'coleta desligada'),
@@ -587,10 +612,10 @@ def markdown(result):
 
 
 def capture(folder, cache, *, clock=s.now, pause=sleep, **kwargs):
-    """O coletor automático pode chegar no minuto em que a emissão já fechou."""
+    """Reservar um minuto para a coleta além do minuto de margem obrigatória."""
     now = clock()
     remaining = next_slot(now) - now
-    if remaining <= MIN:
+    if remaining <= 2*MIN:
         # Nenhuma fonte foi consultada. Recalcular tudo na janela seguinte.
         pause(remaining.total_seconds())
     return issue(folder, cache, clock=clock, **kwargs)
@@ -603,12 +628,15 @@ def main():
     cli.add_argument('--cache', type=Path)
     cli.add_argument('--freeze', action='store_true')
     cli.add_argument('--goes', action='store_true')
+    cli.add_argument('--glm-if-needed', action='store_true',
+                     help='Consultar o GLM da NOAA apenas se faltar boletim utilizável')
     cli.add_argument('--output', type=Path)
     args = cli.parse_args()
     if args.freeze:
         if args.cache is None:
             cli.error('Informe --cache para a captura')
-        print(capture(args.store, args.cache, goes=goes_rain.frames if args.goes else None))
+        print(capture(args.store, args.cache, goes=goes_rain.frames if args.goes else None,
+                      recover_glm=args.glm_if_needed))
     if args.output:
         result = report(args.store, s.now(), args.data)
         atomic(args.output/'nowcast.json', encode(result))

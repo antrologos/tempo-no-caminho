@@ -2,6 +2,10 @@ name: Chuva nos próximos 15 a 120 minutos
 on:
   workflow_call:
   workflow_dispatch:
+  workflow_run:
+    workflows: ['Laboratório meteorológico']
+    types: [completed]
+    branches: [main]
   push:
     branches: [main]
     paths:
@@ -11,6 +15,7 @@ on:
       - 'lab/blu.py'
       - 'lab/advection.py'
       - 'lab/goes_rain.py'
+      - 'lab/radar_br.py'
   schedule:
     - cron: '5,20,35,50 * * * *'
 
@@ -22,7 +27,12 @@ concurrency:
 
 jobs:
   prever:
-    if: github.ref_name == 'main' && vars.LAB_DISABLED != 'true' && vars.LAB_NOWCAST_DISABLED != 'true'
+    if: >-
+      github.ref_name == 'main' && vars.LAB_DISABLED != 'true' &&
+      vars.LAB_NOWCAST_DISABLED != 'true' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.event == 'schedule' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     timeout-minutes: 7
     steps:
@@ -33,8 +43,11 @@ jobs:
           "$RUNNER_TEMP/curto/bin/python" -m pip install --only-binary=:all: h5py==3.16.0 numpy==2.5.5
           echo "$RUNNER_TEMP/curto/bin" >> "$GITHUB_PATH"
           mkdir -p "$RUNNER_TEMP/cache"
-          if git fetch --depth=1 origin refs/heads/meteo-agora; then
-            git show FETCH_HEAD:lightning.json > "$RUNNER_TEMP/cache/lightning.json"
+          if git fetch --depth=1 origin refs/heads/meteo-agora &&
+             git show FETCH_HEAD:lightning.json > "$RUNNER_TEMP/cache/lightning.tmp"; then
+            mv "$RUNNER_TEMP/cache/lightning.tmp" "$RUNNER_TEMP/cache/lightning.json"
+          else
+            echo "::warning::Cache GLM indisponível. A previsão de chuva prossegue."
           fi
       - name: Abrir o histórico de curto prazo isolado do cache dos aplicativos
         run: |
@@ -52,23 +65,29 @@ jobs:
       - name: Registrar apenas janelas futuras e verificar o que já foi medido
         env:
           DISABLED: ${{ vars.LAB_GOES_RAIN_DISABLED }}
+          GLM_DISABLED: ${{ vars.AGORA_DISABLED == 'true' || vars.LAB_GLM_RECOVERY_DISABLED == 'true' }}
         run: |
           args=()
           if [ "$DISABLED" != true ]; then args+=(--goes); fi
+          if [ "$GLM_DISABLED" != true ]; then args+=(--glm-if-needed); fi
           set -o pipefail
           status=$(python3 -m lab.nowcast --store "$NOWCAST/experiments/imediato-v1" \
             --cache "$RUNNER_TEMP/cache" --freeze "${args[@]}" --output "$NOWCAST/reports")
           echo "$status"
-          if [[ "$GITHUB_EVENT_NAME" == push && "$status" == already_issued && "$DISABLED" != true ]]; then
-            echo 'Teste de leitura GOES após atualização, sem substituir a emissão anterior.' >> "$GITHUB_STEP_SUMMARY"
-            python3 -m lab.goes_rain | tee -a "$GITHUB_STEP_SUMMARY" || echo "::warning::Leitura GOES indisponível"
+          if [[ "$status" != issued && "$status" != already_issued ]]; then
+            echo "::warning::Prazo encerrado sem nova emissão. Resultado $status."
           fi
           sed '/^A comparação usa janelas completas/,$d' "$NOWCAST/reports/nowcast.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Conferir uma vez por dia os catálogos públicos de radar
+        if: vars.LAB_RADAR_SCAN_DISABLED != 'true'
+        continue-on-error: true
+        run: timeout 35s python3 -m lab.radar_br --watch "$NOWCAST/reports/radar_sources.json"
       - name: Publicar resultados e emissões sem sobrescrever execuções anteriores
         run: |
           cd "$NOWCAST"
           if [ -d experiments/imediato-v1 ]; then git add -- experiments/imediato-v1; fi
           git add -- reports/nowcast.md reports/nowcast.json
+          if [ -f reports/radar_sources.json ]; then git add -- reports/radar_sources.json; fi
           if ! git diff --cached --quiet; then
             git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Previsões imediatas $(date -u +%FT%TZ)"
             git push origin HEAD:refs/heads/lab-imediato

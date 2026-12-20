@@ -2,6 +2,7 @@
 import argparse
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
+from http.client import HTTPException
 import io
 import json
 import os
@@ -114,8 +115,8 @@ def replay(paths):
                 displacement=[_displacement(t,u) for t,u in zip(data,data[1:])])
 
 
-def probe(now):
-    """Lê dois índices públicos e, se houver, uma amostra do acervo CAPPI."""
+def probe(now, *, sample=True):
+    """Lê dois índices públicos e, opcionalmente, uma amostra do acervo CAPPI."""
     now = _utc(now)
     out = {}
     for source, url, ext in [('cptec', CPTEC, 'nc'), ('cangucu', PPI+now.strftime('%Y/%m/'), 'png')]:
@@ -123,12 +124,46 @@ def probe(now):
             page = _download(url, 8*1024**2).decode('ascii', 'ignore')
             names = set(re.findall(r'href="(R[0-9]{8}_[0-9]{12}\.'+ext+r')"', page))
             name = max(names, key=lambda s: s[10:22], default=None)
-            out[source] = dict(index=url, latest=name, count=len(names), usable_rate=False)
-            if ext == 'nc' and name:
+            candidates = set(re.findall(
+                r'href="([a-zA-Z0-9_.-]+\.(?:nc|h5|hdf5|tiff?|grib2?|grb2?))"', page, re.I))
+            out[source] = dict(index=url, latest=name, count=len(names), usable_rate=False,
+                               numeric_candidates=len(candidates),
+                               catalog_sha256=sha256(json.dumps(sorted(candidates)).encode()).hexdigest())
+            if sample and ext == 'nc' and name:
                 out[source]['volume'] = inspect_volume(_download(url+name, MAX_FILE))
-        except (OSError, ValueError, KeyError, ImportError) as exc:
+        except (OSError, HTTPException, ValueError, KeyError, ImportError) as exc:
             out.setdefault(source, dict(index=url, usable_rate=False))['error'] = type(exc).__name__
     return out
+
+
+def configured():
+    return bool(os.environ.get('RADAR_BR_DIR'))
+
+
+def watch(path, now):
+    """Uma triagem diária dos índices. A descoberta de arquivo nunca habilita uma taxa."""
+    from .collect import atomic, encode
+
+    now = _utc(now)
+    previous = {}
+    if path.exists():
+        previous = json.loads(path.read_bytes())
+        if _utc(previous['checked_at']).date() >= now.date():
+            return previous
+    indices = probe(now, sample=False)
+    changes = []
+    last_known = dict(previous.get('last_known', {}))
+    for key, status in indices.items():
+        if 'error' in status:
+            continue
+        signature = status['catalog_sha256']
+        if key in last_known and signature != last_known[key]:
+            changes.append(key)
+        last_known[key] = signature
+    result = dict(checked_at=now.isoformat(), indices=indices, last_known=last_known,
+                  changed=changes, usable_rate=False)
+    atomic(path, encode(result))
+    return result
 
 
 def _axis(ds, units):
@@ -238,6 +273,14 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--probe', action='store_true')
+    mode.add_argument('--watch', type=Path, help='Conferir apenas índices, uma vez por dia UTC')
     mode.add_argument('--replay', nargs=3, type=Path)
     args = parser.parse_args()
-    print(json.dumps(replay(args.replay) if args.replay else probe(datetime.now(UTC)), indent=2))
+    if args.watch:
+        now = datetime.now(UTC)
+        result = watch(args.watch, now)
+        if result['changed'] and result['checked_at'] == now.isoformat():
+            print('::warning::A lista de arquivos de radar mudou. Conferir unidade, horário e autorização.')
+    else:
+        result = replay(args.replay) if args.replay else probe(datetime.now(UTC))
+    print(json.dumps(result, indent=2))

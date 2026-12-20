@@ -19,6 +19,14 @@
 | [WIS2, catálogo da OMM](https://wis2-gdc.weather.gc.ca/collections/wis2-discovery-metadata/items?f=json&q=radar&limit=100) | A busca por radar não trouxe produto brasileiro. Os cinco registros [br-inmet](https://wis2-gdc.weather.gc.ca/collections/wis2-discovery-metadata/items?f=json&q=br-inmet&limit=100) descreviam observações de superfície, sondagem ou avisos. A consulta não exclui outras formas de distribuição. |
 | [Mendanha, Rio de Janeiro](https://github.com/prefeitura-rio/pipelines_weather_forecast/blob/main/pipelines/precipitation_model/impa/src/data/download_MDN.sh) | O projeto municipal referencia volumes ODIM HDF5. A listagem anônima da coleção retornou 401. O código público não comprova acesso ou licença dos dados. |
 
+## Acompanhamento dos catálogos
+
+A rotina de curto prazo consulta, uma vez por dia UTC em que rodar, os índices do CPTEC e de Canguçu. Lê apenas as duas listagens, até 8 MiB por índice. O [registro do laboratório](https://github.com/antrologos/tempo-no-caminho/blob/lab-imediato/reports/radar_sources.json) guarda a data, o último nome reconhecido, a contagem e a assinatura dos nomes de possíveis arquivos numéricos. O ensaio considera extensões NetCDF, HDF5, TIFF e GRIB. Uma mudança pede conferência manual de unidade, qualidade, autorização, alcance e horário. O nome de um arquivo não prova o conteúdo. A rotina não ativa uma fonte nem converte imagens em valores de precipitação.
+
+Em 20/12/2026 às 22h37 UTC, a consulta encontrou 67 candidatos NetCDF no CPTEC, ainda com o último volume em 27/09/2023. Uma leitura manual do último volume confirmou dBZ. Em Canguçu havia 738 PNG em dezembro, o último com 22h20 no nome, e nenhum candidato numérico nessa listagem. Isso não exclui a existência de outros acervos.
+
+A opção `LAB_RADAR_SCAN_DISABLED=true` desliga a triagem automática. Uma falha de consulta preserva a última assinatura conhecida da fonte e não bloqueia a coleta de chuva. Para conferir localmente, use `python3 -m lab.radar_br --watch /tmp/radar_sources.json`. O mesmo comando reutiliza o registro no restante do dia.
+
 ## Reprodução da triagem
 
 A parte numérica usa NumPy e h5py (teste local com h5py 3.16.0). Os testes não consultam a rede. Na ausência dessas dependências, apenas os testes numéricos são pulados. A triagem de rede depende de execução explícita. Não redistribuímos os volumes.
