@@ -2,7 +2,7 @@
 
 Ensaio experimental sem uso nos aplicativos. Horários em UTC.
 
-De 2026-12-13T17:46:12Z até 2026-12-20T17:46:12Z. Emissões registradas · 2.
+De 2026-12-13T17:51:00Z até 2026-12-20T17:51:00Z. Emissões registradas · 2.
 
 Desde 2026-12-20T17:45:00Z, faltaram 0 de 2 janelas. O placar considera só janelas emitidas.
 
