@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from sys import intern
 
+from .surface import Surface
 from .metrics import Scores, crps, pinball
 from .models import Example, experiment
 from .point import POINT_PROBABILITY
@@ -210,7 +211,7 @@ def expected_sources(gauges):
     return coverage
 
 
-def frames_by_horizon(files, panels, gauges, cutoff, inventory, counts):
+def frames_by_horizon(files, panels, gauges, cutoff, inventory, counts, surface=None):
     decisions = set()
     coverage = expected_sources(gauges)
     fallback = [("hour", s) for s in gauges] + [("instant", "NOAA-AWC")]
@@ -229,6 +230,8 @@ def frames_by_horizon(files, panels, gauges, cutoff, inventory, counts):
         for (point, end, region, road), values in forecast_frames(batch, cutoff, counts, inventory).items():
             if end >= cutoff:
                 continue
+            if surface is not None and panel == "stations.csv":
+                surface.capture(point, end, region, decision, values)
             profile = coverage.get(point, fallback)
             if panel in ("cemaden.csv", "extra.csv"):
                 profile = (("hour", "CEMADEN"),)
@@ -323,7 +326,8 @@ def evaluate_archive(data, cutoff, train=False, holdout=None, days=None, *, regi
     summaries = {}
     training = defaultdict(list)
     fit_start = cutoff - timedelta(days=240)
-    for args in frames_by_horizon(files["forecasts"], panels, gauges, cutoff, inventory, counts):
+    surface = None if train else Surface()
+    for args in frames_by_horizon(files["forecasts"], panels, gauges, cutoff, inventory, counts, surface):
         source, decision, point, end, region, _, lead, values, models, panel, kind = args
         observation = eligible(obs, point, source, end, decision)
         observed = observation.values if observation else {}
@@ -350,6 +354,8 @@ def evaluate_archive(data, cutoff, train=False, holdout=None, days=None, *, regi
                   site_hours_by_source=dict(Counter(source for _, source, _ in obs)),
                   forecast_files=len(files["forecasts"]), scores=rows, training_enabled=train,
                   retrospective_only=hindcasts, seasonal=seasonal.summary())
+    if surface is not None:
+        report["surface"] = surface.summarize(obs)
     # O treino usa só Example. Liberar os índices horários e contadores
     # antes de materializar as previsões de teste das diferentes famílias.
     del obs, frozen, seasonal, summaries

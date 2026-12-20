@@ -16,6 +16,7 @@ from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
 from . import agora, goes_rain, lightning, radar_br, shadow, short_storm, sources as s
+from . import nowcast_latency as latency
 from . import blu as blu_map, nowcast_coverage as coverage, pulse
 from .collect import atomic, encode
 from .science.archive import numeric, utc
@@ -443,7 +444,9 @@ def report(folder, now, data=None):
     direct, advance = {}, {}
     showers = pulse.window() if national is not None else None
     first = latest = None
+    timing = latency.Audit(DURATIONS)
     for doc in issued(folder, begin, now):
+        timing.add(doc)
         start = utc(doc['start'])
         issues += 1
         first = first or start
@@ -502,6 +505,7 @@ def report(folder, now, data=None):
 
     extra = coverage.summarize(advance, direct, last, now, SITES, NEIGHBORHOODS, measure)
     return dict(experiment=NAME, since=s.iso(begin), as_of=s.iso(now), publish_allowed=False,
+                latency=timing.summary(slots),
                 first_start=s.iso(first) if first else None, slots=slots, missing_slots=slots-issues,
                 issues=issues, sources=status, scores=blocks, latest=latest, short_storm=strong, advance=extra, pulse=showers)
 
@@ -529,6 +533,8 @@ def markdown(result):
         n = result['sources']['goes'].get(status, 0)
         if n:
             lines.append(f"- RRQPE · {label} · {n}")
+    if 'latency' in result:
+        lines += latency.markdown(result['latency'])
     if result['latest']:
         doc = result['latest']
         product = doc['sources']['goes'].get('product')

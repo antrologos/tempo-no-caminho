@@ -5,7 +5,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from . import extremes, operational as op, sources as s, wn_commit, wn_reference, wn_shadow
-from . import wn_verified as receipts, wn_skill_scores as scores
+from . import paired_sources, wn_verified as receipts, wn_skill_scores as scores
 from .collect import HOUR, atomic, encode
 from .prospective import NOTICE
 from .route_eval import measured, probability
@@ -69,11 +69,12 @@ def _app(meta, row, end, models):
                 **individual, **{k: models.get(k) for k in CORE})
 
 
-def _applications(data, files, panels, sites, ready, since, cut, counts):
+def _applications(data, files, panels, sites, ready, confirmed, since, cut, counts):
     """Última fotografia geral e última contemporânea do recibo, independentemente."""
     latest, contemporary = {}, {}
     for batch in reversed(files["forecasts"]):
         decision, _, info = batch
+        provider = None
         for meta, row, end, models in extremes.selected(
                 {"forecasts": [batch]}, panels, data.parent/"benchmarks", sites, since, cut, counts):
             key = row["point"], end
@@ -88,8 +89,16 @@ def _applications(data, files, panels, sites, ready, since, cut, counts):
             if eligible:
                 # Usar no replay o mesmo lote já selecionado, mesmo se depois
                 # chegou uma previsão mais recente para essa estação e hora.
+                generated = utc(meta["generated_at"])
+                point_rain = None
+                if key in confirmed and min(decision, generated, slot[0]) >= wn_shadow.DIRECT_START:
+                    # A fotografia contém o volume do Ponto. A probabilidade
+                    # original está no best_match do mesmo lote, sem ajuste.
+                    if provider is None:
+                        provider = paired_sources.provider(batch, sites)
+                    point_rain = probability(provider.get(key, {}).get("provider_probability"))
                 contemporary[key] = dict(app, batch=meta["input"], decision=decision,
-                                          generated=utc(meta["generated_at"]))
+                                          generated=generated, point_rain=point_rain)
     return latest, contemporary
 
 
@@ -130,7 +139,7 @@ def report(data, cut):
     ready, verified, blocks = receipts.assess(data, window, sites, urls, since, cut, counts)
     confirmed = _confirmed(window, sites, verified)
     retrospective = _retrospective(history, panels, sites, counts)
-    latest, contemporary = _applications(data, files, panels, sites, ready, start, cut, counts)
+    latest, contemporary = _applications(data, files, panels, sites, ready, confirmed, start, cut, counts)
     observations = op.observations(files, panels, sites, start, cut, counts)
     gauges = {}
     for point, _, end in observations:

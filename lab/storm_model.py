@@ -1,8 +1,7 @@
 """Regra categórica experimental de chuva intensa. Não estima porcentagens."""
-from math import exp
-
 from .route_eval import probability
 from .science.archive import CORE, numeric
+from .science.surface import humidity
 
 HEAVY = 6.
 ALERT = .30
@@ -22,10 +21,7 @@ def atmosphere(values):
     td = numeric(values.get("dew_point_c"), -100)
     cape = numeric(values.get("cape_jkg"), 0)
     code = numeric(values.get("weather_code"))
-    # Magnus sobre água líquida. Admitir 0,2 °C de tolerância de arredondamento.
-    rh = None
-    if t is not None and td is not None and td <= t + .2 and t <= 60:
-        rh = min(1., exp(17.625*(td/(243.04+td) - t/(243.04+t))))
+    rh = humidity(t, td)
     return dict(mm=numeric(values.get("precipitation_mm"), 0), cape_jkg=cape,
                 dew_point_c=td, relative_humidity=rh, code=code if code in CODES else None)
 

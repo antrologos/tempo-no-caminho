@@ -4,12 +4,13 @@ import json
 from math import exp, log1p
 from pathlib import Path
 
-from . import live_replay, sources as s, wn_skill_scores as scores
+from . import live_replay, sources as s, wn_commit, wn_skill_scores as scores
 from .collect import HOUR, encode
 from .science.archive import numeric, utc
-from .science.metrics import ratio
+from .science.metrics import evaluate, ratio
 
 START = utc("2026-12-20T20:00:00Z")
+DIRECT_START = utc("2026-12-21T00:00:00Z")
 FROZEN = Path(__file__).parent / "retrospective" / "frozen.json"
 HEAVY_CUTS = (.05, .30)
 REFERENCE_CUT = .30
@@ -17,7 +18,7 @@ REFERENCE_CUT = .30
 
 def frozen(source="wn3"):
     raw = json.loads(FROZEN.read_text(encoding="utf-8"))[source]
-    size = {"wn3": 3, "mean": 4}[source]
+    size = {"wn3": 3, "mean": 4, "gfs": 3}[source]
     model = {k: raw[k] for k in ("rain", "conditional", "cutoff")}
     for name in ("rain", "conditional"):
         coef = model[name]
@@ -139,6 +140,70 @@ def _transfer(rows, single_cut, combo_cut):
                 **{f"heavy{round(100*t)}": compare("heavy", t, t) for t in HEAVY_CUTS})
 
 
+def _direct(ready, confirmed, apps, gauges, sites, replay, model, combined):
+    """Uma interseção para cinco previsões. O alvo original do Ponto fica separado."""
+    gfs = frozen("gfs")
+    cuts = dict(path=REFERENCE_CUT, point=REFERENCE_CUT, gfs=gfs["cutoff"],
+                wn3=model["cutoff"], combined=combined["cutoff"])
+    opportunities = wn_commit.N * sum(when >= DIRECT_START and signature is not None
+                                      for when, signature in ready.values())
+    excluded = Counter()
+    rows = []
+    for key in sorted(confirmed):
+        site, end = key
+        if ready[sites[site]["block"], end][0] < DIRECT_START:
+            continue
+        app = apps.get(key)
+        window = replay.get(key, {}).get("window")
+        if app is None:
+            excluded["no_snapshot"] += 1
+        elif min(app["decision"], app["generated"]) < DIRECT_START:
+            excluded["before_start"] += 1
+        elif numeric(gauges.get(key), 0) is None:
+            excluded["no_gauge"] += 1
+        elif app["rain"] is None:
+            excluded["no_path_probability"] += 1
+        elif app.get("point_rain") is None:
+            excluded["no_point_probability"] += 1
+        elif window is None:
+            excluded["no_gfs_window"] += 1
+        else:
+            qs, mean = confirmed[key]
+            rows.append(dict(site=site, end=end, mm=gauges[key], path=app["rain"], point=app["point_rain"],
+                             gfs=predict(gfs, *window)[0], wn3=predict(model, mean, qs[-1])[0],
+                             combined=predict(combined, *window, mean)[0]))
+    excluded["not_confirmed"] = opportunities - len(rows) - sum(excluded.values())
+    if excluded["not_confirmed"] < 0:
+        raise ValueError("Mais previsões confirmadas do que posições com recibo")
+    rain = [row["mm"] >= scores.LIMITS["rain"] for row in rows]
+    native = [row["mm"] > .1 for row in rows]
+
+    def score(source, labels):
+        cutoff = cuts[source]
+        result = evaluate(((row[source], y) for row, y in zip(rows, labels, strict=True)), cutoff)
+        return dict(cutoff=cutoff, events=sum(labels), **{k: result[k] for k in
+                    ("n", "hits", "false_alarms", "misses", "correct_negatives", "brier")})
+
+    results = {source: score(source, rain) for source in cuts}
+
+    def versus(candidate, reference):
+        pairs = ((r[reference] >= cuts[reference], r[candidate] >= cuts[candidate], y)
+                 for r, y in zip(rows, rain, strict=True))
+        changes = _contrast(pairs, cuts[candidate])
+        delta = results[candidate]["brier"] - results[reference]["brier"] if rows else None
+        return dict(delta_brier=delta, **{k: changes[k] for k in
+                    ("rescued", "lost", "extra_false", "avoided_false", "delta_false", "delta_misses")})
+
+    comparisons = {candidate: {base: versus(candidate, base) for base in ("path", "point", "gfs", "wn3")
+                               if candidate != base} for candidate in ("wn3", "combined")}
+    return dict(start=s.iso(DIRECT_START), opportunities=opportunities, excluded=dict(excluded),
+                n=len(rows), events=sum(rain), stations=len({r["site"] for r in rows}),
+                hours=len({r["end"] for r in rows}), gfs_model_sha256=s.digest(encode(gfs)),
+                target="ge_0.2mm", scores=results, comparisons=comparisons,
+                point_native=dict(target="gt_0.1mm", different_labels=sum(native)-sum(rain),
+                                  **score("point", native)))
+
+
 def report(ready, confirmed, apps, gauges, sites, batches, since, cut):
     model, combined = frozen(), frozen("mean")
     keys = sorted(confirmed.keys() & apps.keys())
@@ -199,6 +264,7 @@ def report(ready, confirmed, apps, gauges, sites, batches, since, cut):
                 transfer=dict(source="gfs_seamless", model="mean", cutoff=combined["cutoff"],
                               model_sha256=s.digest(encode(combined))),
                 regional=regional_report(regional),
+                direct=_direct(ready, confirmed, apps, gauges, sites, replay, model, combined),
                 confirmed=len(confirmed), without_snapshot=len(confirmed)-len(keys),
                 without_gauge=sum(key not in gauges for key in keys),
                 **{phase: summarize(rows) for phase, rows in groups.items()})

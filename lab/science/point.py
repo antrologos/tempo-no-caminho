@@ -1,10 +1,13 @@
 """Leitura das métricas prospectivas da previsão principal do Tempo no Ponto."""
 from collections import defaultdict
 
+from . import surface
+
 
 POINT_PROBABILITY = "provider_gt_0.1mm"
 VARIABLES = {
     "rain_mm": "Precipitação (mm)",
+    "dew_point_c": "Ponto de orvalho (°C)",
     "temperature_c": "Temperatura (°C)",
     "wind_speed_kmh": "Vento (km/h)",
     "wind_speed_10min_kmh": "Vento · 10 min (km/h)",
@@ -100,6 +103,7 @@ def markdown(report, filename):
             counts = [r["n"] for r in rows if r["target"] == target]
             cells.append(f"{sum(n>0 for n in counts)}/{len(counts)}" if counts else "—")
         lines.append(f"| {source} | {panel} | " + " | ".join(cells) + " |")
+    lines += surface.markdown(report.get("surface"))
     lines += ["", "## Como ler", "",
               "- A chance se refere a **mais de 0,1 mm na hora**. Brier menor indica menor erro "
               "quadrático. O desvio de calibração compara chances e frequências em faixas de dez "

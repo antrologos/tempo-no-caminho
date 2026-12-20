@@ -154,6 +154,50 @@ def _transfer(t):
     return lines + [""]
 
 
+def _direct(d):
+    lines = ["#### Os cinco métodos nas mesmas estações e horas", "",
+             f'Esta comparação exige recibo e fotografia aberta registrados a partir de {d["start"]}. '
+             'Aplicamos ao GFS Seamless o ajuste treinado com o GFS da NOAA, usando o volume da hora e '
+             'o pico de cinco horas. A combinação acrescenta a média do WeatherNext 3.', ""]
+    if not d["opportunities"]:
+        cuts = d["scores"]
+        return lines + [f'Ainda sem recibos com prazo vencido neste período. Os cortes são '
+                        f'{pct(cuts["path"]["cutoff"])} para os dois aplicativos, '
+                        f'{pct(cuts["gfs"]["cutoff"])} para o GFS, {pct(cuts["wn3"]["cutoff"])} '
+                        f'para o WeatherNext 3 e {pct(cuts["combined"]["cutoff"])} para a combinação.', ""]
+    lines += [f'As cinco previsões e a medição estavam disponíveis em {d["n"]} de '
+              f'{d["opportunities"]} pares de estação e hora com recibo já verificável.', ""]
+    if d["opportunities"] > d["n"]:
+        labels = (("not_confirmed", "recibo sem confirmação"), ("no_snapshot", "sem fotografia"),
+                  ("before_start", "fotografia anterior ao marco"), ("no_gauge", "sem medição"),
+                  ("no_path_probability", "sem chance do Caminho"),
+                  ("no_point_probability", "sem chance do Ponto"),
+                  ("no_gfs_window", "janela do GFS incompleta"))
+        lines += ["Exclusões por primeira causa · " + " · ".join(
+            f'{label} ({d["excluded"][key]})' for key, label in labels if d["excluded"].get(key)), ""]
+    if not d["n"]:
+        return lines + ["Ainda sem pares para comparar os cinco métodos.", ""]
+    stations = "uma estação" if d["stations"] == 1 else f'{d["stations"]} estações'
+    hours = "uma hora" if d["hours"] == 1 else f'{d["hours"]} horas distintas'
+    lines += [f'A amostra abrange {stations} e {hours}. Em {d["events"]} de {d["n"]} pares choveu '
+              'pelo menos 0,2 mm. A linha do Ponto aplica a chance original, sem recalibração, '
+              'a esse mesmo desfecho.', "",
+              "| Método | Corte | Acertos de chuva | Falsos | Perdas | Brier |",
+              "|---|---:|---:|---:|---:|---:|"]
+    for source, label in (("path", "Caminho aberto"), ("point", "Ponto · transferência"),
+                          ("gfs", "GFS Seamless · ajuste NOAA"), ("wn3", "WeatherNext 3 calibrado"),
+                          ("combined", "GFS Seamless + WeatherNext 3")):
+        row = d["scores"][source]
+        lines.append(f'| {label} | {pct(row["cutoff"])} | {row["hits"]} | {row["false_alarms"]} | '
+                     f'{row["misses"]} | {fmt(row["brier"], 6)} |')
+    p = d["point_native"]
+    return lines + ["", f'**Ponto no critério original de mais de 0,1 mm.** Na mesma amostra, '
+                    f'as definições de chuva discordaram em {p["different_labels"]} de {p["n"]}. '
+                    f'O corte de {pct(p["cutoff"])} resultou nas seguintes contagens de acertos de chuva '
+                    f'({p["hits"]}), falsos ({p["false_alarms"]}) e perdas ({p["misses"]}). '
+                    f'O Brier para esse desfecho foi {fmt(p["brier"], 6)}.', ""]
+
+
 def _shadow(r):
     lines = ["### O ajuste congelado do WeatherNext 3 reduziria os dois erros?", "",
              f'O teste exige que as duas previsões tenham sido registradas a partir de {r["start"]}. '
@@ -200,6 +244,8 @@ def _shadow(r):
             lines.append(f'| {label} | {pct(c["cutoff"])} | {c["n"]} | {c["events"]} | '
                          f'{old["false_alarms"]} | {new["false_alarms"]} | {old["misses"]} | {new["misses"]} |')
         lines.append("")
+    if "direct" in r:
+        lines += _direct(r["direct"])
     region = r["regional"]
     lines += ["#### O ajuste regional melhora a previsão de chuva?", "",
               f'Previsões novas desde {region["start"]}. Cada linha usa os mesmos locais e horas '

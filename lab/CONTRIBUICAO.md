@@ -12,6 +12,26 @@ A partir das 20 UTC de 20/12/2026, o laboratório passa a testar os coeficientes
 - O ensaio de combinação exige as cinco horas do mesmo lote GFS Seamless, da mesma estação, centradas na previsão de interesse e todas iniciadas após a coleta. Aplica a média do WeatherNext 3 e o corte de 46% junto ao volume do GFS e seu pico de cinco horas. A comparação com o WeatherNext 3 isolado usa a mesma interseção. É um teste de transferência. O GFS Seamless pode reunir rodadas diferentes do arquivo NOAA, e o fornecedor não informa o ciclo exato de cada valor.
 - O arquivo usou prazos de 12 a 78 horas desde a inicialização. A aplicação experimental considera no máximo seis horas entre a disponibilidade da previsão e o início do intervalo avaliado. A confirmação seleciona registros sem revisão. Os efeitos de prazo, fonte e cobertura impedem tratar os dois resultados como uma só amostra. A análise prospectiva original mantém seus prazos e critérios.
 
+## Cinco previsões para as mesmas horas de chuva
+
+Em **21/12/2026 às 00h UTC** começa uma comparação adicional, registrada em `verified.shadow.direct`. A pergunta é se o WeatherNext 3 isolado ou combinado evita falsos avisos e perdas em relação aos dois aplicativos abertos e ao GFS isolado. Cada método usa exatamente os mesmos pares de estação e hora. O desfecho comum é chuva de pelo menos 0,2 mm em uma hora. Os cortes incluem a igualdade.
+
+| Método | Previsão de entrada | Corte para sinalizar chuva |
+|---|---|---:|
+| Caminho aberto | Chance de chuva arquivada na fotografia do aplicativo | 30% |
+| Ponto aberto | Chance original de `best_match` no mesmo lote da fotografia | 30% |
+| GFS Seamless isolado | Volume da hora e máximo das cinco horas centradas nela | 33% |
+| WeatherNext 3 isolado | Média e percentil 90 | 45% |
+| Combinação nacional | Entradas do GFS isolado e média do WeatherNext 3 | 46% |
+
+O [Ponto](PONTO.md) informa a chance de **mais de 0,1 mm**. Na comparação comum testamos a transferência dessa chance, sem recalibração. Em separado, `point_native` avalia os mesmos pares e o mesmo corte de 30% com a definição original. Uma medição de 0,1 mm não atende a nenhum critério, 0,15 mm atende apenas ao do Ponto e 0,2 mm atende aos dois. O relatório conta as discordâncias. As diferenças entre métodos usam apenas o desfecho comum.
+
+Os três ajustes logísticos vêm de [frozen.json](retrospective/frozen.json), nas entradas `gfs`, `wn3` e `mean`. O corte de 33% foi escolhido para a regressão logística simples do GFS com dados do primeiro semestre de 2026. A referência hierárquica a 30% da [prova histórica](retrospective/AVISOS.md) usava outros preditores. O fornecedor, a antecedência e a exigência de recibos inalterados continuam limitando a transferência.
+
+O denominador inicial cobre dez estações por recibo já verificável e registrado desde o marco. A decisão da coleta aberta e a geração da fotografia também devem ocorrer a partir dele. Mantemos as regras de verificação, os 30 minutos entre decisões, o corte anterior à hora e a janela móvel de 30 dias. Em `excluded`, cada caso recebe a primeira causa aplicável entre falta de confirmação, falta de fotografia contemporânea, fotografia anterior ao marco, falta de medição, chance ausente no Caminho, chance ausente no Ponto e janela incompleta do GFS. As duas primeiras horas podem ficar de fora porque as cinco horas de previsão precisam começar depois da coleta aberta. Nenhuma rodada posterior preenche uma falta.
+
+O JSON inclui acertos, falsos, perdas, secos corretos e Brier por método em `scores`. Em `comparisons` registramos resgates, perdas de acertos, falsos adicionais e evitados e diferenças do candidato menos a referência. A combinação também é comparada ao WeatherNext 3 isolado. Diferenças negativas favorecem o candidato nos falsos, nas perdas e no Brier. Horas vizinhas podem pertencer à mesma tempestade. O resultado é descritivo e não altera os avisos. A comparação usa exclusivamente arquivos já coletados e preserva os demais ensaios e seus denominadores.
+
 ## Duas amostras separadas
 
 - **Consulta antecipada confirmada** (`verified`). Usamos a última tentativa anterior ao início da hora, mesmo que não tenha gerado recibo. A primeira resposta histórica recebida ao menos uma hora após o fim precisa coincidir com a assinatura dos dez locais e oito campos. A verificação em [wn_verified.py](wn_verified.py) fixa esse primeiro retorno. Para recuperar os percentis, conferimos de novo o mesmo bloco, inclusive instante de recebimento, fechamento e arquivo. Uma alteração em outra estação elimina o bloco. Isso pode favorecer situações estáveis. O relógio do coletor não certifica a emissão do fornecedor nem a publicação antecipada do recibo.
@@ -47,7 +67,7 @@ Cada linha de `events.*.contrasts` mantém apenas os pares com ambos os sinais d
 Use uma cópia de `lab-open-data` com `data`, `benchmarks` e `experiments`. O programa lê somente o arquivo local. Para repetir um corte, acrescente `--as-of` com data e hora ISO 8601 com fuso.
 
 ```sh
-python3 -m unittest lab.test_wn_skill
+python3 -m unittest lab.test_wn_skill lab.test_wn_direct
 python3 -m lab.wn_skill --data "$DATABASE/data" --output "$DATABASE/reports"
 ```
 
