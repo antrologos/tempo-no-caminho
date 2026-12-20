@@ -1,11 +1,14 @@
 name: Chuva nos próximos 15 a 120 minutos
 on:
+  workflow_call:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
       - '.github/workflows/imediato.yml'
       - 'lab/nowcast*.py'
+      - 'lab/pulse.py'
+      - 'lab/blu.py'
       - 'lab/advection.py'
       - 'lab/goes_rain.py'
   schedule:

@@ -27,6 +27,8 @@ jobs:
     if: github.ref_name == 'main' && vars.LAB_DISABLED != 'true' && vars.AGORA_DISABLED != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 7
+    outputs:
+      recuperar: ${{ steps.janela.outputs.recuperar }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
       - name: Conferir o ramo exclusivo e consultar a idade de cada boletim
@@ -106,8 +108,25 @@ jobs:
           tree=$(git write-tree)
           new=$(git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit-tree "$tree" -m "Observações NOAA $(date -u +%FT%TZ)")
           git push --force-with-lease="$ref:$OLD" origin "$new:$ref"
+      - name: Verificar se falta uma emissão de chuva nesta janela
+        id: janela
+        if: github.event_name == 'schedule' && !inputs.complementar && vars.LAB_NOWCAST_DISABLED != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Só pedir reforço após 8 min sem emissão ou se a janela anterior
+          # ficou vazia. A rotina chamada confere de novo antes de consultar.
+          python3 -m lab.nowcast_gap >> "$GITHUB_OUTPUT"
       - name: Sinalizar indisponibilidade de uma das fontes
         if: steps.coleta.outcome == 'failure' || steps.escolha.outputs.failures != ''
         run: |
           echo "::warning::Uma das fontes de observações não foi renovada."
           if [ "${{ inputs.complementar }}" != true ]; then exit 1; fi
+
+  recuperar:
+    needs: atualizar
+    if: >-
+      always() && !cancelled() && github.ref_name == 'main' &&
+      github.event_name == 'schedule' && !inputs.complementar &&
+      needs.atualizar.outputs.recuperar == 'true'
+    uses: ./.github/workflows/imediato.yml
