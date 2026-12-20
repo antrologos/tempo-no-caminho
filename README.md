@@ -4,7 +4,7 @@ Previsão do tempo ao longo de um trajeto. Você informa de onde sai, para onde 
 
 É um app de página única, que roda inteiro no navegador. Não tem servidor próprio nem cadastro.
 
-## [Tempo no Caminho 5.15.0](https://antrologos.github.io/tempo-no-caminho/) · [Tempo no Ponto](https://antrologos.github.io/tempo-no-ponto/)
+## [Tempo no Caminho 5.15.1](https://antrologos.github.io/tempo-no-caminho/) · [Tempo no Ponto](https://antrologos.github.io/tempo-no-ponto/)
 
 São dois aplicativos instaláveis, com ícones, identificadores e caches próprios. O navegador pode aproveitar a permissão de localização e a chave do Google no mesmo perfil. Viagens, favoritos, consultas, preferências e dados offline de cada aplicativo ficam separados.
 
@@ -15,6 +15,10 @@ São dois aplicativos instaláveis, com ícones, identificadores e caches própr
 3. Se o Android abrir links no Caminho antigo, você também pode entrar em **Configurações → Aplicativos → No caminho → Abrir por padrão** e desativar **Abrir links compatíveis**, quando essa opção existir. Isso afeta também links do Caminho. Não é necessário limpar os dados do site.
 
 Para outros navegadores, [abra o instalador](https://antrologos.github.io/tempo-no-ponto/instalar.html). No iPhone, use **Safari → Compartilhar → Adicionar à Tela de Início**.
+
+### O que mudou na versão 5.15.1
+
+- **Giro e zoom no celular.** Se um dedo estiver sobre um aviso ou outra etiqueta do mapa, o redesenho dos marcadores aguarda o fim do toque. Assim a chegada de novos dados durante a pinça preserva o gesto.
 
 ### O que mudou na versão 5.15.0
 

@@ -51,7 +51,7 @@ jobs:
       - name: Identificar atrasos e reservar a cota integral
         id: rotation
         run: python3 -m lab.rotation --data "$DATABASE/data" --output "$GITHUB_OUTPUT"
-      - name: Coletar previsões, METAR e chuva medida nos pontos do painel
+      - name: Coletar previsões e chuva medida e recuperar boletins de aeroportos
         id: capture
         continue-on-error: true
         timeout-minutes: 25

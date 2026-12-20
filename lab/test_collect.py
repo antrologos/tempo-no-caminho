@@ -72,6 +72,26 @@ class TestCollect(TestCase):
         self.assertEqual(rows[1]["values"]["visibility_m"], 700)
         self.assertIsNone(rows[1]["values"]["precipitation_mm"])
 
+    def test_airport_recovery_after_gateway_timeout(self):
+        from unittest.mock import patch
+        def outage(url):
+            raise HTTPError(url, 504, "gateway timeout", {}, None)
+        with TemporaryDirectory() as tmp, patch("lab.collect.time.sleep") as pause:
+            root = Path(tmp)
+            first = c.collect(root,"observations",8,fetch=outage,clock=lambda:NOW)
+            self.assertEqual(first["records"],0)
+            pause.assert_called_once()
+            original = root/"2026/01/01/observations-00.json"
+            later = NOW + timedelta(minutes=8)
+            good = lambda url: ([awc()], "sha", later)
+            result = c.collect(root,"observations",8,fetch=good,clock=lambda:later)
+            self.assertEqual(result["records"],1)
+            self.assertEqual(result["decision_at"],s.iso(later))
+            self.assertEqual(result["requests"][0]["recovered_manifest_sha256"],s.digest(original.read_bytes()))
+            self.assertEqual(c.verify(original)["errors"][0]["reason"],"HTTP 504")
+            self.assertEqual(c.collect(root,"observations",8,fetch=outage,clock=lambda:later),result)
+            pause.assert_called_once()
+
     def test_metar(self):
         report = awc("SPECI SBEG 010015Z 10003KT 020V120 0600 VCTS FG")
         report.update(wxString="VCTS FG", metarType="SPECI")

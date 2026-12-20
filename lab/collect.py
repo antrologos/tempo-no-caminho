@@ -132,6 +132,11 @@ def keep_hours(rows, selected):
     return kept
 
 
+TRANSIENT = frozenset(("URLError", "TimeoutError", "ConnectionError", "ConnectionResetError",
+                       "ConnectionRefusedError", "BrokenPipeError", "RemoteDisconnected",
+                       "HTTP 408", "HTTP 500", "HTTP 502", "HTTP 503", "HTTP 504"))
+
+
 def retry_room(root, now, panel, product, index):
     """Custear nova tentativa sem consumir o restante da rodada em curso."""
     panels = (s.EXTRA,) if panel == s.EXTRA else (s.POINTS, s.STATIONS, s.CEMADEN)
@@ -162,8 +167,20 @@ def collect(root, name, hours, fetch=s.get, clock=s.now, compact=False, *, panel
         raise ValueError("painel de previsão incompatível")
     suffix = {s.STATIONS: "-gauges", s.CEMADEN: "-cemaden", s.EXTRA: "-extra"}.get(panel, "")
     path = directory / f"{name}{suffix}-{started.hour:02d}.json"
+    recovery = None
     if path.exists():
-        return verify(path)
+        previous = verify(path)
+        errors = previous["errors"]
+        # Um 504 gravado na mesma hora não deve impedir a recuperação de METAR.
+        # Preserve a falha e escreva no máximo um suplemento, com hora real.
+        if (name != "observations" or previous["records"] or len(errors) != 1 or
+                errors[0].get("product") != "awc" or errors[0].get("reason") not in TRANSIENT or
+                previous["panel_sha256"] != s.digest(panel.read_bytes())):
+            return previous
+        recovery = s.digest(path.read_bytes())
+        path = directory / f"observations-recovered-{started.hour:02d}.json"
+        if path.exists():
+            return verify(path)
     pts = s.stations() if panel == s.STATIONS else s.read_panel(panel) if extra else s.points()
     target = started.replace(minute=0, second=0, microsecond=0)
     selected = {s.iso(target + h * HOUR) for h in ENDS}
@@ -185,12 +202,11 @@ def collect(root, name, hours, fetch=s.get, clock=s.now, compact=False, *, panel
                     result, sha, received = fetch(url)
                 except (URLError, TimeoutError, ConnectionError) as exc:
                     code = getattr(exc, "code", None)
-                    if (name != "forecasts" or retried or
-                            (code is not None and code not in (408, 500, 502, 503, 504)) or
-                            not retry_room(root, clock(), panel, product, index)):
+                    retry = f"HTTP {code}" if code else type(exc).__name__
+                    if (name not in ("forecasts", "observations") or retried or retry not in TRANSIENT or
+                            (name == "forecasts" and not retry_room(root, clock(), panel, product, index))):
                         raise
                     retried = True
-                    retry = f"HTTP {code}" if code else type(exc).__name__
                     time.sleep(3)
                     check = clock()
                     quota(root / check.strftime("%Y/%m/%d"), COST[product], check)
@@ -206,6 +222,8 @@ def collect(root, name, hours, fetch=s.get, clock=s.now, compact=False, *, panel
                 if not part:
                     raise ValueError("sem registros")
                 requests.append({"url": url, "sha256": sha, "retrieved_at": s.iso(received), "records": len(part)})
+                if recovery:
+                    requests[-1]["recovered_manifest_sha256"] = recovery
                 if retry:
                     requests[-1]["retry_after"] = retry
                 rows.extend(part)

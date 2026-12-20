@@ -14,13 +14,33 @@ async function camera(p){
 async function twoFingers(p, rotate){
   const cdp = await p.context().newCDPSession(p);
   const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints});
+  // Apoie um dedo em um aviso real e force a atualização da previsão.
+  const origin = rotate ? await p.evaluate(()=>{
+    const pin=[...document.querySelectorAll('#map .mk-chip')].map(el=>el.getBoundingClientRect())
+      .find(r=>r.top>230 && r.bottom<630 && r.width>0);
+    if(!pin) return null;
+    const x=pin.left+pin.width/2;
+    window.gestureTarget=null;
+    const observe=e=>{
+      if(e.touches.length<2) return;
+      document.removeEventListener('touchstart',observe,true);
+      window.gestureTarget=[...e.touches].map(t=>t.target.closest('.mk-chip')).find(Boolean);
+    };
+    document.addEventListener('touchstart',observe,true);
+    return {x:x<195?x+70:x-70,y:pin.top+pin.height/2};
+  }) : {x:195,y:365};
+  assert.ok(origin,'Falta o aviso de teste no mapa');
   // Gire sem variar a distância ou afaste os dedos sem girar.
   for(let i=0; i<=10; i++){
     const angle = rotate ? i*Math.PI/20 : 0, radius = rotate ? 70 : 60+i*6;
     const points = [-1,1].map((sign,id) => ({id,
-      x:195+sign*radius*Math.cos(angle), y:365+sign*radius*Math.sin(angle)}));
+      x:origin.x+sign*radius*Math.cos(angle), y:origin.y+sign*radius*Math.sin(angle)}));
     await send(i ? 'touchMove' : 'touchStart', points);
     if(i===0 && rotate){
+      assert.equal(await p.evaluate(()=>{
+        window.__tempoNoCaminho.MapCtl.paint();
+        return window.gestureTarget?.isConnected;
+      }),true,'O redesenho removeu o alvo durante o gesto');
       await p.waitForTimeout(700); // ultrapassa o tempo do toque longo
       assert.equal(await p.locator('#mapmenu').isVisible(), false);
     }
@@ -28,6 +48,8 @@ async function twoFingers(p, rotate){
   await p.waitForTimeout(200); // retire os dedos sem impulso
   await send('touchEnd', []);
   await cdp.detach();
+  if(rotate) await p.waitForFunction(()=>!window.gestureTarget.isConnected);
+
 }
 
 async function checkRotation(p, before){

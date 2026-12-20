@@ -207,7 +207,19 @@ const MapCtl = (() => {
     hazMk.forEach(m => place(m, -28));
     altMk.forEach(m => place(m, 0));
   }
+  // O MapLibre só acompanha os dedos cujos alvos ainda pertencem ao mapa.
+  // Recriar um aviso durante a pinça transforma o gesto em arrasto de um dedo.
+  let touchingMarker = false, redrawMarkers = false;
+  function trackMarkerTouch(e){
+    touchingMarker = Array.from(e.touches).some(t =>
+      el.contains(t.target) && t.target.closest?.('.mk'));
+    if(!touchingMarker && redrawMarkers) requestAnimationFrame(()=>{
+      if(redrawMarkers && glReady && kind === 'gl') markersGL();
+    });
+  }
   function markersGL(){
+    if(touchingMarker){ redrawMarkers = true; return; }
+    redrawMarkers = false;
     if(S.editing || (!draft && !S.samples)){
       for(const marker of [...altMk, ...hazMk, ...viaMk, mk.a, mk.b, mk.you, mk.handle]) marker?.remove();
       altMk = []; hazMk = []; viaMk = [];
@@ -307,6 +319,8 @@ const MapCtl = (() => {
       }
     });
     kind = 'gl';
+    for(const name of ['touchstart','touchend','touchcancel'])
+      el.addEventListener(name, trackMarkerTouch, {capture:true,passive:true});
     $('#recenter').hidden = false;
     $('#fitall').hidden = !(draft || S.route);
     TripCamera.init(gl,fitGL);
