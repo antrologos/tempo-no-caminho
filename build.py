@@ -5,7 +5,7 @@ import base64, json, pathlib, shutil, sys
 
 root = pathlib.Path(__file__).parent
 src = root / 'src'
-PARTS = ('app.1.js', 'vendor/tz.js', 'vendor/zones.js', 'solar.js', 'journey.js', 'app.1b.js', 'app.1c.js', 'snapshots.js', 'nearby.js', 'visibility.js', 'glm.js', 'lightning.js', 'app.1d.js', 'app.1e.js', 'short.js', 'app.1f.js', 'app.2.js', 'weathernext.js', 'wn-depart.js', 'wnchart.js', 'compare.js', 'radar.js', 'camera.js', 'vehicle.js', 'deviation.js', 'places-br.js', 'places.js', 'app.3.js')
+PARTS = ('app.1.js', 'rain-guide.js', 'vendor/tz.js', 'vendor/zones.js', 'solar.js', 'journey.js', 'app.1b.js', 'app.1c.js', 'snapshots.js', 'nearby.js', 'visibility.js', 'glm.js', 'lightning.js', 'app.1d.js', 'app.1e.js', 'short.js', 'app.1f.js', 'app.2.js', 'weathernext.js', 'wn-depart.js', 'wnchart.js', 'compare.js', 'radar.js', 'camera.js', 'vehicle.js', 'deviation.js', 'places-br.js', 'places.js', 'app.3.js')
 
 font = base64.b64encode((src / 'fonts' / 'overpass-latin-wght-normal.woff2').read_bytes()).decode()
 css = (src / 'styles.css').read_text(encoding='utf-8').replace('__FONT__', font)
@@ -32,3 +32,36 @@ for f in ('manifest.webmanifest', 'sw.js', 'icon-192.png', 'icon-512.png', 'icon
     shutil.copy(src / f, out / f)
 (out / '.nojekyll').write_text('', encoding='utf-8')
 print(out, f'index.html {len(html.encode()) / 1024:.0f} kB')
+
+# Tempo no Ponto usa escopo de instalação próprio e compartilha a base científica.
+import hashlib
+point = out / 'ponto'
+point.mkdir(exist_ok=True)
+point_src = src / 'ponto'
+for name in ('manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'maskable.png'):
+    shutil.copy(point_src/name, point/name)
+for name in ('maplibre-gl.js', 'maplibre-gl.css', 'LICENSE.txt'):
+    vendor = root/'node_modules'/'maplibre-gl'
+    source = (vendor if name == 'LICENSE.txt' else vendor/'dist') / name
+    if not source.exists():
+        source = root/'docs'/'ponto'/name
+    if source.resolve() != (point/name).resolve():
+        shutil.copy(source, point/name)
+parts = ['vendor/tz.js','solar.js','places-br.js','rain-guide.js','weathernext.js',
+         'ponto/time.js','ponto/weather.js','ponto/observations.js','ponto/layers.js',
+         'ponto/climate.js','ponto/charts.js','ponto/main.js']
+point_js = '\n'.join((src/f).read_text(encoding='utf-8') for f in parts)
+for table in ('municipios','universidades'):
+    data = json.loads((src/'data'/(table + '.json')).read_bytes())
+    point_js = point_js.replace('/*__' + table.upper() + '__*/[]',json.dumps(data,ensure_ascii=False,separators=(',',':')))
+assert '</script' not in point_js.lower()
+point_css = (point_src/'style.css').read_text(encoding='utf-8').replace('__FONT__',font)
+content = (point_src/'index.html').read_text(encoding='utf-8').replace('/*__CSS__*/',point_css).replace('/*__JS__*/',point_js.lstrip())
+(point/'index.html').write_text(content,encoding='utf-8')
+digest = hashlib.sha256()
+for name in ['index.html','manifest.webmanifest','icon-192.png','icon-512.png','maskable.png','maplibre-gl.css','maplibre-gl.js']:
+    digest.update((point/name).read_bytes())
+sw=(point_src/'sw.js').read_text(encoding='utf-8')
+digest.update(sw.encode())
+(point/'sw.js').write_text(sw.replace('__VERSION__',digest.hexdigest()[:16]),encoding='utf-8')
+print(point, f'index.html {len(content.encode()) / 1024:.0f} kB')

@@ -4,6 +4,7 @@ const fs = require('node:fs'), path = require('node:path'), assert = require('no
 const source = name => fs.readFileSync(path.join(__dirname, '../src/app.' + name + '.js'), 'utf8');
 const base = source('1');
 const run = new Function('assert', [
+  fs.readFileSync(path.join(__dirname,'../src/rain-guide.js'),'utf8'),
   base.slice(base.indexOf('const MIN'), base.indexOf('const measureCtx')),
   base.slice(base.indexOf('const MODELS'), base.indexOf('const API =')),
   base.slice(base.indexOf('function valueAt(')),
@@ -45,6 +46,15 @@ function check(){
   assert.equal(pct(trip.et.pAny),'84%');
   assert.ok(trip.pts.every(p=>p.pop<.1));
   assert.match(verdict.head,/84%/);
+  const reading=rainReading(trip.pts[0],trip);
+  assert.match(reading,/Chance de chuva.*Volume se chover.*8,0 mm.*Chuva forte/);
+  assert.doesNotMatch(reading,/Sem dados/);
+  for(const [mm,level] of [[0,'Sem chuva'],[.02,'Traços de chuva'],[.2,'Chuva fraca'],[2,'Chuva moderada'],[6,'Chuva forte'],[15,'Chuva muito forte']]){
+    assert.equal(rainIntensity({amt:mm}),level);
+  }
+  for(const mm of [.2,2,6,15]){
+    assert.match(amountText(mm-.001),/^menos de /,'evita arredondar para uma classe mais forte');
+  }
   Traf = {has:()=>true, at:i=>i===1 ? null : 0};
   const traffic = buildVerdict(trip).notes.map(n=>n.html).join(' ');
   assert.match(traffic,/Trânsito sem informação em 1 trecho/);
@@ -67,6 +77,9 @@ function check(){
   assert.equal(trip.et,null);
   assert.match(buildVerdict(trip).head,/parcial/);
   assert.match(rainSummary(trip.pts.at(-1)),/Sem previsão/);
+  assert.match(rainReading(trip.pts.at(-1),trip),/Sem dados/);
+  assert.doesNotMatch(rainReading(trip.pts.at(-1),trip),/0,0 mm|0%|Sem chuva/);
+  assert.match(rainReading(trip.pts[0],trip),/Sem chuva nos cenários/);
 
   setCore(det(()=>Array(10).fill(0),{
     weather_code:S.samples.map(()=>[0,45,0]), visibility:S.samples.map(()=>[20000,500,20000])
@@ -84,6 +97,9 @@ function check(){
   S.wx=emptyWx();
   p=computeTrip(dep).pts[0];
   assert.equal(p.pop,null); assert.equal(p.amt,5);
+  assert.match(rainReading(p,trip),/Sem dados.*Total do Google.*5,0 mm.*Chuva moderada/);
+  const shifted={...p,googleFrom:dep-30*MIN,googleTo:dep+30*MIN};
+  assert.ok(rainReading(shifted,trip).includes('volume '+intervalText(shifted.googleFrom,shifted.googleTo)));
   assert.deepEqual(p.risks.map(r=>r.kind),['thunder','wind','visibility','rain']);
   assert.equal(p.fog,false);
   Object.assign(hourly,{pop:.1,qpf:22,vis:850,th:39});
@@ -93,6 +109,7 @@ function check(){
   Object.assign(hourly,{pop:.8, qpf:null,vis:1600,rh:98,th:40});
   p=computeTrip(dep).pts[0];
   assert.equal(p.amt,null); assert.equal(p.fog,false); assert.equal(p.thunder,true);
+  assert.match(rainReading(p,trip),/80%.*Sem dados/);
   Object.assign(hourly,{qpf:1.2});
   p=computeTrip(dep).pts[0];
   assert.equal(p.amt,1.2); assert.equal(p.fog,true);

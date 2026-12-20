@@ -7,17 +7,17 @@ const WNChart = (() => {
   const note=$('#wn-chart-status'), retry=$('#wn-retry'), run=$('#wn-run');
   const controls=$('#wn-chart-controls'), back=$('#wn-map-back');
   const vars=[
-    {name:'Chuva',unit:'mm',help:'Precipitação acumulada em uma hora. Um milímetro equivale a um litro de água por metro quadrado.'},
+    {name:'Volume médio',unit:'mm',help:'A média inclui as previsões sem chuva. Um milímetro em uma hora equivale a um litro de água por metro quadrado nesse período.'},
     {name:'Temperatura',unit:'°C',help:'Temperatura do ar na hora cheia mais próxima da passagem. A sensação térmica pode ser diferente.'},
     {name:'Vento',unit:'km/h',help:'Velocidade do vento a 10 metros do solo, na hora cheia mais próxima. As rajadas podem ser mais fortes.'},
-    {name:'Chance',unit:'%',help:'A faixa mostra a chance estimada de chover naquele lugar e horário. O serviço não fornece uma porcentagem exata.'}
+    {name:'Chance',unit:'%',help:'A faixa indica a probabilidade de chover naquele lugar e horário. O serviço não fornece uma porcentagem exata.'}
   ];
   let context='', points=[], active=false, cursor=-1, request, expiry, result, view, metric=0, index=0, previousLayer;
   // A mesma referência de chuva da previsão aberta. Só o gráfico
   // complementar permite examinar separadamente as intensidades.
   const levels=['Chuva','Moderada ou mais','Forte ou mais'];
   let detailLevel=0;
-  const amount=(v,unit)=>unit==='mm' && v>0 && v<.05 ? '< 0,1' : nf(v,1);
+  const amount=(v,unit)=>unit==='mm' ? amountText(v,true) : nf(v,1);
   const unitVal=(v,unit)=>Number.isFinite(v)?amount(v,unit)+' '+unit:'sem dado';
   const date=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
   const where=p=>p.label || 'Km '+nf(p.km,1);
@@ -30,7 +30,7 @@ const WNChart = (() => {
     const text=lo===0?'Até '+hi+'%':hi===100?'Pelo menos '+lo+'%':lo+'–'+hi+'%';
     return text+' de chance de '+precipName(p);
   }
-  const volume=p=>p.amt==null?'sem volume':unitVal(p.amt,'mm')+' em média';
+  const volume=p=>p.amt==null?'sem média':'média de '+unitVal(p.amt,'mm')+' em 1 h ('+rainIntensity(p).toLowerCase()+')';
   function locations(){
     return S.trip.pts.flatMap((p,i)=>p.past?[]:[{
       lat:S.samples[i].lat,lon:S.samples[i].lon,t:p.t,km:p.km,i,
@@ -67,7 +67,7 @@ const WNChart = (() => {
     $('#v-head').textContent=!result?(request?'Consultando o WeatherNext 3…':'WeatherNext 3 indisponível'):
       !best?'Chance de chuva indisponível':summary(best)+(same?' em cada trecho.':' '+perto(trip.pts,best.i)+', '+passageText(best.t)+'.');
     $('#v-sub').textContent=peak?(peak.amt===0?'O volume médio é zero nos pontos com dados. Ainda pode chover.':
-      'A maior média é de '+unitVal(peak.amt,'mm')+' '+perto(trip.pts,peak.i)+', '+intervalText(peak.from,peak.to)+'.'):note.textContent;
+      'A maior média é de '+unitVal(peak.amt,'mm')+' '+perto(trip.pts,peak.i)+', '+intervalText(peak.from,peak.to)+' ('+rainIntensity(peak).toLowerCase()+'). A média inclui os cenários sem chuva.'):note.textContent;
     const chips=[];
     if(temps.length) chips.push([Math.round(Math.min(...temps))+' a '+Math.round(Math.max(...temps))+' °C','Temperatura']);
     if(winds.length) chips.push([Math.round(Math.max(...winds))+' km/h','Maior vento médio']);
@@ -290,6 +290,7 @@ const WNChart = (() => {
     const range=chanceMode?levels[detailLevel]+' · '+chance(row.data,detailLevel):low==null || high==null ? 'Faixa indisponível.' :
       (low===high?'Os dois limites da faixa coincidem em '+unitVal(high,v.unit)+'.':'De '+amount(low,v.unit)+' a '+unitVal(high,v.unit)+' na faixa central.');
     const heading='Passagem prevista em '+passage;
+    const strength=metric===0 && mean!=null?rainIntensity({amt:mean,wn:true,solid:row.data.snow>0})+' · ':'';
     const extra=byHour?'Horas no fuso do aparelho':'Distância em km · uma coluna por ponto';
     const navLabel=byHour?'hora':'posição';
     const activeId=plot.contains(document.activeElement)?document.activeElement.id:'';
@@ -303,14 +304,14 @@ const WNChart = (() => {
         levels.map((label,k)=>'<button type="button" id="wn-level-'+k+'" data-level="'+k+'" aria-pressed="'+(detailLevel===k)+'"'+
           (hasLevel(k)?'':' disabled')+'>'+label+'</button>').join('')+'</div>':'')+
       '<div class="wn-nav"><button id="wn-prev" aria-label="Ver '+navLabel+' anterior" type="button" '+(!index?'disabled':'')+'>‹</button>'+
-      '<div aria-live="polite"><b>'+esc(at)+'</b><span>'+esc(range)+'</span></div>'+
+      '<div aria-live="polite"><b>'+esc(at)+'</b><span>'+esc(strength+range)+'</span></div>'+
       '<button id="wn-next" aria-label="Ver próxima '+navLabel+'" type="button" '+(index===rows.length-1?'disabled':'')+'>›</button></div>'+
       graphic(rows,values)+'<p class="wn-axis">'+extra+'</p>'+
       (chanceMode?'<p class="wn-key"><i></i> Faixa de chance estimada'+(count<rows.length?' · × Sem faixa':'')+'</p>':
       '<p class="wn-key"><span>●</span> Média em '+v.unit+' &nbsp; <i></i> Faixa central'+(count<rows.length?' &nbsp; × Sem média':'')+'</p>')+
-      '<p class="wn-explain">'+v.help+'</p>'+
+      '<p class="wn-explain">'+v.help+(chanceMode?' Aqui contamos a partir de '+['0,2','2','6'][detailLevel]+' mm em uma hora.':'')+'</p>'+
       (metric===0 && mean===0?' <p class="wn-explain">Um valor arredondado para zero ainda permite chuva localizada.</p>':'')+
-      (count<rows.length?'<p class="wn-gap">Dados em '+count+' de '+rows.length+' pontos. Uma lacuna indica falta de dados.</p>':'')+
+      (count<rows.length?'<p class="wn-gap">Dados em '+count+' de '+rows.length+(byHour?' horas.':' pontos.')+' Uma lacuna indica falta de dados.</p>':'')+
       (chanceMode?'':'<details class="wn-help" '+(help?'open':'')+'><summary>Como ler a faixa azul?</summary><p>O modelo calcula vários cenários. A faixa vai do percentil 10 ao 90 e mostra onde ficam os valores centrais. Quanto mais larga, mais os cenários diferem. Podem ocorrer valores fora dela.</p>'+
       '<p>A média considera todos os cenários disponíveis. A mediana é o valor do meio quando colocamos os cenários em ordem. A faixa mostra a variação entre cenários, sem garantir o resultado.</p>'+
       (metric===0?'<p>A quantidade vale para uma hora inteira em cada ponto. Vários trechos podem compartilhar a mesma hora. Evite somar os valores do caminho.</p>':'')+'</details>')+

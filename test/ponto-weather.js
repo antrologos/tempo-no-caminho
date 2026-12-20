@@ -1,0 +1,188 @@
+/* Dados sintéticos, sem rede. Horas UTC na virada do ano. */
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const read = name => fs.readFileSync(__dirname+'/../src/'+name+'.js','utf8');
+const H = 3600000, D = 24*H, today = Date.UTC(2027,0,1), now = today+2*H;
+class Clock extends Date { static now(){return now+35*60000;} }
+class AppError extends Error {}
+const create = new Function('HOUR','DAY','Date','AppError','fetch','setTimeout',
+  read('weathernext')+read('ponto/weather')+';return PointWeather;');
+const point = {lat:-23.5,lon:-46.6,start:now,end:now+2*H,source:'main'};
+
+function sample(q){
+  const stamp = key => Date.parse(q.get(key)+'Z');
+  const first = stamp('start_hour'), last = stamp('end_hour');
+  const time = Array.from({length:(last-first)/H+1},(_,i) => (first+i*H)/1000);
+  const hourly = {time}, hourly_units = {time:'unixtime'};
+  const requested = q.get('hourly').split(',');
+  function put(name,unit,fn){
+    if(!requested.includes(name.replace(/_member\d+$/,''))) return;
+    hourly[name] = time.map((_,i) => fn(i));
+    hourly_units[name] = unit;
+  }
+  put('precipitation','mm',i=>i);
+  put('snowfall','cm',i=>i/10);
+  put('temperature_2m','°C',i=>20+i%10);
+  put('wind_speed_10m','km/h',i=>i);
+  put('relative_humidity_2m','%',()=>82);
+  put('wind_direction_10m','°',()=>310);
+  put('pressure_msl','hPa',()=>1013);
+  if(q.get('models')==='best_match'){
+    put('precipitation_probability','%',i=>10*i);
+    put('wind_gusts_10m','km/h',i=>i+30);
+    put('uv_index','',i=>i);
+    put('weather_code','wmo code',i=>[1,61,63][i]);
+    put('apparent_temperature','°C',()=>19);
+    put('visibility','m',i=>2500+i*1000);
+  } else if(q.get('models')==='gfs_seamless'){
+    for(let m=1;m<=30;m++){
+      const suffix = '_member'+String(m).padStart(2,'0');
+      put('precipitation'+suffix,'mm',i=>i+31-m);
+      put('temperature_2m'+suffix,'°C',i=>20+i%10+m);
+      put('wind_speed_10m'+suffix,'km/h',i=>i+m);
+    }
+  } else {
+    [10,25,50,75,90].forEach((p,k) => {
+      put('precipitation_p'+p,'mm',i=>i ? [0,0,0.1,1,2][k] : 0);
+      put('temperature_2m_p'+p,'°C',i=>18+i%10+k);
+      put('wind_speed_10m_p'+p,'km/h',i=>i+k);
+    });
+  }
+  return {latitude:-23.51,longitude:-46.58,utc_offset_seconds:0,elevation:771,hourly,hourly_units};
+}
+function setup(edit=()=>{},timer=setTimeout){
+  const urls = [];
+  const api = create(H,D,Clock,AppError,async (url,opts) => {
+    const u = new URL(url), q = u.searchParams;
+    urls.push(u);
+    const body = sample(q);
+    const response = await edit(body,u,opts);
+    return response || {ok:true,json:async()=>body};
+  },timer);
+  return {urls,load:(input={})=>api.load({...point,...input})};
+}
+
+(async()=>{
+  const main = setup(), [a,b] = await main.load();
+  assert.equal(main.urls.length,2);
+  const [url,gfs] = main.urls;
+  assert.equal(url.hostname,'api.open-meteo.com');
+  assert.equal(url.searchParams.get('models'),'best_match');
+  assert.equal(url.searchParams.get('end_hour'),'2027-01-01T04:00');
+  assert.equal(gfs.searchParams.get('hourly'),'precipitation,temperature_2m,wind_speed_10m');
+  assert.equal(gfs.searchParams.get('models'),'gfs_seamless');
+  for(const u of main.urls){
+    assert.equal(u.searchParams.get('timezone'),'GMT');
+    assert.equal(u.searchParams.get('timeformat'),'unixtime');
+    assert(!u.searchParams.has('apikey'));
+  }
+  assert.deepEqual(a,{t:now,origin:'Open-Meteo',elevation:771,
+    temp:20,feel:19,wind:0,dir:310,humid:82,pressure:1013,dew:null,cloud:null,vis:2.5,
+    gust:31,rain:1,chance:10,snow:0.1,uv:1,code:61,prob:null,
+    ranges:{rain:[4,28],wind:[3,27],temp:[23,47]}});
+  assert.equal(b.t,now+H);
+  assert.equal(b.rain,2);
+  assert.equal(b.vis,3.5);
+
+  const wn = setup();
+  const [before,at] = await wn.load({source:'wn',start:now-H});
+  assert.equal(wn.urls.length,2);
+  assert.equal(wn.urls[0].searchParams.get('end_hour'),'2027-01-01T02:00');
+  assert.equal(wn.urls[1].searchParams.get('start_hour'),'2027-01-01T02:00');
+  assert.equal(wn.urls[1].searchParams.get('models'),'google_weathernext3_ensemble_mean');
+  assert.equal(before.origin,'Open-Meteo');
+  assert.equal(before.chance,null);
+  assert.equal(before.rain,1);
+  assert.equal(at.origin,'WeatherNext 3');
+  assert.deepEqual(at.prob,[25,50]);
+  assert.deepEqual(at.ranges,{rain:[0,2],temp:[18,22],wind:[0,4]});
+  assert.equal(at.rain,1);
+  assert.equal(at.temp,20);
+  assert.equal(at.pressure,1013);
+  assert.equal(at.chance,null);
+  assert.equal(at.feel,null);
+  assert.equal(at.gust,null);
+  const crossed = setup(({hourly})=>{hourly.precipitation_p90[1]=0;});
+  const [bad] = await crossed.load({source:'wn'});
+  assert.equal(bad.prob,null);
+  assert.equal(bad.ranges.rain,null);
+  assert.equal(bad.rain,1);
+
+  const old = setup(), boundary = today-7*D;
+  const [archived,recent] = await old.load({start:boundary-H,end:boundary+H,source:'wn'});
+  assert.equal(old.urls.length,2);
+  assert.equal(old.urls[0].hostname,'archive-api.open-meteo.com');
+  assert.equal(archived.origin,'Arquivo');
+  assert.equal(archived.gust,30);
+  assert.equal(archived.rain,1);
+  assert.equal(archived.uv,null);
+  assert.equal(archived.vis,null);
+  assert.equal(recent.origin,'Open-Meteo');
+  assert.equal(recent.gust,31);
+  for(const u of old.urls) assert(!u.searchParams.get('hourly').includes('probability'));
+  const leap = setup();
+  const hist = await leap.load({start:Date.UTC(1960,1,29),end:Date.UTC(1960,2,1)});
+  assert.equal(hist.length,24);
+  assert.equal(leap.urls.length,1);
+  assert.equal(leap.urls[0].searchParams.get('end_hour'),'1960-03-01T00:00');
+  const full = setup(), rows = await full.load({start:today,end:today+17*D});
+  assert.equal(rows.length,17*24);
+  assert.equal(full.urls[0].searchParams.get('end_hour'),'2027-01-16T23:00');
+  assert.equal(rows[16*24-1].rain,null);
+  assert.equal(rows[16*24].origin,null);
+  assert.equal(rows[0].chance,null);
+  assert.equal(rows[0].ranges.temp,null);
+  assert.equal(rows[2].chance,30);
+  const year = setup();
+  const [dec,jan] = await year.load({start:today-H,end:today+H});
+  assert.equal(year.urls.length,1);
+  assert.equal(year.urls[0].searchParams.get('start_hour'),'2026-12-31T23:00');
+  assert.equal(dec.rain,1);
+  assert.equal(jan.rain,2);
+  const gap = setup(({hourly,hourly_units},u) => {
+    if(u.searchParams.get('models')==='gfs_seamless'){
+      hourly.temperature_2m_member09[0]=null;
+      return;
+    }
+    for(const arr of Object.values(hourly)) arr.splice(1,1);
+    hourly_units.visibility='km';
+    hourly.relative_humidity_2m[0]=101;
+    hourly.wind_speed_10m.pop();
+  });
+  const [first,second] = await gap.load();
+  assert.equal(first.temp,20);
+  assert.equal(second.temp,null);
+  assert.equal(first.rain,null);
+  assert.equal(second.rain,2);
+  assert.equal(first.vis,null);
+  assert.equal(first.humid,null);
+  assert.equal(first.wind,null);
+  assert.equal(first.ranges.temp,null);
+  assert.deepEqual(second.ranges.rain,[5,29]);
+  const partial = setup((body,u)=>{
+    if(u.hostname.includes('ensemble')) return {ok:false,status:503};
+  });
+  assert.equal((await partial.load())[0].ranges.temp,null);
+  const mixed = await partial.load({source:'wn',start:now-H});
+  assert.equal(mixed[0].wind,0);
+  assert.equal(mixed[1].origin,null);
+  await assert.rejects(partial.load({source:'wn'}),AppError);
+  await assert.rejects(setup(()=>({ok:false,status:429})).load(),{status:429});
+  await assert.rejects(setup(body=>{body.latitude+=10;}).load(),AppError);
+  await assert.rejects(setup(body=>{body.hourly.time[1]=body.hourly.time[0];}).load(),AppError);
+  const invalid = setup();
+  for(const q of [{lat:null},{lon:181},{end:now+17*D+H},{start:now+1},
+    {start:now+17*D,end:now+18*D},{source:'other'}]) await assert.rejects(invalid.load(q),AppError);
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(invalid.load({signal:controller.signal}),{name:'AbortError'});
+  assert.equal(invalid.urls.length,0);
+  const slow = (body,u,{signal}) => new Promise((_,reject) =>
+    signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
+  const active = new AbortController(), request = setup(slow).load({signal:active.signal});
+  active.abort();
+  await assert.rejects(request,{name:'AbortError'});
+  await assert.rejects(setup(slow,fn=>setTimeout(fn,1)).load(),/demorou/);
+  console.log('OK · Tempo no Ponto, horas UTC, fontes, lacunas, faixas, cotas e cancelamento.');
+})().catch(e=>{console.error(e);process.exitCode=1;});

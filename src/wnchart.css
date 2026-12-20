@@ -50,7 +50,6 @@
 .wn-intensities button[aria-pressed="true"]{color:var(--ink);font-weight:700;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 #layer-options{display:flex;align-items:center;max-width:100%;min-width:0;gap:5px}
 #wn-map-back{pointer-events:auto;flex:none;font-size:13px;font-weight:700;border:1px solid var(--line);border-radius:999px;background:var(--yellow);color:#15191e;padding:0 10px;height:34px}
-.view-wn #ruler-cap span,.view-wn .ro-cond{white-space:normal}
 .view-wn .wn-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 .view-wn .wn-metrics button{font-size:14px}
 @media (min-width:1170px){
@@ -60,7 +59,7 @@
   .layout[data-sheet="half"]{overflow-y:auto;overscroll-behavior:contain}
   .layout[data-sheet="half"] #radar-panel{display:none}
   .layout[data-sheet="full"] .pin{margin-top:0}
-  .layout.view-wn[data-sheet="half"]{max-height:min(74dvh,calc(100dvh - var(--pill-h,66px) - 12px))}
+  .layout[data-sheet="half"]{max-height:min(78dvh,calc(100dvh - var(--pill-h,66px) - 12px))}
 }
 @media (max-width:370px){
   .chart-choice button,.wn-choices button{font-size:13px}

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-  <meta name="app-version" content="5.13">
+  <meta name="app-version" content="5.14">
 <title>Tempo no caminho</title>
 <meta name="description" content="Previsão do tempo ao longo de um trajeto: a chance e a força da chuva em cada trecho, na hora em que você passa por ele.">
 <meta name="theme-color" content="#F1F3F4" media="(prefers-color-scheme: light)">
@@ -207,6 +207,7 @@
           <button type="button" role="menuitem" data-act="from">Partir daqui</button>
           <button type="button" role="menuitem" data-act="via">Passar por aqui</button>
           <button type="button" role="menuitem" data-act="to">Chegar aqui</button>
+          <a id="view-point" role="menuitem" href="ponto/" target="_blank" rel="noopener">Ver tempo aqui ↗</a>
           <button type="button" role="menuitem" data-act="close">Fechar</button>
         </div>
         <div class="layers" id="layers" hidden>
@@ -228,7 +229,19 @@
         </div>
         <div id="chart-primary">
           <div class="readout" id="readout"></div>
-          <div class="chart" id="ruler-chart" tabindex="0" role="slider" aria-label="Ponto do trajeto" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></div>
+          <p id="ruler-hint">Toque ou arraste para comparar no mesmo trecho.</p>
+          <div class="chart" id="ruler-chart" tabindex="0" role="slider" aria-label="Ponto do trajeto" aria-describedby="ruler-hint" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></div>
+          <p id="rain-gaps" hidden>As listras indicam falta de dados. Zero é uma previsão disponível.</p>
+          <div class="rain-guide">
+            <p><b>Exemplo</b> · Com 80% de chance e 1 mm em uma hora, a chuva é provável e o volume é pequeno.</p>
+            <details>
+              <summary>Como ler os dois gráficos?</summary>
+              <p id="rain-units"></p>
+              <p id="rain-chance-key"></p>
+              <p id="rain-volume-key"></p>
+              <p>Cada coluna vale para um lugar na hora em que você passa. Vários pontos podem usar a mesma hora. Evite somar as colunas para calcular a chuva na viagem.</p>
+            </details>
+          </div>
           <div class="legend" id="legend"></div>
           <p class="cap" id="ruler-cap"></p>
           <p class="google-credit" hidden>Source: Includes weather data from Google.</p>
@@ -448,8 +461,8 @@
           <p><strong>Modelo e simulação.</strong> Um modelo é o programa de previsão de um centro meteorológico. Cada centro publica uma previsão principal, detalhada. Como a atmosfera é sensível a pequenas diferenças, alguns centros também rodam o modelo dezenas de vezes, cada vez com um ponto de partida levemente alterado: são as simulações.</p>
           <p><strong>O conjunto de previsões.</strong> O conjunto aberto reúne até 122 simulações de ECMWF, GFS e ICON, quatro modelos principais, outros modelos e rodadas anteriores quando disponíveis. São séries relacionadas. Os pesos do conjunto são heurísticos. Nenhum ajuste automático por viagem está ativo.</p>
           <p><strong>Vizinhança.</strong> A previsão de chuva isolada costuma errar um pouco o lugar e a hora. Por isso cada modelo detalhado entra com a hora de passagem e também com a hora vizinha e o trecho vizinho, com peso menor.</p>
-          <p><strong>Chance de chuva (gráfico de cima).</strong> A chance do conjunto é a fração ponderada dos cenários com pelo menos 0,2 mm na hora. A chance de pegar chuva em algum trecho usa apenas cenários completos. O Google informa probabilidades por ponto. O maior valor ao longo do caminho não é uma probabilidade para a viagem inteira.</p>
-          <p><strong>Se chover, quanta chuva (gráfico de baixo).</strong> Para o Google, o volume é o acumulado do intervalo informado. Para o conjunto, mostramos a mediana de volume dos cenários com chuva. Evite comparar essas duas medidas diretamente.</p>
+          <p><strong>Chance de chuva (gráfico de cima).</strong> Uma chance de 80% significa que, em 10 situações parecidas, esperaríamos chuva em cerca de 8. A porcentagem vale para o ponto e o horário marcados. A chance de pegar chuva em algum trecho usa apenas cenários completos. O Google informa probabilidades por ponto. A maior chance local não mede a probabilidade da viagem inteira.</p>
+          <p><strong>Volume em uma hora (gráfico de baixo).</strong> Cada milímetro (mm) equivale a um litro por metro quadrado. Na escala do app, 1 mm em uma hora é chuva fraca, 3 mm é moderada e 8 mm é forte. O Google prevê um total para a hora. O Open-Meteo mostra o valor central entre os cenários com chuva. A média do WeatherNext 3 inclui também os cenários sem chuva.</p>
           <p><strong>Chuva isolada ou generalizada.</strong> Os modelos informam que parte da chuva é do tipo convectivo, a que se forma com o calor e atinge áreas pequenas. Quando essa parte passa de 60%, o app chama de chuva isolada: atinge alguns pontos, por pouco tempo, pode ser forte e tem horário menos certo. Nesses casos, a leitura mostra o período de horas com risco naquele ponto. Abaixo de 30%, é chuva generalizada, ligada a frentes: cobre uma área grande, dura mais e é mais fácil de prever.</p>
           <p><strong>Incerteza.</strong> Os percentis 10 e 90 descrevem a dispersão das estimativas disponíveis de volume. Uma previsão horária não diz por quantos minutos chove.</p>
           <p><strong>Conferência.</strong> O diário local é opcional e exclui rotas e previsões do Google. As antigas observações por imagem ficam separadas porque uma área transparente pode representar informação ausente.</p>
@@ -487,6 +500,7 @@
         <div class="conf-btns"><button type="button" class="btn-conf" id="upd-btn">Procurar atualização</button></div>
         <p class="conf-status" id="upd-status" role="status"></p>
       </section>
+      <section class="menu-sec"><a class="point-app" href="ponto/" target="_blank" rel="noopener">Tempo no Ponto ↗</a><p>Veja o tempo em um lugar, hora a hora, sem alterar a viagem.</p></section>
       <section class="menu-sec" id="coverage-sec">
         <h3><a href="https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/coverage.md" target="_blank" rel="noopener noreferrer">Cobertura das estações</a></h3>
         <p>O laboratório experimental mede a disponibilidade dos dados de chuva em 150 instrumentos brasileiros. Na sua viagem, a previsão é consultada nos pontos da rota, inclusive fora do Brasil.</p>

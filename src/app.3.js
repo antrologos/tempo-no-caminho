@@ -132,9 +132,12 @@ const MapCtl = (() => {
     if(S.demo || S.busy || picking) return;
     const m = $('#mapmenu'), w = el.clientWidth, h = el.clientHeight;
     m.dataset.lat = lngLat.lat; m.dataset.lon = lngLat.lng;
+    const link = $('#view-point');
+    link.hidden = Live.on();
+    link.href = 'ponto/#' + lngLat.lat.toFixed(5) + ',' + (((lngLat.lng + 180) % 360 + 360) % 360 - 180).toFixed(5);
     m.hidden = false;
     m.style.left = Math.max(8, Math.min(w - 206, pt.x - 24)) + 'px';
-    m.style.top = Math.max(8, Math.min(h - 150, pt.y + 10)) + 'px';
+    m.style.top = Math.max(8, Math.min(h - m.offsetHeight - 8, pt.y + 10)) + 'px';
   }
   const mkEl = (cls, html = '') => { const d = document.createElement('div'); d.className = 'mk ' + cls; d.innerHTML = html; return d; };
   /* ponto de uma rota alternativa que fica mais longe da rota escolhida: é onde vai a etiqueta dela */
@@ -171,7 +174,7 @@ const MapCtl = (() => {
   function arrangeLabels(){
     if(!glReady || !(hazMk.length || altMk.length)) return;
     const area = el.getBoundingClientRect();
-    const taken = [...el.querySelectorAll('.mk:not(.mk-alt):not(.mk-chip)'), $('#layers'), $('#glogo'), isMobile() && $('#layout'), $('#plan'), $('#camera-mode'), $('#camera-resume')]
+    const taken = [...el.querySelectorAll('.mk:not(.mk-alt):not(.mk-chip)'), ...$('#mapwrap').querySelectorAll('.mapbtn'), $('#layers'), $('#glogo'), isMobile() && $('#layout'), $('#plan'), $('#camera-mode'), $('#camera-resume')]
       .filter(e => e && e.offsetWidth).map(e => e.getBoundingClientRect());
     const place = (m, initial) => {
       const {width, height} = m.getElement().getBoundingClientRect();
@@ -286,7 +289,8 @@ const MapCtl = (() => {
     const st0 = await baseStyle();
     gl = new maplibregl.Map({
       container: el, style: st0, center: [-49, -15], zoom: 2.7,
-      attributionControl: false, cooperativeGestures: !isMobile(), dragRotate: false, pitchWithRotate: false, touchPitch: false,
+      attributionControl: false, cooperativeGestures: !isMobile(),
+      dragRotate: true, touchZoomRotate: true, bearingSnap: 0, pitchWithRotate: false, touchPitch: false,
       locale: {
         'CooperativeGesturesHandler.WindowsHelpText': 'Use Ctrl + rolagem para dar zoom no mapa',
         'CooperativeGesturesHandler.MacHelpText': 'Use ⌘ + rolagem para dar zoom no mapa',
@@ -298,7 +302,6 @@ const MapCtl = (() => {
     $('#fitall').hidden = !(draft || S.route);
     TripCamera.init(gl,fitGL);
     try{
-      gl.touchZoomRotate.disableRotation();
       gl.addControl(new maplibregl.AttributionControl({compact: true}), isMobile() ? 'top-right' : 'bottom-right');
       gl.addControl(new maplibregl.NavigationControl({showCompass: false}), 'bottom-right');
     }catch(_){ /* opcional */ }
@@ -338,7 +341,7 @@ const MapCtl = (() => {
     gl.on('mousemove', 'trip-halo', e => { if(pull || !canPull()) return; gl.getCanvas().style.cursor = 'grab'; handle().setLngLat(e.lngLat).addTo(gl); });
     gl.on('mouseleave', 'trip-halo', () => { if(pull) return; gl.getCanvas().style.cursor = ''; if(mk.handle) mk.handle.remove(); });
     gl.on('mousedown', 'trip-halo', e => {
-      if(!canPull() || (e.originalEvent && e.originalEvent.button !== 0)) return;
+      if(!canPull() || (e.originalEvent && (e.originalEvent.button !== 0 || e.originalEvent.ctrlKey))) return;
       e.preventDefault();                                   /* o mapa fica parado enquanto a rota é puxada */
       pull = {x: e.point.x, y: e.point.y, ll: e.lngLat, moved: false};
       gl.getCanvas().style.cursor = 'grabbing';
@@ -356,24 +359,33 @@ const MapCtl = (() => {
     });
     window.addEventListener('mouseup', () => { if(pull){ pull = null; gl.getCanvas().style.cursor = ''; if(mk.handle) mk.handle.remove(); } });
     /* tocar e segurar (ou botão direito) num ponto do mapa: partir dali, parar ali ou chegar ali */
-    /* mexer no mapa com o mouse (arrastar ou girar a roda) também fecha o menu */
-    ['dragstart', 'zoomstart'].forEach(t => gl.on(t, e => { const o = e && e.originalEvent; if(o && !('touches' in o) && o.pointerType !== 'touch') hideMenu(); }));
-    gl.on('contextmenu', e => { if(e.originalEvent) e.originalEvent.preventDefault(); showMenu(e.lngLat, e.point); });
-    let lp = null, lp0 = null;
+    gl.on('contextmenu', e => {
+      const o = e.originalEvent;
+      o?.preventDefault();
+      // No celular só o temporizador de um dedo abre o menu.
+      if(o?.pointerType !== 'touch' && !o?.sourceCapabilities?.firesTouchEvents) showMenu(e.lngLat, e.point);
+    });
+    let lp, lp0, blockTap = false;
     gl.on('touchstart', e => {
       clearTimeout(lp);
-      if(e.points && e.points.length > 1) return;
+      blockTap = e.points.length > 1;
+      if(blockTap){ hideMenu(); return; }
       const ll = e.lngLat, pt = e.point; lp0 = pt;
-      lp = setTimeout(() => showMenu(ll, pt), 650);
+      lp = setTimeout(() => { blockTap = true; showMenu(ll, pt); }, 650);
     });
     gl.on('touchmove', e => { if(lp0 && e.point && Math.hypot(e.point.x - lp0.x, e.point.y - lp0.y) > 10) clearTimeout(lp); });
-    ['touchend', 'touchcancel', 'zoomstart'].forEach(t => gl.on(t, () => clearTimeout(lp)));
-    gl.on('movestart', hideMenu);
+    gl.on('touchend', e => {
+      clearTimeout(lp);
+      // Evita o clique sintetizado após uma pinça, giro ou toque longo.
+      if(blockTap && e.originalEvent.cancelable) e.originalEvent.preventDefault();
+    });
+    gl.on('touchcancel', () => clearTimeout(lp));
+    gl.on('movestart', () => { clearTimeout(lp); hideMenu(); });
     gl.on('error', () => { /* falhas de tile não interrompem o app */ });
     gl.on('moveend', gCredit);
     gl.on('moveend', () => requestAnimationFrame(arrangeLabels));
     /* enquanto a pessoa não mexer no mapa, a rota continua enquadrada quando o tamanho muda */
-    ['dragstart', 'zoomstart'].forEach(t => gl.on(t, e => { if(e && e.originalEvent) userMoved = true; }));
+    ['dragstart', 'zoomstart', 'rotatestart'].forEach(t => gl.on(t, e => { if(e.originalEvent) userMoved = true; }));
     if('ResizeObserver' in window) new ResizeObserver(() => {
       clearTimeout(fitTimer);
       fitTimer = setTimeout(() => { if(TripCamera.active()) TripCamera.refresh(); else if(kind === 'gl' && S.route && !userMoved) fitGL(false); }, 160);

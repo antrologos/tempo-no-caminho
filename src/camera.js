@@ -72,7 +72,8 @@ const TripCamera = (() => {
     const zoom=car ? Math.max(15.8,map.getZoom()) :
       (force ? Math.max(13,planZoom ?? map.getZoom()) : Math.max(10.5,map.getZoom()));
     if(!car) planZoom=null;
-    const cfg={center:[lon,lat], zoom, bearing:car ? course : 0, pitch:car ? 54 : 0,
+    const bearing=car ? course : active ? 0 : map.getBearing();
+    const cfg={center:[lon,lat], zoom, bearing, pitch:car ? 54 : 0,
       padding:{top:0,bottom:0,left:0,right:0},offset:[0,offset],
       duration:resize || reduceMotion() ? 0 : force ? 550 : 430};
     map.easeTo(cfg);
@@ -137,17 +138,38 @@ const TripCamera = (() => {
       el.className='mk mk-me';
       el.setAttribute('role','img');
       el.appendChild($('#camera-vehicle').content.cloneNode(true));
-      marker=new maplibregl.Marker({element:el,pitchAlignment:'viewport',rotationAlignment:'viewport'})
+      marker=new maplibregl.Marker({element:el,pitchAlignment:'viewport',rotationAlignment:'map'})
         .setLngLat([lon,lat]).addTo(map);
     } else marker.setLngLat([lon,lat]);
+    // Ao explorar o mapa, o carro continua apontando no rumo da viagem.
+    marker.setRotation(course ?? 0);
     paint(); frame(force);
+  }
+  function addCompass(gl){
+    $('#fitall').insertAdjacentHTML('afterend',`
+      <button id="north" type="button" class="mapbtn" aria-label="Voltar o norte para cima" title="Voltar o norte para cima" hidden>
+        <svg aria-hidden="true" viewBox="0 0 28 28" width="28" height="28">
+          <path fill="var(--danger)" d="M14 1 20 14 14 12 8 14Z"/>
+          <path fill="var(--muted)" d="M14 27 20 15 14 17 8 15Z"/>
+        </svg>
+      </button>`);
+    const north=$('#north'), arrow=north.querySelector('svg');
+    gl.on('rotate',()=>{
+      const bearing=gl.getBearing();
+      north.hidden=Math.abs(bearing)<.01;
+      arrow.style.transform=`rotate(${-bearing}deg)`;
+    });
+    north.addEventListener('click',e=>gl.resetNorth({duration:reduceMotion() ? 0 : 350},{originalEvent:e}));
   }
   function init(gl,fit){
     map=gl; fitRoute=fit;
+    addCompass(gl);
     gl.on('dragstart',()=>pause());
-    gl.on('zoomstart',e=>{ if(e.originalEvent) pause(); });
     gl.on('dragend',()=>{if(paused) pause();});
-    gl.on('zoomend',e=>{if(e.originalEvent && paused) pause();});
+    for(const gesture of ['zoom','rotate']){
+      gl.on(gesture+'start',e=>{ if(e.originalEvent) pause(); });
+      gl.on(gesture+'end',e=>{ if(e.originalEvent && paused) pause(); });
+    }
     $('#camera-mode').addEventListener('click',e=>{
       const button=e.target.closest('[data-camera]');
       if(button) select(button.dataset.camera);

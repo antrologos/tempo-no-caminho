@@ -31,8 +31,9 @@ jobs:
 
           root = 'https://antrologos.github.io/tempo-no-caminho/'
           release = json.loads(Path('package.json').read_bytes())['version']
-          expected = {p.name: p.read_bytes() for p in Path('docs').iterdir() if p.is_file()}
+          expected = {p.relative_to('docs').as_posix(): p.read_bytes() for p in Path('docs').rglob('*') if p.is_file()}
           expected[''] = expected['index.html']
+          expected['ponto/'] = expected['ponto/index.html']
           # O Pages publica em paralelo com este teste. Aceitar somente uma rodada
           # completa com todos os recursos da mesma versão, inclusive a página inicial.
           for attempt in range(12):
@@ -43,7 +44,7 @@ jobs:
                       with urlopen(request, timeout=15) as response:
                           if response.status != 200 or response.read(len(body)+1) != body:
                               raise ValueError('versão diferente')
-                          if name == 'sw.js' and 'javascript' not in response.headers.get_content_type():
+                          if name.endswith('sw.js') and 'javascript' not in response.headers.get_content_type():
                               raise ValueError('tipo de conteúdo incorreto para o service worker')
                   print('Versão', release, 'confirmada em', root, 'com', len(expected), 'respostas idênticas.')
                   break

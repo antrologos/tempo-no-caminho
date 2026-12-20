@@ -4,7 +4,30 @@ Previsão do tempo ao longo de um trajeto. Você informa de onde sai, para onde 
 
 É um app de página única, que roda inteiro no navegador. Não tem servidor próprio nem cadastro.
 
-## [Abrir a versão 5.13](https://antrologos.github.io/tempo-no-caminho/)
+## [Tempo no Caminho 5.14](https://antrologos.github.io/tempo-no-caminho/) · [Tempo no Ponto](https://antrologos.github.io/tempo-no-caminho/ponto/)
+
+São dois aplicativos instaláveis. No Chrome do Android, abra cada endereço e escolha **Adicionar à tela inicial → Instalar** no menu do navegador. Eles têm ícones, identificadores e caches próprios. As chaves pessoais e viagens ficam no Tempo no Caminho.
+
+### O que mudou na versão 5.14
+
+- **Gire o mapa** com dois dedos. Afaste os dedos para ampliar. No computador, use o botão direito ou Ctrl enquanto arrasta. Toque na bússola para voltar ao norte. Em acompanhamento, explorar o mapa pausa a câmera e mantém o GPS.
+- **Dois gráficos com a mesma hora.** O primeiro mostra a chance de chover. O segundo mostra a quantidade em uma hora. A leitura do trecho informa quando se trata do volume se chover, do total previsto pelo Google ou da média do WeatherNext 3. Um milímetro é um litro por metro quadrado.
+- No planejamento, **Ver tempo aqui** no mapa ou **Ver outras horas aqui** no trecho abre uma consulta separada. Escolher outra hora não altera a viagem.
+
+### Tempo no Ponto
+
+Toque em um lugar sem endereço, pesquise um nome ou cole latitude e longitude. A mira usa o GPS apenas a pedido. O aplicativo começa em Ipanema se você abrir sem um ponto. Nenhuma busca vira favorito sozinha. Para remover um favorito, abra-o e toque novamente no marcador ao lado do nome.
+
+- **Agora** mostra uma janela de 24 horas, com quatro horas anteriores. Deslize sobre o gráfico ou use as setas. A data abre o calendário e **7 dias** mostra as horas da semana. As horas são locais, inclusive em mudanças de fuso e horário de verão. A atualização automática ocorre com a página visível. O aplicativo procura dados novos na virada da hora enquanto acompanha o presente ou após 30 minutos. A hora de consulta indica quando os dados chegaram ao navegador.
+- **Chance e quantidade** podem divergir. A seleção automática do [Open-Meteo](https://open-meteo.com/en/docs) informa chance de mais de 0,1 mm e uma estimativa de volume. Uma quantidade de 0 mm pode coexistir com chance positiva. A escala visual por hora marca traços abaixo de 0,2 mm, chuva fraca a partir de 0,2, moderada a partir de 2, forte a partir de 6 e muito forte a partir de 15 mm. Não é uma escala oficial de alertas.
+- **Incerteza.** Para temperatura, vento e precipitação, mostramos os percentis 10 e 90 dos 31 cenários GFS quando completos. A previsão principal pode ficar fora dessa faixa. A opção experimental [WeatherNext 3](https://open-meteo.com/en/docs/google-weathernext3-api) usa seus próprios percentis, chance aproximada de pelo menos 0,2 mm e volume médio de todos os cenários. A cobertura chega a 15 dias, dependendo da rodada. São dados do Google DeepMind via Open-Meteo, sujeitos aos [termos experimentais](https://storage.googleapis.com/weathernext-public/terms-of-use.pdf). O app por ponto dispensa chave pessoal e não usa a Google Maps Weather API.
+- **Histórico.** O modelo estima as condições da área. Quando há leitura compatível em uma estação brasileira, mostramos o instrumento e sua distância separadamente. O raio máximo é de 5 km, com até 100 m de desnível quando há informação. A rede do [laboratório](lab/README.md) oferece até 30 dias recentes. Uma lacuna nunca é uma medição de zero.
+- **Histórico e clima** abre dias de meses passados ou compara o mês escolhido nos dez anos civis anteriores. Usamos a [reanálise ERA5](https://open-meteo.com/en/docs/historical-weather-api) a partir de 1940, sujeita a atraso e disponibilidade. A comparação faz até dez consultas sob demanda. É uma referência climática recente. Não prevê a data de uma chuva distante.
+- **Camadas** oferece até nove amostras da previsão regional de chuva, temperatura ou vento, de 24 horas atrás até 72 horas à frente. A grade é do modelo principal, sem ajuste local de altitude. A animação reutiliza os valores recebidos. O radar [RainViewer](https://www.rainviewer.com/api.html) usa horário próprio, depende de cobertura e exibe até seis imagens recentes para uso pessoal. Uma imagem de radar não mede diretamente a chuva no chão.
+- **Privacidade.** O mapa usa MapLibre, OpenFreeMap, OpenMapTiles e OpenStreetMap. A busca online envia o texto e uma referência aproximada ao Photon. As consultas de tempo enviam coordenadas ao Open-Meteo. A camada de radar usa uma região arredondada a meio grau. As previsões ficam na memória da aba. A instalação offline preserva a interface. É preciso rede para novas consultas e mapas.
+- **Avaliação contínua.** Veja o [relatório de acerto](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/point.md) e o [método](lab/PONTO.md). O laboratório avalia locais públicos fixos, por rede, região e antecedência, sem receber o histórico ou o GPS dos usuários. Falsos avisos, eventos perdidos, cobertura e calibração são medidos. As medições não acionam mudanças automáticas nos pesos.
+
+Para desenvolver, use **npm install**, **python3 build.py** e **npm run test:ponto**. O código do novo aplicativo está em `src/ponto/` e a versão publicável em `docs/ponto/`. A versão local de MapLibre GL JS está sob a [licença distribuída com o pacote](docs/ponto/LICENSE.txt).
 
 O aplicativo permanece experimental. Considere o trecho, o intervalo de validade, a fonte e a idade dos dados antes de decidir. Consulte também a Defesa Civil e o INMET. Alertas no celular dependem da tela ativa, das permissões, da rede e da cobertura dos serviços.
 

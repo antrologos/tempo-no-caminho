@@ -1,7 +1,7 @@
 /* Tempo no caminho: service worker.
    Guarda o app para abrir sem conexão e a última resposta de cada consulta,
    para que a mesma viagem reabra com a última previsão baixada. */
-const V = 'tnc-v33';
+const V = 'tnc-v34';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 const API_HOSTS = ['api.open-meteo.com', 'ensemble-api.open-meteo.com', 'previous-runs-api.open-meteo.com', 'routing.openstreetmap.de', 'router.project-osrm.org'];
 const PLACE_HOSTS = ['photon.komoot.io'];
@@ -77,6 +77,8 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if(req.method !== 'GET') return;
   const u = new URL(req.url);
+  // O aplicativo irmão tem manifesto, escopo e cache próprios.
+  if(u.origin === self.location.origin && u.pathname.startsWith(new URL('ponto/', self.registration.scope).pathname)) return;
   if(u.origin === self.location.origin && u.pathname.startsWith(new URL(self.registration.scope).pathname)){ e.respondWith(netFirst(req, V + '-app', 0, 6000)); return; }
   // Consulta experimental do WeatherNext fica só em memória, fora do cache compartilhado.
   if(u.hostname === 'ensemble-api.open-meteo.com' && (u.pathname.includes('weathernext') || u.searchParams.get('models')?.includes('weathernext'))) return;

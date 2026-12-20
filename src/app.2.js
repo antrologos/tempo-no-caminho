@@ -46,7 +46,25 @@ function spanText(pts, e){
 }
 
 // Horários dos volumes correspondem à janela da própria fonte.
-const amountText = v => v>0 && v<.05 ? 'menos de 0,1' : nf(v,1);
+// Não arredondar, por exemplo, 1,99 mm de chuva fraca para 2,0 mm (moderada).
+function amountText(v,short=false){
+  const limit = v>0 && v<.05 ? .1 : [.2,2,6,15].find(t=>v<t && v>=t-.05);
+  if(limit) return (short?'< ':'menos de ')+nf(limit,limit<1?1:0);
+  return nf(v,1);
+}
+function rainIntensity(p,v=p.amt){
+  if(v==null) return 'Sem dados';
+  if(p.solid) return 'Equivalente em água';
+  if(v===0 && p.wn) return 'Média zero';
+  if(v===0 && (p.pop===null || p.pop>0)) return 'Volume zero';
+  if(typeof RainGuide!=='undefined') return RainGuide.label(v);
+  return v>0 && v<WET ? 'Traços de chuva' : cap(CATS[catOf(v)].phrase);
+}
+function volumePeriod(p){
+  const from=p.amtSource==='Google'?p.googleFrom:passStart(p.t);
+  return intervalText(from,p.amtSource==='Google'?p.googleTo:from+HOUR);
+}
+const noWetCase = p => !p.wn && p.src==='app' && p.pop===0 && p.amt==null && (p.ens ? p.ens.popRaw===0 : p.n>0);
 const passClock = ms => hhmm(ms).replace(':','h');
 const passageText = ms => 'por volta '+(new Date(ms).getHours()<=1?'da ':'das ')+passClock(ms);
 const intervalText = (a,b) => {
@@ -56,8 +74,10 @@ const intervalText = (a,b) => {
 const precipName = p => p?.solid ? 'precipitação' : 'chuva';
 function rainSummary(p){
   if(p.past) return 'Trecho percorrido';
-  if(p.pop == null) return p.gqpf != null ? 'Sem previsão de chance · ' + amountText(p.gqpf) + ' mm em uma hora' : 'Sem previsão de ' + precipName(p) + ' disponível';
-  return pct(p.pop) + ' de chance de ' + precipName(p) + (p.gqpf != null && p.gqpf >= 0.1 ? ' · ' + amountText(p.gqpf) + ' mm em uma hora' : '');
+  const chance = p.pop == null ? 'Sem previsão de chance' : pct(p.pop) + ' de chance de ' + precipName(p);
+  if(p.amt==null) return chance;
+  const condition = p.amtSource==='Google'?'':p.solid?' se houver precipitação':' se chover';
+  return chance+' · '+amountText(p.amt)+' mm em uma hora'+condition+' ('+rainIntensity(p).toLowerCase()+')';
 }
 
 function buildVerdict(trip){
@@ -85,8 +105,10 @@ function buildVerdict(trip){
         'há ' + pct(max.pop) + ' de chance de ' + precip + ' ' + perto(pts,max.i) + ', ' + passageText(max.t) + '.'));
       sub = max.pop < 0.1 ? cap(local) : '';
     }
-    if(max.amtSource === 'Google') sub += ' Nesse ponto, a previsão é de ' + amountText(max.amt) + ' mm ' + intervalText(max.amtSource==='Google'?max.googleFrom:passStart(max.t),max.amtSource==='Google'?max.googleTo:passStart(max.t)+HOUR) + '.';
-    else if(max.amt != null && max.klass >= 1) sub += ' Se houver ' + precip + ' nesse ponto, a estimativa é de ' + amountText(max.amt) + ' mm ' + intervalText(max.amtSource==='Google'?max.googleFrom:passStart(max.t),max.amtSource==='Google'?max.googleTo:passStart(max.t)+HOUR) + '.';
+    if(max.amt!=null && (max.amtSource==='Google' || max.klass>=1)){
+      const lead=max.amtSource==='Google'?'Nesse ponto, a previsão é de ':'Se houver '+precip+' nesse ponto, a estimativa é de ';
+      sub+=' '+lead+amountText(max.amt)+' mm '+volumePeriod(max)+' ('+rainIntensity(max).toLowerCase()+').';
+    }
     if(max.klass > 0 && max.amt == null) sub += ' Volume indisponível.';
   }
   if(partial || firstIdx || trip.prim === 'mix'){
@@ -108,12 +130,12 @@ function buildVerdict(trip){
     S.pAnyNow = gt.pMax; S.pAnyLabel = 'maior chance em um trecho';
   } else if(et){
     chips.push({v:pct(et.pAny), l:'de chance de ' + precip + (firstIdx ? ' adiante' : ' na viagem') + ' nos cenários completos'});
-    chips.push({v:pct(et.pMod), l:'de chance de 2 mm ou mais em uma hora nos cenários completos'});
+    chips.push({v:pct(et.pMod), l:'de chance de '+precip+' moderada ou mais forte (a partir de 2 mm em uma hora) nos cenários completos'});
     S.pAnyNow = et.pAny; S.pAnyLabel = precip + ' nos cenários completos';
     if(max && et.pAny < max.pop && pct(et.pAny) !== pct(max.pop)){
       sub += ' A chance local pode incluir cenários parciais e horários ou trechos próximos. O cálculo da viagem usa apenas cenários completos nas horas de passagem.';
     }
-    if(et.pHeavy >= 0.05) notes.push({ic:'rain-heavy', sign:true, html:'Há ' + pct(et.pHeavy) + ' de chance de atingir 6 mm em uma hora em algum trecho.'});
+    if(et.pHeavy >= 0.05) notes.push({ic:'rain-heavy', sign:true, html:'Há ' + pct(et.pHeavy) + ' de chance de '+precip+' forte ou muito forte (6 mm ou mais em uma hora) em algum trecho.'});
   }
 
   if(trip.solid) sub += ' A chance inclui todas as formas de precipitação. Os volumes em mm representam água equivalente.';
@@ -395,38 +417,52 @@ function histText(p){
 /* visibilidade em metros, dita de forma simples; 0 quer dizer "abaixo do que a fonte consegue informar" */
 const visText = v => v < 100 ? 'menos de 100 m' : v < 1000 ? `${nf(Math.round(v))} m` : `${nf(v / 1000, (v < 3000 && Math.round(v / 100) % 10) ? 1 : 0)} km`;
 
+// A referência do volume pode ser diferente da fonte e da hora da probabilidade.
+function rainReading(p,trip){
+  if(p.past) return '<div class="ro-cond">Trecho percorrido</div>';
+  const google=p.amtSource==='Google', dry=noWetCase(p), missing=p.amt==null && !dry;
+  const hasChance=p.wn ? !!p.data?.ranges?.[0] : p.pop!=null;
+  const chance=!hasChance?'Sem dados':p.wn?WNChart.chance(p.data):pct(p.pop);
+  const source=!hasChance?'Sem estimativa':p.wn?'Faixa estimada':p.src==='g'?'Google':'Open-Meteo';
+  const label=p.wn?'Volume médio':google?'Total do Google':missing || dry?'Volume em 1 h':p.solid?'Se precipitar':'Volume se chover';
+  const volume=missing?'Sem dados':dry?'—':amountText(p.amt,true)+' mm';
+  const strength=missing?(p.wn && p.data?.mm.some(Number.isFinite)?'Média ausente':'Sem estimativa'):
+    dry?'Sem '+precipName(p)+' nos cenários':rainIntensity(p)+(p.src==='g' && !google?' · Open-Meteo':'');
+  const when=intervalText(p.from,p.to), period=p.amt==null?when:volumePeriod(p);
+  const times=when===period?'Previsão '+when:'Chance '+when+' · volume '+period;
+  const day=isoLocal(trip.dep)===isoLocal(trip.arr)?'':dayLabel(p.t)+' · ';
+  const metric=(i,name,value,hint)=>`<div><span><i>${i}</i>${name}</span><b>${esc(value)}</b><small>${esc(hint)}</small></div>`;
+  return '<div class="ro-cond rain-reading">'+
+    metric(1,'Chance de '+precipName(p),chance,source)+metric(2,label,volume,strength)+
+    '<p>'+esc(day+times)+'</p></div>';
+}
+
 function renderReadout(){
   if(typeof WNChart !== 'undefined') WNChart.sync();
   if(typeof Radar !== 'undefined') Radar.sync();
-  const i = S.scrub, p = displayTrip().pts[i], s = S.samples[i], last = S.samples.length - 1;
-  const v = srcVal(p), k = srcKlass(p), c = v == null ? -1 : (k ? Math.max(1, catOf(v)) : 0), km = nf(Math.round(p.km));
+  const i = S.scrub, trip = displayTrip(), p = trip.pts[i], s = S.samples[i], last = S.samples.length - 1;
+  const k = srcKlass(p), km = nf(Math.round(p.km));
   const near = nearName(i);
   const name = sampleName(i) || (near ? `Perto de ${near}` : `Km ${km}`);
   const where = i === 0 ? 'Saída' : i === last ? `Chegada, km ${km}` : `km ${km}${s.road ? ' pela ' + s.road : ''}`;
-  const cond = p.wn ? (p.data ? WNChart.summary(p) : 'Sem dados neste ponto') : rainSummary(p), side = '';
   const facts = [], gg = !p.wn && !p.past && !S.demo ? Goog.at(i,p.t) : null;
   if(p.wn){
     const d = p.data;
-    facts.push(['Hora',intervalText(p.from,p.to)]);
     if(d){
-      facts.unshift(['Volume',WNChart.volume(p)]);
-      if(d.mm[1]!=null && d.mm[3]!=null) facts.push(['Cenários',nf(d.mm[1],1)+' a '+nf(d.mm[3],1)+' mm na faixa central']);
-      if(d.mm[2]!=null) facts.push(['Mediana',nf(d.mm[2],1)+' mm em uma hora']);
+      if(d.mm[1]!=null && d.mm[3]!=null) facts.push(['Cenários',amountText(d.mm[1])+' a '+amountText(d.mm[3])+' mm na faixa central']);
+      if(d.mm[2]!=null) facts.push(['Mediana',amountText(d.mm[2])+' mm em uma hora']);
       if(d.humidity!=null) facts.push(['Umidade',nf(d.humidity)+'% às '+hhmm(d.at)]);
       if(d.clouds!=null) facts.push(['Nuvens',nf(d.clouds)+'% do céu às '+hhmm(d.at)]);
       if(d.direction!=null && p.speed>0) facts.push(['Vento','de '+nf(d.direction)+'° às '+hhmm(d.at)]);
       if(p.snow) facts.push(['Neve',nf(d.snow,1)+' cm em uma hora']);
     }
   }else if(!p.past){
-    facts.push(['Hora', hhmm(p.from) + '–' + hhmm(p.to)]);
-    if(p.pop != null) facts.push(['Fonte da chance',p.src === 'g' ? 'Google' : 'Open-Meteo']);
     if(p.partial) facts.unshift(['Cobertura','parcial']);
-    if(p.gqpf != null) facts.push(['Google', amountText(p.gqpf) + ' mm ' + intervalText(p.googleFrom,p.googleTo)]);
+    if(p.gqpf != null && p.amtSource!=='Google') facts.push(['Google', amountText(p.gqpf) + ' mm ' + intervalText(p.googleFrom,p.googleTo)+' ('+rainIntensity(p,p.gqpf).toLowerCase()+')']);
     if(p.conditional != null && p.from!==passStart(p.t)) facts.push(['Hora dos modelos',intervalText(passStart(p.t),passStart(p.t)+HOUR)]);
-    if(p.conditional != null) facts.push([p.solid ? 'Se houver precipitação' : 'Se chover', 'em metade dos cenários com ' + precipName(p) + ', até ' + nf(p.conditional,1) + ' mm em uma hora' + (p.ens && p.ens.wetQ90 != null ? '. Em 9 de cada 10, até ' + nf(p.ens.wetQ90,1) + ' mm.' : '')]);
-    if(p.amt == null && p.klass > 0) facts.push(['Volume', 'sem previsão']);
-    if(p.src === 'g' && p.popApp != null) facts.push(['Modelos',pct(p.popApp) + ' de chance de ' + precipName(p)]);
-    if(p.src !== 'g' && gg && gg.pop != null) facts.push(['Google',pct(gg.pop) + ' de chance de ' + precipName(p)]);
+    if(p.conditional != null) facts.push(['Modelos', 'Em metade dos cenários com ' + precipName(p) + ', até ' + amountText(p.conditional) + ' mm em uma hora.' + (p.ens?.wetQ90 != null ? ' Em 9 de cada 10, até ' + amountText(p.ens.wetQ90) + ' mm.' : '')]);
+    if(p.src === 'g' && p.popApp != null) facts.push(['Modelos',pct(p.popApp) + ' de chance de ' + precipName(p)+' '+intervalText(passStart(p.t),passStart(p.t)+HOUR)]);
+    if(p.src !== 'g' && gg && gg.pop != null) facts.push(['Google',pct(gg.pop) + ' de chance de ' + precipName(p)+' '+intervalText(p.googleFrom,p.googleTo)]);
     if(p.th != null) facts.push(['Trovoada',nf(p.th) + '% pelo Google']);
     if(p.lowVis) facts.unshift(['Atenção','visibilidade de ' + visText(p.vis) + ' (' + p.visSource + ')']);
     if(p.disagreement) facts.push(['Fontes','há divergência entre as previsões']);
@@ -475,25 +511,25 @@ function renderReadout(){
   }
   if(road.length) facts.push(['Estrada', road.join('; ')]);
   Journey.pointInfo(p,s,facts);
-  const dot = c < 0 ? 'var(--none)' : `var(${CATS[c].v})`;
+  const why=$('#readout .why')?.open;
   $('#readout').innerHTML =
     `<div class="ro-time">${hhmm(p.t)}</div>` +
     `<div class="ro-place">${esc(name)}</div>` +
     `<div class="ro-where">${esc(where)}</div>` +
-    `<div class="ro-cond"><i style="background:${dot}"></i><b>${cond}</b>${side ? `<span>${side}</span>` : ''}</div>` +
-    `<dl class="ro-facts">${facts.map(f => `<div><dt>${f[0]}</dt><dd>${esc(f[1])}</dd></div>`).join('')}</dl>` +
-    (gg && gg.pop != null && p.popApp != null ? '<details class="why"><summary>Por que as fontes diferem?</summary><p>O Google fornece sua probabilidade e o volume previsto em uma hora. Os modelos do Open-Meteo estimam a chance pelo conjunto de cenários e a mediana dos volumes nos cenários com precipitação.</p></details>' : '');
+    rainReading(p,trip) +
+    (!S.demo && !Live.on() && Number.isFinite(s.lat) && Number.isFinite(s.lon) ?
+      `<a class="point-app point-hours" href="ponto/#${s.lat.toFixed(5)},${s.lon.toFixed(5)}@${Math.floor(p.t/HOUR)*HOUR}" target="_blank" rel="noopener">Ver outras horas aqui ↗</a>` : '') +
+    `<dl class="ro-facts">${facts.map(([label,text]) => `<div${['Atenção','Neblina','Cobertura'].includes(label)?' class="ro-warning"':''}><dt>${label}</dt><dd>${esc(text)}</dd></div>`).join('')}</dl>` +
+    (gg && gg.pop != null && p.popApp != null ? '<details class="why" '+(why?'open':'')+'><summary>Por que as fontes diferem?</summary><p>O Google fornece sua probabilidade e o volume previsto em uma hora. Os modelos do Open-Meteo estimam a chance pelo conjunto de cenários e a mediana dos volumes nos cenários com precipitação.</p></details>' : '');
 }
 
-/* ---------- a régua do trajeto: hora em cima, lugar embaixo.
-   Dois gráficos com título: a chance de chuva (simulações) e a força da chuva (modelos detalhados).
-   Abaixo, uma faixa por modelo e uma por condição que importa na estrada (noite, neblina, vento, trovoada). ---------- */
+/* ---------- A régua do trajeto mantém os dois gráficos no mesmo eixo de tempo. ---------- */
 let RG = null;
 /* legenda em linha, dentro do gráfico: [cor, texto, opacidade ou 'linha'] */
 function legendRow(items, x, y, maxW){
   let g = '', cx = x;
   for(const it of items){
-    const w = 13 + it[1].length * 5.7 + 12;
+    const w = 13 + textW(it[1], 11.5, 400) + 12;
     if(cx + w - 12 > x + maxW) break;
     g += it[2] === 'linha'
       ? `<line x1="${f1(cx)}" x2="${f1(cx + 10)}" y1="${y - 4}" y2="${y - 4}" stroke="${it[0]}" stroke-width="2"/>`
@@ -508,7 +544,7 @@ function legendRow(items, x, y, maxW){
 // diferenças reais de 0,1 mm ficavam reduzidas a cerca de um pixel.
 function rainScale(...series){
   const peak=Math.max(0,...series.flat().filter(Number.isFinite));
-  const step=peak===0?2:peak<=.4 ? .1 : peak<=.8 ? .2 : peak<=2 ? .5 : peak<=4?1:peak<=6?2:peak<=12?4:peak<=25?5:peak<=50?10:20;
+  const step=peak===0?2:peak<=.4 ? .1 : peak<=.8 ? .2 : peak<=2 ? .5 : peak<=4?1:peak<=6?2:peak<=12?4:peak<=25?5:peak<=50?10:Math.ceil(peak/50)*10;
   const ticks=Math.max(3,Math.ceil(peak*1.04/step));
   return {step,ticks,ymax:ticks*step};
 }
@@ -518,12 +554,12 @@ function renderRuler(){
   const ranges = wn ? pts.map(p => p.past ? null : p.data?.ranges?.[0]) : [];
   const W = Math.max(260, Math.floor(el.clientWidth || 320));
   const L = 52, R = 8, pw = W - L - R, small = W < 560;
-  const hasPop = wn || pts.some(p => p.pop != null);
+  const hasPop = wn ? ranges.some(Boolean) : pts.some(p => !p.past && p.pop != null);
   const nEns = wn ? 0 : S.wx.ens?.total || 0, nDet = wn ? 0 : detMembers(S.wx).length;
 
-  const LEG = 15;                                   /* altura da linha de legenda, logo abaixo de cada título */
-  const titleA = 38, topA = hasPop ? 46 + LEG : 28, hA = hasPop ? (small ? 34 : 40) : 0, baseA = topA + hA;
-  const titleB = baseA + (hasPop ? 28 : 10), top = titleB + 8 + LEG, ph = small ? 68 : 82, bot = top + ph;
+  const LEG = 18, labelX = W < 360 ? 5 : L;
+  const titleA = 41, topA = titleA + 12 + LEG, hA = small ? 56 : 68, baseA = topA + hA;
+  const titleB = baseA + 31, top = titleB + 12 + LEG, ph = small ? 82 : 96, bot = top + ph;
   const rowH = 11, rowGap = 4, rows = [];
   let y = bot + 10;
 
@@ -554,40 +590,46 @@ function renderRuler(){
   const bwid = i => Math.max(1, f1(xb(i) - xa(i)));
 
   // No WeatherNext, os percentis incluem os cenários sem chuva.
-  const vals = pts.map(p => wn ? p.data?.mm[2] : p.conditional);
-  const tops = pts.map(p => wn ? p.data?.mm[3] : p.ens?.wetQ90);
-  const lineVol = pts.map(p => wn ? p.data?.mm[0] : p.gqpf);
+  const vals = pts.map(p => p.past ? null : wn ? p.data?.mm[2] : p.conditional);
+  const tops = pts.map(p => p.past ? null : wn ? p.data?.mm[3] : p.ens?.wetQ90);
+  const lineVol = pts.map(p => p.past ? null : wn ? p.data?.mm[0] : p.gqpf);
   const hasVol = lineVol.some(v => v != null), hasMedian = vals.some(v => v != null);
   const hasOpen = !wn && pts.some(p => p.src === 'app'), hasGoogle = !wn && pts.some(p => p.src === 'g');
-  const hasUpper = wn && tops.some(v => v != null);
+  const hasUpper = tops.some(v => v != null);
+  const byStrength = !wn && !hasGoogle && pts.some(p=>!p.past && p.ens);
+  const noVolume = (p,i)=>vals[i]==null && lineVol[i]==null && tops[i]==null && !noWetCase(p);
   const {step,ticks,ymax} = rainScale(tops,vals,lineVol);
   const Y = v => f1(bot - Math.min(v, ymax) / ymax * ph);
   const none = cssVar('--none'), soft = cssVar('--soft'), r1 = cssVar('--r1'), r2 = cssVar('--r2'), r3 = cssVar('--r3');
   let g = '<defs><pattern id="wx-missing" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 5L5 0" stroke="' + none + '" stroke-width="1.5"/></pattern></defs>';
   const missing = (i, y, height) => `<rect x="${xa(i)}" y="${y}" width="${bwid(i)}" height="${height}" fill="${pts[i].past ? soft : 'url(#wx-missing)'}"><title>${pts[i].past ? 'Trecho percorrido' : 'Sem previsão'}</title></rect>`;
+  const title = (num, y, label) => `<circle cx="11" cy="${y-5}" r="9" fill="var(--ink)"/><text class="rain-number" x="11" y="${y-1}" text-anchor="middle">${num}</text><text class="t" x="26" y="${y}">${label}</text>`;
+  const empty = (text,y) => `<text class="rain-gap" x="${f1(L+pw/2)}" y="${y+4}" text-anchor="middle">${text}</text>`;
 
   /* O limite da faixa é o instante calculado na estrada. */
   for(const {from,to,key} of trip.sun?.spans || []){
     if(key!=='night' && key!=='civil') continue;
     const attrs='class="'+(key==='civil'?'twilight':'night')+'" x="'+f1(X(from))+'" width="'+f1(X(to)-X(from))+'"';
-    if(hasPop) g += '<rect '+attrs+' y="'+topA+'" height="'+hA+'"/>';
+    g += '<rect '+attrs+' y="'+topA+'" height="'+hA+'"/>';
     g += '<rect '+attrs+' y="'+top+'" height="'+ph+'"/>';
   }
 
   /* Chance de precipitação. O WeatherNext permite estimar somente uma faixa por limiar. */
-  if(hasPop){
+  {
     /* com o Google como fonte principal, as barras são a chance dele e a linha tracejada é a do conjunto de modelos */
     const gMode = hasGoogle;
     const gLine = !wn && (gMode ? pts.some(p => p.src === 'g' && p.popApp != null) : pts.some((p, i) => !p.past && Goog.at(i, p.t)?.pop != null));
     const gDash = gMode ? ' stroke-dasharray="5 3"' : '';
-    g += `<text class="t" x="${L}" y="${titleA}">${!wn && (!gMode || hasOpen) && nEns && Calib.active() ? 'Chance ajustada' : 'Chance de ' + precipName(trip)}</text>`;
+    g += title(1,titleA,'Chance de '+precipName(trip)+' (%)');
     /* a linha do Google, explicada na ponta direita do título */
     if(gLine) g += `<line x1="${L + pw - (gMode ? 66 : 58)}" x2="${L + pw - (gMode ? 50 : 46)}" y1="${titleA - 4}" y2="${titleA - 4}" stroke="${cssVar('--ink')}" stroke-width="2"${gDash}/><text class="s" x="${L + pw}" y="${titleA}" text-anchor="end">${gMode ? 'modelos' : 'Google'}</text>`;
     [0, 0.5, 1].forEach(v => {
       const yy = Math.round(baseA - v * hA) + 0.5;
       g += `<line class="${v ? 'grid' : 'base'}" x1="${L}" x2="${L + pw}" y1="${yy}" y2="${yy}"/><text x="${L - 7}" y="${yy + 4}" text-anchor="end">${v * 100}%</text>`;
     });
-    g += legendRow(wn ? [[r3, 'mínima'], [r1, 'máxima estimada']] : gMode ? [[r2, 'Google'], ...(hasOpen ? [[r1, 'Open-Meteo']] : [])] : [[r1, '≥0,2 mm'], [r2, '≥2 mm'], [r3, '≥6 mm']], L, titleA + LEG - 1, pw);
+    const key=wn ? [[r3,'mínima'],[r1,'máxima estimada']] : gMode ? [[r2,'Google'],...(hasOpen?[[r1,'Open-Meteo']]:[])] :
+      byStrength ? [[r1,cap(precipName(trip))],[r2,'Moderada ou +'],[r3,'Forte ou +']] : [[r1,'Open-Meteo']];
+    if(hasPop) g += legendRow(key,labelX,titleA+LEG-1,W-labelX);
     const bar = (i, f, col) => f > 0.004 ? `<rect x="${xa(i)}" y="${f1(baseA - f * hA)}" width="${bwid(i)}" height="${f1(f * hA)}" fill="${col}"/>` : '';
     for(let i = 0; i < n; i++){
       const p = pts[i];
@@ -598,11 +640,12 @@ function renderRuler(){
         g += '<g class="wn-range"><title>' + lo + '–' + hi + '%</title>' + bar(i,hi/100,r1) + bar(i,lo/100,r3) + '</g>';
         continue;
       }
-      if(p.pop == null){ g += missing(i,topA,hA); continue; }
+      if(p.past || p.pop == null){ g += missing(i,topA,hA); continue; }
       /* a chance do Google é uma série só: usa o azul médio, que se destaca do fundo nos dois temas; o azul pálido fica para "qualquer chuva" do conjunto */
       g += bar(i, p.pop, p.src === 'g' ? r2 : r1);
       if(p.ens && !gMode) g += bar(i, p.ens.p2, r2) + bar(i, p.ens.p6, r3);
     }
+    if(!hasPop) g+=empty('Chance indisponível',topA+hA/2);
     /* a outra fonte, como linha por cima das barras: os modelos (tracejada) quando o Google é a principal; senão, o Google */
     let gd = '', pen = false;
     if(gLine) pts.forEach((p, i) => {
@@ -615,14 +658,17 @@ function renderRuler(){
   }
 
   /* Volumes de uma hora. Barras condicionadas do conjunto e série horária do Google são distintas. */
-  g += `<text class="t" x="${L}" y="${titleB}">Volume em uma hora (mm)</text>`;
+  g += title(2,titleB,'Volume em uma hora (mm)');
   const labels = [];
   if(wn){
     if(hasMedian) labels.push([r2,'mediana']);
     if(hasUpper) labels.push([r2,'9 em 10',0.3]);
-  } else if(hasMedian) labels.push([catColor(2), 'valor central'], [catColor(2), '9 em 10', 0.3]);
+  } else {
+    if(hasMedian) labels.push([r2,trip.solid?'valor central':'se chover']);
+    if(hasUpper) labels.push([r2,'9 em 10',.3]);
+  }
   if(hasVol) labels.push([cssVar('--ink'), wn ? 'média' : 'Google', 'linha']);
-  g += legendRow(labels, L, titleB + LEG - 1, pw);
+  g += legendRow(labels,labelX,titleB+LEG-1,W-labelX);
   for(let tick = 0; tick <= ticks; tick++){
     const v = tick * step;
     const yy = Math.round(bot - v / ymax * ph) + 0.5;
@@ -630,9 +676,9 @@ function renderRuler(){
   }
   for(let i = 0; i < n; i++){
     const a = xa(i), w = bwid(i), v = vals[i], hi = tops[i];
-    if(hi != null && hi >= 0.05 && (v == null || hi > v + 0.05)) g += `<rect x="${a}" y="${Y(hi)}" width="${w}" height="${f1(bot - Y(hi))}" fill="${catColor(Math.max(1, catOf(hi)))}" opacity=".3"/>`;
-    if(v != null && v >= 0.05) g += `<rect x="${a}" y="${Math.min(Y(v), bot - 1.5)}" width="${w}" height="${Math.max(1.5, f1(bot - Y(v)))}" fill="${catColor(Math.max(1, catOf(v)))}"/>`;
-    if(v == null && lineVol[i] == null && (wn ? hi == null : pts[i].past || !pts[i].n || pts[i].klass)) g += missing(i,top,ph);
+    if(hi>0 && (v==null || hi>v)) g += `<rect x="${a}" y="${Y(hi)}" width="${w}" height="${f1(bot - Y(hi))}" fill="${r2}" opacity=".3"/>`;
+    if(v>0) g += `<rect x="${a}" y="${Math.min(Y(v), bot - 1.5)}" width="${w}" height="${Math.max(1.5, f1(bot - Y(v)))}" fill="${r2}"/>`;
+    if(noVolume(pts[i],i)) g += missing(i,top,ph);
   }
   { let gd = '', pen = false;
     pts.forEach((p, i) => { if(lineVol[i] == null){ pen = false; return; }
@@ -641,8 +687,8 @@ function renderRuler(){
     if(gd) g += `<path d="${gd}" fill="none" stroke="${cssVar('--surface')}" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/><path d="${gd}" fill="none" stroke="${cssVar('--ink')}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
   }
   if(!hasVol && !hasMedian && !hasUpper){
-    const message = wn || trip.coverage.known < trip.coverage.total || pts.some(p => p.klass > 0) ? 'Volume indisponível' : 'Sem volume nos cenários de precipitação';
-    g += `<text x="${f1(L + pw / 2)}" y="${f1(top + ph / 2 + 4)}" text-anchor="middle">${message}</text>`;
+    const dry=pts.filter(p=>!p.past).every(noWetCase);
+    g+=empty(dry?'Sem '+precipName(trip)+' nos cenários':'Volume indisponível',top+ph/2);
   }
 
   /* eixo do tempo */
@@ -741,7 +787,7 @@ function renderRuler(){
   });
 
   /* cursor: em pedaços, para não riscar os títulos dos gráficos */
-  const segs = hasPop ? [[22, 27], [topA, baseA], [top, stripBot + 2]] : [[22, 27], [top, stripBot + 2]];
+  const segs = [[22, 27], [topA, baseA], [top, stripBot + 2]];
   g += segs.map(q => `<line class="scrubline sl" y1="${q[0]}" y2="${q[1]}"/>`).join('') + `<circle class="scrubdot" id="scrub-dot" cy="17" r="5.5"/>`;
 
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${wn ? 'WeatherNext 3. Faixa de chance estimada' : 'Chance'} e volume de precipitação ao longo do trajeto, por hora e por lugar">${g}</svg>`;
@@ -750,19 +796,30 @@ function renderRuler(){
   RG = {L, pw, n, X};
   moveScrub();
 
+  $('#rain-gaps').hidden=!pts.some((p,i)=>!p.past && (noVolume(p,i) || (wn?!ranges[i]:p.pop==null)));
+  $('#rain-units').textContent=typeof RainGuide!=='undefined'?RainGuide.explanation:'Cada 1 mm equivale a um litro de água por metro quadrado.';
+  const chances=wn ? 'O azul claro indica a faixa de chance estimada. Por exemplo, de 50% a 75%. O modelo não informa uma porcentagem exata.' :
+    (byStrength ? 'A altura total é a chance de chover. As partes mais escuras indicam a chance de chuva pelo menos moderada (2 mm ou mais) e pelo menos forte (6 mm ou mais). Essas chances já estão incluídas no total.' :
+    'Cada barra indica a chance naquele ponto e horário.')+
+    (hasGoogle && pts.some(p=>p.src==='g' && p.popApp!=null)?' A linha tracejada mostra a chance dos modelos abertos.':'')+
+    (!hasGoogle && pts.some((p,i)=>!p.past && Goog.at(i,p.t)?.pop!=null)?' A linha mostra a chance do Google.':'')+
+    (hasOpen && nEns && Calib.active()?' A chance dos modelos abertos inclui o ajuste experimental.':'');
+  $('#rain-chance-key').innerHTML='<b>1 · Chance (%)</b> '+chances+
+    (wn || (hasOpen && !Calib.active())?' '+(wn?'No WeatherNext 3':'Nos modelos abertos')+', contamos '+precipName(trip)+' a partir de 0,2 mm em uma hora.':'');
+  const volumes=[];
+  if(wn) volumes.push('O WeatherNext 3 inclui cenários com e sem chuva.'+(hasVol?' A linha mostra a média de todos os cenários.':'')+(hasMedian?' A barra escura mostra o valor do meio (mediana).':''));
+  else if(hasMedian) volumes.push('As barras só consideram os cenários com '+precipName(trip)+'. A parte escura mostra o valor do meio (mediana).');
+  if(hasUpper) volumes.push('Cerca de 9 em cada 10 desses cenários ficam até o topo da barra clara.');
+  if(!wn && hasVol) volumes.push('A linha mostra o total previsto pelo Google na hora indicada.');
+  if(!volumes.length) volumes.push('As listras indicam dados ausentes. Se nenhum cenário prevê chuva, não há como estimar a quantidade caso chova.');
+  $('#rain-volume-key').innerHTML='<b>2 · Volume (mm)</b> '+volumes.join(' ');
   const sw = (c, o) => `<i style="background:var(${c})${o ? ';opacity:' + o : ''}"></i>`;
   /* as cores das barras estão explicadas dentro do gráfico; aqui ficam só as faixas extras */
   $('#ruler-cap').innerHTML = (
-    (wn ? 'A parte azul-clara mostra a faixa em que a chance de chuva pode estar. Os volumes incluem os cenários sem chuva.' +
-      (trip.first ? '<br><span>A área cinza já foi percorrida.</span>' : '') +
-      (hasUpper ? '<br>Cerca de 9 em cada 10 cenários ficam até a altura da barra clara.' : '') : '') +
+    (wn && trip.first ? '<span>A área cinza já foi percorrida.</span>' : '') +
     (!wn && trip.first ? `<span>Trecho restante. Probabilidade disponível em ${trip.coverage.known} de ${trip.coverage.total} pontos. A área cinza já foi percorrida.</span>` : '') +
-    (trip.coverage.partial || (wn && pts.some((p,i) => !p.past && !ranges[i])) ? '<br><span>Cobertura parcial. As faixas hachuradas indicam dados ausentes.</span>' : '') +
+    (trip.coverage.partial ? '<br><span>Cobertura parcial.</span>' : '') +
     (hasOpen && nEns ? `<br><span>Open-Meteo, até ${nEns} simulações e ${nDet} previsões detalhadas, incluindo rodadas anteriores.</span>` : '') +
-    (hasGoogle && pts.some(p => p.src === 'g' && p.popApp != null) ? '<br><span>A linha tracejada mostra a chance dos modelos.</span>' : '') +
-    (!wn && !hasGoogle && pts.some((p,i) => !p.past && Goog.at(i,p.t)?.pop != null) ? '<br><span>A linha superior mostra a chance do Google.</span>' : '') +
-    (!wn && hasMedian ? '<br><span>Entre os cenários com precipitação, a barra escura mostra o valor do meio. A clara mostra o volume que cerca de 9 em cada 10 cenários não ultrapassam.</span>' : '') +
-    (!wn && hasVol ? '<br><span>A linha de volume mostra o acumulado horário previsto pelo Google.</span>' : '') +
     (Traf.has() ? `<br><span>Trânsito:</span><span>${sw('--muted', 0.5)}livre</span><span>${sw('--a1')}lento</span><span>${sw('--a3')}congestionado</span>` :
       Traf.row() && (S.route.trafficUnavailable || S.route.gErr2) ? '<br><span>Trânsito sem confirmação para este horário.</span>' :
       Traf.row() ? '<br><span>O Google considerou o trânsito no tempo de viagem, sem detalhar a intensidade por trecho.</span>' : '') +
@@ -832,9 +889,10 @@ function moveScrub(){
   if(!dot) return;
   $$('#ruler-chart .sl, #models-chart .sl').forEach(l => { l.setAttribute('x1', x); l.setAttribute('x2', x); });
   dot.setAttribute('cx', x);
-  const p = S.trip.pts[S.scrub], el = $('#ruler-chart');
+  const p = displayTrip().pts[S.scrub], el = $('#ruler-chart');
   el.setAttribute('aria-valuenow', String(S.scrub));
-  el.setAttribute('aria-valuetext', `${hhmm(p.t)}, km ${Math.round(p.km)}`);
+  const reading = p.wn ? WNChart.summary(p)+(p.amt==null?'':', '+WNChart.volume(p)) : rainSummary(p);
+  el.setAttribute('aria-valuetext', `${hhmm(p.t)}, km ${Math.round(p.km)}, ${reading}${p.amt==null?'':', '+volumePeriod(p)}`);
 }
 
 /* ---------- e se eu sair em outro horário? ---------- */
@@ -925,12 +983,12 @@ function renderList(){
     let main; const sub = [];
     main = p.pop == null ? 'sem previsão de chance' : pct(p.pop) + ' de chance';
     if(p.wn){
-      main=p.data?WNChart.chance(p.data):'sem dados';
-      if(p.amt!=null) sub.push(WNChart.volume(p)+' em 1 h');
+      main=p.data?.ranges?.[0]?WNChart.chance(p.data)+' de chance':p.data?'chance indisponível':'sem dados';
+      if(p.amt!=null) sub.push(WNChart.volume(p));
       if(p.speed!=null) sub.push('vento de '+nf(p.speed)+' km/h');
     }
     if(p.src) sub.push(p.src === 'g' ? 'Google' : 'Open-Meteo');
-    if(!p.wn && p.amt != null && (p.amtSource !== 'Google' || p.amt > 0)) sub.push(amountText(p.amt) + ' mm em 1 h' + (p.amtSource === 'Google' ? ' pelo Google' : ' se houver ' + precipName(p)));
+    if(!p.wn && p.amt != null) sub.push(amountText(p.amt) + ' mm em 1 h' + (p.amtSource === 'Google' ? ' pelo Google' : ' se houver ' + precipName(p))+' ('+rainIntensity(p).toLowerCase()+')');
     if(p.partial) sub.push('dados parciais');
     for(const r of p.risks) if(r.kind !== 'rain') sub.push(r.label);
     if(p.temp != null && !p.heat) sub.push(Math.round(p.temp) + ' °C');

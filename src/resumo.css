@@ -48,8 +48,6 @@
 
 /* Reservar espaço para formatos de 12 h ou 24 h do próprio navegador. */
 .when input.input{padding-inline:7px}
-.ro-cond{white-space:normal;overflow:visible;overflow-wrap:anywhere}
-.ro-cond i{align-self:flex-start;margin-top:4px}
 #unsaved-route{padding:8px 10px;background:var(--soft);border-left:3px solid var(--yellow);color:var(--ink)}
 @media(max-width:410px){
   .when{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:8px}

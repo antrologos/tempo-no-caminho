@@ -1,0 +1,1301 @@
+const $ = (id) => document.getElementById(id),
+  { round, min, max, floor } = Math,
+  clamp = (v, a, b) => min(b, max(a, v)),
+  num = (v, d = 1) => v.toFixed(d).replace('.', ',');
+const glyphs = {
+  search: 'M17 17l5 5 M19 11a8 8 0 1 1-16 0 8 8 0 1 1 16 0Z',
+  bookmark: 'M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-5Z',
+  x: 'M5 5l14 14M19 5L5 19',
+  plus: 'M4 12h16M12 4v16',
+  minus: 'M4 12h16',
+  prev: 'm14 5-7 7 7 7',
+  next: 'm10 5 7 7-7 7',
+  down: 'm6 9 6 6 6-6',
+  play: 'M7 4v16l13-8Z',
+  pause: 'M6 5h3v14H6zM15 5h3v14h-3z',
+  layers: 'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
+  rain: 'M12 2Q5 11 5 15a7 7 0 1 0 14 0Q19 11 12 2Z',
+  temp: 'M15 13V5a3 3 0 0 0-6 0v8a5 5 0 1 0 6 0ZM12 9v8',
+  wind: 'M3 8h11a3 3 0 1 0-3-3M2 12h17a2.5 2.5 0 1 0-2-4M4 16h9a3 3 0 1 1-3 3',
+  target: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 2v5M12 17v5M2 12h5M17 12h5',
+  sun: 'M3 18h18M7 15a5 5 0 0 1 10 0M12 3v5m-8 0 2 2m14-2-2 2M6 21h12',
+  check: 'm4 12 6 6L21 6',
+  pin: 'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Zm-5 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z'
+};
+const icon = (s, fill = false) =>
+  '<svg aria-hidden="true" class="ic ' +
+  (s === 'down' ? 'arrow' : '') +
+  '" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" fill="' +
+  (fill ? 'currentColor' : 'none') +
+  '"><path d="' +
+  glyphs[s] +
+  '"/></svg>';
+document.querySelectorAll('[data-icon]').forEach((e) => (e.innerHTML = icon(e.dataset.icon)));
+const meta = {
+  rain: ['Chuva', 'mm', 1],
+  temp: ['Temperatura', '°C', 0],
+  wind: ['Vento', 'km/h', 0],
+  gust: ['Rajadas', 'km/h', 0],
+  feel: ['Sensação', '°C', 0],
+  humid: ['Umidade', '%', 0],
+  cloud: ['Nuvens', '%', 0],
+  uv: ['Índice UV', '', 0],
+  vis: ['Visibilidade', 'km', 1],
+  dew: ['Ponto de orvalho', '°C', 0]
+};
+function notify(m) {
+  $('msg').textContent = m;
+  $('msg').hidden = false;
+  clearTimeout(msgTimer);
+  msgTimer = setTimeout(() => ($('msg').hidden = true), 3000);
+}
+Object.assign(meta, {
+  dir: ['Direção do vento', '°', 0],
+  pressure: ['Pressão ao nível do mar', 'hPa', 0],
+  snow: ['Neve', 'cm', 1]
+});
+const modes = () => Object.keys(meta).filter((m) => !wn || !['gust', 'feel', 'uv', 'vis'].includes(m));
+const escapeHTML = (v) =>
+  String(v).replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+  );
+const finite = Number.isFinite,
+  valid = (p) => p && finite(p.lat) && finite(p.lon) && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180;
+const coord = (p) => p.lat.toFixed(4) + ', ' + p.lon.toFixed(4);
+const key = (p) => p.lat.toFixed(6) + ',' + p.lon.toFixed(6);
+const fp = (v, k) =>
+  !finite(v) ? '—' : num(v, meta[k][2]) + (['%', '°'].includes(meta[k][1]) ? '' : ' ') + meta[k][1];
+const neutral = 'Ponto no mapa',
+  now = () => PointTime.today(Date.now()),
+  gridModes = ['rain', 'temp', 'wind'];
+const toTop = () => {
+  window.scrollTo(0, 0);
+  $('sheet').scrollTo(0, 0);
+};
+const forecastMaps = [new Map(), new Map()];
+let t = now(),
+  place,
+  zone,
+  clock,
+  times = [],
+  mode = 'rain',
+  wn = false,
+  rows = forecastMaps[0],
+  msgTimer;
+let rolling = true;
+let pending,
+  task,
+  problem = '',
+  observations = new Map(),
+  obsStatus = '',
+  timer,
+  follow = true;
+let map,
+  marker,
+  layers,
+  layer = 'off',
+  frames = [],
+  radarTime = null,
+  radarTimer = null,
+  installEvent;
+let pins = [];
+try {
+  pins = JSON.parse(localStorage.getItem('tnp-pins') || '[]')
+    .filter((p) => valid(p) && typeof p.label === 'string')
+    .slice(0, 60);
+} catch {}
+function stop() {
+  clearInterval(timer);
+  timer = null;
+  $('play').innerHTML = icon('play', true);
+  $('play').setAttribute('aria-label', 'Animar por hora');
+}
+let dialogController;
+function closeModal() {
+  dialogController?.abort();
+  $('dialog').close();
+}
+function modal(title, body) {
+  stop();
+  pauseRadar();
+  dialogController?.abort();
+  dialogController = new AbortController();
+  $('title').textContent = title;
+  $('content').innerHTML = body;
+  if (!$('dialog').open) $('dialog').showModal();
+  $('dialog').scrollTop = 0;
+}
+$('close').onclick = closeModal;
+$('dialog').addEventListener('cancel', () => dialogController?.abort());
+$('dialog').onclick = (e) => {
+  if (e.target !== $('dialog')) return;
+  const r = e.target.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeModal();
+};
+function options(title, list, current, fn, lead = '') {
+  modal(
+    title,
+    lead +
+      list
+        .map(
+          ([id, label, sub]) =>
+            '<button class="option ' +
+            (id === current ? 'active' : '') +
+            '"><span>' +
+            escapeHTML(label) +
+            (sub ? '<small>' + escapeHTML(sub) + '</small>' : '') +
+            '</span>' +
+            icon(id === current ? 'check' : 'next') +
+            '</button>'
+        )
+        .join('')
+  );
+  $('content')
+    .querySelectorAll('.option')
+    .forEach(
+      (b, i) =>
+        (b.onclick = () => {
+          closeModal();
+          fn(list[i][0]);
+        })
+    );
+}
+function choose(p) {
+  if (!valid(p)) return;
+  stop();
+  pauseRadar();
+  radarTime = null;
+  follow = follow || t === now();
+  if (follow) t = now();
+  pending?.abort();
+  task = null;
+  place = { lat: p.lat, lon: p.lon, label: p.label || neutral };
+  zone = 'UTC';
+  try {
+    const name = tzlookup(place.lat, place.lon);
+    new Intl.DateTimeFormat('pt-BR', { timeZone: name });
+    zone = name;
+  } catch {}
+  clock = PointTime.at(zone);
+  forecastMaps.forEach((m) => m.clear());
+  observations.clear();
+  obsStatus = '';
+  problem = '';
+  cancelSearch();
+  $('search').value = '';
+  $('search').blur();
+  if (marker) {
+    marker.setLngLat([place.lon, place.lat]);
+    recenter(p.zoom);
+  }
+  if (layer !== 'off') {
+    layer = 'off';
+    notify('Novo ponto. Ative a camada para consultar esta área.');
+  }
+  // O histórico só muda se a pessoa salvar explicitamente o ponto.
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  refreshWindow();
+}
+function refreshWindow(force = false) {
+  const today = clock.date(now()),
+    date = clock.date(t);
+  if (date >= PointTime.add(today, -1) && date <= PointTime.add(today, 3)) {
+    const start = clock.hours(PointTime.add(today, -1))[0] ?? now() - DAY;
+    request(start, (clock.hours(PointTime.add(today, 3)).at(-1) ?? now() + 3 * DAY) + HOUR, force);
+  } else {
+    const h = clock.hours(date);
+    request(h[0], h.at(-1) + HOUR, force);
+  }
+}
+function readObservations(elevation, signal) {
+  obsStatus = 'Buscando leituras próximas…';
+  observations.clear();
+
+  PointObs.load({ ...place, start: now() - 30 * DAY, end: now(), elevation, signal })
+    .then((list) => {
+      if (signal.aborted) return;
+      observations = new Map(list.map((o) => [o.field + o.t, o]));
+      obsStatus = '';
+      render();
+    })
+    .catch(() => {
+      if (!signal.aborted) {
+        obsStatus = 'Não foi possível consultar as estações.';
+        render();
+      }
+    });
+}
+function cached(start, end) {
+  for (let time = start; time < end; time += HOUR) {
+    const r = rows.get(time);
+    if (!r || Date.now() - r.loaded > 30 * 60000) return false;
+  }
+  return true;
+}
+async function request(start, end, force = false) {
+  if (!force && cached(start, end)) {
+    problem = '';
+    render();
+    return;
+  }
+  if (!force && task && task.start <= start && task.end >= end && task.wn === wn) {
+    render();
+    return task.promise;
+  }
+  pending?.abort();
+  const controller = (pending = new AbortController()),
+    signal = controller.signal;
+  const job = (task = { start, end, wn });
+  problem = '';
+  render();
+  job.promise = (async () => {
+    try {
+      // Ignorar toques substituídos antes de consultar os provedores.
+      await new Promise((resolve) => setTimeout(resolve, 220));
+      if (signal.aborted) return;
+      const result = await PointWeather.load({ ...place, start, end, source: wn ? 'wn' : 'main', signal });
+      if (signal.aborted) return;
+      for (const row of result) rows.set(row.t, { ...row, loaded: Date.now() });
+      while (rows.size > 1700) rows.delete(rows.keys().next().value);
+      if (start < now() && end > now() - 30 * DAY) {
+        readObservations(result.find((p) => finite(p.elevation))?.elevation, signal);
+      }
+    } catch (e) {
+      if (!signal.aborted) {
+        problem =
+          e instanceof AppError ? e.message : 'Não foi possível consultar o tempo. Confira a conexão.';
+        if (start < now() && end > now() - 30 * DAY) readObservations(undefined, signal);
+      }
+    } finally {
+      if (!signal.aborted) {
+        task = null;
+        render();
+      }
+    }
+  })();
+  return job.promise;
+}
+function jump(target, auto = false) {
+  if (!auto) stop();
+  if (layer === 'radar') setLayer('off');
+  if (target < Date.UTC(1940, 0, 1) || target >= maxTime()) {
+    stop();
+    if (target >= maxTime()) climate(clock.date(target).slice(0, 7));
+    else notify('Arquivo disponível a partir de 1940.');
+    return;
+  }
+  follow = target === now() && !auto;
+  t = target;
+  if (
+    (!rows.has(t) || Date.now() - rows.get(t).loaded > 30 * 60000) &&
+    !(task && t >= task.start && t < task.end)
+  ) {
+    if (auto) {
+      stop();
+      notify('Para continuar, abra o próximo dia.');
+      return;
+    }
+    refreshWindow();
+    return;
+  }
+  render();
+}
+function maxTime() {
+  return floor(Date.now() / DAY) * DAY + (wn ? 15 : 16) * DAY;
+}
+function setMode(m) {
+  stop();
+  mode = m;
+  if (gridModes.includes(layer)) layer = gridModes.includes(m) ? m : 'off';
+  render();
+}
+function switchSource() {
+  stop();
+  for (const [ts, row] of forecastMaps[1]) {
+    if (ts < now() && row.origin === 'WeatherNext 3') forecastMaps[1].delete(ts);
+  }
+  wn = !wn;
+  if (!modes().includes(mode)) {
+    mode = 'rain';
+    notify('Indicador indisponível no WeatherNext. Mostrando chuva.');
+  }
+  if (wn && gridModes.includes(layer)) {
+    layer = 'off';
+    notify('A grade regional é da previsão principal. O marcador mostra o WeatherNext.');
+  }
+  if (t >= maxTime()) {
+    t = now();
+    follow = true;
+    notify('Data fora da cobertura. Voltamos a agora.');
+  }
+  if (t < now()) notify('A troca muda apenas a previsão futura.');
+  rows = forecastMaps[Number(wn)];
+  problem = '';
+  pending?.abort();
+  task = null;
+  refreshWindow();
+  toTop();
+}
+function chance(r) {
+  return r?.prob ? r.prob.join('–') + '%' : finite(r?.chance) ? round(r.chance) + '%' : '—';
+}
+function interval(ts) {
+  return clock.hour(ts, true) + ' a ' + clock.hour(ts + HOUR, true);
+}
+const slotTitle = () => (['rain', 'snow', 'gust', 'uv'].includes(mode) ? interval(t) : clock.hour(t, true));
+function riskText(r) {
+  if ([95, 96, 99].includes(r.code)) return 'Possibilidade de trovoadas.';
+  if ([45, 48].includes(r.code)) return 'Possibilidade de neblina.';
+  if (r.snow > 0) return 'Previsão de neve. A precipitação inclui a neve em equivalente de água.';
+  if (r.gust >= 45) return 'Rajadas previstas de ' + fp(r.gust, 'gust') + '.';
+  if (finite(r.vis) && r.vis < 1) return 'Visibilidade prevista abaixo de 1 km.';
+  return '';
+}
+$('conditions').onclick = () => {
+  modal(
+    'Condições por hora',
+    '<p>O modelo pode indicar neblina ou trovoadas. Uma hora sem indicação não garante céu limpo. Visibilidade baixa também pode ocorrer por outras causas.</p><p class="meta">Previsão e estimativa passada. Para alertas no Brasil, consulte o <a href="https://alertas2.inmet.gov.br/" target="_blank" rel="noopener">INMET</a>.</p>' +
+      times
+        .map((time) => {
+          const r = rows.get(time) || {};
+          const tags = [];
+          if ([95, 96, 99].includes(r.code)) tags.push('Trovoada');
+          if ([45, 48].includes(r.code)) tags.push('Neblina');
+          if (r.vis !== null && r.vis < 1) tags.push('Visibilidade abaixo de 1 km');
+          if (r.gust >= 45) tags.push('Rajadas fortes');
+          const condition = tags.join(' · ') || (finite(r.code) ? 'Sem indicação' : 'Sem código de tempo');
+          return (
+            '<button class="option ' +
+            (time === t ? 'active' : '') +
+            '"><span>' +
+            clock.label(time) +
+            ' · ' +
+            clock.hour(time, true) +
+            ' · ' +
+            condition +
+            '<small>' +
+            (time < now() ? 'Passado · ' : '') +
+            'Visibilidade ' +
+            fp(r.vis, 'vis') +
+            ' · Rajadas ' +
+            fp(r.gust, 'gust') +
+            '</small></span>' +
+            icon('next') +
+            '</button>'
+          );
+        })
+        .join('')
+  );
+  const slots = times.slice();
+  $('content')
+    .querySelectorAll('.option')
+    .forEach(
+      (b, i) =>
+        (b.onclick = () => {
+          closeModal();
+          jump(slots[i]);
+          toTop();
+        })
+    );
+};
+function description(r, past) {
+  if (!r?.origin) return task ? 'Consultando o tempo…' : 'Sem dados para esta hora.';
+  if (!past && riskText(r)) return riskText(r);
+  if (mode !== 'rain')
+    return (past ? 'Estimativa para a área' : 'Previsão para a área') + ' · ' + meta[mode][0].toLowerCase();
+  if (past) return 'Chuva estimada para esta área';
+  const low = r.prob?.[0] ?? r.chance,
+    high = r.prob?.[1] ?? r.chance;
+  if (!finite(low)) return 'Sem previsão de chance para esta hora.';
+  return (
+    (low >= 60 ? 'Chuva provável' : high < 25 ? 'Pouca chance de chuva' : 'Pode chover') +
+    ' entre ' +
+    clock.hour(t) +
+    ' e ' +
+    clock.hour(t + HOUR) +
+    '.'
+  );
+}
+function render() {
+  const date = clock.date(t),
+    today = clock.date(now()),
+    past = t < now(),
+    r = rows.get(t) || {};
+  const obs = observations.get(mode + t),
+    saved = pins.some((p) => key(p) === key(place));
+  const dayTimes = clock.hours(date);
+  // Mesmo no fim da noite a abertura mostra as próximas horas.
+  if (t < now() - 4 * HOUR || t >= now() + 20 * HOUR) rolling = false;
+  times = rolling ? Array.from({ length: 24 }, (_, i) => now() + (i - 4) * HOUR) : dayTimes;
+  $('heart').setAttribute('aria-pressed', saved);
+  $('heart').setAttribute('aria-label', saved ? 'Remover dos favoritos' : 'Salvar este ponto');
+  $('heart').innerHTML = icon('bookmark', saved);
+  $('place').textContent = place.label;
+  $('coords').textContent =
+    coord(place) + (finite(r.elevation) ? ' · Altitude da área ≈ ' + round(r.elevation) + ' m' : '');
+  $('caption').textContent = description(r, past);
+  $('warning').hidden =
+    !problem && (!r.loaded || Date.now() - r.loaded < 30 * 60000) && (r.origin || !!task);
+  $('retry').hidden = !!task;
+  $('error').textContent =
+    problem || (!r.origin ? 'Sem cobertura nesta hora.' : 'Os dados têm mais de 30 minutos.');
+  $('day').innerHTML =
+    (date === today
+      ? 'Hoje · ' + date.slice(8)
+      : date === PointTime.add(today, -1)
+        ? 'Ontem · ' + date.slice(8)
+        : date === PointTime.add(today, 1)
+          ? 'Amanhã · ' + date.slice(8)
+          : clock.label(t)) + icon('down');
+  $('time').textContent = clock.hour(t);
+  $('now').setAttribute('aria-pressed', t === now());
+  $('prev').disabled = t <= Date.UTC(1940, 0, 1);
+  $('kicker').className = $('metrics').className = past ? 'old' : '';
+  $('kicker').textContent =
+    (past ? 'Histórico' : wn ? 'WeatherNext 3 · experimental' : 'Previsão') +
+    ' · ' +
+    slotTitle() +
+    (t - now() > 7 * DAY ? ' · prazo longo' : '');
+  const metric = (v, l) => '<div><b>' + v + '</b><span>' + l + '</span></div>';
+  const rain = mode === 'rain',
+    v = r[mode],
+    band = r.ranges?.[mode];
+  const bandText = band ? num(band[0], 1) + ' a ' + num(band[1], 1) + ' ' + meta[mode][1] : '';
+  const value = fp(v, mode);
+  const zeroRisk = rain && v === 0 && !past && ((wn ? r.prob?.[1] : r.chance) ?? 0) > 0;
+  const label =
+    rain && finite(v)
+      ? zeroRisk || (past && v === 0)
+        ? 'Volume zero'
+        : r.snow > 0
+          ? 'Equivalente em água'
+          : RainGuide.label(v)
+      : meta[mode][0];
+  const volumeLabel = wn ? 'Volume médio na hora' : 'Quantidade na hora';
+  $('metrics').innerHTML =
+    rain && !past
+      ? metric(chance(r), 'Chance de chover') +
+        metric(
+          value,
+          volumeLabel + (v === 0 ? '' : ' · ' + (finite(v) ? label.toLowerCase() : 'sem dados'))
+        )
+      : metric(value, (past ? 'Estimativa para a área · ' : '') + label) +
+        (!past && band ? metric(bandText, 'Cenários ' + (wn ? 'WeatherNext' : 'GFS')) : '');
+  const detail = [];
+  if (rain && past && v === 0)
+    detail.push('O modelo estimou 0 mm na área. Isso não confirma que o local ficou seco.');
+  if (past) {
+    if (v !== 0 || !rain)
+      detail.push(
+        r.origin === 'Arquivo'
+          ? 'Reconstrução do tempo na região com modelo e observações.'
+          : 'O modelo estima o que aconteceu na área. Não é uma medição no marcador.'
+      );
+  } else if (rain) {
+    if (zeroRisk)
+      detail.push(
+        'O volume previsto é zero, mas ainda pode chover. A chance leva em conta outros cenários.'
+      );
+    else detail.push('A chance indica se pode chover. A barra mostra quanta água pode cair em uma hora.');
+    if (wn)
+      detail.push(
+        'A faixa de chance é aproximada. O volume é a média de todos os cenários, inclusive os secos.'
+      );
+    if (band && band[1] > 0)
+      detail.push(
+        'A faixa central ' +
+          (wn ? 'do WeatherNext' : 'do GFS, um modelo de comparação,') +
+          ' vai de ' +
+          bandText +
+          '.'
+      );
+  } else if (band)
+    detail.push(
+      wn
+        ? 'A faixa azul reúne os cenários centrais.'
+        : 'A faixa azul é do GFS. A previsão principal pode ficar fora dela.'
+    );
+  if (!past && t - now() > 7 * DAY) detail.push('Quanto mais longe, mais a previsão pode mudar.');
+  $('explain').textContent = detail.join(' ');
+  $('observation').hidden = !past || !['rain', 'temp', 'wind', 'gust', 'humid', 'dew'].includes(mode);
+  $('observation').innerHTML = obs
+    ? '<b>Um instrumento registrou ' +
+      fp(obs.value, mode) +
+      '</b><p>' +
+      escapeHTML(obs.network + ' · ' + obs.station) +
+      ' · a ' +
+      num(obs.distance) +
+      ' km, ' +
+      round(obs.elevation) +
+      (obs.network === 'Cemaden' ? ' m de altitude estimada do terreno' : ' m de altitude') +
+      '. É outro local e pode ter tido condições diferentes.</p>'
+    : escapeHTML(obsStatus || 'Sem medição próxima para conferir esta hora.');
+  $('source').textContent = wn ? 'WeatherNext 3' : 'Principal · Open-Meteo';
+  $('alt').innerHTML = (wn ? 'Voltar à principal' : 'Ver WeatherNext 3') + icon('next');
+  $('plot').setAttribute('aria-valuemax', times.length - 1);
+  $('plot').setAttribute('aria-valuenow', times.indexOf(t));
+  $('plot').setAttribute(
+    'aria-valuetext',
+    slotTitle() + ', ' + (rain && !past ? 'chance ' + chance(r) + ', ' : '') + value
+  );
+  drawChart($('chart'), { times, t, now: now(), rows, clock, field: mode, wn, place });
+  for (const b of $('tabs').children)
+    b.setAttribute(
+      'aria-pressed',
+      b.dataset.mode === 'more' ? !gridModes.includes(mode) : mode === b.dataset.mode
+    );
+  $('conditions').hidden = wn;
+  $('other').textContent = (past ? 'Estimativas' : 'Outros indicadores') + ' às ' + clock.hour(t);
+  $('extras').innerHTML = modes()
+    .filter((m) => m !== mode)
+    .map(
+      (m) =>
+        '<button data-mode="' +
+        m +
+        '">' +
+        icon('next') +
+        '<span class="meta">' +
+        meta[m][0] +
+        '</span><b>' +
+        fp(r[m], m) +
+        '</b></button>'
+    )
+    .join('');
+  const solar = Solar.day(place.lat, place.lon, dayTimes[floor(dayTimes.length / 2)]);
+  $('sun').textContent = !solar
+    ? ''
+    : solar.polar
+      ? solar.polar === 'day'
+        ? 'Sol acima do horizonte o dia inteiro'
+        : 'Sol abaixo do horizonte o dia inteiro'
+      : 'Nascer do sol ' + localTime(solar.sunrise) + '  ·  Pôr do sol ' + localTime(solar.sunset);
+  $('at').textContent =
+    'Horário local · ' +
+    zone.replaceAll('_', ' ') +
+    (task ? ' · atualizando…' : r.loaded ? ' · consulta às ' + localTime(r.loaded) : '');
+  $('bubble').textContent = (finite(v) ? value : task ? '…' : 'Sem dados') + ' · ' + clock.hour(t);
+  updateLayer();
+}
+function localTime(ms) {
+  return finite(ms)
+    ? new Date(ms).toLocaleTimeString('pt-BR', { timeZone: zone, hour: '2-digit', minute: '2-digit' })
+    : '—';
+}
+
+// Pesquisa livre, com índice local de municípios e instituições. Os favoritos ficam no aparelho.
+const fold = (s) =>
+  String(s)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+const distance = (a, b) => hav([a.lon, a.lat], [b.lon, b.lat]);
+const catalog = brazilPlaces(fold, distance);
+let searchController,
+  searchTimer,
+  searchSeq = 0,
+  locSeq = 0;
+function parseCoords(str) {
+  const a = str
+    .replaceAll('−', '-')
+    .trim()
+    .split(/\s*[,;]\s*|\s+/);
+  if (a.length !== 2 || a.some((x) => !/^[-+]?\d+(\.\d+)?$/.test(x))) return null;
+  const p = { lat: +a[0], lon: +a[1], label: neutral };
+  return valid(p) ? p : null;
+}
+function cancelSearch() {
+  clearTimeout(searchTimer);
+  searchController?.abort();
+  searchSeq++;
+  locSeq++;
+  $('results').hidden = true;
+}
+function results(list, message) {
+  const box = $('results');
+  box.replaceChildren();
+  for (const p of list.slice(0, 8)) {
+    const b = document.createElement('button');
+    b.innerHTML =
+      icon('pin') +
+      '<span>' +
+      escapeHTML(p.label) +
+      '<small>' +
+      escapeHTML(p.detail || coord(p)) +
+      '</small></span>';
+    b.onclick = () => choose({ ...p, zoom: 11 });
+    box.appendChild(b);
+  }
+  if (message) {
+    const p = document.createElement('p');
+    p.textContent = message;
+    box.appendChild(p);
+  }
+  box.hidden = false;
+}
+function search() {
+  cancelSearch();
+  const q = $('search').value.trim(),
+    seq = searchSeq;
+  const pair = parseCoords(q);
+  if (pair) {
+    results([pair]);
+    return;
+  }
+  const local = pins.filter((p) => !q || fold(p.label).includes(fold(q)));
+  const br = catalog.local(q, place).sort((a, b) => b.score - a.score);
+  const first = local.concat(br.filter((r) => !r.completion).map((r) => r.place));
+  const last = br.filter((r) => r.completion).map((r) => r.place);
+  if (q.length < 3) {
+    results(first, 'Digite um lugar ou cole latitude e longitude, por exemplo −22.9845, −43.2044.');
+    return;
+  }
+  results(first.concat(last), 'Buscando lugares…');
+  searchTimer = setTimeout(async () => {
+    searchController = new AbortController();
+    const ctrl = searchController,
+      deadline = setTimeout(() => ctrl.abort(), 8500);
+    try {
+      const params = new URLSearchParams({
+        q,
+        limit: '9',
+        lat: place.lat.toFixed(2),
+        lon: place.lon.toFixed(2)
+      });
+      const response = await fetch('https://photon.komoot.io/api/?' + params, {
+        cache: 'no-store',
+        signal: ctrl.signal
+      });
+      if (!response.ok) throw Error();
+      const doc = await response.json();
+      if (seq !== searchSeq) return;
+      const remote = (doc.features || [])
+        .map((f) => {
+          const a = f.properties || {},
+            [lon, lat] = f.geometry?.coordinates || [];
+          const label = a.name || [a.street, a.housenumber].filter(Boolean).join(', ') || a.city;
+          return {
+            lat,
+            lon,
+            label,
+            detail: [a.district, a.city, a.state, a.country]
+              .filter((v, i, l) => v && v !== label && l.indexOf(v) === i)
+              .join(', ')
+          };
+        })
+        .filter((p) => valid(p) && p.label);
+      const items = first
+        .concat(remote, last)
+        .filter(
+          (p, i, all) => all.findIndex((r) => fold(r.label) === fold(p.label) && distance(p, r) < 200) === i
+        );
+      results(items, items.length ? '' : 'Sem resultados. Tente tocar no mapa.');
+    } catch {
+      if (seq === searchSeq)
+        results(first.concat(last), 'Busca online indisponível. Você pode escolher um ponto no mapa.');
+    } finally {
+      clearTimeout(deadline);
+    }
+  }, 420);
+}
+$('search').onfocus = $('search').oninput = search;
+$('search').onkeydown = (e) => {
+  if (e.key === 'Enter') $('results').querySelector('button')?.click();
+  if (e.key === 'Escape') cancelSearch();
+};
+document.addEventListener('pointerdown', (e) => {
+  if (!e.target.closest('#searchbar') && !$('results').hidden) cancelSearch();
+});
+$('gps').onclick = () => {
+  cancelSearch();
+  const id = ++locSeq;
+  if (!navigator.geolocation) {
+    notify('Localização indisponível. Toque no mapa.');
+    return;
+  }
+  notify('Procurando sua localização…');
+  navigator.geolocation.getCurrentPosition(
+    (p) => {
+      if (id === locSeq)
+        choose({ label: 'Minha localização', lat: p.coords.latitude, lon: p.coords.longitude, zoom: 13 });
+    },
+    () => {
+      if (id === locSeq) notify('Localização indisponível. Confira a permissão ou toque no mapa.');
+    },
+    { maximumAge: 60000, timeout: 14000, enableHighAccuracy: true }
+  );
+};
+$('heart').onclick = () => {
+  const index = pins.findIndex((p) => key(p) === key(place)),
+    list = pins.slice();
+  if (index >= 0) list.splice(index, 1);
+  else list.unshift({ ...place, label: place.label === 'Minha localização' ? neutral : place.label });
+  try {
+    pins = list.slice(0, 60);
+    localStorage.setItem('tnp-pins', JSON.stringify(pins));
+    notify(index >= 0 ? 'Ponto removido' : 'Ponto salvo neste aparelho.');
+  } catch {
+    notify('Favoritos disponíveis só nesta sessão.');
+  }
+  render();
+};
+function favorites() {
+  cancelSearch();
+  options(
+    'Pontos salvos',
+    pins.map((p, i) => [i, p.label, coord(p)]),
+    -1,
+    (i) => choose({ ...pins[i], zoom: 11 }),
+    pins.length
+      ? ''
+      : '<p>Use o marcador ao lado do nome para salvar um ponto. Tocar no mapa não salva lugares.</p>'
+  );
+}
+$('saved').onclick = favorites;
+function recenter(zoom) {
+  if (map) map.jumpTo({ center: [place.lon, place.lat], ...(finite(zoom) ? { zoom } : {}) });
+}
+$('center').onclick = $('loc').onclick = () => recenter();
+$('loc').onkeydown = (e) => {
+  if (['Enter', ' '].includes(e.key)) {
+    e.preventDefault();
+    recenter();
+  }
+};
+function pauseRadar() {
+  clearInterval(radarTimer);
+  radarTimer = null;
+  $('movie').innerHTML = icon('play', true);
+  $('movie').setAttribute('aria-label', 'Animar radar');
+}
+function updateLayer() {
+  $('key').innerHTML =
+    icon('layers') + (layer === 'off' ? 'Camadas' : layer === 'radar' ? 'Radar' : meta[layer][0]);
+  $('layerbox').hidden = layer === 'off';
+  $('radar').hidden = layer !== 'radar' || !frames.length;
+  if (layers)
+    layers.set({ mode: layer, t: layer === 'radar' ? radarTime : t, lat: place.lat, lon: place.lon, zone });
+}
+function layerNotice({ text, frames: list }) {
+  $('layertext').textContent = text;
+  frames = list || [];
+  $('radar').hidden = layer !== 'radar' || !frames.length;
+  $('frame').max = max(0, frames.length - 1);
+  $('frame').value = frames.includes(radarTime) ? frames.indexOf(radarTime) : frames.length - 1;
+  if (!frames.length) pauseRadar();
+}
+function setLayer(next) {
+  stop();
+  pauseRadar();
+  radarTime = null;
+  layer = next;
+  if (gridModes.includes(next)) {
+    mode = next;
+    map.jumpTo({
+      center: [place.lon, place.lat],
+      zoom: clamp(map.getZoom(), 6, innerWidth < 870 ? 8.4 : 9.5)
+    });
+  }
+  render();
+}
+$('key').onclick = () => {
+  if (!layers) {
+    notify('Mapa indisponível. Consulte o gráfico.');
+    return;
+  }
+  const choices = [
+    ['off', 'Só o mapa'],
+    [
+      'radar',
+      'Radar recente',
+      'Últimas imagens disponíveis onde houver cobertura. O horário do radar é independente da previsão.'
+    ]
+  ];
+  if (!wn)
+    for (const k of gridModes)
+      choices.push([k, meta[k][0], k === 'rain' ? 'Quantidade em uma hora, em mm' : meta[k][1]]);
+  options(
+    'Camadas do mapa',
+    choices,
+    layer,
+    setLayer,
+    wn
+      ? '<p>O mapa regional usa a previsão principal. Volte a ela para ver a grade.</p>'
+      : '<p>Até nove amostras ao redor do ponto. Use ▶ nos horários para ver como a previsão muda. A grade cobre de ontem até três dias à frente.</p>'
+  );
+};
+$('movie').onclick = () => {
+  if (radarTimer) {
+    pauseRadar();
+    return;
+  }
+  stop();
+  $('movie').innerHTML = icon('pause', true);
+  $('movie').setAttribute('aria-label', 'Pausar radar');
+  radarTimer = setInterval(() => {
+    if (!frames.length) return pauseRadar();
+    radarTime = frames[(frames.indexOf(radarTime) + 1) % frames.length];
+    updateLayer();
+  }, 850);
+};
+$('endradar').onclick = () => setLayer('off');
+$('frame').oninput = () => {
+  pauseRadar();
+  radarTime = frames[+$('frame').value];
+  updateLayer();
+};
+function startMap() {
+  const fail = () => {
+    $('maperror').hidden = false;
+    $('maperror').textContent = 'O mapa não carregou. Use a busca, coordenadas ou sua localização.';
+  };
+  try {
+    map = new maplibregl.Map({
+      container: 'base',
+      style: 'https://tiles.openfreemap.org/styles/liberty',
+      center: [place.lon, place.lat],
+      zoom: 11,
+      attributionControl: false,
+      touchZoomRotate: true,
+      dragRotate: true,
+      pitchWithRotate: false,
+      touchPitch: false,
+      cooperativeGestures: false,
+      locale: {
+        'NavigationControl.ZoomIn': 'Ampliar',
+        'NavigationControl.ZoomOut': 'Reduzir',
+        'NavigationControl.ResetBearing': 'Voltar ao norte'
+      }
+    });
+    map.addControl(new maplibregl.NavigationControl(), 'top-right');
+    map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
+    map.touchZoomRotate.enableRotation();
+    $('pin').hidden = false;
+    marker = new maplibregl.Marker({ element: $('pin') }).setLngLat([place.lon, place.lat]).addTo(map);
+    layers = PointLayers.create(map, layerNotice);
+    let multi = 0;
+    map.on('touchstart', (e) => {
+      if (e.originalEvent.touches.length > 1) multi = Date.now();
+    });
+    map.on('touchend', (e) => {
+      if (e.originalEvent.touches.length) multi = Date.now();
+    });
+    map.on('click', (e) => {
+      if (Date.now() - multi < 420) return;
+      const q = e.lngLat.wrap();
+      choose({ lat: q.lat, lon: q.lng, label: neutral });
+    });
+    map.on('error', (e) => {
+      if (!map.getStyle()?.layers?.length) fail();
+    });
+    map.once('load', () => {
+      $('maperror').hidden = true;
+      const attribution = $('base').querySelector('.maplibregl-ctrl-attrib');
+      if (attribution && innerWidth <= 870) {
+        attribution.removeAttribute('open');
+        attribution.classList.remove('maplibregl-compact-show');
+      }
+    });
+    updateLayer();
+  } catch {
+    fail();
+  }
+}
+
+$('tabs').innerHTML = [...gridModes, 'more']
+  .map(
+    (k) =>
+      '<button data-mode="' +
+      k +
+      '">' +
+      (k === 'more' ? 'Mais ' + icon('down') : icon(k) + meta[k][0]) +
+      '</button>'
+  )
+  .join('');
+$('tabs').onclick = (e) => {
+  const k = e.target.closest('button')?.dataset.mode;
+  if (k === 'more')
+    options(
+      'Indicadores',
+      modes().map((m) => [m, meta[m][0], fp(rows.get(t)?.[m], m)]),
+      mode,
+      setMode
+    );
+  else if (k) setMode(k);
+};
+$('extras').onclick = (e) => {
+  const k = e.target.closest('button')?.dataset.mode;
+  if (k) {
+    setMode(k);
+    toTop();
+  }
+};
+$('alt').onclick = switchSource;
+$('play').onclick = () => {
+  if (timer) {
+    stop();
+    return;
+  }
+  if (layer === 'radar') setLayer('off');
+  const end = t + DAY;
+  timer = setInterval(() => {
+    const next = t + HOUR;
+    if (next >= maxTime() || !rows.has(next)) {
+      stop();
+      notify('Fim do período carregado. Escolha outro dia.');
+      return;
+    }
+    if (next === now() || next >= end) stop();
+    jump(next, true);
+  }, 1050);
+  $('play').innerHTML = icon('pause', true);
+  $('play').setAttribute('aria-label', 'Pausar');
+};
+$('prev').onclick = () => jump(t - HOUR);
+$('next').onclick = () => jump(t + HOUR);
+$('now').onclick = () => {
+  rolling = true;
+  jump(now());
+  if (!task && (problem || Date.now() - (rows.get(t)?.loaded || 0) > 30 * 60000)) refreshWindow(true);
+};
+$('retry').onclick = $('refresh').onclick = () => {
+  stop();
+  refreshWindow(true);
+};
+const plot = $('plot');
+function scrub(e) {
+  const r = plot.getBoundingClientRect(),
+    i = clamp(floor(((e.clientX - r.left) * times.length) / r.width), 0, times.length - 1);
+  if (times[i] !== t) jump(times[i]);
+}
+plot.onpointerdown = (e) => {
+  plot.setPointerCapture(e.pointerId);
+  scrub(e);
+};
+plot.onpointermove = (e) => {
+  if (plot.hasPointerCapture(e.pointerId)) scrub(e);
+};
+plot.onkeydown = (e) => {
+  const next = {
+    ArrowLeft: t - HOUR,
+    ArrowRight: t + HOUR,
+    Home: times[0],
+    End: times.at(-1),
+    ArrowUp: t + HOUR,
+    ArrowDown: t - HOUR
+  }[e.key];
+  if (finite(next)) {
+    e.preventDefault();
+    jump(next);
+  }
+};
+function openDay(date) {
+  rolling = false;
+  const options = clock.hours(date);
+  if (!options.length) {
+    notify('Data indisponível neste fuso.');
+    return;
+  }
+  if (options[0] >= maxTime()) {
+    climate(date.slice(0, 7));
+    return;
+  }
+  jump(options.find((x) => clock.hour(x) === clock.hour(t)) ?? options[floor(options.length / 2)]);
+}
+function climate(initial) {
+  modal('Histórico e clima', '');
+  PointClimate.open($('content'), {
+    ...place,
+    zone,
+    signal: dialogController.signal,
+    initial,
+    onDay: (date) => {
+      closeModal();
+      openDay(date);
+      toTop();
+    }
+  });
+}
+$('archive').onclick = () => climate();
+$('day').onclick = () => {
+  const today = clock.date(now()),
+    days = Array.from({ length: 17 }, (_, i) => PointTime.add(today, i - 2)).filter(
+      (d) => clock.hours(d)[0] < maxTime()
+    );
+  const short = (d) =>
+    new Date(d + 'T12:00Z')
+      .toLocaleDateString('pt-BR', { timeZone: 'UTC', weekday: 'short' })
+      .replace('.', '');
+  modal(
+    'Escolha a data',
+    '<div class="row"><input aria-label="Data" type="date" min="1940-01-01" id="date" value="' +
+      clock.date(t) +
+      '"><button class="link" id="go">Abrir data</button></div><div id="days">' +
+      days
+        .map(
+          (date, i) =>
+            '<button class="' +
+            (date === clock.date(t) ? 'active' : '') +
+            '"><small>' +
+            (['', 'Ontem', 'Hoje', 'Amanhã'][i] || short(date)) +
+            '</small>' +
+            date.slice(8) +
+            '/' +
+            date.slice(5, 7) +
+            '</button>'
+        )
+        .join('') +
+      '</div><p class="meta">Escolha uma data passada para consultar o arquivo. Além do horizonte da previsão, veja como costuma ser o mês.</p><button id="long" class="primary">Ver meses e anos</button>'
+  );
+  $('go').onclick = () => {
+    if (!$('date').value || !$('date').reportValidity()) return;
+    const day = $('date').value;
+    closeModal();
+    openDay(day);
+  };
+  $('days')
+    .querySelectorAll('button')
+    .forEach(
+      (b, i) =>
+        (b.onclick = () => {
+          closeModal();
+          openDay(days[i]);
+        })
+    );
+  $('long').onclick = () => climate();
+};
+$('table').onclick = () => {
+  const rain = mode === 'rain';
+  modal(
+    meta[mode][0] + ' · ' + clock.label(t),
+    '<p class="meta">Horário local do ponto. Escolha uma hora para ver no mapa.</p>' +
+      times
+        .map((time) => {
+          const r = rows.get(time),
+            past = time < now();
+          return (
+            '<button class="option ' +
+            (time === t ? 'active' : '') +
+            '"><span>' +
+            (clock.date(time) !== clock.date(t) ? clock.label(time) + ' · ' : '') +
+            (rain ? interval(time) : clock.hour(time, true)) +
+            '<small>' +
+            (past ? 'Estimativa passada' : rain ? 'Chance de chover ' + chance(r) : 'Previsão') +
+            '</small></span><span>' +
+            fp(r?.[mode], mode) +
+            '</span></button>'
+          );
+        })
+        .join('')
+  );
+  $('content')
+    .querySelectorAll('button')
+    .forEach(
+      (b, i) =>
+        (b.onclick = () => {
+          const time = times[i];
+          closeModal();
+          jump(time);
+          toTop();
+        })
+    );
+};
+$('week').onclick = async () => {
+  const start = clock.date(Math.min(t, maxTime() - 7 * DAY - HOUR)),
+    days = Array.from({ length: 7 }, (_, i) => clock.hours(PointTime.add(start, i)));
+  const flat = days.flat();
+  if (!flat.length) return;
+  modal(meta[mode][0] + ' em sete dias', '<p>Buscando os horários da semana…</p>');
+  const controller = dialogController;
+  await request(flat[0], flat.at(-1) + HOUR);
+  if (controller.signal.aborted) return;
+  const values = flat.map((x) => rows.get(x)?.[mode]).filter(finite);
+  if (!values.length) {
+    $('content').textContent = 'Sem dados para esses dias.';
+    return;
+  }
+  const low = mode === 'rain' ? 0 : min(...values),
+    high = max(...values);
+  $('content').innerHTML =
+    '<p>Escolha um dia e uma hora. As cores mais escuras indicam valores maiores de ' +
+    meta[mode][0].toLowerCase() +
+    '.</p>' +
+    '<div class="hours">Dia<span class="strip"><span>00h</span><span>06h</span><span>12h</span><span>18h</span><span>23h</span></span></div>' +
+    days
+      .map((day) =>
+        !day.length
+          ? ''
+          : '<button class="heat" data-day="' +
+            day[0] +
+            '"><span>' +
+            clock.label(day[0]) +
+            '</span><span class="strip">' +
+            day
+              .map((ts) => {
+                const v = rows.get(ts)?.[mode],
+                  light = finite(v) ? 97 - (62 * (v - low)) / (high - low || 1) : 0;
+                const color = !finite(v)
+                  ? 'repeating-linear-gradient(45deg,#cbd4e1 0 2px,white 2px 5px)'
+                  : 'hsl(215 ' + (ts < now() ? '12' : '80') + '% ' + light + '%)';
+                return (
+                  '<i data-time="' +
+                  ts +
+                  '" title="' +
+                  clock.hour(ts, true) +
+                  ' · ' +
+                  fp(v, mode) +
+                  '" style="background:' +
+                  color +
+                  '"></i>'
+                );
+              })
+              .join('') +
+            '</span></button>'
+      )
+      .join('') +
+    '<p class="meta">De ' +
+    fp(low, mode) +
+    ' a ' +
+    fp(high, mode) +
+    '. Cinza indica o passado estimado, azul a previsão e listras as lacunas. Abra o dia para conferir a incerteza.</p>';
+  $('content')
+    .querySelectorAll('.heat')
+    .forEach(
+      (b) =>
+        (b.onclick = (e) => {
+          const time = Number(e.target.dataset.time);
+          closeModal();
+          rolling = false;
+          if (finite(time)) jump(time);
+          else openDay(clock.date(Number(b.dataset.day)));
+          toTop();
+        })
+    );
+};
+$('how').onclick = () =>
+  modal(
+    'Como ler o gráfico?',
+    (mode === 'rain'
+      ? '<p><b>Vai chover?</b> Veja a chance em porcentagem no gráfico de cima. 70% indica que é provável chover. Essa porcentagem não mede a força nem a duração da chuva.</p>' +
+        '<p><b>Quanto pode cair?</b> Veja a altura das barras embaixo. ' +
+        RainGuide.explanation +
+        '</p><p>É possível ter 80% de chance com apenas 1 mm de água. Uma chuva provável pode ser fraca.</p>' +
+        '<p>' +
+        (wn
+          ? 'No WeatherNext 3 a faixa de chance se refere a pelo menos 0,2 mm na hora. A média inclui cenários secos.'
+          : 'A chance do Open-Meteo se refere a mais de 0,1 mm na hora. O volume é uma previsão separada. Pode incluir neve em equivalente de água.') +
+        '</p>'
+      : '') +
+      '<p>Arraste no gráfico para mudar a hora. A faixa amarela acompanha sua seleção. O fundo cinza marca a noite. As lacunas ficam sem traçado.</p>' +
+      '<p>Depois de cada hora, a previsão dá lugar a uma estimativa passada para a área. Uma medição próxima vem de um instrumento em outro local.</p>' +
+      '<p>Quando disponível, a faixa central vai do percentil 10 ao 90 dos cenários. Não é uma garantia de acerto. A linha principal pode estar fora da faixa de outro modelo.</p>'
+  );
+function sources() {
+  modal(
+    'Fontes e precisão',
+    '<p><b>Local escolhido</b> · ' +
+      escapeHTML(place.label) +
+      ' · ' +
+      coord(place) +
+      '. Os dados cobrem uma área. A altitude é aproximada. Ruas, encostas e vales próximos podem ter tempo diferente.</p>' +
+      '<p>A previsão principal usa a seleção automática do <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Open-Meteo</a>. As faixas de comparação vêm do conjunto GFS. Os últimos dias são estimados por modelos. Datas mais antigas usam o arquivo meteorológico.</p>' +
+      '<p><b>WeatherNext 3</b> · previsões experimentais do Google DeepMind via <a href="https://open-meteo.com/en/docs/google-weathernext3-api" target="_blank" rel="noopener">Open-Meteo</a>. A fonte fornece percentis que permitem estimar faixas de chance. Não é a Weather API do Google. Não use o experimento para decisões de segurança.</p>' +
+      '<p>Buscamos medições brasileiras do INMET, Cemaden e NOAA a até 5 km, limitando a diferença de altitude a 100 m quando possível. A disponibilidade varia por local e horário. A falta de medição não significa tempo seco.</p>' +
+      '<p>Radar recente por <a href="https://www.rainviewer.com/" target="_blank" rel="noopener">RainViewer</a>, para uso pessoal. A detecção de ecos é diferente do volume de água no solo. Consulte os avisos oficiais da sua região.</p>' +
+      '<p>A busca envia o termo e uma referência aproximada ao Photon. A previsão envia o ponto ao Open-Meteo. O mapa usa OpenFreeMap, OpenMapTiles e colaboradores do OpenStreetMap. GPS somente a pedido. Só os favoritos são gravados neste aparelho. O laboratório usa locais públicos fixos.</p>' +
+      '<p><a href="https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/point.md" target="_blank" rel="noopener">Avaliação contínua das previsões</a></p>'
+  );
+}
+$('origin').onclick = sources;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installEvent = e;
+});
+$('intro').onclick = () => {
+  cancelSearch();
+  options(
+    'Tempo no Ponto',
+    [
+      ['saved', 'Pontos salvos'],
+      ['history', 'Histórico e clima', 'Veja o passado ou compare dez anos'],
+      ['wn', wn ? 'Voltar à principal' : 'Ver WeatherNext 3'],
+      ['layers', 'Camadas do mapa'],
+      ['guide', 'Como ler o gráfico?'],
+      ['about', 'Fontes, precisão e privacidade'],
+      ['install', 'Instalar este aplicativo'],
+      ['trip', 'Abrir Tempo no Caminho ↗']
+    ],
+    '',
+    (k) =>
+      ({
+        saved: favorites,
+        history: () => climate(),
+        wn: switchSource,
+        layers: () => $('key').click(),
+        guide: () => $('how').click(),
+        about: sources,
+        install: () => {
+          if (installEvent) {
+            installEvent.prompt();
+            installEvent = null;
+          } else
+            modal(
+              'Instalar no celular',
+              '<p>Abra esta página no Chrome do Android. No menu ⋮, escolha “Adicionar à tela inicial” e depois “Instalar”. No iPhone, use Compartilhar e “Adicionar à Tela de Início”.</p><p>O Tempo no Ponto tem ícone próprio. É preciso internet para obter os mapas e as novas previsões.</p>'
+            );
+        },
+        trip: () => window.open('../', '_blank', 'noopener')
+      })[k](),
+    '<p>Toque no mapa ou procure um lugar. Use dois dedos para ampliar e girar. A bússola volta ao norte.</p>'
+  );
+};
+function tick() {
+  if (document.hidden) return;
+  const time = now(),
+    changed = follow && t !== time;
+  if (changed) t = time;
+  // Uma previsão experimental vencida nunca aparece como passado observado.
+  for (const [ts, row] of forecastMaps[1]) {
+    if (ts < time && row.origin === 'WeatherNext 3') forecastMaps[1].delete(ts);
+  }
+  if (!task && !problem && (changed || !rows.has(t) || Date.now() - rows.get(t).loaded > 30 * 60000))
+    refreshWindow(true);
+  else render();
+}
+document.addEventListener('visibilitychange', () => {
+  stop();
+  pauseRadar();
+  if (!document.hidden) tick();
+});
+window.addEventListener('hashchange', () => {
+  const [raw, stamp] = location.hash.slice(1).split('@'),
+    target = parseCoords(raw);
+  if (!target) return;
+  if (/^\d{13}$/.test(stamp) && +stamp < maxTime()) {
+    t = PointTime.today(+stamp);
+    rolling = false;
+    follow = false;
+  }
+  choose(target);
+});
+setInterval(tick, 60000);
+window.addEventListener('resize', () => render());
+window.addEventListener('online', () => {
+  if (problem) refreshWindow(true);
+});
+const [coordinates, passage] = location.hash.slice(1).split('@');
+const selected = parseCoords(coordinates);
+if (selected && /^\d{13}$/.test(passage) && +passage >= Date.UTC(1940, 0, 1) && +passage < maxTime()) {
+  t = PointTime.today(+passage);
+  rolling = false;
+  follow = false;
+}
+choose(selected || { label: 'Ipanema, Rio de Janeiro', lat: -22.9845, lon: -43.2044 });
+startMap();
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker
+    .register('./sw.js', { scope: './', updateViaCache: 'none' })
+    .catch(() => notify('Modo offline indisponível.'));
+}
