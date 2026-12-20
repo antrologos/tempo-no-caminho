@@ -4,7 +4,7 @@
 
 **Ainda não demonstramos ganho conjunto de segurança e precisão nos aplicativos.** A investigação encontrou sinais úteis para pesquisa e também alternativas que deixariam passar mais chuvas fortes. A regra pública continua a mesma. As simulações a seguir não usam dados pessoais nem representam todas as notificações reais.
 
-### Chuva em 24 trajetos
+### Chuva em 24 trajetos às 20h44 UTC de 20/12/2026
 
 Reexecutamos o cálculo aberto do Caminho 5.16.2 com previsões que existiam antes de cada saída. Das 592 viagens simuladas, 367 tinham medições em todas as paradas e 494 tinham todas as previsões. A interseção foi de 317 viagens, ou 53,5%. As outras 275 continuam sem classificação. Só uma fotografia completa tinha a assinatura exata da versão atual. A reexecução e a série arquivada deram os mesmos totais. São os mesmos casos.
 
@@ -19,6 +19,12 @@ Em **78,6% dos avisos** não choveu nas paradas medidas. O aviso identificou 24 
 ### O aviso ajuda a decidir?
 
 A diferença entre 21,4% e 5,9% mostra separação de risco nesse recorte curto. Se uma ação protege a viagem inteira e custa 10% do prejuízo de pegar chuva, agir só quando houve aviso teria custado 26,8% menos que agir sempre, a melhor das duas políticas fixas. Com custo de 30%, teria custado 26,7% mais que nunca agir. São hipóteses ilustrativas. Não medimos custos pessoais ou proteção real.
+
+### Atualização das 22h53 UTC
+
+O [piloto ampliado](https://github.com/antrologos/tempo-no-caminho/blob/0e7c1f7/reports/journey-skill.md) inclui as viagens anteriores. Das 640 saídas, 353 tinham dados completos. Em 133 com aviso, choveu em 28 e não choveu em 105. Das 220 sem aviso, 14 tiveram chuva. O aviso específico de chuva forte continuou perdendo as quatro ocorrências.
+
+Em 166 saídas comparáveis, a média de ECMWF, GFS e ICON reduziu os falsos de 68 para 67 e as perdas de 6 para 4. A diferença veio de um falso evitado entre Altamira e Pacajá e duas saídas consecutivas de Campo Grande para Dourados, às 14h e 15h UTC. As chuvas de 1,8 e 0,6 mm podem pertencer ao mesmo episódio. A vantagem pode desaparecer em outro dia.
 
 [Como avaliamos as viagens](VIAGENS.md) · [Placar por viagem](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/journey-skill.md)
 
@@ -41,6 +47,12 @@ No [recorte de 19 e 20 de dezembro](https://github.com/antrologos/tempo-no-camin
 O Brier mede o erro médio das probabilidades ao quadrado. Quanto menor, melhor. A última coluna conta horas de chuva forte sem aviso de **qualquer chuva**. A fonte do Ponto estima mais de 0,1 mm. O teste comum usa 0,2 mm.
 
 Na média com o Caminho, o Sudeste passou de 7 para 13 perdas entre 22 chuvas. O Norte passou de 1 para 4 entre 15. No Nordeste não houve chuvas nesse recorte. A ordenação da média com o Ponto por lote, rede e hora, mantendo o número de sinais antes de consultar os instrumentos, teve 374 falsos e 10 perdas. É um diagnóstico de ordenação entre estações. A escolha de uma pessoa em um endereço específico exige outra prova.
+
+### Previsões registradas antes das duas próximas horas
+
+Na [rodada das 22h52 UTC](https://github.com/antrologos/tempo-no-caminho/blob/0884723/reports/near-term.md), 226 de 450 casos encerrados tinham medição. O ajuste bayesiano em teste reduziu os falsos do Caminho de 74 para 71, mantendo 7 perdas, e do Ponto de 129 para 122, mantendo 3. Os erros Brier passaram de 0,1497 para 0,1325 e de 0,3183 para 0,2615. Cada aplicativo manteve seu próprio limite de chuva.
+
+Foram 87 estações e só cinco horários em 20/12. Em 18 casos choveu, nenhum com 6 mm. O benefício apareceu em dois horários no Caminho e quatro no Ponto. Nenhuma das decisões alteradas perdeu chuva. Os ajustes logístico e isotônico deixaram passar mais ocorrências.
 
 ## Chuva nas próximas duas horas
 
@@ -104,6 +116,10 @@ A gama teve diferença de CRPS de +0,000556 mm contra a combinação, com interv
 
 No [estudo dos dois erros](VALIDACAO.md), a combinação teve cinco falsos e 41 perdas a menos que o WeatherNext 3 isolado. Em igualdade de quantidade de sinais, só quatro detecções líquidas a mais. As mesmas séries não constituem uma réplica independente.
 
+### Quanto o GFS acrescentou ao WeatherNext 3?
+
+No contraste exploratório adicional, a combinação reduziu o CRPS em 8,9% frente ao GFS e 0,57% frente ao WeatherNext 3. Com 12 blocos de 14 dias, a diferença contra o WeatherNext 3 foi de −0,00072 mm, com faixa de 99,5% entre −0,00157 e +0,00009. A faixa inclui zero. A vantagem sobre o GFS persistiu com blocos de 7, 14 e 28 dias e na reserva geográfica. Usamos 20 mil reamostragens pareadas, cinco medidas e duas referências por recorte. Os escores já eram conhecidos.
+
 ## Temperatura, vento, umidade e orvalho
 
 **Os ganhos mais claros no piloto ficaram na distribuição do vento e das rajadas.** O EMOS ajusta a previsão central e sua dispersão usando erros passados. O laboratório reestima os parâmetros a cada dia às 09 UTC e aceita apenas medições que já estavam disponíveis nessa hora. Os horizontes de até 6, de 6 a 24 e de 24 a 72 horas são avaliados separadamente.
@@ -128,6 +144,8 @@ Nas rajadas de pelo menos 35 km/h, o maior valor dos quatro modelos acertou 4 oc
 
 [Calibração e cortes de treino](EMOS.md) · [EMOS e CRPS](https://doi.org/10.1175/MWR2904.1) · [Resultados atualizados](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/surface-emos.md)
 
+Na [atualização das 22h53 UTC](https://github.com/antrologos/tempo-no-caminho/blob/0e7c1f7/reports/surface-emos.md), o erro típico do vento caiu de 3,935 para 3,527 km/h em 359 pares. A temperatura passou de 1,449 para 1,422 °C. A umidade e o ponto de orvalho continuaram piores que a mediana. Das 17 rajadas de pelo menos 35 km/h, o EMOS sinalizou 2 e perdeu 15. A atualização inclui o piloto.
+
 ## Critérios para mudar a previsão
 
 **Alinhamento parcial às boas práticas.** Usamos o [guia de verificação do grupo WWRP/WGNE](https://jwgfvr.github.io/forecastverification/) para separar calibração, discriminação, acerto de ocorrência, qualidade espacial e utilidade. Não há certificação externa. O laboratório ainda depende da chegada dos dados, da cobertura dos instrumentos e de repetir os testes fora do verão brasileiro.
@@ -142,5 +160,7 @@ Nas rajadas de pelo menos 35 km/h, o maior valor dos quatro modelos acertou 4 oc
 ### O que continua sem resposta
 
 Uma estação pode perder uma pancada na estrada. Ainda é necessário validar radar quantitativo em tempo real contra instrumentos independentes, verificar cobertura em outros climas e estudar a decisão em trajetos reais. O [Google Weather](https://github.com/antrologos/tempo-no-caminho/blob/ba6c6a4/reports/external.md) teve quatro comparações por minuto, todas secas, no acervo inicial. Uma observação de aeroporto em um minuto não equivale ao acumulado horário.
+
+Às 22h53 UTC, os [quatro primeiros blocos vencidos](https://github.com/antrologos/tempo-no-caminho/blob/0e7c1f7/reports/wn_skill.md) do WeatherNext 3 divergiram do arquivo posterior. Havia 56 pendentes. Nenhuma viagem pôde validar a combinação com essa fonte. Se a cobertura continuar baixa, a prova terminará inconclusiva.
 
 [Dados do estudo inicial](https://github.com/antrologos/tempo-no-caminho/tree/ba6c6a4) · [Rotinas automáticas](https://github.com/antrologos/tempo-no-caminho/commit/d33a0ef) · [Protocolo original](https://github.com/antrologos/tempo-no-caminho/commit/10098eb)
