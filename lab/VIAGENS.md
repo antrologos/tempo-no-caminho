@@ -47,3 +47,10 @@ python3 -B -m lab.journey_skill --data "$DATABASE/data" --output "$DATABASE/repo
 ```
 
 Dados da Open-Meteo, ECMWF, NOAA, DWD, Met Office, INMET e Cemaden/MCTI. Estatísticas históricas do Google DeepMind WeatherNext 3 via Open-Meteo. [Atribuição e limites de uso](EXTERNAS.md).
+
+
+## Quando a decisão ajuda
+
+O [guia internacional de verificação de previsões](https://jwgfvr.github.io/forecastverification/) separa qualidade e valor da decisão. Para a tabela de chuva usamos o modelo simples de custo e perda. Se uma ação protege a viagem toda, custa C e evita uma perda L, seguir o aviso custa C vezes o número de avisos mais L vezes as perdas de chuva. Agir sempre custa C vezes o total de viagens. Nunca agir custa L vezes as viagens chuvosas. Para ganhar das duas políticas fixas, C/L precisa superar a frequência de chuva nas viagens sem aviso e ficar abaixo da frequência nas viagens com aviso. Os pontos de igualdade são empates e os valores apresentados são arredondados.
+
+Se todos ou nenhum recebem sinal, não existe vantagem estrita sobre as duas políticas. Não estimamos os custos de uma pessoa, a eficácia de uma ação ou os benefícios de um desvio. Um aviso no trecho errado ainda pode ajudar quem leva uma capa para a viagem inteira, mas pode ser inútil para quem precisa mudar a velocidade em um trecho. O diagnóstico vale só para a amostra com dados completos.

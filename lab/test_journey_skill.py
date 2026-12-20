@@ -170,3 +170,14 @@ class ArchiveTests(TestCase):
     def test_aware_clock_and_lock(self):
         with self.assertRaises(ValueError):
             j.report(self.fx.data, START.replace(tzinfo=None))
+
+
+class DecisionValueTests(TestCase):
+    def test_protection_break_even(self):
+        from .journey_skill_markdown import value
+        self.assertEqual(value(dict(n=4,hits=0,false_alarms=0,misses=2)),[])
+        self.assertEqual(value(dict(n=4,hits=3,false_alarms=1,misses=0)),[])
+        self.assertIn("nenhuma relação",value(dict(n=10,hits=2,false_alarms=3,misses=2))[0])
+        actual=value(dict(n=317,hits=24,false_alarms=88,misses=12))[0]
+        self.assertIn("21,4%",actual)
+        self.assertIn("5,9%",actual)

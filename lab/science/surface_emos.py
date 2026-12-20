@@ -61,6 +61,7 @@ def load(root, since, end, counts):
     files, panels = batches(root, since, end, Counter())
     forecast = Surface()
     horizons = {}
+    pending_long = None
     inputs = []
     seen = set()
     for batch in files["forecasts"]:
@@ -76,10 +77,14 @@ def load(root, since, end, counts):
             if r["model"] not in MODELS or r.get("operational_only"):
                 continue
             t = utc(r["valid_at"])
-            if not decision < t < end or t-decision > MAX_LEAD:
+            if not decision < t or t-decision > MAX_LEAD:
                 continue
             if not same_point(r, panel) or not hour_matches(r, t, required=True):
                 counts["incompatible_forecast"] += 1
+                continue
+            if t >= end:
+                if t-decision >= DAY and (pending_long is None or t < pending_long):
+                    pending_long = t
                 continue
             frame = frames[r["point_id"], t, r["region"]]
             if r["model"] in frame:
@@ -122,6 +127,8 @@ def load(root, since, end, counts):
     counts["forecast_batches"] = len(seen)
     counts["observation_hours"] = len(obs)
     counts["retransmissions"] = sum(len(v)-1 for v in obs.values())
+    if pending_long is not None:
+        counts["first_pending_24h_valid_at"] = sources.iso(pending_long)
     forecast.latest.update(horizons)
     return forecast.latest, obs, sources.digest(json.dumps(sorted(inputs)).encode())
 
@@ -178,7 +185,9 @@ def evaluate(data, as_of):
     for index, frame in latest.items():
         name = index[3] if len(index) == 4 else "latest"
         panels[name][index[:3]] = frame
+    pending = counts.pop("first_pending_24h_valid_at", None)
     return dict(protocol=VERSION, publish_allowed=False, as_of=sources.iso(as_of), members=list(CORE),
+                first_pending_24h_valid_at=pending,
                 train_days=TRAIN.days, test_days=TEST.days, min_train=MIN_TRAIN, counts=counts,
                 min_sample=MIN_SAMPLE, events=EVENTS, alarm_probability=ALERT,
                 max_lead_h=MAX_LEAD/HOUR, observation_grace_h=GRACE/HOUR, inputs_sha256=inputs,
@@ -288,6 +297,9 @@ def markdown(report):
             n = row["n"]
             lines.append(f"| {horizon} | {FIELDS[key][0]} | {n} / {row['fitted'].get('opportunities', 0)} | "
                          f"{n} / {row['inventory'].get('opportunities', 0)} | {crps} |")
+    pending = report["first_pending_24h_valid_at"]
+    if pending:
+        lines.extend(["", f"Próxima validade registrada com pelo menos 24h de antecedência em {pending}."])
     lines.extend(["", "Os alertas reais do aparelho dependem de outras regras. Consulte "
                   "[o JSON](surface-emos.json) para denominadores, lacunas, controles e regiões. "
                   "Nenhum resultado autoriza promoção automática.", ""])

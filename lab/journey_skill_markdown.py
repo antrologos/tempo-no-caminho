@@ -22,7 +22,25 @@ def _baseline(section):
     if rain["hits"]:
         lines += [f'Dos {rain["hits"]} acertos de chuva na viagem, {rain["hits_without_shared_stop"]} '
                   'não tiveram uma única parada com aviso e chuva juntos.', ""]
-    return lines
+    return lines + value(rain)
+
+
+def value(rain):
+    """Faixa de custo/perda em que usar o aviso vence as duas políticas fixas."""
+    warned = rain["hits"] + rain["false_alarms"]
+    silent = rain["n"] - warned
+    if not warned or not silent:
+        return []
+    low, high = rain["misses"]/silent, rain["hits"]/warned
+    assumption = ("O cálculo hipotético pressupõe uma só decisão de proteção por viagem, "
+                  "custo fixo e prevenção de todo o prejuízo de pegar chuva.")
+    if low >= high:
+        return ["Neste recorte, agir conforme os avisos não superou ao mesmo tempo agir sempre "
+                "e nunca agir para nenhuma relação entre custo e perda. " + assumption, ""]
+    return [f"Choveu em {pct(high)} das viagens com aviso e em {pct(low)} das viagens sem aviso. "
+            f"Neste recorte, agir conforme o aviso superou agir sempre e nunca agir quando "
+            f"o custo da proteção ficou entre {pct(low)} e {pct(high)} do prejuízo evitável. "
+            + assumption, ""]
 
 
 def _pairs(section):
