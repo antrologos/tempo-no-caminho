@@ -1,6 +1,6 @@
 # As correções melhoram as próximas previsões?
 
-Corte de 2026-12-20T16:25:05Z · Horários em UTC · Ensaio br-rain-v1.
+Corte de 2026-12-20T16:48:12Z · Horários em UTC · Ensaio br-rain-v1.
 
 **Os aplicativos continuam com as previsões originais.** As alternativas ficam registradas antes de cada hora. Um candidato só entra na comparação se houver medição correspondente.
 
