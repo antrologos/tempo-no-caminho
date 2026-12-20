@@ -13,6 +13,11 @@ from xml.etree import ElementTree as ET
 from . import sources as s
 from .lightning import BASE, _text, _timestamp, _utc
 
+PRODUCT = "NOAA/NESDIS Enterprise RRQPEF AWIPS G19 v1r1"
+BUCKET = "noaa-enterprise-rainrate-pds"
+ENTERPRISE_BASE = f"https://{BUCKET}.s3.amazonaws.com/"
+DIRECTORY = "G19/ABI-L2-FLDK-RRQPE-AWIPS/"
+ENTERPRISE_KEY = re.compile(r"RRQPEF_v1r1_g19_s([0-9]{15})_e([0-9]{15})_c([0-9]{15})\.nc")
 SIZE, KM = 101, 2.0
 SIDE = 5424
 MAX_AGE = timedelta(minutes=20)
@@ -33,16 +38,30 @@ def _prefix(dt):
     return dt.strftime("ABI-L2-RRQPEF/%Y/%j/%H/")
 
 
+def _enterprise_prefix(dt):
+    return DIRECTORY + dt.strftime("%Y/%m/%d/%H/")
+
+
+def _enterprise_time(stamp):
+    value = datetime.strptime(stamp[:-1], "%Y%m%d%H%M%S").replace(
+        microsecond=int(stamp[-1])*100_000, tzinfo=s.UTC)
+    if value.strftime("%Y%m%d%H%M%S") != stamp[:-1]:
+        raise ValueError("hora Enterprise inválida")
+    return value
+
+
 def _catalog(payload, prefix, now):
     if len(payload) > MAX_CATALOG or b"<!DOCTYPE" in payload.upper():
         raise ValueError("catálogo inválido")
     root = ET.fromstring(payload)
-    if (root.findtext("{*}Name") != "noaa-goes19" or root.findtext("{*}Prefix") != prefix
+    bucket, pattern = ((BUCKET, ENTERPRISE_KEY) if prefix.startswith(DIRECTORY)
+                       else ("noaa-goes19", KEY))
+    if (root.findtext("{*}Name") != bucket or root.findtext("{*}Prefix") != prefix
             or root.findtext("{*}IsTruncated") != "false"):
         raise ValueError("origem ou paginação do catálogo")
     for entry in root.findall("{*}Contents"):
         key = entry.findtext("{*}Key", "")
-        if key.startswith(prefix) and KEY.fullmatch(key[len(prefix):]):
+        if key.startswith(prefix) and pattern.fullmatch(key[len(prefix):]):
             if _utc(datetime.fromisoformat(entry.findtext("{*}LastModified").replace("Z", "+00:00"))) <= now:
                 yield key, int(entry.findtext("{*}Size"))
 
@@ -50,16 +69,20 @@ def _catalog(payload, prefix, now):
 def _select(entries, now):
     selected = {}
     for key, size in entries:
-        match = KEY.fullmatch(key.split("/")[-1])
+        pattern, stamp, prefix = ((ENTERPRISE_KEY, _enterprise_time, _enterprise_prefix)
+                                  if key.startswith(DIRECTORY) else (KEY, _timestamp, _prefix))
+        match = pattern.fullmatch(key.split("/")[-1])
         if not match:
             continue
-        start, end, created = map(_timestamp, match.groups())
-        if (key != _prefix(start) + match.group() or not end <= created <= now
+        start, end, created = map(stamp, match.groups())
+        if (key != prefix(start) + match.group() or not end <= created <= now
                 or not 480 <= (end-start).total_seconds() <= 660):
             continue
         if start not in selected or created > selected[start][0]:
             selected[start] = created, end, key, size
     scans = [(start, *selected[start][1:]) for start in sorted(selected)[-3:]]
+    if len({scan[2].startswith(DIRECTORY) for scan in scans}) > 1:
+        raise Unavailable("produtos GOES incompatíveis")
     if not scans:
         raise Unavailable("nenhum quadro GOES-19 disponível no corte")
     if now - scans[-1][1] > MAX_AGE:
@@ -145,6 +168,22 @@ def _rates(raw, flags, attrs, inside):
     return values
 
 
+def _enterprise_quality(rate, flags):
+    import numpy as np
+
+    # Cada bit não nulo indica um problema, inclusive dados de entrada ausentes.
+    # Alguns arquivos têm também -9990, excluído pelo intervalo válido.
+    return (rate.dtype.kind == "i" and rate.dtype.itemsize == 2 and flags.dtype == np.dtype("i1")
+            and _text(rate.attrs["ancillary_variables"]) == "DQF"
+            and _text(flags.attrs["standard_name"]) == "status_flag"
+            and _text(flags.attrs["long_name"]).startswith("Rainfall Rate - QPE output quality flags (0-No/1-Yes)")
+            and _scalar(flags.attrs, "_FillValue") == -1
+            and _scalar(rate.attrs, "_FillValue") == -999
+            and np.array_equal(rate.attrs["valid_range"], [0, 1000])
+            and abs(_scalar(rate.attrs, "scale_factor") - .1) < 1e-7
+            and _scalar(rate.attrs, "add_offset") == 0)
+
+
 def _decode(payload, scan, sites):
     import h5py
     import numpy as np
@@ -153,21 +192,28 @@ def _decode(payload, scan, sites):
     if len(payload) != size:
         raise ValueError("tamanho do quadro divergente")
     with h5py.File(BytesIO(payload), "r") as data:
+        enterprise = key.startswith(DIRECTORY)
+        identity = ({"platform": "GOES 19", "instrument": "ABI", "production_environment": "prod",
+                     "scene_id": "Full Disk"} if enterprise else {"platform_ID": "G19"})
         if (_text(data.attrs["dataset_name"]) != key.split("/")[-1]
-                or _text(data.attrs["platform_ID"]) != "G19"
+                or any(_text(data.attrs[k]) != v for k, v in identity.items())
                 or _text(data.attrs["production_data_source"]) != "Realtime"):
             raise ValueError("identidade do quadro divergente")
         for name, expected in (("start", start), ("end", end)):
             stamp = _text(data.attrs["time_coverage_" + name])
+            # O Enterprise preserva décimos de segundo no nome e trunca no cabeçalho.
+            if enterprise:
+                expected = expected.replace(microsecond=0)
             if _utc(datetime.fromisoformat(stamp.replace("Z", "+00:00"))) != expected:
                 raise ValueError("hora interna do quadro divergente")
         rate, flags = data["RRQPE"], data["DQF"]
-        if (rate.shape != (SIDE, SIDE) or flags.shape != rate.shape
-                or rate.dtype.kind != "u" or rate.dtype.itemsize != 2 or flags.dtype != np.dtype("u1")
+        quality = (_enterprise_quality(rate, flags) if enterprise else
+                   rate.dtype.kind == "u" and rate.dtype.itemsize == 2 and flags.dtype == np.dtype("u1")
+                   and _text(flags.attrs["flag_meanings"]).split()[0] == "good_quality_qf"
+                   and flags.attrs["flag_values"][0] == 0 and _scalar(flags.attrs, "_FillValue") != 0)
+        if (rate.shape != (SIDE, SIDE) or flags.shape != rate.shape or not quality
                 or _text(rate.attrs["units"]) != "mm h-1" or _text(rate.attrs["standard_name"]) != "rainfall_rate"
-                or _text(rate.attrs["grid_mapping"]) != "goes_imager_projection"
-                or _text(flags.attrs["flag_meanings"]).split()[0] != "good_quality_qf"
-                or flags.attrs["flag_values"][0] != 0 or _scalar(flags.attrs, "_FillValue") == 0):
+                or _text(rate.attrs["grid_mapping"]) != "goes_imager_projection"):
             raise ValueError("campo, unidade ou qualidade RRQPE incompatível")
         grid = _grid(data)
         # Ler uma vez por quadro. Decodificar em float só os recortes solicitados.
@@ -191,12 +237,13 @@ def _read(entries, now, sites, load):
         raise Unavailable(f"falha na coleta GOES-19: {exc}") from exc
 
 
-def frames(now, sites, *, fetch=_fetch):
+def frames(now, sites, *, fetch=_fetch, enterprise=True):
     """Três quadros consecutivos. Somente os dois catálogos horários mais recentes."""
     now = _utc(now)
-    entries = (entry for prefix in (_prefix(now), _prefix(now - timedelta(hours=1)))
-               for entry in _catalog(fetch(BASE + "?list-type=2&prefix=" + prefix, MAX_CATALOG), prefix, now))
-    return _read(entries, now, sites, lambda key: fetch(BASE + key, MAX_FILE))
+    base, folder = (ENTERPRISE_BASE, _enterprise_prefix) if enterprise else (BASE, _prefix)
+    entries = (entry for prefix in (folder(now), folder(now - timedelta(hours=1)))
+               for entry in _catalog(fetch(base + "?list-type=2&prefix=" + prefix, MAX_CATALOG), prefix, now))
+    return _read(entries, now, sites, lambda key: fetch(base + key, MAX_FILE))
 
 
 def replay(directory, now, sites):
@@ -209,7 +256,10 @@ def replay(directory, now, sites):
             return src.read(limit + 1)
 
     def entries():
-        if (directory / "catalog.xml").is_file():
+        if (directory / "enterprise.xml").is_file():
+            for filename, dt in (("enterprise.xml", now), ("enterprise-previous.xml", now-timedelta(hours=1))):
+                yield from _catalog(local(filename, MAX_CATALOG), _enterprise_prefix(dt), now)
+        elif (directory / "catalog.xml").is_file():
             # Catálogo salvo no ensaio das horas cheias, apenas o prefixo da hora anterior.
             yield from _catalog(local("catalog.xml", MAX_CATALOG), _prefix(now - timedelta(hours=1)), now)
         else:
@@ -217,6 +267,8 @@ def replay(directory, now, sites):
                 match = KEY.fullmatch(path.name)
                 if match:
                     yield _prefix(_timestamp(match[1])) + path.name, path.stat().st_size
+                elif match := ENTERPRISE_KEY.fullmatch(path.name):
+                    yield _enterprise_prefix(_enterprise_time(match[1])) + path.name, path.stat().st_size
 
     return _read(entries(), now, sites, lambda key: local(Path(key).name, MAX_FILE))
 

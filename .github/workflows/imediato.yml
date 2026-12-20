@@ -52,9 +52,15 @@ jobs:
         run: |
           args=()
           if [ "$DISABLED" != true ]; then args+=(--goes); fi
-          python3 -m lab.nowcast --store "$NOWCAST/experiments/imediato-v1" \
-            --cache "$RUNNER_TEMP/cache" --freeze "${args[@]}" --output "$NOWCAST/reports"
-          head -n 24 "$NOWCAST/reports/nowcast.md" >> "$GITHUB_STEP_SUMMARY"
+          set -o pipefail
+          status=$(python3 -m lab.nowcast --store "$NOWCAST/experiments/imediato-v1" \
+            --cache "$RUNNER_TEMP/cache" --freeze "${args[@]}" --output "$NOWCAST/reports")
+          echo "$status"
+          if [[ "$GITHUB_EVENT_NAME" == push && "$status" == already_issued && "$DISABLED" != true ]]; then
+            echo 'Teste de leitura GOES após atualização, sem substituir a emissão anterior.' >> "$GITHUB_STEP_SUMMARY"
+            python3 -m lab.goes_rain | tee -a "$GITHUB_STEP_SUMMARY" || echo "::warning::Leitura GOES indisponível"
+          fi
+          sed '/^A comparação usa janelas completas/,$d' "$NOWCAST/reports/nowcast.md" >> "$GITHUB_STEP_SUMMARY"
       - name: Publicar resultados e emissões sem sobrescrever execuções anteriores
         run: |
           cd "$NOWCAST"

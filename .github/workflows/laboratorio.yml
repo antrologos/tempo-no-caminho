@@ -130,7 +130,7 @@ jobs:
             git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Registrar ensaio prospectivo $(date -u +%FT%TZ)"
             git push origin HEAD:refs/heads/lab-open-data
           fi
-      - name: Testar a calibração nas duas horas seguintes e o movimento de chuva do GOES-19
+      - name: Testar a calibração nas duas horas seguintes e o movimento de chuva do GOES-19 Enterprise
         id: near
         if: steps.shadow.outcome == 'success'
         continue-on-error: true
@@ -228,7 +228,7 @@ jobs:
             exit 0
           fi
           python3 -m lab.nowcast --data "$DATABASE/data" --output "$DATABASE/reports" --store "$NOWCAST/experiments/imediato-v1"
-          head -n 17 "$DATABASE/reports/nowcast.md" >> "$GITHUB_STEP_SUMMARY"
+          sed '/^A comparação usa janelas completas/,$d' "$DATABASE/reports/nowcast.md" >> "$GITHUB_STEP_SUMMARY"
       - name: Comparar os ajustes por região, antecedência e tipo de chuva
         id: calibration
         continue-on-error: true

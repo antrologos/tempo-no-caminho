@@ -23,6 +23,13 @@ def key(end, lag=5):
             f"_e{end:%Y%j%H%M%S}0_c{created:%Y%j%H%M%S}0.nc")
 
 
+def new_key(end):
+    start = end - timedelta(seconds=570)
+    created = end + timedelta(seconds=60)
+    return (g._enterprise_prefix(start) + f"RRQPEF_v1r1_g19_s{start:%Y%m%d%H%M%S}6"
+            f"_e{end:%Y%m%d%H%M%S}5_c{created:%Y%m%d%H%M%S}8.nc")
+
+
 def catalog(prefix, keys, size=4, published=NOW):
     rows = "".join(f"<Contents><Key>{k}</Key><Size>{size}</Size>"
                    f"<LastModified>{published.isoformat()}</LastModified></Contents>"
@@ -33,6 +40,30 @@ def catalog(prefix, keys, size=4, published=NOW):
 
 
 class ServiceTests(TestCase):
+    def test_enterprise_is_current_and_uses_original_deadline(self):
+        calls = []
+
+        def fetch(url, limit):
+            self.assertTrue(url.startswith(g.ENTERPRISE_BASE))
+            calls.append(url)
+            if "?" not in url:
+                return b'file'
+            prefix = url.split('prefix=')[1]
+            xml = catalog(prefix, map(new_key, ENDS))
+            with self.assertRaises(ValueError):
+                list(g._catalog(xml, prefix, NOW))
+            return xml.replace(b"noaa-goes19", g.BUCKET.encode())
+
+        with patch.object(g, "_decode", side_effect=lambda raw, scan, sites: scan[1]):
+            self.assertEqual(g.frames(NOW, {}, fetch=fetch), [t+timedelta(seconds=.5) for t in ENDS[1:]])
+        self.assertEqual(len(calls), 5)
+        self.assertEqual(calls[-1], g.ENTERPRISE_BASE+new_key(END))
+        prefix = g._enterprise_prefix(END)
+        future = catalog(prefix, map(new_key, ENDS), published=NOW+timedelta(seconds=1))
+        self.assertFalse(list(g._catalog(future.replace(b"noaa-goes19", g.BUCKET.encode()), prefix, NOW)))
+        with self.assertRaisesRegex(g.Unavailable, "incompatíveis"):
+            g._select([(new_key(ENDS[0]), 4), (key(ENDS[1]), 4), (new_key(ENDS[2]), 4)], NOW)
+
     def test_budget_rollover_and_revisions(self):
         requests = []
         keys = [key(t) for t in ENDS] + [key(END, 7), key(END, 400)]
@@ -42,7 +73,7 @@ class ServiceTests(TestCase):
             return catalog(url.split("prefix=")[1], keys) if "?" in url else b"file"
 
         with patch.object(g, "_decode", side_effect=lambda raw, scan, sites: scan[1]):
-            self.assertEqual(g.frames(NOW, {}, fetch=fetch), ENDS[1:])
+            self.assertEqual(g.frames(NOW, {}, fetch=fetch, enterprise=False), ENDS[1:])
         self.assertEqual(len(requests), 5)
         self.assertEqual(sum(size for _, size in requests), 2 * 65536 + 3 * 5 * 1024**2)
         self.assertEqual(requests[-1][0], g.BASE + key(END, 7))
@@ -55,7 +86,7 @@ class ServiceTests(TestCase):
                 result = catalog(url.split("prefix=")[1], map(key, ENDS), size, published)
                 return result.replace(b"false", b"true") if broken else result
             with self.assertRaises(g.Unavailable):
-                g.frames(NOW, {}, fetch=fetch)
+                g.frames(NOW, {}, fetch=fetch, enterprise=False)
 
     def test_replay_catalog_respects_publication(self):
         keys = [key(t) for t in ENDS]
@@ -88,7 +119,7 @@ GRID = (6378137., 6356752.31414, 35786023., -75., -.151844, .000056, .151844, -.
 SITE = {"latitude": -22.9, "longitude": -43.2}
 
 
-def sample(units="mm h-1"):
+def sample(units="mm h-1", enterprise=False, flag=0, platform="GOES 19"):
     import h5py
     import numpy as np
 
@@ -97,6 +128,9 @@ def sample(units="mm h-1"):
         data.attrs.update(dataset_name=Path(key(END)).name, platform_ID="G19",
                           production_data_source="Realtime", time_coverage_end=END.isoformat(),
                           time_coverage_start=(END-timedelta(seconds=570)).isoformat())
+        if enterprise:
+            data.attrs.update(dataset_name=Path(new_key(END)).name, platform=platform, instrument="ABI",
+                              scene_id="Full Disk", production_environment="prod")
         projection = data.create_dataset("goes_imager_projection", data=0)
         projection.attrs.update(sweep_angle_axis="x", grid_mapping_name="geostationary",
                                 latitude_of_projection_origin=0, longitude_of_projection_origin=GRID[3],
@@ -105,18 +139,43 @@ def sample(units="mm h-1"):
             axis = data.create_dataset(name, data=np.arange(g.SIDE))
             axis.attrs.update(add_offset=offset, scale_factor=step, units="rad")
         shape = (g.SIDE, g.SIDE)
-        flags = data.create_dataset("DQF", shape, dtype="u1", chunks=True)
+        flags = data.create_dataset("DQF", shape, dtype="i1" if enterprise else "u1", chunks=True)
         flags.attrs.update(flag_meanings="good_quality_qf bad_quality_qf", flag_values=[0, 1], _FillValue=255)
-        rate = data.create_dataset("RRQPE", shape, dtype="u2", chunks=True)
+        rate = data.create_dataset("RRQPE", shape, dtype="i2" if enterprise else "u2", chunks=True)
         rate.attrs.update(units=units, standard_name="rainfall_rate", grid_mapping="goes_imager_projection",
                           scale_factor=.1, add_offset=0, _FillValue=65535, valid_range=[0, 65530])
         row, col, _ = g._indices(SITE, GRID)
+        if enterprise:
+            rate.attrs.update(ancillary_variables="DQF", _FillValue=-999, valid_range=[0, 1000])
+            flags.attrs.update(_FillValue=-1, standard_name="status_flag",
+                               long_name="Rainfall Rate - QPE output quality flags (0-No/1-Yes): Bit 0")
+            flags[row[50, 50], col[50, 50]] = flag
         rate[row[50, 50], col[50, 50]] = 14
     return buffer.getvalue()
 
 
 @skipUnless(find_spec("h5py") and find_spec("numpy"), "h5py e numpy opcionais")
 class DecodeTests(TestCase):
+    def test_enterprise_bitmask_units_and_identity(self):
+        import numpy as np
+        def read(**args):
+            data = sample(enterprise=True, **args)
+            scan = g._select([(new_key(t), len(data)) for t in ENDS], NOW)[-1]
+            return g._decode(data, scan, {"p": SITE})[1]["p"][50, 50]
+        self.assertAlmostEqual(read(), 1.4)
+        self.assertTrue(np.isnan(read(flag=64)))
+        with self.assertRaises(ValueError):
+            read(platform="GOES 18")
+        with self.assertRaises(ValueError):
+            read(units="mm")
+
+    def test_new_detection_does_not_count_previous_alerts_twice(self):
+        from .goes_check import score
+        dry, wet = {"p6": 0}, {"p6": .3}
+        cases = [(6.,6.,wet), (6.,6.,dry), (6.,2.,dry), (0.,7.,dry), (0.,6.,wet)]
+        result = score(cases,6,"p6")
+        self.assertEqual((result["new_hits"], result["new_false"], result["still_missed"]), (1,1,1))
+
     def test_quality_masks(self):
         import numpy as np
 

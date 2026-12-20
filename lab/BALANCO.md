@@ -29,6 +29,17 @@ Em 1.667 pares, houve 13 horas com pelo menos 6 mm em sete estações. Na recons
 - **WeatherNext 3.** Em 1.621 pares, aceitar também o cenário de volume alto do modelo (percentil 90 de pelo menos 6 mm) recuperou duas das 13 e criou sete falsos avisos. A faixa entre os percentis 10 e 90 incluiu 93,8% das medições, mas nenhum dos 13 volumes fortes. Prever que a chuva ultrapassa 6 mm difere de acertar o volume. Essa consulta ao histórico foi feita depois dos eventos. O laboratório separa esse resultado das previsões registradas antecipadamente.
 - **Google Weather.** O teste por minuto compara a indicação de precipitação no horário do boletim de um aeroporto. Não equivale à medição de milímetros acumulados na hora. A [avaliação separada](EXTERNAS.md) identifica cobertura, recusas e pendências. A API também não comprova o que o aplicativo do Google mostrou em um celular.
 
+## O satélite recuperado teria ajudado?
+
+O [produto atualizado da NOAA](GOES_RAIN.md) permitiu recuperar 75 imagens. Reconstituímos 25 horas seguidas para os 90 locais do painel nacional. Para cada hora só entraram imagens já publicadas seis minutos antes do início. Usamos movimento quando validado e, nos demais casos com taxa válida, mantivemos essa taxa até o fim da hora. Comparamos a nova indicação com o sinal de 30% de probabilidade do Caminho aberto já registrado antes de cada hora. A comparação tem 1.667 pares, incluindo mais horas do que o ensaio bayesiano.
+
+| Chuva na hora | Ocorrências | Acertos atuais | Falsos atuais | Acertos adicionais ao aceitar também o satélite | Falsos adicionais | Ainda perdidas |
+|---|---:|---:|---:|---:|---:|---:|
+| Pelo menos 0,2 mm | 82 | 54 | 276 | 2 | 14 | 26 |
+| Pelo menos 6 mm | 13 | 0 | 0 | 1 | 11 | 12 |
+
+Houve movimento validado em 26 das 2.250 combinações, 19 delas com medição e previsão original. Nessas 19, o erro absoluto médio foi de 2,24 mm ao deslocar a chuva e 1,69 mm ao manter a taxa. Esses resultados desaconselham adicionar automaticamente o sinal aos avisos. A análise é retrospectiva, tem só dois dias e compara medições pontuais com estimativas de área. As perdas do satélite e do WeatherNext podem coincidir. Não some os acertos.
+
 ## O que mudaria na viagem
 
 Em 520 saídas simuladas por 24 trajetos, havia previsão e medição em 851 de 1.125 passagens. Em 15 dessas 851, a estação mediu pelo menos 2 mm na hora seguinte. Doze tinham chance de chuva comum de pelo menos 30% e sete mostraram trovoada, só uma com antecedência. Nenhum dos 15 casos acionou o aviso específico de intensidade pela previsão horária aberta. Os sinais podem coincidir. A simulação usa o código dos aplicativos, GPS e áudio simulados, sem histórico pessoal ou respostas reais por minuto.
@@ -61,4 +72,10 @@ do
   python3 -m lab."$estudo" --data "$amostra/data" --output "$amostra/reports" --as-of 2026-12-20T17:13:22Z
 done
 python3 -m lab.short_verify --spacing
+```
+
+Para reproduzir o ensaio adicional do satélite, o comando abaixo baixa os catálogos e quadros públicos da NOAA, cerca de 131 MiB. Retire `--capture` para repetir o teste com a cópia local. A reprodução usa o horário de publicação dos arquivos disponíveis no catálogo consultado. Uma eventual substituição de arquivos pela NOAA pode alterar a amostra.
+
+```sh
+python3 -m lab.goes_check --data "$amostra/data" --archive "$amostra/enterprise" --capture
 ```

@@ -133,6 +133,9 @@ def issue(data,folder,now,clock,provider):
     fits,models,signature = load_models(data,folder,now)
     raw = dict(inputs(data,now,first))
     info,images = satellite(now,first,provider)
+    from . import goes_rain
+    if provider is goes_rain.frames:
+        info['product'] = goes_rain.PRODUCT
     rows = []
     for end in (first+HOUR,first+2*HOUR):
         if end>sh.LOCK:

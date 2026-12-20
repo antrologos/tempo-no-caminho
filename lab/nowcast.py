@@ -276,6 +276,8 @@ def issue(folder, cache, *, clock=s.now, fetch=fetch_blu, goes=None, radar=radar
     meta, frames = {'glm':glm, 'blu':blu}, {}
     for name, provider in [('goes', goes), ('radar', radar)]:
         meta[name], frames[name] = fields(provider, decision)
+        if provider is goes_rain.frames:
+            meta[name]['product'] = goes_rain.PRODUCT
     # A janela imediata começa no primeiro minuto inteiro futuro com >= 60 s
     # de margem. A verificação usa outra previsão, na grade fixa dos sensores.
     immediate = clock().replace(second=0, microsecond=0)+2*MIN
@@ -481,6 +483,9 @@ def markdown(result):
             lines.append(f"- RRQPE · {label} · {n}")
     if result['latest']:
         doc = result['latest']
+        product = doc['sources']['goes'].get('product')
+        if product == goes_rain.PRODUCT:
+            lines += ['', f"Produto da última rodada · {goes_rain.PRODUCT}."]
         lines += ['', f"Última emissão concluída em {doc['sealed']}. Janelas imediatas a partir de "
                   f"{doc['immediate']}. Janelas para verificação a partir de {doc['start']}.", '',
                   'Os acumulados imediatos estão no campo `latest.rows[ponto].immediate` do '
