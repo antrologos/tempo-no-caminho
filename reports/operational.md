@@ -1,6 +1,6 @@
 # Previsão do aplicativo nos instrumentos
 
-Corte das observações em 2026-12-20T12:36:38Z. Foram lidos 12 lotes. 9930 previsões de ponto e hora ainda aguardam a validade.
+Corte das observações em 2026-12-20T14:13:40Z. Foram lidos 12 lotes. 9390 previsões de ponto e hora ainda aguardam a validade.
 
 O cálculo usa o código do aplicativo em uma estação por vez. Inclui quatro modelos detalhados e três conjuntos. Ficam de fora deslocamento, pontos vizinhos, modelos extras, rodadas anteriores e a API do Google. A série do Cemaden é provisória.
 
@@ -16,58 +16,78 @@ Cada previsão é de um ponto para uma hora. A versão atual está marcada com �
 
 | Versão e motor | Lotes | Registradas | Pendentes | Sem medição | Duplicatas | Avaliadas antecipadamente | Reconstituídas com medição |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| 5.15.1 · 218de960 ★ | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 5.16.0 · e28c3959 ★ | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 5.4.0 · 3d4eb578 | 4 | 4640 | 1920 | 821 | 0 | 0 | 1899 |
-| 5.7.1 · 2d3a9388 | 2 | 2610 | 1350 | 392 | 0 | 868 | 0 |
+| 5.7.1 · 2d3a9388 | 2 | 2610 | 1170 | 445 | 0 | 995 | 0 |
 | 5.9.0 · 45bcfcd4 | 2 | 2560 | 1620 | 136 | 0 | 804 | 0 |
-| 5.14.2 · cf7fb2c8 | 2 | 2610 | 2430 | 129 | 0 | 51 | 0 |
-| 5.15.0 · 218de960 | 2 | 2610 | 2610 | 0 | 0 | 0 | 0 |
+| 5.14.2 · cf7fb2c8 | 2 | 2610 | 2250 | 182 | 0 | 178 | 0 |
+| 5.15.0 · 218de960 | 2 | 2610 | 2430 | 43 | 90 | 47 | 0 |
 
 ## Calculado antes da hora avaliada
 
 | Versão | Rede | Região | Antecedência | Pares / possíveis | Eventos | Brier app | Brier pesos iguais | Falsos / perdas do app | WN3 · pares / erro app / erro P50 |
 |---|---|---|---|---:|---:|---:|---:|---:|---:|
-| 5.14.2 · cf7fb2c | INMET | Centro-Oeste | 1-6h | 3/10 | 1 | 0,039 | 0,045 | 0 / 0 | 0 / — / — |
-| 5.14.2 · cf7fb2c | INMET | Nordeste | 1-6h | 4/10 | 0 | 0,012 | 0,007 | 0 / 0 | 0 / — / — |
-| 5.14.2 · cf7fb2c | INMET | Norte | 1-6h | 5/10 | 0 | 0,158 | 0,159 | 3 / 0 | 0 / — / — |
-| 5.14.2 · cf7fb2c | INMET | Sudeste | 1-6h | 4/10 | 0 | 0,000 | 0,000 | 0 / 0 | 0 / — / — |
+| 5.14.2 · cf7fb2c | CEMADEN | Centro-Oeste | 0-1h | 0/4 | — | — | — | — | 0 / — / — |
+| 5.14.2 · cf7fb2c | CEMADEN | Centro-Oeste | 1-6h | 0/12 | — | — | — | — | 0 / — / — |
+| 5.14.2 · cf7fb2c | CEMADEN | Nordeste | 0-1h | 11/14 | 0 | 0,002 | 0,002 | 0 / 0 | 0 / — / — |
+| 5.14.2 · cf7fb2c | CEMADEN | Nordeste | 1-6h | 11/42 | 0 | 0,002 | 0,002 | 0 / 0 | 0 / — / — |
+| 5.14.2 · cf7fb2c | CEMADEN | Norte | 0-1h | 9/14 | 0 | 0,054 | 0,054 | 3 / 0 | 0 / — / — |
+| 5.14.2 · cf7fb2c | CEMADEN | Norte | 1-6h | 9/42 | 0 | 0,061 | 0,059 | 4 / 0 | 0 / — / — |
+| 5.14.2 · cf7fb2c | CEMADEN | Sudeste | 0-1h | 3/4 | 0 | 0,000 | 0,000 | 0 / 0 | 0 / — / — |
+| 5.14.2 · cf7fb2c | CEMADEN | Sudeste | 1-6h | 3/12 | 0 | 0,000 | 0,000 | 0 / 0 | 0 / — / — |
+| 5.14.2 · cf7fb2c | CEMADEN | Sul | 0-1h | 4/4 | 0 | 0,003 | 0,003 | 0 / 0 | 0 / — / — |
+| 5.14.2 · cf7fb2c | CEMADEN | Sul | 1-6h | 4/12 | 0 | 0,004 | 0,003 | 0 / 0 | 0 / — / — |
+| 5.14.2 · cf7fb2c | INMET | Centro-Oeste | 1-6h | 10/30 | 2 | 0,038 | 0,047 | 0 / 0 | 0 / — / — |
+| 5.14.2 · cf7fb2c | INMET | Nordeste | 1-6h | 9/30 | 0 | 0,008 | 0,004 | 0 / 0 | 0 / — / — |
+| 5.14.2 · cf7fb2c | INMET | Norte | 1-6h | 12/30 | 1 | 0,156 | 0,169 | 5 / 0 | 0 / — / — |
+| 5.14.2 · cf7fb2c | INMET | Sudeste | 1-6h | 12/30 | 0 | 0,026 | 0,033 | 1 / 0 | 0 / — / — |
 | 5.14.2 · cf7fb2c | INMET | Sul | 0-1h | 3/10 | 0 | 0,038 | 0,041 | 0 / 0 | 0 / — / — |
-| 5.14.2 · cf7fb2c | INMET | Sul | 1-6h | 5/10 | 0 | 0,039 | 0,044 | 0 / 0 | 0 / — / — |
+| 5.14.2 · cf7fb2c | INMET | Sul | 1-6h | 14/30 | 0 | 0,101 | 0,102 | 7 / 0 | 0 / — / — |
+| 5.15.0 · 218de96 | INMET | Centro-Oeste | 0-1h | 5/10 | 1 | 0,022 | 0,029 | 0 / 0 | 0 / — / — |
+| 5.15.0 · 218de96 | INMET | Nordeste | 0-1h | 5/10 | 0 | 0,015 | 0,010 | 0 / 0 | 0 / — / — |
+| 5.15.0 · 218de96 | INMET | Norte | 0-1h | 7/10 | 1 | 0,145 | 0,167 | 2 / 0 | 0 / — / — |
+| 5.15.0 · 218de96 | INMET | Sudeste | 0-1h | 4/10 | 0 | 0,057 | 0,049 | 2 / 0 | 0 / — / — |
+| 5.15.0 · 218de96 | INMET | Sul | 0-1h | 9/10 | 0 | 0,135 | 0,131 | 6 / 0 | 0 / — / — |
 | 5.7.1 · 2d3a938 | CEMADEN | Centro-Oeste | 0-1h | 3/4 | 1 | 0,198 | 0,198 | 1 / 0 | 4 / 3,025 / 2,825 |
 | 5.7.1 · 2d3a938 | CEMADEN | Centro-Oeste | 1-6h | 18/20 | 4 | 0,202 | 0,182 | 8 / 3 | 20 / 0,375 / 0,330 |
 | 5.7.1 · 2d3a938 | CEMADEN | Centro-Oeste | 12-18h | 2/4 | 0 | 0,039 | 0,048 | 0 / 0 | 4 / 0,000 / 0,250 |
+| 5.7.1 · 2d3a938 | CEMADEN | Centro-Oeste | 18-24h | 4/16 | 1 | 0,151 | 0,143 | 0 / 1 | 0 / — / — |
 | 5.7.1 · 2d3a938 | CEMADEN | Centro-Oeste | 6-12h | 6/20 | 0 | 0,006 | 0,005 | 0 / 0 | 20 / 0,000 / 0,000 |
 | 5.7.1 · 2d3a938 | CEMADEN | Nordeste | 0-1h | 11/14 | 0 | 0,066 | 0,054 | 3 / 0 | 14 / 0,018 / 0,043 |
 | 5.7.1 · 2d3a938 | CEMADEN | Nordeste | 1-6h | 45/70 | 1 | 0,037 | 0,035 | 3 / 1 | 70 / 0,011 / 0,014 |
 | 5.7.1 · 2d3a938 | CEMADEN | Nordeste | 12-18h | 10/14 | 0 | 0,023 | 0,019 | 1 / 0 | 14 / 0,021 / 0,014 |
+| 5.7.1 · 2d3a938 | CEMADEN | Nordeste | 18-24h | 20/56 | 0 | 0,024 | 0,019 | 2 / 0 | 0 / — / — |
 | 5.7.1 · 2d3a938 | CEMADEN | Nordeste | 6-12h | 32/70 | 0 | 0,005 | 0,006 | 0 / 0 | 70 / 0,004 / 0,007 |
 | 5.7.1 · 2d3a938 | CEMADEN | Norte | 0-1h | 13/14 | 0 | 0,172 | 0,165 | 7 / 0 | 14 / 0,111 / 0,136 |
 | 5.7.1 · 2d3a938 | CEMADEN | Norte | 1-6h | 59/70 | 4 | 0,137 | 0,130 | 23 / 1 | 69 / 0,251 / 0,229 |
 | 5.7.1 · 2d3a938 | CEMADEN | Norte | 12-18h | 9/14 | 2 | 0,177 | 0,182 | 0 / 1 | 14 / 0,054 / 0,043 |
+| 5.7.1 · 2d3a938 | CEMADEN | Norte | 18-24h | 18/56 | 0 | 0,029 | 0,025 | 0 / 0 | 0 / — / — |
 | 5.7.1 · 2d3a938 | CEMADEN | Norte | 6-12h | 34/70 | 0 | 0,066 | 0,060 | 12 / 0 | 70 / 0,047 / 0,167 |
 | 5.7.1 · 2d3a938 | CEMADEN | Sudeste | 0-1h | 3/4 | 0 | 0,106 | 0,105 | 1 / 0 | 4 / 0,262 / 0,000 |
 | 5.7.1 · 2d3a938 | CEMADEN | Sudeste | 1-6h | 17/20 | 3 | 0,155 | 0,158 | 7 / 0 | 20 / 1,512 / 1,485 |
 | 5.7.1 · 2d3a938 | CEMADEN | Sudeste | 12-18h | 1/4 | 0 | 0,000 | 0,000 | 0 / 0 | 4 / 0,000 / 0,000 |
+| 5.7.1 · 2d3a938 | CEMADEN | Sudeste | 18-24h | 2/16 | 0 | 0,000 | 0,000 | 0 / 0 | 0 / — / — |
 | 5.7.1 · 2d3a938 | CEMADEN | Sudeste | 6-12h | 7/20 | 0 | 0,069 | 0,073 | 2 / 0 | 20 / 0,371 / 0,321 |
 | 5.7.1 · 2d3a938 | CEMADEN | Sul | 0-1h | 4/4 | 0 | 0,512 | 0,533 | 4 / 0 | 4 / 0,450 / 0,700 |
 | 5.7.1 · 2d3a938 | CEMADEN | Sul | 1-6h | 17/20 | 2 | 0,371 | 0,369 | 13 / 0 | 20 / 0,412 / 0,240 |
 | 5.7.1 · 2d3a938 | CEMADEN | Sul | 12-18h | 2/4 | 0 | 0,047 | 0,043 | 0 / 0 | 4 / 0,013 / 0,000 |
+| 5.7.1 · 2d3a938 | CEMADEN | Sul | 18-24h | 4/16 | 0 | 0,054 | 0,045 | 0 / 0 | 0 / — / — |
 | 5.7.1 · 2d3a938 | CEMADEN | Sul | 6-12h | 17/20 | 0 | 0,066 | 0,077 | 4 / 0 | 20 / 0,027 / 0,005 |
 | 5.7.1 · 2d3a938 | INMET | Centro-Oeste | 1-6h | 20/50 | 2 | 0,119 | 0,118 | 6 / 1 | 30 / 0,167 / 0,130 |
-| 5.7.1 · 2d3a938 | INMET | Centro-Oeste | 18-24h | 4/20 | 1 | 0,081 | 0,079 | 0 / 0 | 0 / — / — |
+| 5.7.1 · 2d3a938 | INMET | Centro-Oeste | 18-24h | 11/40 | 2 | 0,074 | 0,073 | 0 / 0 | 0 / — / — |
 | 5.7.1 · 2d3a938 | INMET | Centro-Oeste | 6-12h | 10/50 | 0 | 0,009 | 0,010 | 0 / 0 | 40 / 0,000 / 0,003 |
 | 5.7.1 · 2d3a938 | INMET | Nordeste | 1-6h | 19/50 | 0 | 0,015 | 0,011 | 0 / 0 | 26 / 0,008 / 0,000 |
-| 5.7.1 · 2d3a938 | INMET | Nordeste | 18-24h | 4/20 | 0 | 0,031 | 0,020 | 0 / 0 | 0 / — / — |
+| 5.7.1 · 2d3a938 | INMET | Nordeste | 18-24h | 9/40 | 0 | 0,016 | 0,010 | 0 / 0 | 0 / — / — |
 | 5.7.1 · 2d3a938 | INMET | Nordeste | 6-12h | 20/50 | 0 | 0,011 | 0,014 | 2 / 0 | 35 / 0,007 / 0,006 |
 | 5.7.1 · 2d3a938 | INMET | Norte | 1-6h | 19/50 | 2 | 0,228 | 0,224 | 14 / 0 | 24 / 0,113 / 0,050 |
-| 5.7.1 · 2d3a938 | INMET | Norte | 18-24h | 5/20 | 0 | 0,052 | 0,047 | 1 / 0 | 0 / — / — |
+| 5.7.1 · 2d3a938 | INMET | Norte | 18-24h | 12/40 | 1 | 0,115 | 0,117 | 3 / 1 | 0 / — / — |
 | 5.7.1 · 2d3a938 | INMET | Norte | 6-12h | 14/50 | 2 | 0,191 | 0,197 | 7 / 1 | 31 / 0,145 / 0,226 |
 | 5.7.1 · 2d3a938 | INMET | Sudeste | 1-6h | 22/50 | 7 | 0,173 | 0,169 | 8 / 0 | 30 / 0,603 / 0,563 |
-| 5.7.1 · 2d3a938 | INMET | Sudeste | 18-24h | 3/20 | 0 | 0,010 | 0,011 | 0 / 0 | 0 / — / — |
+| 5.7.1 · 2d3a938 | INMET | Sudeste | 18-24h | 9/40 | 0 | 0,037 | 0,046 | 1 / 0 | 0 / — / — |
 | 5.7.1 · 2d3a938 | INMET | Sudeste | 6-12h | 22/50 | 3 | 0,106 | 0,107 | 7 / 0 | 40 / 0,200 / 0,143 |
 | 5.7.1 · 2d3a938 | INMET | Sul | 0-1h | 3/10 | 0 | 0,278 | 0,288 | 2 / 0 | 4 / 0,338 / 0,125 |
 | 5.7.1 · 2d3a938 | INMET | Sul | 1-6h | 28/50 | 5 | 0,254 | 0,267 | 17 / 1 | 34 / 0,760 / 0,550 |
-| 5.7.1 · 2d3a938 | INMET | Sul | 18-24h | 11/20 | 0 | 0,175 | 0,191 | 7 / 0 | 0 / — / — |
+| 5.7.1 · 2d3a938 | INMET | Sul | 18-24h | 21/40 | 0 | 0,252 | 0,273 | 16 / 0 | 0 / — / — |
 | 5.7.1 · 2d3a938 | INMET | Sul | 6-12h | 23/50 | 2 | 0,125 | 0,138 | 8 / 1 | 44 / 0,145 / 0,145 |
 | 5.9.0 · 45bcfcd | CEMADEN | Centro-Oeste | 0-1h | 3/4 | 0 | 0,009 | 0,011 | 0 / 0 | 4 / 0,000 / 0,000 |
 | 5.9.0 · 45bcfcd | CEMADEN | Centro-Oeste | 1-6h | 0/20 | — | — | — | — | 20 / 0,000 / 0,000 |
