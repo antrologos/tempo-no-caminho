@@ -22,12 +22,13 @@ def write(path, data):
     path.write_text(json.dumps(data, ensure_ascii=False, allow_nan=False, indent=2) + "\n")
 
 
-def panel(root, fresh):
+def panel(root, fresh, *, saturdays=False):
     sites, origin, obs = study.load_gauges(root)
     if fresh:
-        plan = list(wn_series.fresh_calendar())
-        records = extension.series(root/"new/wn.npz", sites, False, fresh=True)
-        gfs_path = root/"new/gfs.npz"
+        plan = list(wn_series.saturday_calendar() if saturdays else wn_series.fresh_calendar())
+        folder = root/("reserva" if saturdays else "new")
+        records = extension.series(folder/"wn.npz", sites, False, fresh=True, saturdays=saturdays)
+        gfs_path = folder/"gfs.npz"
     else:
         plan = list(wn_annual.calendar()) + list(wn_series.calendar())
         records = {**extension.series(root/"x3/annual.npz", sites, True),

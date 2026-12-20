@@ -18,12 +18,12 @@ END = int(wn_series.CUTOFF.astype(int))
 CUTS = {.2: (.1, .2, .3, .4, .5), 6.: (.01, .02, .05, .1, .3)}
 
 
-def series(path, sites, archive, *, fresh=False):
+def series(path, sites, archive, *, fresh=False, saturdays=False):
     """Accept repeated initialisations only for distinct, scheduled lead times."""
     source = wn_annual.ARCHIVE if archive else wn_series.SNAPSHOT
     plan = set(wn_annual.calendar() if archive else wn_series.calendar())
     if fresh:
-        plan = set(wn_series.fresh_calendar())
+        plan = set(wn_series.saturday_calendar() if saturdays else wn_series.fresh_calendar())
     with np.load(path, allow_pickle=False) as f:
         times, leads = f["init_time"], f["lead_hour"]
         y, x = wn3.grid(*(np.array([float(s[k]) for s in sites]) for k in ("lat", "lon")))
