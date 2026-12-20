@@ -1,6 +1,6 @@
 # Tempo no Ponto · avaliação da previsão principal
 
-Decisões desde 2026-11-20T11:07:18.986570+00:00 até 2026-12-20T11:07:18.986570+00:00 (corte exclusivo). Previsões do Open-Meteo `best_match` coletadas antes dos eventos em locais públicos fixos.
+Decisões desde 2026-11-20T11:11:12.599346+00:00 até 2026-12-20T11:11:12.599346+00:00 (corte exclusivo). Previsões do Open-Meteo `best_match` coletadas antes dos eventos em locais públicos fixos.
 
 [Métricas completas](latest.json) · [Método e limites](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/PONTO.md)
 
@@ -728,66 +728,66 @@ O recorte de 0 mm com chance ≥ 50% está incluído na série de chance. Nele c
 
 | Região | Antecedência | Variável | Pares / oportunidades | Cobertura | Erro absoluto médio | Viés |
 |---|---|---|---:|---:|---:|---:|
-| Centro-Oeste | 0-1h | Temperatura (°C) | 12/15 | 80,0% | 1,14 | -0,39 |
-| Centro-Oeste | 0-1h | Vento (km/h) | 12/15 | 80,0% | 4,23 | -2,19 |
-| Centro-Oeste | 1-6h | Temperatura (°C) | 59/63 | 93,7% | 1,66 | -0,47 |
-| Centro-Oeste | 1-6h | Vento (km/h) | 59/63 | 93,7% | 4,11 | -2,80 |
+| Centro-Oeste | 0-1h | Temperatura (°C) | 15/15 | 100,0% | 1,13 | -0,13 |
+| Centro-Oeste | 0-1h | Vento (km/h) | 15/15 | 100,0% | 3,93 | -1,35 |
+| Centro-Oeste | 1-6h | Temperatura (°C) | 62/63 | 98,4% | 1,63 | -0,44 |
+| Centro-Oeste | 1-6h | Vento (km/h) | 62/63 | 98,4% | 4,03 | -2,66 |
 | Centro-Oeste | 6-12h | Temperatura (°C) | 68/69 | 98,6% | 1,38 | -0,61 |
 | Centro-Oeste | 6-12h | Vento (km/h) | 68/69 | 98,6% | 3,36 | -0,94 |
-| Centro-Oeste | 12-18h | Temperatura (°C) | 50/57 | 87,7% | 1,73 | -0,70 |
-| Centro-Oeste | 12-18h | Vento (km/h) | 50/57 | 87,7% | 3,17 | -0,76 |
-| Centro-Oeste | 18-24h | Temperatura (°C) | 33/39 | 84,6% | 1,12 | -0,18 |
-| Centro-Oeste | 18-24h | Vento (km/h) | 33/39 | 84,6% | 2,68 | -0,24 |
-| Centro-Oeste | 24-42h | Temperatura (°C) | 15/21 | 71,4% | 0,61 | -0,21 |
-| Centro-Oeste | 24-42h | Vento (km/h) | 15/21 | 71,4% | 2,86 | 0,74 |
-| Nordeste | 0-1h | Temperatura (°C) | 8/20 | 40,0% | 1,55 | -1,55 |
-| Nordeste | 0-1h | Vento (km/h) | 8/20 | 40,0% | 4,68 | -4,65 |
-| Nordeste | 1-6h | Temperatura (°C) | 40/84 | 47,6% | 1,29 | -1,22 |
-| Nordeste | 1-6h | Vento (km/h) | 40/84 | 47,6% | 4,67 | -3,44 |
+| Centro-Oeste | 12-18h | Temperatura (°C) | 56/57 | 98,2% | 1,67 | -0,61 |
+| Centro-Oeste | 12-18h | Vento (km/h) | 56/57 | 98,2% | 3,16 | -0,56 |
+| Centro-Oeste | 18-24h | Temperatura (°C) | 39/39 | 100,0% | 1,16 | -0,22 |
+| Centro-Oeste | 18-24h | Vento (km/h) | 39/39 | 100,0% | 2,72 | -0,06 |
+| Centro-Oeste | 24-42h | Temperatura (°C) | 21/21 | 100,0% | 0,80 | -0,26 |
+| Centro-Oeste | 24-42h | Vento (km/h) | 21/21 | 100,0% | 2,99 | 0,90 |
+| Nordeste | 0-1h | Temperatura (°C) | 10/20 | 50,0% | 1,55 | -1,55 |
+| Nordeste | 0-1h | Vento (km/h) | 10/20 | 50,0% | 4,97 | -4,95 |
+| Nordeste | 1-6h | Temperatura (°C) | 42/84 | 50,0% | 1,30 | -1,23 |
+| Nordeste | 1-6h | Vento (km/h) | 42/84 | 50,0% | 4,70 | -3,53 |
 | Nordeste | 6-12h | Temperatura (°C) | 46/92 | 50,0% | 1,05 | -0,96 |
 | Nordeste | 6-12h | Vento (km/h) | 46/92 | 50,0% | 3,46 | -2,31 |
-| Nordeste | 12-18h | Temperatura (°C) | 34/76 | 44,7% | 0,94 | -0,89 |
-| Nordeste | 12-18h | Vento (km/h) | 34/76 | 44,7% | 2,34 | -0,83 |
-| Nordeste | 18-24h | Temperatura (°C) | 22/52 | 42,3% | 1,06 | -1,03 |
-| Nordeste | 18-24h | Vento (km/h) | 22/52 | 42,3% | 2,01 | 0,35 |
-| Nordeste | 24-42h | Temperatura (°C) | 10/28 | 35,7% | 1,00 | -0,96 |
-| Nordeste | 24-42h | Vento (km/h) | 10/28 | 35,7% | 1,57 | 0,53 |
-| Norte | 0-1h | Temperatura (°C) | 8/10 | 80,0% | 1,54 | -1,41 |
-| Norte | 0-1h | Vento (km/h) | 8/10 | 80,0% | 6,78 | -0,37 |
-| Norte | 1-6h | Temperatura (°C) | 40/42 | 95,2% | 1,00 | -0,48 |
-| Norte | 1-6h | Vento (km/h) | 40/42 | 95,2% | 3,95 | -2,49 |
+| Nordeste | 12-18h | Temperatura (°C) | 38/76 | 50,0% | 1,00 | -0,96 |
+| Nordeste | 12-18h | Vento (km/h) | 38/76 | 50,0% | 2,66 | -1,31 |
+| Nordeste | 18-24h | Temperatura (°C) | 26/52 | 50,0% | 1,07 | -1,03 |
+| Nordeste | 18-24h | Vento (km/h) | 26/52 | 50,0% | 2,44 | -0,45 |
+| Nordeste | 24-42h | Temperatura (°C) | 14/28 | 50,0% | 1,04 | -1,01 |
+| Nordeste | 24-42h | Vento (km/h) | 14/28 | 50,0% | 2,51 | -1,01 |
+| Norte | 0-1h | Temperatura (°C) | 10/10 | 100,0% | 1,25 | -1,13 |
+| Norte | 0-1h | Vento (km/h) | 10/10 | 100,0% | 5,87 | -0,19 |
+| Norte | 1-6h | Temperatura (°C) | 42/42 | 100,0% | 0,96 | -0,45 |
+| Norte | 1-6h | Vento (km/h) | 42/42 | 100,0% | 4,00 | -2,61 |
 | Norte | 6-12h | Temperatura (°C) | 46/46 | 100,0% | 1,21 | -0,82 |
 | Norte | 6-12h | Vento (km/h) | 46/46 | 100,0% | 4,18 | -2,54 |
-| Norte | 12-18h | Temperatura (°C) | 34/38 | 89,5% | 1,01 | -0,80 |
-| Norte | 12-18h | Vento (km/h) | 34/38 | 89,5% | 3,55 | -1,82 |
-| Norte | 18-24h | Temperatura (°C) | 22/26 | 84,6% | 1,00 | -0,98 |
-| Norte | 18-24h | Vento (km/h) | 22/26 | 84,6% | 3,65 | -2,02 |
-| Norte | 24-42h | Temperatura (°C) | 10/14 | 71,4% | 0,84 | -0,60 |
-| Norte | 24-42h | Vento (km/h) | 10/14 | 71,4% | 2,45 | -0,43 |
-| Sudeste | 0-1h | Temperatura (°C) | 8/15 | 53,3% | 2,64 | -1,26 |
-| Sudeste | 0-1h | Vento (km/h) | 8/15 | 53,3% | 4,41 | -4,09 |
-| Sudeste | 1-6h | Temperatura (°C) | 45/63 | 71,4% | 2,22 | -1,33 |
-| Sudeste | 1-6h | Vento (km/h) | 45/63 | 71,4% | 7,43 | -7,16 |
+| Norte | 12-18h | Temperatura (°C) | 38/38 | 100,0% | 0,97 | -0,72 |
+| Norte | 12-18h | Vento (km/h) | 38/38 | 100,0% | 3,62 | -1,94 |
+| Norte | 18-24h | Temperatura (°C) | 26/26 | 100,0% | 0,92 | -0,85 |
+| Norte | 18-24h | Vento (km/h) | 26/26 | 100,0% | 3,67 | -2,09 |
+| Norte | 24-42h | Temperatura (°C) | 14/14 | 100,0% | 0,84 | -0,67 |
+| Norte | 24-42h | Vento (km/h) | 14/14 | 100,0% | 2,67 | -1,22 |
+| Sudeste | 0-1h | Temperatura (°C) | 9/15 | 60,0% | 2,41 | -1,19 |
+| Sudeste | 0-1h | Vento (km/h) | 9/15 | 60,0% | 4,71 | -4,42 |
+| Sudeste | 1-6h | Temperatura (°C) | 46/63 | 73,0% | 2,18 | -1,30 |
+| Sudeste | 1-6h | Vento (km/h) | 46/63 | 73,0% | 7,38 | -7,12 |
 | Sudeste | 6-12h | Temperatura (°C) | 50/69 | 72,5% | 1,86 | -0,68 |
 | Sudeste | 6-12h | Vento (km/h) | 50/69 | 72,5% | 7,19 | -6,91 |
-| Sudeste | 12-18h | Temperatura (°C) | 32/57 | 56,1% | 1,88 | 0,50 |
-| Sudeste | 12-18h | Vento (km/h) | 32/57 | 56,1% | 8,29 | -8,14 |
-| Sudeste | 18-24h | Temperatura (°C) | 16/39 | 41,0% | 1,14 | 1,04 |
-| Sudeste | 18-24h | Vento (km/h) | 16/39 | 41,0% | 6,00 | -5,47 |
-| Sudeste | 24-42h | Temperatura (°C) | 6/21 | 28,6% | 0,33 | -0,13 |
-| Sudeste | 24-42h | Vento (km/h) | 6/21 | 28,6% | 4,69 | -4,69 |
+| Sudeste | 12-18h | Temperatura (°C) | 37/57 | 64,9% | 1,74 | 0,55 |
+| Sudeste | 12-18h | Vento (km/h) | 37/57 | 64,9% | 7,86 | -7,73 |
+| Sudeste | 18-24h | Temperatura (°C) | 21/39 | 53,8% | 1,12 | 0,86 |
+| Sudeste | 18-24h | Vento (km/h) | 21/39 | 53,8% | 5,98 | -5,35 |
+| Sudeste | 24-42h | Temperatura (°C) | 11/21 | 52,4% | 0,74 | 0,17 |
+| Sudeste | 24-42h | Vento (km/h) | 11/21 | 52,4% | 5,52 | -5,17 |
 | Sul | 0-1h | Temperatura (°C) | 11/20 | 55,0% | 0,99 | 0,12 |
 | Sul | 0-1h | Vento (km/h) | 11/20 | 55,0% | 5,93 | -2,08 |
 | Sul | 1-6h | Temperatura (°C) | 53/84 | 63,1% | 1,10 | -0,07 |
 | Sul | 1-6h | Vento (km/h) | 53/84 | 63,1% | 5,55 | -1,14 |
 | Sul | 6-12h | Temperatura (°C) | 60/92 | 65,2% | 1,48 | -0,61 |
 | Sul | 6-12h | Vento (km/h) | 60/92 | 65,2% | 6,45 | -0,54 |
-| Sul | 12-18h | Temperatura (°C) | 42/76 | 55,3% | 1,65 | -0,34 |
-| Sul | 12-18h | Vento (km/h) | 42/76 | 55,3% | 6,96 | 0,19 |
-| Sul | 18-24h | Temperatura (°C) | 24/52 | 46,2% | 1,67 | 0,13 |
-| Sul | 18-24h | Vento (km/h) | 24/52 | 46,2% | 8,91 | -0,13 |
-| Sul | 24-42h | Temperatura (°C) | 10/28 | 35,7% | 2,37 | 0,69 |
-| Sul | 24-42h | Vento (km/h) | 10/28 | 35,7% | 10,13 | 1,02 |
+| Sul | 12-18h | Temperatura (°C) | 48/76 | 63,2% | 1,58 | -0,43 |
+| Sul | 12-18h | Vento (km/h) | 48/76 | 63,2% | 6,72 | 0,15 |
+| Sul | 18-24h | Temperatura (°C) | 30/52 | 57,7% | 1,55 | -0,05 |
+| Sul | 18-24h | Vento (km/h) | 30/52 | 57,7% | 8,14 | -0,35 |
+| Sul | 24-42h | Temperatura (°C) | 16/28 | 57,1% | 1,81 | 0,35 |
+| Sul | 24-42h | Vento (km/h) | 16/28 | 57,1% | 9,19 | 0,08 |
 
 </details>
 

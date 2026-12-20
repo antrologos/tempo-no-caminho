@@ -1,6 +1,6 @@
 # Chuva em passagens simuladas
 
-Janela de 2026-12-19T06:00:00Z até 2026-12-20T11:07:13Z. Horas UTC. Dez sequências de estações públicas, sem GPS dos usuários.
+Janela de 2026-12-19T06:00:00Z até 2026-12-20T11:11:08Z. Horas UTC. Dez sequências de estações públicas, sem GPS dos usuários.
 
 Só entram no placar saídas com previsão e medição em todos os pontos. A cobertura inclui saídas sem dados no denominador. Um aviso exige ao menos 30% em algum ponto. O evento exige chuva medida em algum dos horários de passagem.
 
