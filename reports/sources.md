@@ -1,6 +1,14 @@
 # Quando a chance de chuva difere do que foi medido
 
-De 2026-12-19T16:00:00Z até 2026-12-20T16:25:18Z em UTC. 90 instrumentos e 24 horas inteiras no calendário.
+<!-- external-comparison -->
+> [Google Weather e WeatherNext 3 · resultados e cobertura](external.md) · 2026-12-20T16:48:39Z
+>
+> **Google Weather** · 0 pares no teste de minutos. Sem chave disponível no GitHub Actions. Nenhuma consulta nesta rodada.
+>
+> **WeatherNext 3** · 0 pares com consulta antecipada confirmada, 6 blocos de dez locais pendentes e 1581 pares históricos. Os testes usam alvos diferentes.
+<!-- /external-comparison -->
+
+De 2026-12-19T16:00:00Z até 2026-12-20T16:48:22Z em UTC. 90 instrumentos e 24 horas inteiras no calendário.
 
 Cada par é uma previsão do modo aberto e uma medição na mesma estação e hora. O teste marca chance de pelo menos 30% e confere se caiu pelo menos 0,2 mm. O aplicativo usa regras adicionais para avisar quem está na estrada.
 

@@ -1,6 +1,14 @@
 # Quando a chuva supera a previsão
 
-De 2026-12-19T16:00:00Z até 2026-12-20T16:25:03Z. Horários em UTC. Pares com medição em 87 instrumentos e 23 horas distintas.
+<!-- external-comparison -->
+> [Google Weather e WeatherNext 3 · resultados e cobertura](external.md) · 2026-12-20T16:48:39Z
+>
+> **Google Weather** · 0 pares no teste de minutos. Sem chave disponível no GitHub Actions. Nenhuma consulta nesta rodada.
+>
+> **WeatherNext 3** · 0 pares com consulta antecipada confirmada, 6 blocos de dez locais pendentes e 1581 pares históricos. Os testes usam alvos diferentes.
+<!-- /external-comparison -->
+
+De 2026-12-19T16:00:00Z até 2026-12-20T16:48:10Z. Horários em UTC. Pares com medição em 87 instrumentos e 23 horas distintas.
 
 Uma única previsão por estação e hora, registrada antes do início do intervalo. Aviso experimental a partir de 30%. As regras completas do celular podem produzir avisos diferentes.
 

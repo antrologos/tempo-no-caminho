@@ -1,6 +1,6 @@
 # Chuva em passagens simuladas
 
-De 2026-12-19T06:00:00Z até 2026-12-20T16:25:21Z. Horários em UTC. As saídas regulares são às 00h, 06h, 12h e 18h. As outras usam as 20 horas restantes.
+De 2026-12-19T06:00:00Z até 2026-12-20T16:48:25Z. Horários em UTC. As saídas regulares são às 00h, 06h, 12h e 18h. As outras usam as 20 horas restantes.
 
 ## Houve previsão e medição em todo o percurso?
 

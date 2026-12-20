@@ -1,6 +1,14 @@
 # Comparação de chuva nas mesmas estações e horários
 
-De 2026-12-19T16:00:00Z até 2026-12-20T16:25:15Z em UTC. Das 2160 previsões selecionadas, 1581 tinham medição válida. Foram 87 instrumentos e 23 horários distintos.
+<!-- external-comparison -->
+> [Google Weather e WeatherNext 3 · resultados e cobertura](external.md) · 2026-12-20T16:48:39Z
+>
+> **Google Weather** · 0 pares no teste de minutos. Sem chave disponível no GitHub Actions. Nenhuma consulta nesta rodada.
+>
+> **WeatherNext 3** · 0 pares com consulta antecipada confirmada, 6 blocos de dez locais pendentes e 1581 pares históricos. Os testes usam alvos diferentes.
+<!-- /external-comparison -->
+
+De 2026-12-19T16:00:00Z até 2026-12-20T16:48:18Z em UTC. Das 2160 previsões selecionadas, 1581 tinham medição válida. Foram 87 instrumentos e 23 horários distintos.
 
 Cada par reúne uma previsão arquivada antes da hora e o volume medido na estação. Os avisos abaixo são simulações. A tela dos aplicativos pode considerar outros riscos e fontes. As leituras do Cemaden são provisórias.
 
@@ -114,6 +122,6 @@ Pares dos dois aplicativos com a mesma referência de pelo menos 0,2 mm. As faix
 
 Horas próximas podem compartilhar a mesma tempestade. Os aplicativos e as fontes também compartilham modelos. Os resultados não alteram pesos nem permitem escolher um vencedor com base em poucos episódios.
 
-A [comparação retrospectiva do WeatherNext 3](operational.md) usa volumes com emissão desconhecida. O Google Weather não integra o arquivo aberto. Consulte o [protocolo privado](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/PROSPECTIVO.md) para outras comparações.
+A [comparação retrospectiva do WeatherNext 3](operational.md) usa volumes com emissão desconhecida. O [Google Weather](external.md) tem um teste de minutos com alvo próprio. Consulte o [protocolo privado](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/PROSPECTIVO.md) para outras comparações.
 
 [Método e limitações](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/PARES.md) · [Resultados agregados por fonte em JSON](paired.json) · [Casos extremos](extremes.md)

@@ -1,6 +1,14 @@
 # Previsão do aplicativo nos instrumentos
 
-Corte das observações em 2026-12-20T16:25:02Z. Foram lidos 14 lotes. 12040 previsões de ponto e hora ainda aguardam a validade.
+<!-- external-comparison -->
+> [Google Weather e WeatherNext 3 · resultados e cobertura](external.md) · 2026-12-20T16:48:39Z
+>
+> **Google Weather** · 0 pares no teste de minutos. Sem chave disponível no GitHub Actions. Nenhuma consulta nesta rodada.
+>
+> **WeatherNext 3** · 0 pares com consulta antecipada confirmada, 6 blocos de dez locais pendentes e 1581 pares históricos. Os testes usam alvos diferentes.
+<!-- /external-comparison -->
+
+Corte das observações em 2026-12-20T16:48:08Z. Foram lidos 14 lotes. 12040 previsões de ponto e hora ainda aguardam a validade.
 
 O cálculo usa o código do aplicativo em uma estação por vez. Inclui quatro modelos detalhados e três conjuntos. Ficam de fora deslocamento, pontos vizinhos, modelos extras, rodadas anteriores e a API do Google. A série do Cemaden é provisória.
 

@@ -1,6 +1,6 @@
 # Cobertura das estações brasileiras
 
-Intervalos de 1 h encerrados de **2026-12-19T15:00:00Z** até **2026-12-20T14:00:00Z** (UTC). Início da rodada em 2026-12-20T16:25:01Z. Relatório gerado em 2026-12-20T16:25:22Z. Margem de duas horas para transmissão.
+Intervalos de 1 h encerrados de **2026-12-19T15:00:00Z** até **2026-12-20T14:00:00Z** (UTC). Início da rodada em 2026-12-20T16:48:07Z. Relatório gerado em 2026-12-20T16:48:27Z. Margem de duas horas para transmissão.
 
 **147 de 150 instrumentos** com pelo menos uma medida de chuva em **27 de 27 UFs**. 103 instrumentos com 18 horas ou mais. Foram 3038 de 3600 horas-estação, em 24 horários distintos.
 
