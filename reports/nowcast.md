@@ -2,32 +2,32 @@
 
 Ensaio experimental sem uso nos aplicativos. Horários em UTC.
 
-De 2026-12-13T19:47:58Z até 2026-12-20T19:47:58Z. Emissões registradas · 3.
+De 2026-12-13T20:49:41Z até 2026-12-20T20:49:41Z. Emissões registradas · 4.
 
-Desde 2026-12-20T17:45:00Z, faltaram 7 de 10 janelas. O placar considera só janelas emitidas.
+Desde 2026-12-20T17:45:00Z, faltaram 10 de 14 janelas. O placar considera só janelas emitidas.
 
 Rodadas com dados disponíveis para o ensaio, antes de validar cada ponto.
 
 - AlertaBlu · 0
-- GOES-19 RRQPE · 1
-- GOES-19 GLM · 1
+- GOES-19 RRQPE · 2
+- GOES-19 GLM · 2
 - Radar · 0
-- AlertaBlu · tempo de resposta excedido · 2
+- AlertaBlu · tempo de resposta excedido · 3
 - AlertaBlu · indisponível, sem diagnóstico · 1
 - RRQPE · catálogo sem quadros elegíveis · 2
 
 Produto da última rodada · NOAA/NESDIS Enterprise RRQPEF AWIPS G19 v1r1.
 
-Última emissão concluída em 2026-12-20T19:47:58Z. Janelas imediatas a partir de 2026-12-20T19:49:00Z. Janelas para verificação a partir de 2026-12-20T20:00:00Z.
+Última emissão concluída em 2026-12-20T20:49:41Z. Janelas imediatas a partir de 2026-12-20T20:51:00Z. Janelas para verificação a partir de 2026-12-20T21:00:00Z.
 
 Os acumulados imediatos estão no campo `latest.rows[ponto].immediate` do [JSON](nowcast.json), com a duração em minutos. Confira as datas antes de interpretar os dados.
 
 | Janela | Previsões imediatas / pontos | Movimento validado para a janela de verificação |
 |---:|---:|---:|
-| 15 min | 98 / 98 | 2 |
-| 30 min | 98 / 98 | 2 |
-| 60 min | 98 / 98 | 2 |
-| 120 min | 98 / 98 | 2 |
+| 15 min | 97 / 98 | 0 |
+| 30 min | 97 / 98 | 0 |
+| 60 min | 97 / 98 | 0 |
+| 120 min | 97 / 98 | 0 |
 
 A comparação usa janelas completas iniciadas em quartos de hora. Chuva significa pelo menos 0,2 mm no intervalo. Comparamos cada teste à sua referência nos mesmos pares. Os números de cada dupla mostram primeiro o teste e depois a referência. Uma lacuna não equivale a tempo seco.
 
@@ -39,14 +39,14 @@ Referência da combinação · persistência dos últimos 15 minutos do pluviôm
 
 | Min | Teste | Medidos / encerrados | Previsões | Pares | Erro absoluto médio (mm) | Acertos de chuva | Falsos sinais | Perdas |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|
-| 15 | Combinação | 0 / 16 | 0 | 0 | — | — | — | — |
-| 30 | Combinação | 0 / 16 | 0 | 0 | — | — | — | — |
+| 15 | Combinação | 0 / 24 | 8 | 0 | — | — | — | — |
+| 30 | Combinação | 0 / 24 | 8 | 0 | — | — | — | — |
 | 60 | Combinação | 0 / 16 | 0 | 0 | — | — | — | — |
-| 120 | Combinação | 0 / 8 | 0 | 0 | — | — | — | — |
+| 120 | Combinação | 0 / 16 | 0 | 0 | — | — | — | — |
 
 ## Chuva forte em cada uma das duas próximas horas
 
-Emissões com o teste forte-2h-v1 · 1. Cada hora exige pelo menos 6 mm. A segunda hora começa 60 minutos após o início da primeira. Os sinais são experimentais.
+Emissões com o teste forte-2h-v1 · 2. Cada hora exige pelo menos 6 mm. A segunda hora começa 60 minutos após o início da primeira. Os sinais são experimentais.
 
 | Painel | Hora | Medições / encerradas | Pares com sinal calculado | Acertos | Falsos | Perdas | Fortes sem previsão |
 |---|---:|---:|---:|---:|---:|---:|---:|
