@@ -2,32 +2,54 @@
 
 Ensaio experimental sem uso nos aplicativos. Horários em UTC.
 
-De 2026-12-13T22:03:57Z até 2026-12-20T22:03:57Z. Emissões registradas · 5.
+De 2026-12-13T22:25:29Z até 2026-12-20T22:25:29Z. Emissões registradas · 6.
 
-Desde 2026-12-20T17:45:00Z, faltaram 14 de 19 janelas. O placar considera só janelas emitidas.
+Desde 2026-12-20T17:45:00Z, faltaram 14 de 20 janelas. O placar considera só janelas emitidas.
 
 Rodadas com dados disponíveis para o ensaio, antes de validar cada ponto.
 
 - AlertaBlu · 0
-- GOES-19 RRQPE · 3
+- GOES-19 RRQPE · 4
 - GOES-19 GLM · 3
 - Radar · 0
-- AlertaBlu · tempo de resposta excedido · 4
+- AlertaBlu · tempo de resposta excedido · 5
 - AlertaBlu · indisponível, sem diagnóstico · 1
 - RRQPE · catálogo sem quadros elegíveis · 2
 
+## Idade dos dados e cobertura imediata
+
+As idades em minutos contam desde o fim da última imagem ou da janela observada pelo GLM. Esses intervalos não permitem medir a demora da rede. Cada emissão com fonte disponível conta uma vez.
+
+| Fonte | Disponíveis / emissões | Idade mediana no fechamento | Máxima no fechamento | Mediana no início imediato | Mediana no início para verificação |
+|---|---:|---:|---:|---:|---:|
+| GOES-19 RRQPE | 4 / 6 | 6,8 | 9,8 | 8,1 | 17,6 |
+| GOES-19 GLM | 3 / 6 | 8,7 | 14,4 | 10,0 | 17,3 |
+| Radar | 0 / 6 | — | — | — | — |
+
+Para obter a idade ao fim da janela imediata, some a duração à idade no início. O [JSON](nowcast.json) mostra os tempos em segundos em `latency`.
+
+O tempo mediano entre o fechamento e o início imediato foi de 1,4 min. Cada ponto conta uma vez por janela agendada. Zero mm é uma previsão válida.
+
+| Duração | Com previsão / total de oportunidades | Sem valor nas emissões | Sem emissão | Emissões sem nenhum ponto |
+|---:|---:|---:|---:|---:|
+| 15 min | 391 / 1960 | 197 | 1372 | 2 |
+| 30 min | 391 / 1960 | 197 | 1372 | 2 |
+| 60 min | 391 / 1960 | 197 | 1372 | 2 |
+| 120 min | 391 / 1960 | 197 | 1372 | 2 |
+
+
 Produto da última rodada · NOAA/NESDIS Enterprise RRQPEF AWIPS G19 v1r1.
 
-Última emissão concluída em 2026-12-20T22:03:57Z. Janelas imediatas a partir de 2026-12-20T22:05:00Z. Janelas para verificação a partir de 2026-12-20T22:15:00Z.
+Última emissão concluída em 2026-12-20T22:25:29Z. Janelas imediatas a partir de 2026-12-20T22:27:00Z. Janelas para verificação a partir de 2026-12-20T22:30:00Z.
 
 Os acumulados imediatos estão no campo `latest.rows[ponto].immediate` do [JSON](nowcast.json), com a duração em minutos. Confira as datas antes de interpretar os dados.
 
 | Janela | Previsões imediatas / pontos | Movimento validado para a janela de verificação |
 |---:|---:|---:|
-| 15 min | 98 / 98 | 2 |
-| 30 min | 98 / 98 | 2 |
-| 60 min | 98 / 98 | 2 |
-| 120 min | 98 / 98 | 0 |
+| 15 min | 98 / 98 | 1 |
+| 30 min | 98 / 98 | 1 |
+| 60 min | 98 / 98 | 1 |
+| 120 min | 98 / 98 | 1 |
 
 A comparação usa janelas completas iniciadas em quartos de hora. Chuva significa pelo menos 0,2 mm no intervalo. Comparamos cada teste à sua referência nos mesmos pares. Os números de cada dupla mostram primeiro o teste e depois a referência. Uma lacuna não equivale a tempo seco.
 
@@ -49,11 +71,11 @@ Referência da combinação · persistência dos últimos 15 minutos do pluviôm
 
 ## Previsões antecipadas para atrasos de coleta
 
-Desde 2026-12-20T22:15:00Z, 0 de 1 janelas ficaram sem emissão própria. Em 0 delas já havia previsão para pelo menos um ponto.
+Desde 2026-12-20T22:15:00Z, 0 de 2 janelas ficaram sem emissão própria. Em 0 delas já havia previsão para pelo menos um ponto.
 
 | Intervalos de 15 min por ponto | Diretos | Adicionais | Adicionais por persistência | Sem previsão |
 |---:|---:|---:|---:|---:|
-| 98 | 98 | 0 | 0 | 0 |
+| 196 | 196 | 0 | 0 | 0 |
 
 Cada previsão adicional foi registrada antes do início. Persistência mantém a última taxa medida pelo sensor. O placar original não incorpora os adicionais.
 
@@ -66,7 +88,7 @@ A conferência da rede nacional usa o relatório do laboratório com medições 
 
 ## Chuva forte em cada uma das duas próximas horas
 
-Emissões com o teste forte-2h-v1 · 3. Cada hora exige pelo menos 6 mm. A segunda hora começa 60 minutos após o início da primeira. Os sinais são experimentais.
+Emissões com o teste forte-2h-v1 · 4. Cada hora exige pelo menos 6 mm. A segunda hora começa 60 minutos após o início da primeira. Os sinais são experimentais.
 
 | Painel | Hora | Medições / encerradas | Pares com sinal calculado | Acertos | Falsos | Perdas | Fortes sem previsão |
 |---|---:|---:|---:|---:|---:|---:|---:|
