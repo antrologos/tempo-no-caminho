@@ -63,6 +63,18 @@ function setup(edit=()=>{},timer=setTimeout){
   return {urls,load:(input={})=>api.load({...point,...input})};
 }
 
+// Gera o SVG sem DOM. O eixo X, escala comum e cortes podem ser conferidos
+// mesmo quando a previsão principal está bem fora dos cenários do conjunto.
+function chart(list,field='temp',wn=false){
+  const svg = {parentElement:{clientWidth:320},setAttribute(){}}, legend = {};
+  const draw = new Function('HOUR','Solar','meta','$',read('ponto/charts')+';return drawChart;')(
+    H, {position:()=>({night:false})}, {temp:['Temperatura','°C'],wind:['Vento','km/h'],rain:['Chuva','mm']},
+    ()=>legend);
+  draw(svg,{times:list.map(r=>r.t),t:now,now,field,wn,rows:new Map(list.map(r=>[r.t,r])),
+    place:point,clock:{date:()=>'',hour:ts=>new Date(ts).getUTCHours()+'h'}});
+  return {svg:svg.innerHTML,legend:legend.innerHTML};
+}
+
 (async()=>{
   const main = setup(), [a,b] = await main.load();
   assert.equal(main.urls.length,2);
@@ -80,10 +92,38 @@ function setup(edit=()=>{},timer=setTimeout){
   assert.deepEqual(a,{t:now,origin:'Open-Meteo',elevation:771,
     temp:20,feel:19,wind:0,dir:310,humid:82,pressure:1013,dew:null,cloud:null,vis:2.5,
     gust:31,rain:1,chance:10,snow:0.1,uv:1,code:61,prob:null,
-    ranges:{rain:[4,28],wind:[3,27],temp:[23,47]}});
+    ranges:{rain:[4,28],wind:[3,27],temp:[23,47]},medians:{rain:16,wind:15,temp:35}});
   assert.equal(b.t,now+H);
   assert.equal(b.rain,2);
   assert.equal(b.vis,3.5);
+  assert.equal(b.medians.temp,36);
+  const split = chart([a,b]);
+  assert.match(split.legend,/Mediana.*Faixa central/);
+  const [primary,scenarios] = split.svg.split('<g data-panel="scenarios">');
+  assert.match(primary,/Temperatura.*polyline/);
+  assert.doesNotMatch(primary,/polygon/);
+  assert.match(scenarios,/Cenários GFS.*polygon.*polyline/);
+  const points = (html,tag)=>html.match(new RegExp('<'+tag+' points="([^"]+)'))[1]
+    .split(' ').map(x=>x.split(',').map(Number));
+  const line = points(primary,'polyline'), median = points(scenarios,'polyline');
+  const area = points(scenarios,'polygon');
+  for(let i=0;i<2;i++){
+    assert.equal(line[i][0],median[i][0]);
+    assert.equal(median[i][0],area[i][0]);
+    assert.ok(area[i][1] < median[i][1] && median[i][1] < area[3-i][1]);
+    assert.ok(Math.abs(median[i][1]-(area[i][1]+area[3-i][1])/2)<1e-8);
+  }
+  // Nas duas séries, +1 °C deve deslocar a linha pela mesma altura.
+  assert.ok(Math.abs(line[0][1]-line[1][1]-(median[0][1]-median[1][1]))<1e-8);
+  assert.doesNotMatch(chart([a,b],'rain').svg,/Cenários|polygon/);
+  assert.match(chart([a,b],'wind').svg,/Cenários GFS/);
+  assert.doesNotMatch(chart([{...a,t:now-H}]).svg,/Cenários/);
+  assert.doesNotMatch(chart([{...a,medians:{temp:48}}]).svg,/Cenários/);
+  const interrupted = chart([a,{...b,medians:{temp:null}},{...b,t:now+2*H}]);
+  const lower = interrupted.svg.split('<g data-panel="scenarios">')[1];
+  assert.doesNotMatch(lower,/polygon|polyline/);
+  assert.equal(lower.match(/<circle/g).length,2);
+  assert.match(interrupted.legend,/Sem dados/);
 
   const wn = setup();
   const [before,at] = await wn.load({source:'wn',start:now-H});
@@ -97,16 +137,34 @@ function setup(edit=()=>{},timer=setTimeout){
   assert.equal(at.origin,'WeatherNext 3');
   assert.deepEqual(at.prob,[25,50]);
   assert.deepEqual(at.ranges,{rain:[0,2],temp:[18,22],wind:[0,4]});
+  assert.deepEqual(at.medians,{rain:0.1,temp:20,wind:2});
   assert.equal(at.rain,1);
   assert.equal(at.temp,20);
   assert.equal(at.pressure,1013);
   assert.equal(at.chance,null);
   assert.equal(at.feel,null);
   assert.equal(at.gust,null);
+  const diverge = setup(({hourly})=>{ hourly.temperature_2m[0]=27; });
+  const wnRows = await diverge.load({source:'wn'});
+  assert.equal(wnRows[0].temp,27); // a média pode ultrapassar P90
+  assert.equal(wnRows[0].medians.temp,20);
+  assert.deepEqual(wnRows[0].ranges.temp,[18,22]);
+  assert.match(chart(wnRows,'temp',true).svg,/Cenários WeatherNext/);
+  const incomplete = setup(({hourly,hourly_units})=>{
+    hourly_units.temperature_2m_p50='°F';
+    hourly.wind_speed_10m_p50[0]=7;
+  });
+  const [incompleteRow] = await incomplete.load({source:'wn'});
+  for(const k of ['temp','wind']){
+    assert.equal(incompleteRow.ranges[k],null);
+    assert.equal(incompleteRow.medians[k],null);
+  }
+  assert.equal(incompleteRow.temp,20);
   const crossed = setup(({hourly})=>{hourly.precipitation_p90[1]=0;});
   const [bad] = await crossed.load({source:'wn'});
   assert.equal(bad.prob,null);
   assert.equal(bad.ranges.rain,null);
+  assert.equal(bad.medians.rain,null);
   assert.equal(bad.rain,1);
 
   const old = setup(), boundary = today-7*D;
@@ -159,7 +217,19 @@ function setup(edit=()=>{},timer=setTimeout){
   assert.equal(first.humid,null);
   assert.equal(first.wind,null);
   assert.equal(first.ranges.temp,null);
+  assert.equal(first.medians.temp,null);
+  assert.equal(second.medians.temp,null);
   assert.deepEqual(second.ranges.rain,[5,29]);
+  const gfsGap = setup(({hourly,hourly_units},u)=>{
+    if(u.searchParams.get('models')!=='gfs_seamless') return;
+    hourly_units.wind_speed_10m_member15='m/s';
+    for(const data of Object.values(hourly)) data.shift();
+  });
+  const [g0,g1] = await gfsGap.load();
+  assert.equal(g0.medians.temp,null);
+  assert.equal(g1.medians.temp,36);
+  assert.equal(g1.medians.wind,null);
+  assert.equal(g0.medians.rain,16);
   const partial = setup((body,u)=>{
     if(u.hostname.includes('ensemble')) return {ok:false,status:503};
   });

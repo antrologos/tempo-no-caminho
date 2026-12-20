@@ -36,6 +36,17 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(
     caches.open(name).then(async (cache) => {
       const hit = await cache.match(asset);
+      // Uma nova versão do HTML ou uma mudança de identidade deve chegar
+      // já na primeira visita com rede. Sem conexão, usar a versão instalada.
+      if (hit && (e.request.mode === 'navigate' || asset === 'manifest.webmanifest')) {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 5000);
+        try {
+          const fresh = await fetch(e.request, {cache: 'no-cache', signal: controller.signal});
+          if (fresh.ok && !fresh.redirected) return fresh;
+        } catch {}
+        finally { clearTimeout(timeout); }
+      }
       return hit || fetch(e.request);
     })
   );

@@ -269,7 +269,13 @@ main {
   border-radius: 4px;
   margin: 0 0 3px;
 }
+#key .scale > span:nth-child(2) {
+  position: absolute;
+  left: var(--tick);
+  transform: translateX(-50%);
+}
 #key .scale {
+  position: relative;
   font-size: 11px;
   font-weight: 580;
   color: var(--sub);
@@ -1146,7 +1152,7 @@ a {
 }
 @media (max-width: 870px) {
   #map {
-    height: clamp(243px, 30dvh, 315px);
+    height: clamp(260px, 34dvh, 360px);
   }
   #sheet article {
     padding-top: 15px;
@@ -1160,5 +1166,84 @@ a {
   }
   #plot {
     margin-top: 5px;
+  }
+}
+
+#install {
+  margin-left: auto;
+  color: var(--deep);
+  font-size: 14px;
+  padding-inline: 7px;
+}
+header #intro {
+  min-height: 44px;
+  white-space: nowrap;
+}
+#open-chrome,
+#copy-install {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  border-radius: 12px;
+  font-weight: 680;
+  background: var(--light);
+  color: var(--deep);
+  text-decoration: none;
+}
+#open-chrome {
+  color: var(--ink);
+  background: var(--yellow);
+}
+#install-link {
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  margin-bottom: 10px;
+  -webkit-user-select: all;
+  user-select: all;
+}
+#copy-status {
+  color: var(--deep);
+}
+@media (max-width: 359px) {
+  header {
+    gap: 4px;
+  }
+  header #intro,
+  #install {
+    padding-inline: 5px;
+  }
+}
+
+#metrics.comparison > div + div b {
+  color: #00766c;
+}
+#key .ramp {
+  display: block;
+  width: 94px;
+}
+#key .ramp i {
+  width: 100%;
+}
+#key[data-state="loading"] .ramp,
+#key[data-state="unavailable"] .ramp {
+  display: none;
+}
+#key[data-state="loading"]::after {
+  content: '…';
+  color: var(--sub);
+}
+@media (max-width: 369px) {
+  #key {
+    gap: 5px;
+    padding-inline: 8px;
+    left: 57px;
+  }
+  #center {
+    left: 9px;
+  }
+  #key .ramp {
+    width: 78px;
   }
 }

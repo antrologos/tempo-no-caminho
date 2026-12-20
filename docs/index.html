@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-  <meta name="app-version" content="5.14">
+  <meta name="app-version" content="5.14.1">
 <title>Tempo no caminho</title>
 <meta name="description" content="Previsão do tempo ao longo de um trajeto: a chance e a força da chuva em cada trecho, na hora em que você passa por ele.">
 <meta name="theme-color" content="#F1F3F4" media="(prefers-color-scheme: light)">
@@ -10974,7 +10974,7 @@ function initUI(){
     $('#install-text').textContent = standalone ? 'O app já está instalado e aberto como aplicativo neste aparelho.'
       : location.protocol !== 'https:' ? 'Para instalar, abra o app pelo endereço https do site. Aberto como arquivo, ele não pode ser instalado.'
       : can ? 'Este site pode ser instalado como aplicativo: ganha um ícone, abre em tela cheia e pode reutilizar uma consulta aberta recente para uso sem conexão.'
-      : 'No Chrome do Android, abra o menu de três pontos e escolha “Instalar app” ou “Adicionar à tela inicial”. No iPhone, use “Compartilhar” e “Adicionar à Tela de Início”. No computador, use o ícone de instalar na barra de endereço. Depois de instalado, os links do site abrem direto no aplicativo.';
+      : 'No Chrome do Android, abra o menu de três pontos e escolha “Instalar app” ou “Adicionar à tela inicial”. No iPhone, use “Compartilhar” e “Adicionar à Tela de Início”. No computador, use o ícone de instalar na barra de endereço. Depois de instalar, abra o Tempo no Caminho pelo ícone na tela inicial.';
     $('#install').hidden = !can; $('#install-hint').hidden = !can;
   };
   let opener;

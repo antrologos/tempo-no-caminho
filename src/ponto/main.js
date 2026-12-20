@@ -33,8 +33,8 @@ const icon = (s, fill = false) =>
 document.querySelectorAll('[data-icon]').forEach((e) => (e.innerHTML = icon(e.dataset.icon)));
 const meta = {
   rain: ['Chuva', 'mm', 1],
-  temp: ['Temperatura', '°C', 0],
-  wind: ['Vento', 'km/h', 0],
+  temp: ['Temperatura', '°C', 1],
+  wind: ['Vento', 'km/h', 1],
   gust: ['Rajadas', 'km/h', 0],
   feel: ['Sensação', '°C', 0],
   humid: ['Umidade', '%', 0],
@@ -94,7 +94,8 @@ let pending,
 let map,
   marker,
   layers,
-  layer = 'off',
+  layer = 'rain',
+  showSurface = true,
   frames = [],
   radarTime = null,
   radarTimer = null,
@@ -188,10 +189,6 @@ function choose(p) {
   if (marker) {
     marker.setLngLat([place.lon, place.lat]);
     recenter(p.zoom);
-  }
-  if (layer !== 'off') {
-    layer = 'off';
-    notify('Novo ponto. Ative a camada para consultar esta área.');
   }
   // O histórico só muda se a pessoa salvar explicitamente o ponto.
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
@@ -307,7 +304,7 @@ function maxTime() {
 function setMode(m) {
   stop();
   mode = m;
-  if (gridModes.includes(layer)) layer = gridModes.includes(m) ? m : 'off';
+  if (layer !== 'radar') layer = !wn && showSurface && gridModes.includes(m) ? m : 'off';
   render();
 }
 function switchSource() {
@@ -322,8 +319,8 @@ function switchSource() {
   }
   if (wn && gridModes.includes(layer)) {
     layer = 'off';
-    notify('A grade regional é da previsão principal. O marcador mostra o WeatherNext.');
-  }
+    notify('As cores do mapa estão disponíveis na previsão principal.');
+  } else if (!wn && layer !== 'radar' && showSurface && gridModes.includes(mode)) layer = mode;
   if (t >= maxTime()) {
     t = now();
     follow = true;
@@ -462,6 +459,9 @@ function render() {
     v = r[mode],
     band = r.ranges?.[mode];
   const bandText = band ? num(band[0], 1) + ' a ' + num(band[1], 1) + ' ' + meta[mode][1] : '';
+  const median = r.medians?.[mode],
+    ensemble = wn ? 'WeatherNext' : 'GFS';
+  const hasBand = !past && !rain && band && finite(median) && median >= band[0] && median <= band[1];
   const value = fp(v, mode);
   const zeroRisk = rain && v === 0 && !past && ((wn ? r.prob?.[1] : r.chance) ?? 0) > 0;
   const label =
@@ -480,8 +480,10 @@ function render() {
           value,
           volumeLabel + (v === 0 ? '' : ' · ' + (finite(v) ? label.toLowerCase() : 'sem dados'))
         )
-      : metric(value, (past ? 'Estimativa para a área · ' : '') + label) +
-        (!past && band ? metric(bandText, 'Cenários ' + (wn ? 'WeatherNext' : 'GFS')) : '');
+      : metric(value, past ? 'Estimativa para a área · ' + label :
+          hasBand ? (wn ? 'Média WeatherNext' : 'Previsão principal') : label) +
+        (hasBand ? metric(fp(median, mode), 'Mediana ' + ensemble) : '');
+  $('metrics').classList.toggle('comparison', !!hasBand);
   const detail = [];
   if (rain && past && v === 0)
     detail.push('O modelo estimou 0 mm na área. Isso não confirma que o local ficou seco.');
@@ -510,11 +512,11 @@ function render() {
           bandText +
           '.'
       );
-  } else if (band)
+  } else if (hasBand)
     detail.push(
-      wn
-        ? 'A faixa azul reúne os cenários centrais.'
-        : 'A faixa azul é do GFS. A previsão principal pode ficar fora dela.'
+      'Às ' + clock.hour(t) + ', os cenários centrais do ' + ensemble + ' vão de ' + bandText +
+      '. A linha verde mostra o valor do meio (mediana).' +
+      (wn ? ' A azul mostra a média.' : ' A azul mostra a previsão principal, calculada separadamente.')
     );
   if (!past && t - now() > 7 * DAY) detail.push('Quanto mais longe, mais a previsão pode mudar.');
   $('explain').textContent = detail.join(' ');
@@ -537,7 +539,8 @@ function render() {
   $('plot').setAttribute('aria-valuenow', times.indexOf(t));
   $('plot').setAttribute(
     'aria-valuetext',
-    slotTitle() + ', ' + (rain && !past ? 'chance ' + chance(r) + ', ' : '') + value
+    slotTitle() + ', ' + (rain && !past ? 'chance ' + chance(r) + ', ' : '') + value +
+      (hasBand ? ', mediana ' + ensemble + ' ' + fp(median, mode) + ', faixa de ' + bandText : '')
   );
   drawChart($('chart'), { times, t, now: now(), rows, clock, field: mode, wn, place });
   for (const b of $('tabs').children)
@@ -771,15 +774,23 @@ function pauseRadar() {
   $('movie').setAttribute('aria-label', 'Animar radar');
 }
 function updateLayer() {
-  $('key').innerHTML =
-    icon('layers') + (layer === 'off' ? 'Camadas' : layer === 'radar' ? 'Radar' : meta[layer][0]);
-  $('layerbox').hidden = layer === 'off';
+  const name = layer === 'off' ? 'Camadas' : layer === 'radar' ? 'Radar' : meta[layer][0];
+  const scale = PointLayers.scale(layer);
+  $('key').innerHTML = icon('layers') + name +
+    (scale ? '<span class="ramp"><i style="background:' + scale.gradient + '"></i>' +
+      '<span class="scale" style="--tick:' + scale.position + '%">' + scale.labels.map(v => '<span>' + v + '</span>').join('') + '</span></span>' : '');
+  $('key').setAttribute('aria-label', 'Camadas do mapa' + (layer === 'off' ? '' : ', ' + name) +
+    (scale ? ', escala de ' + scale.labels[0] + ' até ' + scale.labels.at(-1) : ''));
+  if (layer === 'off') $('layerbox').hidden = true;
   $('radar').hidden = layer !== 'radar' || !frames.length;
   if (layers)
     layers.set({ mode: layer, t: layer === 'radar' ? radarTime : t, lat: place.lat, lon: place.lon, zone });
 }
-function layerNotice({ text, frames: list }) {
+function layerNotice({ text, frames: list, status }) {
   $('layertext').textContent = text;
+  $('layerbox').hidden = !text || status === 'field' || status === 'loading';
+  $('key').dataset.state = status;
+  $('key').setAttribute('aria-busy', status === 'loading');
   frames = list || [];
   $('radar').hidden = layer !== 'radar' || !frames.length;
   $('frame').max = max(0, frames.length - 1);
@@ -791,13 +802,10 @@ function setLayer(next) {
   pauseRadar();
   radarTime = null;
   layer = next;
-  if (gridModes.includes(next)) {
-    mode = next;
-    map.jumpTo({
-      center: [place.lon, place.lat],
-      zoom: clamp(map.getZoom(), 6, innerWidth < 870 ? 8.4 : 9.5)
-    });
-  }
+  if (next !== 'radar') showSurface = next !== 'off';
+  if (gridModes.includes(next)) mode = next;
+  if (next === 'radar') recenter();
+  if (gridModes.includes(next)) layers?.retry();
   render();
 }
 $('key').onclick = () => {
@@ -822,8 +830,8 @@ $('key').onclick = () => {
     layer,
     setLayer,
     wn
-      ? '<p>O mapa regional usa a previsão principal. Volte a ela para ver a grade.</p>'
-      : '<p>Até nove amostras ao redor do ponto. Use ▶ nos horários para ver como a previsão muda. A grade cobre de ontem até três dias à frente.</p>'
+      ? '<p>Volte à previsão principal para ver as cores de chuva, temperatura e vento.</p>'
+      : '<p>As cores estimam o tempo entre pontos da previsão regional do Open-Meteo. O marcador usa a consulta do lugar escolhido. Use ▶ para animar de 24 horas atrás até 72 horas à frente.</p>'
   );
 };
 $('movie').onclick = () => {
@@ -856,7 +864,7 @@ function startMap() {
       container: 'base',
       style: 'https://tiles.openfreemap.org/styles/liberty',
       center: [place.lon, place.lat],
-      zoom: 11,
+      zoom: 10.6,
       attributionControl: false,
       touchZoomRotate: true,
       dragRotate: true,
@@ -962,6 +970,7 @@ $('now').onclick = () => {
 };
 $('retry').onclick = $('refresh').onclick = () => {
   stop();
+  layers?.retry();
   refreshWindow(true);
 };
 const plot = $('plot');
@@ -1190,7 +1199,7 @@ $('how').onclick = () =>
       : '') +
       '<p>Arraste no gráfico para mudar a hora. A faixa amarela acompanha sua seleção. O fundo cinza marca a noite. As lacunas ficam sem traçado.</p>' +
       '<p>Depois de cada hora, a previsão dá lugar a uma estimativa passada para a área. Uma medição próxima vem de um instrumento em outro local.</p>' +
-      '<p>Quando disponível, a faixa central vai do percentil 10 ao 90 dos cenários. Não é uma garantia de acerto. A linha principal pode estar fora da faixa de outro modelo.</p>'
+      '<p>Para temperatura e vento, o gráfico de cima mostra a previsão. Quando há cenários disponíveis, a linha verde de baixo mostra o valor do meio (mediana) e a faixa reúne os 80% centrais do mesmo conjunto. Os dois gráficos usam as mesmas horas e a mesma escala. O tempo real pode ficar fora dessa faixa.</p>'
   );
 function sources() {
   modal(
@@ -1200,7 +1209,7 @@ function sources() {
       ' · ' +
       coord(place) +
       '. Os dados cobrem uma área. A altitude é aproximada. Ruas, encostas e vales próximos podem ter tempo diferente.</p>' +
-      '<p>A previsão principal usa a seleção automática do <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Open-Meteo</a>. As faixas de comparação vêm do conjunto GFS. Os últimos dias são estimados por modelos. Datas mais antigas usam o arquivo meteorológico.</p>' +
+      '<p>A previsão principal usa a seleção automática do <a href="https://open-meteo.com/en/docs" target="_blank" rel="noopener">Open-Meteo</a>. As cores do mapa são estimativas entre pontos próximos. A previsão no marcador considera a altitude local e pode diferir da cor ao redor. Ampliar a imagem não aumenta a precisão do modelo. O painel de comparação usa 31 cenários do GFS. Os últimos dias são estimados por modelos. Datas mais antigas usam o arquivo meteorológico.</p>' +
       '<p><b>WeatherNext 3</b> · previsões experimentais do Google DeepMind via <a href="https://open-meteo.com/en/docs/google-weathernext3-api" target="_blank" rel="noopener">Open-Meteo</a>. A fonte fornece percentis que permitem estimar faixas de chance. Não é a Weather API do Google. Não use o experimento para decisões de segurança.</p>' +
       '<p>Buscamos medições brasileiras do INMET, Cemaden e NOAA a até 5 km, limitando a diferença de altitude a 100 m quando possível. A disponibilidade varia por local e horário. A falta de medição não significa tempo seco.</p>' +
       '<p>Radar recente por <a href="https://www.rainviewer.com/" target="_blank" rel="noopener">RainViewer</a>, para uso pessoal. A detecção de ecos é diferente do volume de água no solo. Consulte os avisos oficiais da sua região.</p>' +
@@ -1209,9 +1218,90 @@ function sources() {
   );
 }
 $('origin').onclick = sources;
+// Versões antigas do Caminho podem abrir /ponto/ na própria janela no
+// Android. Só o atalho do Ponto acrescenta o marcador de lançamento.
+const standalone = matchMedia('(display-mode: standalone)');
+const android = navigator.userAgentData?.platform === 'Android' || /Android/i.test(navigator.userAgent);
+const launchedFromIcon = new URLSearchParams(location.search).get('app') === 'ponto';
+let installedHere = false;
+function updateInstall() {
+  $('install').hidden = installedHere || navigator.standalone === true ||
+    (standalone.matches && (!android || launchedFromIcon));
+  if ($('install-now')) $('install-now').hidden = !installEvent;
+}
+function installHelp() {
+  // Link limpo, sem os parâmetros da conversa ou as coordenadas do ponto.
+  const home = new URL('./', location.href);
+  const link = home.origin + home.pathname;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const chrome = android && home.protocol === 'https:' && /^\/[\w./-]*$/.test(home.pathname);
+  const browser = ios ? 'Safari' : 'Chrome';
+  modal(
+    'Instalar o Tempo no Ponto',
+    (android && standalone.matches && !launchedFromIcon
+      ? '<p>Se você veio pelo <b>Tempo no Caminho</b>, abra este mapa no Chrome para instalar o <b>Tempo no Ponto</b> com ícone próprio.</p>'
+      : '') +
+      '<button class="primary" id="install-now" hidden>Instalar agora</button>' +
+      (chrome ? '<a id="open-chrome">Abrir no Chrome</a>' : '') +
+      (ios
+        ? '<p>No <b>Safari</b>, toque em <b>Compartilhar</b> e escolha <b>Adicionar à Tela de Início</b>.</p>'
+        : android
+          ? '<p>No <b>Chrome</b>, abra o menu <b>⋮</b> e escolha <b>Adicionar à tela inicial</b> e depois <b>Instalar</b>. Em algumas versões, toque em <b>Instalar aplicativo</b>.</p>'
+          : '<p>No <b>Chrome</b> ou no <b>Edge</b>, procure o ícone de instalação na barra de endereços ou a opção de instalar no menu do navegador.</p>') +
+      '<p>Se essa opção não aparecer, copie o link, abra o ' + browser +
+      ' e cole na barra de endereços.</p>' +
+      '<div id="install-link" tabindex="0"></div>' +
+      '<button id="copy-install">Copiar link</button>' +
+      '<p id="copy-status" role="status"></p>' +
+      '<small>Se já tiver instalado, procure o ícone “No Ponto” na lista de aplicativos.</small>'
+  );
+  if (chrome) $('open-chrome').href = 'intent://' + home.host + home.pathname +
+    '#Intent;scheme=https;package=com.android.chrome;end';
+  $('install-now').onclick = installApp;
+  updateInstall();
+  const address = $('install-link'), status = $('copy-status');
+  address.textContent = link;
+  $('copy-install').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      status.textContent = 'Link copiado. Cole na barra de endereços do ' + browser + '.';
+    } catch {
+      if (!address.isConnected) return;
+      address.focus();
+      window.getSelection()?.selectAllChildren(address);
+      status.textContent = 'Selecione o link acima e escolha Copiar.';
+    }
+  };
+}
+async function installApp() {
+  if (!installEvent) return installHelp();
+  const event = installEvent;
+  installEvent = null;
+  if ($('dialog').open) closeModal();
+  try {
+    // A caixa nativa exige um toque do usuário e só pode ser solicitada uma vez.
+    const result = await event.prompt();
+    const choice = result || await event.userChoice;
+    if (choice?.outcome === 'dismissed') notify('Instalação cancelada.');
+  } catch {
+    installHelp();
+  }
+}
+$('install').onclick = installApp;
+standalone.addEventListener?.('change', updateInstall);
+updateInstall();
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   installEvent = e;
+  updateInstall();
+});
+window.addEventListener('appinstalled', () => {
+  installedHere = true;
+  installEvent = null;
+  if ($('install-now') && $('dialog').open) closeModal();
+  updateInstall();
+  notify('Instalação confirmada pelo navegador.');
 });
 $('intro').onclick = () => {
   cancelSearch();
@@ -1224,7 +1314,7 @@ $('intro').onclick = () => {
       ['layers', 'Camadas do mapa'],
       ['guide', 'Como ler o gráfico?'],
       ['about', 'Fontes, precisão e privacidade'],
-      ['install', 'Instalar este aplicativo'],
+      ['install', $('install').hidden ? 'Instalação e link do aplicativo' : 'Instalar este aplicativo'],
       ['trip', 'Abrir Tempo no Caminho ↗']
     ],
     '',
@@ -1236,16 +1326,7 @@ $('intro').onclick = () => {
         layers: () => $('key').click(),
         guide: () => $('how').click(),
         about: sources,
-        install: () => {
-          if (installEvent) {
-            installEvent.prompt();
-            installEvent = null;
-          } else
-            modal(
-              'Instalar no celular',
-              '<p>Abra esta página no Chrome do Android. No menu ⋮, escolha “Adicionar à tela inicial” e depois “Instalar”. No iPhone, use Compartilhar e “Adicionar à Tela de Início”.</p><p>O Tempo no Ponto tem ícone próprio. É preciso internet para obter os mapas e as novas previsões.</p>'
-            );
-        },
+        install: installApp,
         trip: () => window.open('../', '_blank', 'noopener')
       })[k](),
     '<p>Toque no mapa ou procure um lugar. Use dois dedos para ampliar e girar. A bússola volta ao norte.</p>'
@@ -1283,6 +1364,7 @@ window.addEventListener('hashchange', () => {
 setInterval(tick, 60000);
 window.addEventListener('resize', () => render());
 window.addEventListener('online', () => {
+  layers?.retry();
   if (problem) refreshWindow(true);
 });
 const [coordinates, passage] = location.hash.slice(1).split('@');

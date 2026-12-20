@@ -1,5 +1,4 @@
-/* Camadas opcionais do Tempo no Ponto. Mover o mapa só reposiciona as amostras.
-   O ponto selecionado e o gráfico têm sua própria consulta e seu próprio modelo. */
+/* Superfície horária de previsão e mosaicos recentes de radar. */
 const PointLayers = (() => {
   const MIN = 60000, HOUR = 60 * MIN, RAD = Math.PI / 180;
   const API = 'https://api.rainviewer.com/public/weather-maps.json';
@@ -46,73 +45,130 @@ const PointLayers = (() => {
     } finally { clearTimeout(timer); task.signal.removeEventListener('abort', abort); }
   }
 
-  // Amostras regionais, espaçadas em função do enquadramento inicial. Usa as
-  // coordenadas de grade devolvidas pelo modelo, sem corrigir a altitude local.
-  async function grid(map, {lat, lon}, task){
-    const {clientWidth:w, clientHeight:h} = map.getContainer();
-    const deg = 360 / (512 * 2 ** map.getZoom()), cos = Math.cos(lat * RAD);
-    const dx = clamp(w * .32 * deg * cos, .11, 1.5) / cos;
-    const dy = clamp(h * .29 * deg * cos, .11, 1.5);
+  // Grade regular na projeção do mapa. A API estima o tempo e a altitude nas
+  // coordenadas pedidas. Os centros de célula devolvidos podem ser irregulares.
+  const FIELD = 'ponto-superficie';
+  const merc = lat => Math.asinh(Math.tan(lat * RAD)) / RAD;
+  const inverse = y => Math.atan(Math.sinh(y * RAD)) / RAD;
+  function viewport(map){
+    const {lng,lat} = map.getCenter(), bounds = map.getBounds();
+    const x = wrap(lng), y = merc(lat);
+    const w = bounds.getEast() - bounds.getWest(), h = merc(bounds.getNorth()) - merc(bounds.getSouth());
+    if(![x,y,w,h].every(Number.isFinite) || w <= 0 || h <= 0 ||
+       Math.max(w,h) > 8 || Math.abs(y) + h/2 > 180) return null;
+    return {x,y,w,h,spacing:.07 / Math.cos(lat * RAD)};
+  }
+
+  function regionGrid(view){
+    const {x,y,w,h,spacing} = view;
+    // Uma margem permite arrastar e girar sem repetir consultas a cada gesto.
+    const axis = size => {
+      const n = size <= 2 * spacing ? 3 : 5;
+      return [n, Math.max(spacing, 1.55 * size / (n-1))];
+    };
+    const [nx,dx] = axis(w), [ny,dy] = axis(h);
+    const width = dx * (nx-1), height = dy * (ny-1);
+    const left = x - width/2, right = left + width;
+    const top = clamp(y + height/2, height-180, 180), bottom = top-height;
+    const north = inverse(top), south = inverse(bottom);
+    return {nx,ny,dx,dy,left,right,top,bottom,
+      coordinates:[[left,north],[right,north],[right,south],[left,south]]};
+  }
+
+  function covers(area, view){
+    const {x,y,w,h,spacing} = view;
+    const center = (area.left + area.right)/2;
+    return Math.abs(wrap(x-center)) + w/2 <= (area.right-area.left)/2 &&
+      y+h/2 <= area.top && y-h/2 >= area.bottom &&
+      area.dx <= Math.max(spacing*2,w) && area.dy <= Math.max(spacing*2,h);
+  }
+
+  async function grid({nx,ny,left,top,dx,dy}, task){
     const latitude = [], longitude = [];
-    for(const y of [1,0,-1]) for(const x of [-1,0,1]){
-      latitude.push(clamp(lat + dy * y, -85, 85).toFixed(2));
-      longitude.push(wrap(lon + dx * x).toFixed(2));
+    for(let j=0; j<ny; j++) for(let i=0; i<nx; i++){
+      latitude.push(inverse(top-j*dy).toFixed(4));
+      longitude.push(wrap(left+i*dx).toFixed(4));
     }
     const params = new URLSearchParams({
-      latitude, longitude, elevation:latitude.map(() => 'nan'), cell_selection:'nearest',
-      models:'best_match', hourly:'precipitation,temperature_2m,wind_speed_10m,wind_direction_10m',
+      latitude, longitude, models:'best_match', hourly:'precipitation,temperature_2m,wind_speed_10m',
       timezone:'GMT', timeformat:'unixtime', past_hours:24, forecast_hours:74
     });
     const rows = await get('https://api.open-meteo.com/v1/forecast?' + params, task);
     if(!Array.isArray(rows)) throw Error('formato');
-    const points = new Map();
-    for(const row of rows){
+    const points = Array(nx*ny).fill(null);
+    // O provedor omite location_id para o primeiro ponto. Nunca deslocar
+    // uma coluna para preencher o espaço de uma resposta ausente.
+    const ids = rows.some(r => r?.location_id != null);
+    if(!ids && rows.length !== points.length) throw Error('ordem');
+    rows.forEach((row,i) => {
       const {latitude:y, longitude:x, hourly, hourly_units:units} = row || {};
-      if(!Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > 180 || Math.abs(y) > 85 ||
-         Math.abs(wrap(x - lon)) > dx + .5 || Math.abs(y - lat) > dy + .5 ||
+      const k = ids ? row?.location_id ?? 0 : i;
+      if(!Number.isInteger(k) || k < 0 || k >= points.length ||
+         !Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > 180 || Math.abs(y) > 90 ||
+         Math.hypot(wrap(x-longitude[k])*Math.cos(y*RAD), y-latitude[k]) > .5 ||
          !Array.isArray(hourly?.time) || units?.time !== 'unixtime' || row.utc_offset_seconds !== 0 ||
-         hourly.time.some((v,i,a) => !Number.isSafeInteger(v) || v % 3600 || (i > 0 && v <= a[i-1]))) continue;
-      points.set([x,y].join(','), {x, y, hourly, units});
-    }
-    if(!points.size) throw Error('grade');
-    return [...points.values()];
+         hourly.time.some((v,j,a) => !Number.isSafeInteger(v) || v % 3600 || (j > 0 && v <= a[j-1]))) return;
+      points[k] = {hourly,units};
+    });
+    if(!points.some(Boolean)) throw Error('grade');
+    return points;
   }
 
-  function sample({hourly, units}, mode, t){
-    const [field, unit] = FIELDS[mode];
-    // Open-Meteo registra o acumulado na extremidade final da hora.
+  function sample(point, mode, t){
+    if(!point) return null;
+    const {hourly,units} = point, [field,unit] = FIELDS[mode];
+    // A chuva é o total da hora que termina na próxima marca de tempo.
     const i = hourly.time.indexOf((mode === 'rain' ? t + HOUR : t) / 1000);
-    const v = hourly[field]?.[i], dir = hourly.wind_direction_10m?.[i];
+    const v = hourly[field]?.[i];
     if(i < 0 || units[field] !== unit || !Number.isFinite(v) || hourly[field].length !== hourly.time.length ||
-       (mode === 'temp' ? v < -100 || v > 65 : v < 0) || (mode === 'wind' && v > 500)) return;
-    if(mode === 'rain') return {
-      label:v === 0 ? '0' : v < .1 ? '<0,1' : v.toFixed(1).replace('.', ','),
-      color:v === 0 ? '#edf4fa' : v < 1 ? '#addcfd' : v < 5 ? '#2466bb' : '#44399b',
-      dark:v >= 1
-    };
-    if(mode === 'temp') return {
-      label:Math.round(v) + '°', color:v < 12 ? '#a9d8fa' : v < 22 ? '#b1eadc' :
-        v < 28 ? '#ffdf82' : v < 34 ? '#ffb06e' : '#b33d35', dark:v >= 34
-    };
-    return {label:String(Math.round(v)), color:v < 10 ? '#b2e6ce' : v < 25 ? '#84d6e3' :
-      v < 45 ? '#3861a9' : '#663a9c', dark:v >= 25,
-      toward:v >= 1 && units.wind_direction_10m === '°' && Number.isFinite(dir) &&
-        dir >= 0 && dir <= 360 ? dir + 180 : null};
+       (mode === 'temp' ? v < -100 || v > 65 : v < 0) || (mode === 'wind' && v > 500)) return null;
+    return v;
   }
 
-  function label(value){
-    const el = document.createElement('span');
-    el.style.cssText = 'position:absolute;left:0;top:0;border:2px solid #fff;border-radius:16px;' +
-      'box-shadow:0 1px 4px #0b243955;padding:2px 7px;font:750 14px/18px Overpass,system-ui,sans-serif;' +
-      'white-space:nowrap;background:' + value.color + ';color:' + (value.dark ? '#fff' : '#112c45');
-    el.textContent = value.label;
-    if(value.toward != null){
-      const arrow = document.createElement('span');
-      arrow.style.cssText = 'display:inline-block;margin-right:4px;font:bold 16px/16px sans-serif';
-      arrow.textContent = '↑';
-      el.prepend(arrow);
+  // A régua e a superfície usam as mesmas cores. Mantemos a escala no tempo.
+  const scales = {
+    rain: [[0,'#d2edf3'],[.1,'#90daf9'],[.5,'#4bb5f4'],[2,'#2168df'],[6,'#472da9'],[15,'#b51d78']],
+    temp: [[-15,'#6242a3'],[0,'#3f78db'],[12,'#41b4d0'],[19,'#69d4ba'],[24,'#f8df72'],[29,'#ff9c37'],[35,'#ed4933'],[43,'#a91d54']],
+    wind: [[0,'#cbefd0'],[8,'#66d6bf'],[15,'#19aecf'],[25,'#206ed1'],[45,'#753fbc'],[70,'#b01e73']]
+  };
+  const colors = Object.fromEntries(Object.entries(scales).map(([mode, stops]) =>
+    [mode,stops.map(([at,hex]) => [at,...hex.slice(1).match(/../g).map(x=>parseInt(x,16))])]));
+  function scale(mode){
+    if(!Object.hasOwn(scales,mode)) return;
+    const stops = scales[mode], tick = Math.floor((stops.length-1)/2);
+    return {gradient:'linear-gradient(to right,' + stops.map(s=>s[1]).join(',') + ')',
+      position:100*tick/(stops.length-1),
+      labels:[stops[0][0],String(stops[tick][0]).replace('.',','),stops.at(-1)[0] + '+ ' + FIELDS[mode][1]]};
+  }
+  function paint(ctx, {points,area:{nx,ny}}, mode, t){
+    const values = points.map(p => sample(p,mode,t));
+    const palette = colors[mode], size = ctx.canvas.width;
+    const image = ctx.createImageData(size,size), out = image.data;
+    let valid = 0;
+    // Interpolar a grandeza física antes de colorir. Sem os quatro vizinhos
+    // a célula continua transparente. Nenhuma extrapolação ou chuva inventada.
+    for(let j=0; j<ny-1; j++) for(let i=0; i<nx-1; i++){
+      const k = j*nx+i;
+      const a=values[k], b=values[k+1], c=values[k+nx], d=values[k+nx+1];
+      if(![a,b,c,d].every(Number.isFinite)) continue;
+      valid++;
+      const w = size/(nx-1), h = size/(ny-1);
+      for(let y=0; y<h; y++){
+        const v = (y+.5)/h;
+        const l = a+(c-a)*v, r = b+(d-b)*v;
+        let p = 4*((j*h+y)*size+i*w);
+        for(let x=0; x<w; x++){
+          const z = l+(r-l)*(x+.5)/w;
+          let n=1;
+          while(n < palette.length-1 && z > palette[n][0]) n++;
+          const low=palette[n-1], high=palette[n], f=clamp((z-low[0])/(high[0]-low[0]),0,1);
+          for(let k=1;k<=3;k++) out[p++] = low[k]+(high[k]-low[k])*f;
+          out[p++] = mode === 'rain' ? 95 + 110*clamp(z/.35,0,1) : 166;
+        }
+      }
     }
-    return el;
+    ctx.putImageData(image,0,0);
+    return {valid,partial:valid < (nx-1)*(ny-1)};
   }
 
   // https://www.rainviewer.com/api/weather-maps-api.html
@@ -149,59 +205,58 @@ const PointLayers = (() => {
   }
 
   function create(map, callback){
-    let state, current, task, expiry, closed = false, last;
-    const cache = {}, labels = document.createElement('div');
-    labels.className = 'ponto-amostras';
-    labels.style.cssText = 'position:absolute;inset:0;overflow:hidden;pointer-events:none';
-    map.getCanvas().after(labels);
+    let state, current, task, expiry, closed = false, last, timer;
+    const cache = {grid:[]};
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 512;
     const ctx = canvas.getContext('2d');
-    let markers = [], caption, ready = !!map.getStyle()?.layers;
+    const surface = document.createElement('canvas');
+    surface.width = surface.height = 256;
+    const field = surface.getContext('2d');
+    let ready = !!map.getStyle()?.layers;
 
-    function publish(text, frames = []){
-      const key = text + '|' + frames.join(',');
+    function publish(text, frames = [], status = ''){
+      const key = text + '|' + frames.join(',') + '|' + status;
       if(key === last || closed) return;
       last = key;
-      callback({text, frames});
+      callback({text,frames,status});
     }
 
-    function layout(){
-      if(!markers.length) return;
-      const {clientWidth:w, clientHeight:h} = map.getContainer();
-      const center = map.getCenter().lng;
-      const project = (x,y) => map.project([center + wrap(x-center),y]);
-      const pin = project(state.lon, state.lat);
-      const placed = [];
-      for(const {x, y, el, toward} of markers){
-        const p = project(x,y);
-        el.hidden = p.x < 26 || p.x > w-26 || p.y < 14 || p.y > h-14 ||
-          (Math.abs(p.x-pin.x) < 78 && p.y-pin.y > -64 && p.y-pin.y < 28) ||
-          placed.some(q => Math.abs(p.x-q.x) < 62 && Math.abs(p.y-q.y) < 31);
-        if(el.hidden) continue;
-        placed.push(p);
-        el.style.transform = 'translate(' + Math.round(p.x) + 'px,' + Math.round(p.y) + 'px) translate(-50%,-50%)';
-        if(toward != null) el.firstChild.style.transform = 'rotate(' + (toward-map.getBearing()) + 'deg)';
-      }
-      publish(caption + (placed.length ? '' : ' · Afaste o mapa ou volte ao ponto.'));
+    function remove(id){
+      if(!map.getStyle()) return;
+      if(map.getLayer(id)) map.removeLayer(id);
+      if(map.getSource(id)) map.removeSource(id);
     }
 
     function drawGrid(){
-      markers = [];
-      labels.replaceChildren();
-      const {mode, t, zone} = state;
+      if(!ready) return;
+      const {mode,t,zone} = state;
       const [,unit,name] = FIELDS[mode];
       const kind = t < nowHour() ? 'Estimativa' : 'Previsão';
-      caption = 'Open-Meteo · ' + kind + ' regional · ' + stamp(t,zone,mode === 'rain') + ' · ' + name + ' (' + unit + ')';
-      for(const p of current.points){
-        const value = sample(p, state.mode, state.t);
-        if(!value) continue;
-        const el = label(value);
-        labels.append(el);
-        markers.push({x:p.x, y:p.y, el, toward:value.toward});
+      const stampKey = mode + '/' + t;
+      let source = map.getSource(FIELD);
+      if(!source || current.painted !== stampKey){
+        const {valid,partial} = paint(field,current,mode,t);
+        if(!valid){
+          remove(FIELD);
+          publish('Open-Meteo · Sem dados suficientes para colorir esta hora.', [], 'unavailable');
+          return;
+        }
+        current.painted = stampKey;
+        current.partial = partial;
+        if(!source){
+          // Símbolos (ruas e nomes das localidades) ficam sobre as cores.
+          const before = map.getStyle().layers.find(l => l.type === 'symbol')?.id;
+          map.addSource(FIELD,{type:'canvas',canvas:surface,coordinates:current.area.coordinates,animate:false});
+          map.addLayer({id:FIELD,type:'raster',source:FIELD,
+            paint:{'raster-fade-duration':0,'raster-resampling':'linear'}},before);
+        } else {
+          source.play();
+          source.pause();
+        }
       }
-      if(markers.length) layout();
-      else publish('Open-Meteo · Sem amostras para esta hora.');
+      publish('Open-Meteo · ' + kind + ' regional · ' + stamp(t,zone,mode === 'rain') +
+        ' · ' + name + ' (' + unit + ')' + (current.partial ? ' · Há áreas sem dados.' : ''), [], current.partial ? 'partial' : 'field');
     }
 
     function drawRadar(){
@@ -237,16 +292,11 @@ const PointLayers = (() => {
 
     function clear(){
       if(!current) return;
-      const radar = !!current.frames;
-      task?.abort();
+      clearTimeout(timer);
       clearTimeout(expiry);
+      task?.abort();
+      remove(current.kind === 'radar' ? RADAR : FIELD);
       current = null;
-      markers = [];
-      labels.replaceChildren();
-      if(radar && map.getStyle()){
-        if(map.getLayer(RADAR)) map.removeLayer(RADAR);
-        if(map.getSource(RADAR)) map.removeSource(RADAR);
-      }
     }
 
     function show(){
@@ -266,7 +316,7 @@ const PointLayers = (() => {
 
     async function load(entry, job){
       const radar = entry.kind === 'radar';
-      publish(radar ? 'RainViewer · Buscando mosaicos recentes…' : 'Open-Meteo · Buscando amostras da região…');
+      if(radar) publish('RainViewer · Buscando mosaicos recentes…');
       try {
         if(radar){
           const seq = timeline(await get(API,job));
@@ -288,70 +338,86 @@ const PointLayers = (() => {
             frames.unshift([t,img]);
           }
           entry.frames = frames;
-        } else entry.points = await grid(map,state,job);
+        } else entry.points = await grid(entry.area,job);
         if(job.signal.aborted) return;
-        cache[entry.kind] = entry;
+        if(radar) cache.radar = entry;
+        else cache.grid = [entry,...cache.grid.slice(0,2)];
         show();
       } catch (_) {
         if(job.signal.aborted) return;
         job.abort();
-        publish(radar ? 'RainViewer · Radar indisponível.' : 'Open-Meteo · Grade indisponível.');
+        entry.failed = true;
+        publish(radar ? 'RainViewer · Radar indisponível.' : 'Cores indisponíveis. Tente de novo em Camadas.', [], 'unavailable');
       }
     }
 
     function set(next){
       if(closed) return;
       state = next;
-      const {mode, t, lat, lon} = state;
-      const kind = mode === 'radar' ? 'radar' : Object.hasOwn(FIELDS, mode) ? 'grid' : '';
+      const {mode,t,lat,lon} = state;
+      const kind = mode === 'radar' ? 'radar' : Object.hasOwn(FIELDS,mode) ? 'grid' : '';
+      const view = kind === 'grid' && viewport(map);
       let message = '';
-      if(!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 85 || Math.abs(lon) > 180)
+      if(!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat)>85 || Math.abs(lon)>180)
         message = 'Camada indisponível nesta região.';
       else if(kind === 'radar' && Math.abs(lat) > 70)
         message = 'RainViewer · Fora da região atendida.';
       else if(kind === 'grid' && (!Number.isFinite(t) || t < nowHour()-24*HOUR || t > nowHour()+72*HOUR))
-        message = 'Open-Meteo · Grade disponível de 24 h atrás até 72 h à frente.';
+        message = 'Cores disponíveis de 24 h atrás até 72 h à frente.';
+      else if(kind === 'grid' && !view)
+        message = 'Aproxime o mapa para ver a previsão regional.';
       if(!kind || message){
         clear();
-        publish(kind ? message : '');
+        publish(message,[],message ? 'unavailable' : '');
         return;
       }
-      const key = [kind, lat, lon].join('/');
-      const cached = cache[kind], ttl = (kind === 'radar' ? 5 : 30) * MIN;
-      if(current?.key === key && Date.now() - current.at < ttl){ show(); return; }
+      const key = [kind,lat,lon].join('/');
+      const isValid = entry => entry?.kind === kind && (kind === 'radar'
+        ? entry.key === key && Date.now()-entry.at < 5*MIN
+        : entry.hour === nowHour() && Date.now()-entry.at < 30*MIN && covers(entry.area,view));
+      if(isValid(current)){ show(); return; }
       clear();
-      if(cached?.key === key && Date.now() - cached.at < ttl){
+      const cached = kind === 'grid' ? cache.grid.find(isValid) : cache.radar;
+      if(isValid(cached)){
         current = cached;
         show();
-      } else {
-        current = {kind, key, at:Date.now()};
-        task = new AbortController();
-        load(current, task);
+        return;
+      }
+      current = {kind,key,at:Date.now(),hour:nowHour(),area:view && regionGrid(view)};
+      task = new AbortController();
+      if(kind === 'radar') load(current,task);
+      else {
+        publish('Buscando previsão regional…',[],'loading');
+        timer = setTimeout(() => load(current,task), 350);
       }
     }
 
     function styleReady(){
       ready = true;
-      if(current?.frames) show();
+      if(current) show();
     }
     function moved(){
       if(current?.frames) show();
+      else if(state && Object.hasOwn(FIELDS,state.mode)) set(state);
     }
-    map.on('style.load', styleReady);
-    map.on('move', layout);
-    map.on('moveend', moved);
-    map.on('resize', layout);
+    map.on('style.load',styleReady);
+    map.on('moveend',moved);
+    map.on('resize',moved);
     function destroy(){
       if(closed) return;
       closed = true;
-      map.off('style.load', styleReady);
-      map.off('move', layout);
-      map.off('moveend', moved);
-      map.off('resize', layout);
+      map.off('style.load',styleReady);
+      map.off('moveend',moved);
+      map.off('resize',moved);
       clear();
-      labels.remove();
     }
-    return {set, destroy};
+    function retry(){
+      if(current?.failed && !closed){
+        clear();
+        set(state);
+      }
+    }
+    return {set,destroy,retry};
   }
-  return {create};
+  return {create,scale};
 })();

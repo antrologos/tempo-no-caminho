@@ -109,6 +109,18 @@ async function gesture(p, rotate) {
             layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#c2e3da' } }]
           }
         });
+      if (q.has('hourly') && q.has('forecast_hours')) {
+        const start = Math.floor(Date.now()/H)*H - 24*H;
+        const iso = t => new Date(t).toISOString().slice(0,16);
+        q.set('start_hour', iso(start));
+        q.set('end_hour', iso(start + 97*H));
+        const lat = q.get('latitude').split(','), lon = q.get('longitude').split(',');
+        return route.fulfill({ json: lat.map((v,i) => {
+          q.set('latitude', v);
+          q.set('longitude', lon[i]);
+          return {...forecast(q), location_id:i};
+        }) });
+      }
       if (q.has('hourly') && q.has('start_hour')) return route.fulfill({ json: forecast(q) });
       if (q.has('daily')) {
         const d = q.get('start_date');
@@ -133,6 +145,13 @@ async function gesture(p, rotate) {
     assert.match(await text('#at'), /America\/Sao Paulo/);
     assert.match(await text('#chart'), /Chance de chover.*Quantidade em 1 hora/);
     await p.waitForFunction(() => window.testMap?.loaded());
+    const readyLayer = async name => {
+      await p.waitForFunction(() => window.testMap?.getLayer('ponto-superficie') &&
+        document.querySelector('#key').dataset.state === 'field');
+      assert.match(await text('#key'), name);
+      assert.ok(await p.locator('#key .ramp').isVisible());
+    };
+    await readyLayer(/Chuva/);
     const initial = await text('#coords'),
       zoom = await p.evaluate(() => testMap.getZoom());
     await gesture(p, false);
@@ -144,6 +163,7 @@ async function gesture(p, rotate) {
     await p.locator('#base canvas').tap({ position: { x: 104, y: 105 } });
     await p.waitForFunction(() => document.querySelector('#place').textContent === 'Ponto no mapa');
     assert.notEqual(await text('#coords'), initial);
+    await readyLayer(/Chuva/);
     await click('#heart');
     await p.fill('#search', 'IESP');
     await click('#results button');
@@ -154,9 +174,13 @@ async function gesture(p, rotate) {
     await click('#now');
     await click('#alt');
     await p.waitForFunction(() => document.querySelector('#metrics').textContent.includes('50–75%'));
+    assert.ok(await p.evaluate(() => !testMap.getLayer('ponto-superficie')));
     await click('#alt');
     await click('#tabs [data-mode="temp"]');
     assert.match(await text('#metrics'), /°C/);
+    await readyLayer(/Temperatura/);
+    await click('#tabs [data-mode="wind"]');
+    await readyLayer(/Vento/);
     await click('#tabs [data-mode="rain"]');
     await click('#how');
     assert.match(await text('#content'), /litro/);

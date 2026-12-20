@@ -1,6 +1,6 @@
 {
   "name": "tempo-no-caminho",
-  "version": "5.14.0",
+  "version": "5.14.1",
   "private": true,
   "description": "Previsão do tempo ao longo de um trajeto: chuva, pista, serra e trânsito em cada trecho, na hora em que você passa por ele.",
   "license": "MIT",
@@ -8,7 +8,7 @@
     "build": "python3 build.py",
     "pretest": "python3 build.py && node -e \"require('node:fs').mkdirSync('shots',{recursive:true})\"",
     "test": "node test/relevo.js && node test/sw.js && node test/v1.js && node test/v4.js && node test/v6.js && node test/v10.js && node test/v12.js && node test/v13.js && node test/v14.js && node test/v15.js && node test/v16.js && node test/v17.js && node test/v18.js && node test/v19.js && node test/v20.js && node test/v21.js && node test/v22.js && node test/v23.js && node test/v24.js && node test/v25.js && node test/v26.js && node test/v27.js && node test/v28.js && node test/v29.js && node test/v30.js && node test/v31.js && node test/core5.js && node test/update5.js && node test/recovery5.js && node test/panel5.js && node test/tempo5.js && node test/google5.js && node test/live5.js && node test/visibility5.js && node test/nearby.js && node test/radar.js && node test/observations52.js && node test/glm-decode.js && node test/agora.js && node test/wnchart.js && node test/resumo53.js && node test/fusos54.js && node test/solar54.js && node test/inverno54.js && node test/viagem54.js && node test/conferencia55.js && node test/google55.js && node test/gps55.js && node test/graficos55.js && node test/modelos55.js && node test/interface55.js && node test/camera56.js && node test/vehicle56.js && node test/clima57.js && node test/compat57.js && node test/deviation58.js && node test/desvio58.js && node test/progressive58.js && node test/places59.js && node test/busca59.js && node test/friburgo.js && node test/catalogo.js && node test/edicao.js && node test/wnfaixas.js && node test/wn-depart.js && node test/giro.js && npm run test:ponto",
-    "test:ponto": "node test/ponto-time.js && node test/pontoobs.js && node test/ponto-weather.js && node test/ponto-layers.js && node test/ponto.js"
+    "test:ponto": "node test/ponto-time.js && node test/pontoobs.js && node test/ponto-weather.js && node test/ponto-layers.js && node test/ponto.js && node test/ponto-install.js && node test/pwa-scope.js"
   },
   "devDependencies": {
     "maplibre-gl": "5.24.2",

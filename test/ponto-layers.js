@@ -45,17 +45,18 @@ const H = 3600000, now = Date.UTC(2027,0,2,2);
         calls.push(url);
         if(opts.credentials !== 'omit' || opts.referrerPolicy !== 'no-referrer') throw Error('privacidade');
         if(u.hostname === 'api.open-meteo.com'){
+          if(window.offline) throw Error('sem conexão');
           if(window.hold) return new Promise((_,fail) => opts.signal.addEventListener('abort',()=>{
             window.cancelled = true;
             fail(Error('cancelado'));
           }));
           const longitude = q.get('longitude').split(',').map(Number);
           const rows = q.get('latitude').split(',').map((lat,i) => ({
-            latitude:+lat, longitude:longitude[i], utc_offset_seconds:0,
+            location_id:i || undefined, latitude:+lat, longitude:longitude[i], utc_offset_seconds:0,
             hourly_units:{time:'unixtime', precipitation:'mm', temperature_2m:'°C',
               wind_speed_10m:'km/h',wind_direction_10m:'°'},
             hourly:{time:[-1,0,1,2,3].map(k=>(now+k*H)/1000), precipitation:[3,1,2.5,0,null],
-              temperature_2m:[7,25,34,15,20], wind_speed_10m:[0,12,15,33,5], wind_direction_10m:[0,90,180,270,0]}
+              temperature_2m:[7,15+i%5*5,34,15,20], wind_speed_10m:[0,12,15,33,5], wind_direction_10m:[0,90,180,270,0]}
           }));
           rows[0].hourly_units.precipitation = 'in';
           rows[1].hourly.precipitation[2] = null;
@@ -79,51 +80,79 @@ const H = 3600000, now = Date.UTC(2027,0,2,2);
     const set = (mode, changes) => page.evaluate(([m,o])=>setLayer(m,o),[mode,changes]);
     const text = () => page.evaluate(()=>statusLayer.text);
     const calls = () => page.evaluate(()=>calls);
-    const labels = page.locator('.ponto-amostras > span:visible');
+    const surface = 'ponto-superficie';
+    const wait = () => page.waitForFunction(id => !!m.getSource(id),surface);
+    const active = () => page.evaluate(id => !!m.getSource(id),surface);
+    const sample = (x,y) => page.evaluate(([id,x,y])=>{
+      const ctx=m.getSource(id).getCanvas().getContext('2d');
+      return [...ctx.getImageData(x,y,1,1).data];
+    },[surface,x,y]);
     await set('off');
     await set('rain',{t:now+73*H});
     assert.match(await text(),/72 h/);
     assert.deepEqual(await calls(),[]);
 
     await set('rain');
-    await labels.first().waitFor();
+    await wait();
     const q = new URL((await calls())[0]).searchParams;
-    assert.equal(q.get('latitude').split(',').length,9);
+    assert.equal(q.get('latitude').split(',').length,25);
     assert.equal(q.get('models'),'best_match');
     assert.equal(q.get('forecast_hours'),'74');
     assert.equal(q.get('past_hours'),'24');
     assert.match(await text(),/Open-Meteo.*01\/01.*23:00–00:00.*mm/);
-    assert.deepEqual(await labels.allTextContents(),Array(6).fill('2,5'));
+    assert.equal(await page.locator('.ponto-amostras').count(),0);
+    assert.equal((await sample(45,45))[3],0,'unidade incorreta não vira zero');
+    assert.equal((await sample(85,45))[3],0,'lacuna não vira zero');
+    const rain=await sample(136,137);
+    assert.ok(rain[2]>170 && rain[0]<65,'2,5 mm do fim da hora');
     await set('rain',{t:now+H});
-    assert.deepEqual(await labels.allTextContents(),Array(7).fill('0'));
+    const dry=await sample(136,137);
+    assert.ok(dry[0]>150 && dry[3]>0 && dry[3]<rain[3]);
     await set('rain',{t:now+2*H});
-    assert.equal(await labels.count(),0);
-    assert.match(await text(),/Sem amostras/);
+    assert.ok(!await active());
+    assert.match(await text(),/Sem dados/);
     await set('temp',{t:now-H});
     assert.match(await text(),/Estimativa.*°C/);
-    assert.deepEqual(await labels.allTextContents(),Array(8).fill('7°'));
+    await set('temp');
+    const left=await sample(15,120), right=await sample(245,120);
+    assert.ok(left[0]<left[2] && right[0]>right[2],'orientação oeste/leste mantida');
+    const ramp = await page.evaluate(id=>{
+      const ctx=m.getSource(id).getCanvas().getContext('2d');
+      const px=ctx.getImageData(0,130,256,1).data;
+      const colors=new Set();
+      let jump=0;
+      for(let i=4;i<px.length;i+=4){
+        colors.add(px.slice(i,i+3).join(','));
+        for(let k=i;k<i+3;k++) jump=Math.max(jump,Math.abs(px[k]-px[k-4]));
+      }
+      return {n:colors.size,jump};
+    },surface);
+    assert.ok(ramp.n>120 && ramp.jump<=5,JSON.stringify(ramp));
     await set('wind');
     assert.match(await text(),/km\/h/);
-    assert.equal(await labels.first().textContent(),'↑12');
-    assert.equal(await labels.first().evaluate(el=>el.firstChild.style.transform),'rotate(270deg)');
+    assert.notDeepEqual(await sample(15,120),left);
+    await page.evaluate(()=>{ m.jumpTo({bearing:32}); });
+    assert.ok(await active());
     await page.evaluate(()=>{ m.jumpTo({center:[-45,-21],zoom:10}); });
-    assert.equal(await labels.count(),0);
-    assert.match(await text(),/volte ao ponto/);
-    await page.evaluate(()=>{ m.jumpTo({center:[-43,-23],zoom:9}); });
+    assert.ok(!await active(),'mover além da borda remove os dados antigos');
+    await wait();
+    assert.equal((await calls()).length,2);
+    await page.evaluate(()=>{ m.jumpTo({center:[-43,-23],zoom:9,bearing:0}); });
     await set('off');
+    assert.ok(!await active());
     await set('temp');
-    assert.equal((await calls()).length,1);
+    assert.equal((await calls()).length,2,'hora, variável, voltar à área e giro reutilizam a consulta');
 
     await set('radar',{t:null});
     await page.waitForFunction(()=>statusLayer.frames.length===6);
     const frames = await page.evaluate(()=>statusLayer.frames);
     assert.deepEqual(frames, Array.from({length:6},(_,i) => now-(5-i)*600000));
-    assert.equal(await labels.count(),0);
+    assert.ok(!await active());
     assert.match(await text(),/RainViewer.*23:00.*dBZ.*Cinza/);
     const urls = await calls();
-    assert.equal(urls.length,9);
-    assert.equal(new Set(urls).size,9);
-    assert(urls.slice(2).every(url=>url.includes('/512/7/-23.0/-43.0/')));
+    assert.equal(urls.length,10);
+    assert.equal(new Set(urls).size,10);
+    assert(urls.slice(3).every(url=>url.includes('/512/7/-23.0/-43.0/')));
     const pixel = () => page.evaluate(async ()=>{
       m.triggerRepaint();
       await m.once('idle');
@@ -140,7 +169,7 @@ const H = 3600000, now = Date.UTC(2027,0,2,2);
     assert.match(await text(),/limitada à região/);
     await page.evaluate(()=>{ m.jumpTo({center:[-43,-23]}); });
     assert.match(await text(),/22:10.*dBZ/);
-    assert.equal((await calls()).length,9);
+    assert.equal((await calls()).length,10);
     await set('off');
     assert(await page.evaluate(()=>!m.getSource('ponto-radar')));
     await page.evaluate(()=>{ window.gap = true; });
@@ -151,14 +180,28 @@ const H = 3600000, now = Date.UTC(2027,0,2,2);
     await page.waitForFunction(()=>statusLayer.text.includes('Sem mosaicos'));
     assert(await page.evaluate(()=>!m.getSource('ponto-radar') && !statusLayer.frames.length));
 
-    await page.evaluate(()=>{ window.hold = true; });
-    await set('temp',{lat:-24});
+    await page.evaluate(()=>{ window.offline=true; });
+    await set('temp');
+    await page.waitForFunction(()=>statusLayer.status==='unavailable');
+    assert.ok(!await active());
+    await page.evaluate(()=>{ window.offline=false; layers.retry(); });
+    await wait();
+    await page.evaluate(()=>{ m.jumpTo({center:[179.99,2],zoom:11}); });
+    await wait();
+    const longs = new URL((await calls()).at(-1)).searchParams.get('longitude').split(',').map(Number);
+    assert.ok(longs.some(x=>x>179) && longs.some(x=>x< -179));
+    await page.evaluate(()=>{ m.jumpTo({zoom:2}); });
+    assert.ok(!await active());
+    assert.match(await text(),/Aproxime/);
+    await page.evaluate(()=>{ window.hold = true; m.jumpTo({zoom:9,center:[-44,-24]}); });
+    await page.waitForFunction(()=>calls.at(-1).includes('-44.'));
+
     await set('off');
     assert(await page.evaluate(()=>window.cancelled && !statusLayer.text));
     await page.evaluate(()=>{ layers.destroy(); setLayer('temp'); });
     assert.equal(await page.locator('.ponto-amostras').count(),0);
     assert.deepEqual(await page.evaluate(()=>mapErrors),[]);
     assert.deepEqual(errors,[]);
-    console.log('OK · amostras em grade, unidades, horários, radar, animação, expiração e cancelamento.');
+    console.log('OK · superfície contínua, bordas, giro, meridiano de 180°, unidades, horários, radar, animação, expiração e cancelamento.');
   } finally { await browser.close(); }
 })().catch(e=>{ console.error(e); process.exitCode=1; });

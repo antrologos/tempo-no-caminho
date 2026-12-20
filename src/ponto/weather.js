@@ -101,9 +101,16 @@ const PointWeather = (() => {
     if(!Number.isInteger(row.code)) row.code = null;
   }
 
-  // O resumo de conjuntos do GFS oferece desvio padrão. Para obter P10
-  // e P90 observados, usar apenas três variáveis e os 31 membros completos
-  // (controle + 30 perturbações). Os percentis ficam nas posições 4 e 28.
+  // P10, P50 e P90 pertencem ao mesmo conjunto e instante. A previsão
+  // principal (best_match) não é a mediana do GFS, mesmo no mesmo ponto.
+  function scenarios(row,key,p10,p50,p90){
+    if(![p10,p50,p90].every(Number.isFinite) || p10>p50 || p50>p90) return;
+    row.ranges[key] = [p10,p90];
+    row.medians[key] = p50;
+  }
+
+  // GFS completo: controle + 30 perturbações. Nas 31 previsões ordenadas,
+  // os percentis ficam nas posições 4, 16 e 28, contando a partir de 1.
   const members = Array.from({length:31},(_,i) => i ? '_member'+String(i).padStart(2,'0') : '');
   function readGFS(row,{value}){
     for(const key of bandKeys){
@@ -112,7 +119,7 @@ const PointWeather = (() => {
       const values = members.map(s => value(key,t,s));
       if(!values.every(Number.isFinite)) continue;
       values.sort((a,b) => a-b);
-      row.ranges[key] = [values[3],values[27]];
+      scenarios(row,key,values[3],values[15],values[27]);
     }
   }
 
@@ -120,9 +127,9 @@ const PointWeather = (() => {
     const data = WeatherNext.read(doc,row.t);
     if(data){
       for(const [i,key] of bandKeys.entries()){
-        const [mean,p10,,p90] = data.series[i];
+        const [mean,p10,p50,p90] = data.series[i];
         row[key] = mean;
-        if(p10!==null && p90!==null) row.ranges[key] = [p10,p90];
+        scenarios(row,key,p10,p50,p90);
       }
       Object.assign(row,{humid:data.humidity,dir:data.direction,cloud:data.clouds,dew:data.dew,
         snow:data.snow,prob:data.ranges[0]}); // Limiar de 0,2 mm, sem inventar uma chance pontual.
@@ -140,7 +147,8 @@ const PointWeather = (() => {
 
     const rows = Array.from({length:(end-start)/HOUR},(_,i) => ({
       t:start+i*HOUR,...Object.fromEntries(keys.map(key => [key,null])),
-      ranges:{rain:null,temp:null,wind:null},prob:null,elevation:null,origin:null
+      ranges:{rain:null,temp:null,wind:null},medians:{rain:null,temp:null,wind:null},
+      prob:null,elevation:null,origin:null
     }));
     const now = Math.floor(Date.now()/HOUR)*HOUR, today = Math.floor(now/DAY)*DAY;
     const recent = today-7*DAY, limit = today+(source==='wn' ? 15 : 16)*DAY;

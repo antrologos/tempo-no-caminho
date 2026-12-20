@@ -38,8 +38,11 @@ import hashlib
 point = out / 'ponto'
 point.mkdir(exist_ok=True)
 point_src = src / 'ponto'
-for name in ('manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'maskable.png'):
+for name in ('manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'maskable.png', 'instalar.html'):
     shutil.copy(point_src/name, point/name)
+# A versão antiga do SW guarda manifest.webmanifest mesmo com parâmetros.
+# Este endereço alternativo leva a identidade corrigida ao primeiro acesso.
+shutil.copy(point_src/'manifest.webmanifest', point/'instalar.webmanifest')
 for name in ('maplibre-gl.js', 'maplibre-gl.css', 'LICENSE.txt'):
     vendor = root/'node_modules'/'maplibre-gl'
     source = (vendor if name == 'LICENSE.txt' else vendor/'dist') / name

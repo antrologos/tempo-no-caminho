@@ -2308,7 +2308,7 @@ function initUI(){
     $('#install-text').textContent = standalone ? 'O app já está instalado e aberto como aplicativo neste aparelho.'
       : location.protocol !== 'https:' ? 'Para instalar, abra o app pelo endereço https do site. Aberto como arquivo, ele não pode ser instalado.'
       : can ? 'Este site pode ser instalado como aplicativo: ganha um ícone, abre em tela cheia e pode reutilizar uma consulta aberta recente para uso sem conexão.'
-      : 'No Chrome do Android, abra o menu de três pontos e escolha “Instalar app” ou “Adicionar à tela inicial”. No iPhone, use “Compartilhar” e “Adicionar à Tela de Início”. No computador, use o ícone de instalar na barra de endereço. Depois de instalado, os links do site abrem direto no aplicativo.';
+      : 'No Chrome do Android, abra o menu de três pontos e escolha “Instalar app” ou “Adicionar à tela inicial”. No iPhone, use “Compartilhar” e “Adicionar à Tela de Início”. No computador, use o ícone de instalar na barra de endereço. Depois de instalar, abra o Tempo no Caminho pelo ícone na tela inicial.';
     $('#install').hidden = !can; $('#install-hint').hidden = !can;
   };
   let opener;
