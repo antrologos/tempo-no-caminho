@@ -1,5 +1,5 @@
 /* Só o aplicativo. Locais e previsões nunca são gravados no cache offline. */
-const name = 'ponto-v3abdd2b6cc93adfa';
+const name = 'ponto-vfb092ddf16772dee';
 const shell = [
   './',
   'index.html',

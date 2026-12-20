@@ -39,7 +39,8 @@
             placeholder="Busque ou toque no mapa"
             aria-label="Buscar nome ou coordenadas"
             autocomplete="off"
-          /><button id="gps" aria-label="Minha localização" data-icon="target"></button
+          /><button id="gps" aria-label="Usar GPS para ver minha localização" title="Usar minha localização">
+            <span data-icon="target"></span>GPS</button
           ><button
             id="saved"
             aria-label="Pontos favoritos"
@@ -62,14 +63,17 @@
               </button>
             </div>
           </div>
+          <p class="meta" id="gps-status" role="status" hidden></p>
           <div class="heading">
             <div id="loc" role="button" tabindex="0" aria-label="Centralizar no ponto">
               <h2 id="place"></h2>
+              <span class="meta" id="gps-label" hidden></span>
               <span class="meta" id="coords"></span>
             </div>
             <button id="heart" aria-label="Salvar este ponto" data-icon="bookmark"></button>
           </div>
           <p id="caption" aria-live="polite"></p>
+          <p id="cache-status" class="meta" role="status" hidden></p>
           <div class="row" id="warning" hidden>
             <span id="error"></span><button id="retry">Tentar de novo</button>
           </div>

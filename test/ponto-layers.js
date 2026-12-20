@@ -44,7 +44,7 @@ const H = 3600000, now = Date.UTC(2027,0,2,2);
         const u = new URL(url), q = u.searchParams;
         calls.push(url);
         if(opts.credentials !== 'omit' || opts.referrerPolicy !== 'no-referrer') throw Error('privacidade');
-        if(u.hostname === 'api.open-meteo.com'){
+        if(['api.open-meteo.com','ensemble-api.open-meteo.com'].includes(u.hostname)){
           if(window.offline) throw Error('sem conexão');
           if(window.hold) return new Promise((_,fail) => opts.signal.addEventListener('abort',()=>{
             window.cancelled = true;
@@ -58,6 +58,13 @@ const H = 3600000, now = Date.UTC(2027,0,2,2);
             hourly:{time:[-1,0,1,2,3].map(k=>(now+k*H)/1000), precipitation:[3,1,2.5,0,null],
               temperature_2m:[7,15+i%5*5,34,15,20], wind_speed_10m:[0,12,15,33,5], wind_direction_10m:[0,90,180,270,0]}
           }));
+          if (rows.length === 30 || rows.length === 20 || rows.length === 14) {
+            for(const p of rows.slice(-5)) {
+              const base = window.referenceBase ?? 25;
+              p.hourly.time = Array.from({length:97}, (_,i)=>(now+(i-24)*H)/1000);
+              p.hourly.temperature_2m = p.hourly.time.map((_,i)=> base + (i%2 ? 8 : -8));
+            }
+          }
           rows[0].hourly_units.precipitation = 'in';
           rows[1].hourly.precipitation[2] = null;
           rows.push(rows[2]);
@@ -95,7 +102,7 @@ const H = 3600000, now = Date.UTC(2027,0,2,2);
     await set('rain');
     await wait();
     const q = new URL((await calls())[0]).searchParams;
-    assert.equal(q.get('latitude').split(',').length,25);
+    assert.equal(q.get('latitude').split(',').length,30);
     assert.equal(q.get('models'),'best_match');
     assert.equal(q.get('forecast_hours'),'74');
     assert.equal(q.get('past_hours'),'24');
@@ -113,7 +120,10 @@ const H = 3600000, now = Date.UTC(2027,0,2,2);
     assert.match(await text(),/Sem dados/);
     await set('temp',{t:now-H});
     assert.match(await text(),/Estimativa.*°C/);
+    const range = () => page.evaluate(()=>layers.temperatureRange());
+    assert.deepEqual(await range(),[16,34]);
     await set('temp');
+    assert.deepEqual(await range(),[16,34]);
     const left=await sample(15,120), right=await sample(245,120);
     assert.ok(left[0]<left[2] && right[0]>right[2],'orientação oeste/leste mantida');
     const ramp = await page.evaluate(id=>{
@@ -127,20 +137,27 @@ const H = 3600000, now = Date.UTC(2027,0,2,2);
       }
       return {n:colors.size,jump};
     },surface);
-    assert.ok(ramp.n>120 && ramp.jump<=5,JSON.stringify(ramp));
+    assert.ok(ramp.n>200 && ramp.jump<=8,JSON.stringify(ramp));
+    await set('temp',{fixedRange:[10,24]});
+    const fixedColor = await sample(15,120);
+    assert.notDeepEqual(fixedColor,left);
+    await set('temp');
+    assert.deepEqual(await sample(15,120),left);
     await set('wind');
     assert.match(await text(),/km\/h/);
     assert.notDeepEqual(await sample(15,120),left);
     await page.evaluate(()=>{ m.jumpTo({bearing:32}); });
     assert.ok(await active());
-    await page.evaluate(()=>{ m.jumpTo({center:[-45,-21],zoom:10}); });
+    await page.evaluate(()=>{ window.referenceBase = 10; m.jumpTo({center:[-45,-21],zoom:10}); });
     assert.ok(!await active(),'mover além da borda remove os dados antigos');
     await wait();
     assert.equal((await calls()).length,2);
+    assert.deepEqual(await range(),[1,19]);
     await page.evaluate(()=>{ m.jumpTo({center:[-43,-23],zoom:9,bearing:0}); });
     await set('off');
     assert.ok(!await active());
     await set('temp');
+    assert.deepEqual(await range(),[16,34]);
     assert.equal((await calls()).length,2,'hora, variável, voltar à área e giro reutilizam a consulta');
 
     await set('radar',{t:null});
@@ -190,6 +207,28 @@ const H = 3600000, now = Date.UTC(2027,0,2,2);
     await wait();
     const longs = new URL((await calls()).at(-1)).searchParams.get('longitude').split(',').map(Number);
     assert.ok(longs.some(x=>x>179) && longs.some(x=>x< -179));
+    await set('temp',{wn:true});
+    await wait();
+    const experiment = new URL((await calls()).at(-1));
+    assert.equal(experiment.hostname,'ensemble-api.open-meteo.com');
+    assert.equal(experiment.searchParams.get('models'),'google_weathernext3_ensemble_mean');
+    assert.equal(experiment.searchParams.get('past_hours'),'0');
+    assert.equal(experiment.searchParams.get('cell_selection'),'nearest');
+    const spacing = async () => page.evaluate(()=>layers.spacing());
+    const resolution = await spacing();
+    assert.ok(resolution.every(n=>n>=5 && n<6),resolution.join(','));
+    assert.match(await text(),/WeatherNext 3/);
+    await set('wind',{wn:true});
+    await wait();
+    assert.ok((await spacing()).every(n=>n>10 && n<12));
+    const count = (await calls()).length;
+    await set('rain',{wn:true});
+    await wait();
+    assert.equal((await calls()).length,count);
+    await set('temp',{wn:true,t:now-H});
+    await wait();
+    assert.doesNotMatch(await text(),/WeatherNext/);
+    assert.match(await text(),/Estimativa/);
     await page.evaluate(()=>{ m.jumpTo({zoom:2}); });
     assert.ok(!await active());
     assert.match(await text(),/Aproxime/);

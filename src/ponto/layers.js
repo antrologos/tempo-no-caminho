@@ -75,27 +75,109 @@ const PointLayers = (() => {
       coordinates:[[left,north],[right,north],[right,south],[left,south]]};
   }
 
+  // Nós da grade publicada pelo Open-Meteo para WeatherNext 3. A temperatura
+  // usa 0,05°, a chuva e o vento de 10 m usam 0,10°. Em vistas mais amplas,
+  // pular nós inteiros em vez de consultar mais locais ou criar resolução.
+  function nativeGrid({x,y,w,h},res){
+    const cx = wrap(Math.round(x/res)*res), cy = Math.round(inverse(y)/res)*res;
+    const axis = extent => {
+      const cells = Math.ceil(extent / res);
+      return cells <= 1 ? [3,res] : [5,Math.ceil(cells/2)*res];
+    };
+    const [nx,dx] = axis(Math.abs(wrap(x-cx))+w/2);
+    const [ny,stepLat] = axis(Math.max(inverse(y+h/2)-cy,cy-inverse(y-h/2)));
+    const left = cx - dx*(nx-1)/2, right = left + dx*(nx-1);
+    const bound = Math.floor(85.05/res + 1e-7)*res;
+    const north = clamp(cy + stepLat*(ny-1)/2, -bound + stepLat*(ny-1),bound);
+    const south = north - stepLat*(ny-1);
+    const top = merc(north), bottom = merc(south);
+    const latitudes = Array.from({length:ny},(_,i)=>north-i*stepLat);
+    const offsets = latitudes.map(lat=>(top-merc(lat))/(top-bottom));
+    // O centro da textura deve cair dentro de [0,1) no MapLibre, mesmo
+    // com o arredondamento no antimeridiano. Preservar os nós consultados.
+    const shift = clamp(cx,-180+1e-9,180-1e-9)-cx;
+    return {nx,ny,dx,dy:(top-bottom)/(ny-1),left,right,top,bottom,res,latitudes,offsets,
+      coordinates:[[left+shift,north],[right+shift,north],[right+shift,south],[left+shift,south]]};
+  }
+
+  function spacingKm(area){
+    if(!area) return;
+    const mid = inverse((area.top+area.bottom)/2);
+    return [area.dx*Math.cos(mid*RAD),(inverse(area.top)-inverse(area.bottom))/(area.ny-1)]
+      .map(deg=>Math.round(1111.95*deg)/10);
+  }
+
   function covers(area, view){
     const {x,y,w,h,spacing} = view;
     const center = (area.left + area.right)/2;
-    return Math.abs(wrap(x-center)) + w/2 <= (area.right-area.left)/2 &&
-      y+h/2 <= area.top && y-h/2 >= area.bottom &&
-      area.dx <= Math.max(spacing*2,w) && area.dy <= Math.max(spacing*2,h);
+    const eps = 1e-7;
+    if(Math.abs(wrap(x-center)) + w/2 > (area.right-area.left)/2 + eps ||
+       y+h/2 > area.top + eps || y-h/2 < area.bottom - eps) return false;
+    if(area.res){
+      const target = nativeGrid(view,area.res);
+      return area.dx <= target.dx+eps &&
+        area.latitudes[0]-area.latitudes[1] <= target.latitudes[0]-target.latitudes[1]+eps;
+    }
+    return area.dx <= Math.max(spacing*2,w) && area.dy <= Math.max(spacing*2,h);
   }
 
-  async function grid({nx,ny,left,top,dx,dy}, task){
+  // O centro fica numa malha de ~50 km. A janela espacial é independente do
+  // nível de zoom, e as cinco referências reutilizam a consulta da superfície.
+  const step = 50/111.195;
+  function reference(view){
+    const lat = Math.round(inverse(view.y)/step)*step;
+    const dx = 360/Math.round(360*Math.cos(lat*RAD)/step);
+    return {lat,lon:wrap(Math.round(view.x/dx)*dx),dx};
+  }
+  function near(ref,view){
+    return Math.hypot((inverse(view.y)-ref.lat)/step,wrap(view.x-ref.lon)/ref.dx) <= 1;
+  }
+  function limits(points,hour){
+    const values = [];
+    let locations = 0;
+    for(const p of points){
+      const series = [];
+      for(let h=-24;h<=72;h++){
+        const v = sample(p,'temp',hour+h*HOUR);
+        if(v != null) series.push(v);
+      }
+      if(series.length >= 24){ values.push(...series); locations++; }
+    }
+    if(locations < 3) return;
+    values.sort((a,b)=>a-b);
+    // Percentis da janela inteira e folga nas duas pontas. Evitar que décimos
+    // de diferença pareçam contrastes extremos em uma região homogênea.
+    const low = Math.floor(values[Math.floor(.05*(values.length-1))])-1;
+    const high = Math.ceil(values[Math.ceil(.95*(values.length-1))])+1;
+    const middle = Math.round((low+high)/2), radius = Math.max(5,middle-low,high-middle);
+    return [middle-radius,middle+radius];
+  }
+
+  async function grid({nx,ny,left,top,dx,dy,res,latitudes}, task, ref){
     const latitude = [], longitude = [];
     for(let j=0; j<ny; j++) for(let i=0; i<nx; i++){
-      latitude.push(inverse(top-j*dy).toFixed(4));
+      latitude.push((latitudes?.[j] ?? inverse(top-j*dy)).toFixed(4));
       longitude.push(wrap(left+i*dx).toFixed(4));
+    }
+    if(!ref.range){
+      for(const [x,y] of [[0,0],[-1,0],[1,0],[0,-1],[0,1]]){
+        latitude.push((ref.lat + step*y).toFixed(4));
+        longitude.push(wrap(ref.lon + ref.dx*x).toFixed(4));
+      }
     }
     const params = new URLSearchParams({
       latitude, longitude, models:'best_match', hourly:'precipitation,temperature_2m,wind_speed_10m',
       timezone:'GMT', timeformat:'unixtime', past_hours:24, forecast_hours:74
     });
-    const rows = await get('https://api.open-meteo.com/v1/forecast?' + params, task);
+    if(res){
+      params.set('cell_selection','nearest');
+      params.set('models','google_weathernext3_ensemble_mean');
+      params.set('past_hours','0');
+    }
+    const endpoint = res ? 'https://ensemble-api.open-meteo.com/v1/ensemble' : 'https://api.open-meteo.com/v1/forecast';
+    const rows = await get(endpoint + '?' + params, task);
     if(!Array.isArray(rows)) throw Error('formato');
-    const points = Array(nx*ny).fill(null);
+    const points = Array(latitude.length).fill(null);
     // O provedor omite location_id para o primeiro ponto. Nunca deslocar
     // uma coluna para preencher o espaço de uma resposta ausente.
     const ids = rows.some(r => r?.location_id != null);
@@ -105,13 +187,21 @@ const PointLayers = (() => {
       const k = ids ? row?.location_id ?? 0 : i;
       if(!Number.isInteger(k) || k < 0 || k >= points.length ||
          !Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > 180 || Math.abs(y) > 90 ||
-         Math.hypot(wrap(x-longitude[k])*Math.cos(y*RAD), y-latitude[k]) > .5 ||
+         Math.hypot(wrap(x-longitude[k])*Math.cos(y*RAD), y-latitude[k]) > (res && k < nx*ny ? .002 : .5) ||
          !Array.isArray(hourly?.time) || units?.time !== 'unixtime' || row.utc_offset_seconds !== 0 ||
          hourly.time.some((v,j,a) => !Number.isSafeInteger(v) || v % 3600 || (j > 0 && v <= a[j-1]))) return;
       points[k] = {hourly,units};
     });
-    if(!points.some(Boolean)) throw Error('grade');
-    return points;
+    const samples = points.slice(0,nx*ny);
+    if(!samples.some(Boolean)) throw Error('grade');
+    if(!ref.range){
+      ref.range = limits(points.slice(nx*ny),ref.hour);
+      // Se o provedor omitiu as referências, aproveite apenas uma grade
+      // que também abranja uma área regional e um ciclo diário.
+      if(!ref.range && Math.min(dx*(nx-1),dy*(ny-1)) >= step / Math.cos(ref.lat*RAD))
+        ref.range = limits(samples,ref.hour);
+    }
+    return samples;
   }
 
   function sample(point, mode, t){
@@ -128,21 +218,26 @@ const PointLayers = (() => {
   // A régua e a superfície usam as mesmas cores. Mantemos a escala no tempo.
   const scales = {
     rain: [[0,'#d2edf3'],[.1,'#90daf9'],[.5,'#4bb5f4'],[2,'#2168df'],[6,'#472da9'],[15,'#b51d78']],
-    temp: [[-15,'#6242a3'],[0,'#3f78db'],[12,'#41b4d0'],[19,'#69d4ba'],[24,'#f8df72'],[29,'#ff9c37'],[35,'#ed4933'],[43,'#a91d54']],
     wind: [[0,'#cbefd0'],[8,'#66d6bf'],[15,'#19aecf'],[25,'#206ed1'],[45,'#753fbc'],[70,'#b01e73']]
   };
-  const colors = Object.fromEntries(Object.entries(scales).map(([mode, stops]) =>
-    [mode,stops.map(([at,hex]) => [at,...hex.slice(1).match(/../g).map(x=>parseInt(x,16))])]));
-  function scale(mode){
-    if(!Object.hasOwn(scales,mode)) return;
-    const stops = scales[mode], tick = Math.floor((stops.length-1)/2);
-    return {gradient:'linear-gradient(to right,' + stops.map(s=>s[1]).join(',') + ')',
+  const temperatureColors = ['#385bbb','#40a4df','#51c9b0','#ffe681','#ffac44','#ee6534','#b62853'];
+  function scale(mode,range){
+    const temp = mode === 'temp';
+    if(temp ? !range : !Object.hasOwn(scales,mode)) return;
+    const stops = temp ? temperatureColors.map((hex,i)=>
+      [range[0]+(range[1]-range[0])*i/(temperatureColors.length-1),hex]) : scales[mode];
+    const tick = Math.floor((stops.length-1)/2);
+    return {
+      palette:stops.map(([at,hex]) => [at,...hex.slice(1).match(/../g).map(x=>parseInt(x,16))]),
+      gradient:'linear-gradient(to right,' + stops.map(s=>s[1]).join(',') + ')',
       position:100*tick/(stops.length-1),
-      labels:[stops[0][0],String(stops[tick][0]).replace('.',','),stops.at(-1)[0] + '+ ' + FIELDS[mode][1]]};
+      labels:temp ? ['≤'+range[0],stops[tick][0],'≥'+range[1]] :
+        [stops[0][0],String(stops[tick][0]).replace('.',','),stops.at(-1)[0] + '+ ' + FIELDS[mode][1]]
+    };
   }
-  function paint(ctx, {points,area:{nx,ny}}, mode, t){
+  function paint(ctx, {points,area:{nx,ny,offsets}}, mode, t, palette){
     const values = points.map(p => sample(p,mode,t));
-    const palette = colors[mode], size = ctx.canvas.width;
+    const size = ctx.canvas.width;
     const image = ctx.createImageData(size,size), out = image.data;
     let valid = 0;
     // Interpolar a grandeza física antes de colorir. Sem os quatro vizinhos
@@ -152,11 +247,13 @@ const PointLayers = (() => {
       const a=values[k], b=values[k+1], c=values[k+nx], d=values[k+nx+1];
       if(![a,b,c,d].every(Number.isFinite)) continue;
       valid++;
-      const w = size/(nx-1), h = size/(ny-1);
-      for(let y=0; y<h; y++){
-        const v = (y+.5)/h;
+      const w = size/(nx-1);
+      const start = (offsets?.[j] ?? j/(ny-1))*size;
+      const end = (offsets?.[j+1] ?? (j+1)/(ny-1))*size;
+      for(let y=Math.round(start); y<Math.round(end); y++){
+        const v = (y+.5-start)/(end-start);
         const l = a+(c-a)*v, r = b+(d-b)*v;
-        let p = 4*((j*h+y)*size+i*w);
+        let p = 4*(y*size+i*w);
         for(let x=0; x<w; x++){
           const z = l+(r-l)*(x+.5)/w;
           let n=1;
@@ -206,7 +303,7 @@ const PointLayers = (() => {
 
   function create(map, callback){
     let state, current, task, expiry, closed = false, last, timer;
-    const cache = {grid:[]};
+    const cache = {grid:[],references:[]};
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 512;
     const ctx = canvas.getContext('2d');
@@ -233,10 +330,17 @@ const PointLayers = (() => {
       const {mode,t,zone} = state;
       const [,unit,name] = FIELDS[mode];
       const kind = t < nowHour() ? 'Estimativa' : 'Previsão';
-      const stampKey = mode + '/' + t;
+      const range = state.fixedRange || current.ref.range;
+      const stampKey = mode + '/' + t + '/' + range;
+      const style = scale(mode,range);
+      if(!style){
+        remove(FIELD);
+        publish('Sem temperaturas suficientes para definir a escala regional.', [], 'unavailable');
+        return;
+      }
       let source = map.getSource(FIELD);
       if(!source || current.painted !== stampKey){
-        const {valid,partial} = paint(field,current,mode,t);
+        const {valid,partial} = paint(field,current,mode,t,style.palette);
         if(!valid){
           remove(FIELD);
           publish('Open-Meteo · Sem dados suficientes para colorir esta hora.', [], 'unavailable');
@@ -255,7 +359,7 @@ const PointLayers = (() => {
           source.pause();
         }
       }
-      publish('Open-Meteo · ' + kind + ' regional · ' + stamp(t,zone,mode === 'rain') +
+      publish((current.area.res ? 'WeatherNext 3 · Média · ' : 'Open-Meteo · ') + kind + ' regional · ' + stamp(t,zone,mode === 'rain') +
         ' · ' + name + ' (' + unit + ')' + (current.partial ? ' · Há áreas sem dados.' : ''), [], current.partial ? 'partial' : 'field');
     }
 
@@ -338,10 +442,13 @@ const PointLayers = (() => {
             frames.unshift([t,img]);
           }
           entry.frames = frames;
-        } else entry.points = await grid(entry.area,job);
+        } else entry.points = await grid(entry.area,job,entry.ref);
         if(job.signal.aborted) return;
         if(radar) cache.radar = entry;
-        else cache.grid = [entry,...cache.grid.slice(0,2)];
+        else {
+          cache.grid = [entry,...cache.grid.slice(0,4)];
+          if(entry.ref.range) cache.references = [entry.ref,...cache.references.filter(r=>r!==entry.ref).slice(0,7)];
+        }
         show();
       } catch (_) {
         if(job.signal.aborted) return;
@@ -371,10 +478,11 @@ const PointLayers = (() => {
         publish(message,[],message ? 'unavailable' : '');
         return;
       }
+      const res = kind === 'grid' && state.wn && t >= nowHour() ? (mode === 'temp' ? .05 : .1) : undefined;
       const key = [kind,lat,lon].join('/');
       const isValid = entry => entry?.kind === kind && (kind === 'radar'
         ? entry.key === key && Date.now()-entry.at < 5*MIN
-        : entry.hour === nowHour() && Date.now()-entry.at < 30*MIN && covers(entry.area,view));
+        : entry.area.res === res && entry.hour === nowHour() && Date.now()-entry.at < 30*MIN && covers(entry.area,view));
       if(isValid(current)){ show(); return; }
       clear();
       const cached = kind === 'grid' ? cache.grid.find(isValid) : cache.radar;
@@ -383,10 +491,12 @@ const PointLayers = (() => {
         show();
         return;
       }
-      current = {kind,key,at:Date.now(),hour:nowHour(),area:view && regionGrid(view)};
+      current = {kind,key,at:Date.now(),hour:nowHour(),area:view && (res ? nativeGrid(view,res) : regionGrid(view))};
       task = new AbortController();
       if(kind === 'radar') load(current,task);
       else {
+        current.ref = cache.references.find(r => nowHour()-r.hour < 6*HOUR && near(r,view)) ||
+          {...reference(view),hour:nowHour()};
         publish('Buscando previsão regional…',[],'loading');
         timer = setTimeout(() => load(current,task), 350);
       }
@@ -417,7 +527,7 @@ const PointLayers = (() => {
         set(state);
       }
     }
-    return {set,destroy,retry};
+    return {set,destroy,retry,temperatureRange:() => current?.ref?.range,spacing:() => spacingKm(current?.area)};
   }
   return {create,scale};
 })();

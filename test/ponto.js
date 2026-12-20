@@ -174,7 +174,18 @@ async function gesture(p, rotate) {
     await click('#now');
     await click('#alt');
     await p.waitForFunction(() => document.querySelector('#metrics').textContent.includes('50–75%'));
-    assert.ok(await p.evaluate(() => !testMap.getLayer('ponto-superficie')));
+    await readyLayer(/Chuva/);
+    assert.match(await text('#layertext'),/WeatherNext 3/);
+    await click('#tabs [data-mode="temp"]');
+    await readyLayer(/Temperatura/);
+    assert.match(await text('#layertext'),/WeatherNext 3/);
+    await click('#key');
+    assert.match(await text('#content'), /cerca de 5 km.*10 km/);
+    await p.getByText('Fixar esta escala').click();
+    assert.match(await text('#key'),/Fixa/);
+    await click('#key');
+    await p.getByText('Voltar à escala regional').click();
+    assert.match(await text('#key'),/Regional/);
     await click('#alt');
     await click('#tabs [data-mode="temp"]');
     assert.match(await text('#metrics'), /°C/);
@@ -229,8 +240,13 @@ async function gesture(p, rotate) {
     await p.unrouteAll();
     await p.context().setOffline(true);
     await p.reload();
+    await p.waitForSelector('#cache-status');
+    assert.match(await text('#cache-status'), /salva/);
+    assert.match(await text('#metrics'), /70%/);
+    await p.evaluate(() => location.hash = '-9.68,-35.74');
     await p.waitForSelector('#retry');
     assert.match(await text('#metrics'), /—/);
+    assert.ok(await p.isHidden('#cache-status'));
     assert.deepEqual(errors, []);
     console.log(
       'OK · Ponto, rotação, pinça, troca de local, chance, quantidade, histórico, WeatherNext, calendário, semana, instalação e indisponibilidade offline.'

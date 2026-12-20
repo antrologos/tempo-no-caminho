@@ -52,7 +52,7 @@ for name in ('maplibre-gl.js', 'maplibre-gl.css', 'LICENSE.txt'):
         shutil.copy(source, point/name)
 parts = ['vendor/tz.js','solar.js','places-br.js','rain-guide.js','weathernext.js',
          'ponto/time.js','ponto/weather.js','ponto/observations.js','ponto/layers.js',
-         'ponto/climate.js','ponto/charts.js','ponto/main.js']
+         'ponto/climate.js','ponto/charts.js','ponto/recent.js','ponto/cache.js','ponto/main.js']
 point_js = '\n'.join((src/f).read_text(encoding='utf-8') for f in parts)
 for table in ('municipios','universidades'):
     data = json.loads((src/'data'/(table + '.json')).read_bytes())

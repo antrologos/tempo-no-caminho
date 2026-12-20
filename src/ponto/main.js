@@ -96,6 +96,7 @@ let map,
   layers,
   layer = 'rain',
   showSurface = true,
+  fixedRange = null,
   frames = [],
   radarTime = null,
   radarTimer = null,
@@ -171,7 +172,13 @@ function choose(p) {
   if (follow) t = now();
   pending?.abort();
   task = null;
-  place = { lat: p.lat, lon: p.lon, label: p.label || neutral };
+  reverseGPS?.abort();
+  place = {
+    lat: p.lat, lon: p.lon, label: p.label || neutral,
+    detail: typeof p.detail === 'string' ? p.detail : '',
+    gps: !!p.gps, demo: !!p.demo, restored: !!p.restored
+  };
+  if (p.gps) Object.assign(place, { accuracy: p.accuracy, fixTime: p.fixTime });
   zone = 'UTC';
   try {
     const name = tzlookup(place.lat, place.lon);
@@ -180,6 +187,8 @@ function choose(p) {
   } catch {}
   clock = PointTime.at(zone);
   forecastMaps.forEach((m) => m.clear());
+  for (const saved of PointCache.load(place)) forecastMaps[0].set(saved.t, saved);
+  pending = null;
   observations.clear();
   obsStatus = '';
   problem = '';
@@ -190,7 +199,6 @@ function choose(p) {
     marker.setLngLat([place.lon, place.lat]);
     recenter(p.zoom);
   }
-  // O histórico só muda se a pessoa salvar explicitamente o ponto.
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   refreshWindow();
 }
@@ -232,6 +240,13 @@ function cached(start, end) {
 }
 async function request(start, end, force = false) {
   if (!force && cached(start, end)) {
+    if (rows.get(t)?.fromCache) {
+      PointRecent.record(place);
+      if (!pending) {
+        pending = new AbortController();
+        readObservations(rows.get(t).elevation, pending.signal);
+      }
+    }
     problem = '';
     render();
     return;
@@ -253,7 +268,10 @@ async function request(start, end, force = false) {
       if (signal.aborted) return;
       const result = await PointWeather.load({ ...place, start, end, source: wn ? 'wn' : 'main', signal });
       if (signal.aborted) return;
-      for (const row of result) rows.set(row.t, { ...row, loaded: Date.now() });
+      const loaded = Date.now();
+      if (result.some(r => r.t === t && r.origin)) PointRecent.record(place);
+      if (!wn) PointCache.save(place, result, loaded);
+      for (const row of result) rows.set(row.t, { ...row, loaded });
       while (rows.size > 1700) rows.delete(rows.keys().next().value);
       if (start < now() && end > now() - 30 * DAY) {
         readObservations(result.find((p) => finite(p.elevation))?.elevation, signal);
@@ -304,7 +322,7 @@ function maxTime() {
 function setMode(m) {
   stop();
   mode = m;
-  if (layer !== 'radar') layer = !wn && showSurface && gridModes.includes(m) ? m : 'off';
+  if (layer !== 'radar') layer = showSurface && gridModes.includes(m) ? m : 'off';
   render();
 }
 function switchSource() {
@@ -317,10 +335,7 @@ function switchSource() {
     mode = 'rain';
     notify('Indicador indisponível no WeatherNext. Mostrando chuva.');
   }
-  if (wn && gridModes.includes(layer)) {
-    layer = 'off';
-    notify('As cores do mapa estão disponíveis na previsão principal.');
-  } else if (!wn && layer !== 'radar' && showSurface && gridModes.includes(mode)) layer = mode;
+  if (layer !== 'radar' && showSurface && gridModes.includes(mode)) layer = mode;
   if (t >= maxTime()) {
     t = now();
     follow = true;
@@ -429,9 +444,19 @@ function render() {
   $('heart').setAttribute('aria-label', saved ? 'Remover dos favoritos' : 'Salvar este ponto');
   $('heart').innerHTML = icon('bookmark', saved);
   $('place').textContent = place.label;
+  $('gps-label').hidden = !place.gps && !place.demo;
+  $('gps-label').textContent = place.gps ? fixCaption(place) :
+    place.demo ? 'Local de exemplo · Toque em GPS para usar sua localização.' : '';
   $('coords').textContent =
     coord(place) + (finite(r.elevation) ? ' · Altitude da área ≈ ' + round(r.elevation) + ' m' : '');
   $('caption').textContent = description(r, past);
+  $('cache-status').hidden = !r.fromCache;
+  if (r.fromCache) {
+    const age = Math.max(0, floor((Date.now() - r.loaded) / 60000));
+    $('cache-status').textContent = 'Previsão salva às ' + localTime(r.loaded) +
+      (age > 0 ? ' · há ' + age + ' min' : ' · agora') +
+      (task ? ' · Atualizando…' : age >= 30 ? ' · Pode estar desatualizada.' : '');
+  }
   $('warning').hidden =
     !problem && (!r.loaded || Date.now() - r.loaded < 30 * 60000) && (r.origin || !!task);
   $('retry').hidden = !!task;
@@ -592,7 +617,7 @@ const fold = (s) =>
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 const distance = (a, b) => hav([a.lon, a.lat], [b.lon, b.lat]);
 const catalog = brazilPlaces(fold, distance);
@@ -614,6 +639,7 @@ function cancelSearch() {
   searchController?.abort();
   searchSeq++;
   locSeq++;
+  gpsStatus('');
   $('results').hidden = true;
 }
 function results(list, message) {
@@ -626,6 +652,7 @@ function results(list, message) {
       '<span>' +
       escapeHTML(p.label) +
       '<small>' +
+      (p.badge ? '<b>' + escapeHTML(p.badge) + '</b> · ' : '') +
       escapeHTML(p.detail || coord(p)) +
       '</small></span>';
     b.onclick = () => choose({ ...p, zoom: 11 });
@@ -647,26 +674,25 @@ function search() {
     results([pair]);
     return;
   }
-  const local = pins.filter((p) => !q || fold(p.label).includes(fold(q)));
-  const br = catalog.local(q, place).sort((a, b) => b.score - a.score);
-  const first = local.concat(br.filter((r) => !r.completion).map((r) => r.place));
-  const last = br.filter((r) => r.completion).map((r) => r.place);
+  const ref = PointSearch.reference(q, gpsReference(), place);
+  const first = PointSearch.rank(q, pins, ref);
   if (q.length < 3) {
     results(first, 'Digite um lugar ou cole latitude e longitude, por exemplo −22.9845, −43.2044.');
     return;
   }
-  results(first.concat(last), 'Buscando lugares…');
+  results(first, 'Buscando lugares…');
   searchTimer = setTimeout(async () => {
     searchController = new AbortController();
     const ctrl = searchController,
       deadline = setTimeout(() => ctrl.abort(), 8500);
     try {
-      const params = new URLSearchParams({
-        q,
-        limit: '9',
-        lat: place.lat.toFixed(2),
-        lon: place.lon.toFixed(2)
-      });
+      const params = new URLSearchParams({ q, limit:'12', lang:'default' });
+      if (ref) {
+        params.set('lat', ref.lat.toFixed(2));
+        params.set('lon', ref.lon.toFixed(2));
+        params.set('zoom', '7');
+        params.set('location_bias_scale', '0.5');
+      }
       const response = await fetch('https://photon.komoot.io/api/?' + params, {
         cache: 'no-store',
         signal: ctrl.signal
@@ -674,30 +700,12 @@ function search() {
       if (!response.ok) throw Error();
       const doc = await response.json();
       if (seq !== searchSeq) return;
-      const remote = (doc.features || [])
-        .map((f) => {
-          const a = f.properties || {},
-            [lon, lat] = f.geometry?.coordinates || [];
-          const label = a.name || [a.street, a.housenumber].filter(Boolean).join(', ') || a.city;
-          return {
-            lat,
-            lon,
-            label,
-            detail: [a.district, a.city, a.state, a.country]
-              .filter((v, i, l) => v && v !== label && l.indexOf(v) === i)
-              .join(', ')
-          };
-        })
-        .filter((p) => valid(p) && p.label);
-      const items = first
-        .concat(remote, last)
-        .filter(
-          (p, i, all) => all.findIndex((r) => fold(r.label) === fold(p.label) && distance(p, r) < 200) === i
-        );
+      const remote = (doc.features || []).map(PointSearch.fromPhoton).filter(Boolean);
+      const items = PointSearch.rank(q, pins, ref, remote);
       results(items, items.length ? '' : 'Sem resultados. Tente tocar no mapa.');
     } catch {
       if (seq === searchSeq)
-        results(first.concat(last), 'Busca online indisponível. Você pode escolher um ponto no mapa.');
+        results(first, 'Busca online indisponível. Você pode escolher um ponto no mapa.');
     } finally {
       clearTimeout(deadline);
     }
@@ -711,30 +719,127 @@ $('search').onkeydown = (e) => {
 document.addEventListener('pointerdown', (e) => {
   if (!e.target.closest('#searchbar') && !$('results').hidden) cancelSearch();
 });
-$('gps').onclick = () => {
+// Uma leitura por abertura ou toque. A posição de referência para buscas só
+// existe em memória, mesmo se a pessoa escolher outro ponto em seguida.
+let autoGPS = true, lastGPS, reverseGPS, gpsRequest = 0;
+try { autoGPS = localStorage.getItem('tnp-gps-auto') !== 'off'; } catch {}
+function gpsReference() {
+  if (lastGPS && Date.now() - lastGPS.fixTime > 10 * 60000) lastGPS = null;
+  if (!lastGPS || lastGPS.accuracy > 20000) return null;
+  return { lat: lastGPS.lat, lon: lastGPS.lon };
+}
+function gpsStatus(text, busy = false) {
+  $('gps-status').textContent = text;
+  $('gps-status').hidden = !text;
+  $('gps').setAttribute('aria-busy', busy);
+}
+function fixCaption(p) {
+  const radius = p.accuracy < 1000 ? Math.ceil(p.accuracy) + ' m' : num(p.accuracy / 1000) + ' km';
+  return (p.area ? 'Perto de ' + p.area + ' · ' : '') +
+    'GPS às ' + localTime(p.fixTime) + (p.accuracy ? ' · Precisão de cerca de ' + radius : '');
+}
+async function identifyArea(p) {
+  // Dado aproximado, só para orientar. Nunca usar um endereço ou nome de
+  // estabelecimento, nem substituir o ponto pela coordenada do geocodificador.
+  if (p.accuracy > 5000) return;
+  const controller = reverseGPS = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5500);
+  try {
+    const params = new URLSearchParams({lat:p.lat.toFixed(2), lon:p.lon.toFixed(2), limit:1, lang:'default'});
+    const response = await fetch('https://photon.komoot.io/reverse?' + params, {
+      cache:'no-store', signal:controller.signal, referrerPolicy:'no-referrer', credentials:'omit'
+    });
+    if (!response.ok) return;
+    const feature = (await response.json()).features?.[0];
+    if (!feature || p !== place || controller.signal.aborted) return;
+    const [lon,lat] = feature.geometry?.coordinates || [];
+    if (!valid({lat,lon}) || distance(p,{lat,lon}) > 2500) return;
+    const {district,city} = feature.properties || {};
+    const names = [p.accuracy <= 500 && district, city].filter(name =>
+      typeof name === 'string' && name.trim() && name.length <= 80);
+    p.area = [...new Set(names)].join(', ');
+    $('gps-label').textContent = fixCaption(p);
+  } catch {} finally { clearTimeout(timer); }
+}
+function locate() {
   cancelSearch();
-  const id = ++locSeq;
-  if (!navigator.geolocation) {
-    notify('Localização indisponível. Toque no mapa.');
-    return;
+  const id = locSeq, requestId = ++gpsRequest;
+  if (!navigator.geolocation) return gpsStatus('GPS indisponível neste navegador. Escolha um ponto no mapa.');
+  gpsStatus('Buscando sua localização…', true);
+  function failed(error) {
+    if (requestId !== gpsRequest) return;
+    if (error?.code === 1) lastGPS = null;
+    if (id !== locSeq) return;
+    gpsStatus(error?.code === 1
+      ? 'Localização bloqueada. Confira a permissão do site e do navegador ou toque no mapa.'
+      : 'Não foi possível localizar você agora. Toque em GPS para tentar de novo ou escolha outro ponto.');
   }
-  notify('Procurando sua localização…');
-  navigator.geolocation.getCurrentPosition(
-    (p) => {
-      if (id === locSeq)
-        choose({ label: 'Minha localização', lat: p.coords.latitude, lon: p.coords.longitude, zoom: 13 });
-    },
-    () => {
-      if (id === locSeq) notify('Localização indisponível. Confira a permissão ou toque no mapa.');
-    },
-    { maximumAge: 60000, timeout: 14000, enableHighAccuracy: true }
-  );
-};
+  function located({coords, timestamp}) {
+    if (requestId !== gpsRequest) return;
+    const fix = { lat:coords?.latitude, lon:coords?.longitude, accuracy:coords?.accuracy, fixTime:timestamp };
+    const age = Date.now() - fix.fixTime;
+    if (!valid(fix) || !finite(fix.accuracy) || fix.accuracy < 0 ||
+        !finite(fix.fixTime) || age > 90000 || age < -5000) return failed();
+    lastGPS = fix;
+    if (id !== locSeq) return; // Uma escolha manual posterior sempre prevalece.
+    choose({ ...fix, label:'Minha localização', gps:true, zoom:fix.accuracy <= 500 ? 12 : 9 });
+    identifyArea(place);
+  }
+  try {
+    navigator.geolocation.getCurrentPosition(located, failed,
+      { maximumAge:60000, timeout:14000, enableHighAccuracy:true });
+  } catch { failed(); }
+}
+async function locateOnOpen() {
+  const id = locSeq;
+  if (!navigator.permissions?.query || !navigator.geolocation) return;
+  try {
+    const permission = await navigator.permissions.query({ name:'geolocation' });
+    permission.onchange = () => {
+      if (permission.state !== 'granted') {
+        lastGPS = null;
+        gpsRequest++;
+        reverseGPS?.abort();
+        gpsStatus('Permissão de localização desativada. Você ainda pode escolher um ponto no mapa.');
+      }
+    };
+    // Nunca abrir a caixa de permissão sem um toque no GPS.
+    const begin = () => {
+      if (autoGPS && !selected && permission.state === 'granted' && id === locSeq && !document.hidden)
+        locate();
+    };
+    if (document.hidden) document.addEventListener('visibilitychange', begin, {once:true});
+    else begin();
+  } catch {}
+}
+function gpsOptions() {
+  options('Minha localização', [
+    ['now','Usar GPS agora','Ver a previsão na minha posição atual'],
+    ['auto','Localizar ao abrir','Se a permissão já estiver liberada e o link não indicar um lugar'],
+    ['manual','Só ao tocar em GPS','Manter o lugar anterior ao abrir']
+  ], autoGPS ? 'auto' : 'manual', (choice) => {
+    if (choice === 'now') { toTop(); locate(); return; }
+    autoGPS = choice === 'auto';
+    try {
+      localStorage.setItem('tnp-gps-auto', autoGPS ? 'on' : 'off');
+      notify(autoGPS ? 'GPS ao abrir se autorizado.' : 'GPS somente ao tocar.');
+    } catch { notify('Preferência válida apenas nesta sessão.'); }
+  }, '<p>A posição é consultada uma vez. O mapa não acompanha seus movimentos. O GPS só vira favorito se você salvar o ponto.</p>');
+}
+$('gps').onclick = locate;
+// Não puxar o mapa de volta se o usuário já começou a navegar enquanto
+// a localização estava sendo obtida. Uma leitura válida ainda ajuda a busca.
+function keepView() {
+  locSeq++;
+  gpsStatus('');
+}
+for (const type of ['pointerdown', 'wheel', 'keydown'])
+  $('base').addEventListener(type, keepView, {passive:true});
 $('heart').onclick = () => {
   const index = pins.findIndex((p) => key(p) === key(place)),
     list = pins.slice();
   if (index >= 0) list.splice(index, 1);
-  else list.unshift({ ...place, label: place.label === 'Minha localização' ? neutral : place.label });
+  else list.unshift({ lat:place.lat, lon:place.lon, label:place.gps ? neutral : place.label, detail:place.detail });
   try {
     pins = list.slice(0, 60);
     localStorage.setItem('tnp-pins', JSON.stringify(pins));
@@ -744,6 +849,48 @@ $('heart').onclick = () => {
   }
   render();
 };
+function recentMenu() {
+  const list = PointRecent.entries(), on = PointRecent.enabled();
+  modal(
+    'Lugares recentes',
+    '<p>Até 60 lugares consultados com sucesso nos últimos dois anos, só neste navegador. O GPS automático e o texto digitado ficam de fora.</p>' +
+    '<p class="meta">Podemos guardar a previsão principal de até seis lugares por seis horas. Limpar ou desativar também apaga essas cópias. Os favoritos permanecem.</p>' +
+    '<div class="row"><button class="link" id="recent-toggle">' +
+      (on ? 'Desativar histórico' : 'Ativar histórico') + '</button>' +
+      (on ? '<button class="link" id="recent-clear">Limpar tudo</button>' : '') + '</div>' +
+    '<p id="recent-status" class="meta" role="status"></p>' +
+    (list.length ? list.map(({p,at},i) =>
+      '<div class="row recent-item">' +
+        '<button class="option" data-recent="' + i + '"><span>' + escapeHTML(p.label) +
+          '<small>' + escapeHTML(p.detail || coord(p)) + ' · ' + new Date(at).toLocaleDateString('pt-BR') +
+          '</small></span></button>' +
+        '<button data-remove="' + i + '" aria-label="Remover ' + escapeHTML(p.label) + '">' + icon('x') +
+        '</button></div>'
+    ).join('') : '<p>' + (on ? 'Nenhum lugar recente.' : 'Histórico desativado.') + '</p>')
+  );
+  const finish = ok => {
+    if (ok) recentMenu();
+    else $('recent-status').textContent = 'O navegador não permitiu alterar o histórico.';
+  };
+  $('recent-toggle').onclick = () => {
+    if (on) place.noCache = true;
+    finish(PointRecent.setEnabled(!on));
+  };
+  if (on) $('recent-clear').onclick = () => {
+    place.noCache = true;
+    finish(PointRecent.clear());
+  };
+  for (const b of $('content').querySelectorAll('[data-recent]')) b.onclick = () => {
+    closeModal();
+    choose({...list[+b.dataset.recent].p, zoom:11});
+    toTop();
+  };
+  for (const b of $('content').querySelectorAll('[data-remove]')) b.onclick = () => {
+    const p = list[+b.dataset.remove].p;
+    if (key(place) === key(p)) place.noCache = true;
+    finish(PointRecent.remove(p));
+  };
+}
 function favorites() {
   cancelSearch();
   options(
@@ -773,20 +920,27 @@ function pauseRadar() {
   $('movie').innerHTML = icon('play', true);
   $('movie').setAttribute('aria-label', 'Animar radar');
 }
-function updateLayer() {
+function layerKey() {
   const name = layer === 'off' ? 'Camadas' : layer === 'radar' ? 'Radar' : meta[layer][0];
-  const scale = PointLayers.scale(layer);
-  $('key').innerHTML = icon('layers') + name +
+  const scale = PointLayers.scale(layer, fixedRange || layers?.temperatureRange());
+  const temp = layer === 'temp';
+  const type = fixedRange ? 'Fixa' : 'Regional';
+  const title = temp ? '<span>' + name + '<small>' + type + ' · °C</small></span>' : name;
+  $('key').innerHTML = icon('layers') + title +
     (scale ? '<span class="ramp"><i style="background:' + scale.gradient + '"></i>' +
       '<span class="scale" style="--tick:' + scale.position + '%">' + scale.labels.map(v => '<span>' + v + '</span>').join('') + '</span></span>' : '');
   $('key').setAttribute('aria-label', 'Camadas do mapa' + (layer === 'off' ? '' : ', ' + name) +
-    (scale ? ', escala de ' + scale.labels[0] + ' até ' + scale.labels.at(-1) : ''));
+    (scale ? ', escala ' + (temp ? type + ' em graus Celsius ' : '') + 'de ' + scale.labels[0] + ' até ' + scale.labels.at(-1) : ''));
+}
+function updateLayer() {
   if (layer === 'off') $('layerbox').hidden = true;
   $('radar').hidden = layer !== 'radar' || !frames.length;
   if (layers)
-    layers.set({ mode: layer, t: layer === 'radar' ? radarTime : t, lat: place.lat, lon: place.lon, zone });
+    layers.set({ mode: layer, t: layer === 'radar' ? radarTime : t, lat: place.lat, lon: place.lon, zone, fixedRange, wn });
+  layerKey();
 }
 function layerNotice({ text, frames: list, status }) {
+  layerKey();
   $('layertext').textContent = text;
   $('layerbox').hidden = !text || status === 'field' || status === 'loading';
   $('key').dataset.state = status;
@@ -799,6 +953,12 @@ function layerNotice({ text, frames: list, status }) {
 }
 function setLayer(next) {
   stop();
+  if (next === 'scale') {
+    fixedRange = fixedRange ? null : layers?.temperatureRange()?.slice();
+    render();
+    notify(fixedRange ? 'Escala fixada nesta sessão. Você pode comparar outras regiões.' : 'Escala regional automática.');
+    return;
+  }
   pauseRadar();
   radarTime = null;
   layer = next;
@@ -821,17 +981,25 @@ $('key').onclick = () => {
       'Últimas imagens disponíveis onde houver cobertura. O horário do radar é independente da previsão.'
     ]
   ];
-  if (!wn)
-    for (const k of gridModes)
-      choices.push([k, meta[k][0], k === 'rain' ? 'Quantidade em uma hora, em mm' : meta[k][1]]);
+  for (const k of gridModes)
+    choices.push([k, meta[k][0], k === 'rain' ? 'Quantidade em uma hora, em mm' : meta[k][1]]);
+  const range = fixedRange || layers.temperatureRange();
+  const gap = layers.spacing();
+  const info = gap ? '<p class="meta">Neste mapa, as consultas estão separadas por cerca de ' +
+    num(gap[0]) + ' km de leste a oeste e ' + num(gap[1]) +
+    ' km de norte a sul. O modelo pode ter menos detalhe. Ampliar o mapa não aumenta a precisão.</p>' : '';
+  if (range && layer === 'temp')
+    choices.unshift(['scale', fixedRange ? 'Voltar à escala regional' : 'Fixar esta escala',
+      fixedRange ? 'Ajustar as cores ao mudar de região.' :
+        'Manter ' + range.join(' a ') + ' °C para comparar lugares distantes.']);
   options(
     'Camadas do mapa',
     choices,
     layer,
     setLayer,
-    wn
-      ? '<p>Volte à previsão principal para ver as cores de chuva, temperatura e vento.</p>'
-      : '<p>As cores estimam o tempo entre pontos da previsão regional do Open-Meteo. O marcador usa a consulta do lugar escolhido. Use ▶ para animar de 24 horas atrás até 72 horas à frente.</p>'
+    (layer === 'temp' ? '<p>A escala considera vários dias em uma região de cerca de 100 km. Ampliar o mapa ou mudar a hora mantém as cores comparáveis. Nos extremos, confira o valor no marcador.</p>' : '') +
+    (wn && t >= now() ? '<p>WeatherNext 3 experimental · Média via Open-Meteo. A grade original tem cerca de 5 km para temperatura e 10 km para chuva e vento. O passado usa a estimativa principal.</p>' : '') +
+    '<p>As cores estimam o tempo entre pontos próximos. Use ▶ para animar de 24 horas atrás até 72 horas à frente.</p>' + info
   );
 };
 $('movie').onclick = () => {
@@ -864,7 +1032,7 @@ function startMap() {
       container: 'base',
       style: 'https://tiles.openfreemap.org/styles/liberty',
       center: [place.lon, place.lat],
-      zoom: 10.6,
+      zoom: 11,
       attributionControl: false,
       touchZoomRotate: true,
       dragRotate: true,
@@ -1213,7 +1381,7 @@ function sources() {
       '<p><b>WeatherNext 3</b> · previsões experimentais do Google DeepMind via <a href="https://open-meteo.com/en/docs/google-weathernext3-api" target="_blank" rel="noopener">Open-Meteo</a>. A fonte fornece percentis que permitem estimar faixas de chance. Não é a Weather API do Google. Não use o experimento para decisões de segurança.</p>' +
       '<p>Buscamos medições brasileiras do INMET, Cemaden e NOAA a até 5 km, limitando a diferença de altitude a 100 m quando possível. A disponibilidade varia por local e horário. A falta de medição não significa tempo seco.</p>' +
       '<p>Radar recente por <a href="https://www.rainviewer.com/" target="_blank" rel="noopener">RainViewer</a>, para uso pessoal. A detecção de ecos é diferente do volume de água no solo. Consulte os avisos oficiais da sua região.</p>' +
-      '<p>A busca envia o termo e uma referência aproximada ao Photon. A previsão envia o ponto ao Open-Meteo. O mapa usa OpenFreeMap, OpenMapTiles e colaboradores do OpenStreetMap. GPS somente a pedido. Só os favoritos são gravados neste aparelho. O laboratório usa locais públicos fixos.</p>' +
+      '<p>A busca envia o termo e uma referência aproximada ao Photon. A previsão envia o ponto ao Open-Meteo. O mapa usa OpenFreeMap, OpenMapTiles e colaboradores do OpenStreetMap. GPS só com autorização. O Photon recebe coordenadas aproximadas para identificar o bairro ou a cidade. Favoritos, lugares recentes e cópias temporárias da previsão ficam neste navegador. Gerencie isso em Menu → Lugares recentes. O laboratório usa locais públicos fixos.</p>' +
       '<p><a href="https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/point.md" target="_blank" rel="noopener">Avaliação contínua das previsões</a></p>'
   );
 }
@@ -1309,9 +1477,11 @@ $('intro').onclick = () => {
     'Tempo no Ponto',
     [
       ['saved', 'Pontos salvos'],
+      ['recent', 'Lugares recentes', 'Reabrir, remover ou desativar o histórico'],
       ['history', 'Histórico e clima', 'Veja o passado ou compare dez anos'],
       ['wn', wn ? 'Voltar à principal' : 'Ver WeatherNext 3'],
       ['layers', 'Camadas do mapa'],
+      ['gps', 'Minha localização', autoGPS ? 'GPS ao abrir se autorizado' : 'GPS somente ao tocar'],
       ['guide', 'Como ler o gráfico?'],
       ['about', 'Fontes, precisão e privacidade'],
       ['install', $('install').hidden ? 'Instalação e link do aplicativo' : 'Instalar este aplicativo'],
@@ -1321,9 +1491,11 @@ $('intro').onclick = () => {
     (k) =>
       ({
         saved: favorites,
+        recent: recentMenu,
         history: () => climate(),
         wn: switchSource,
         layers: () => $('key').click(),
+        gps: gpsOptions,
         guide: () => $('how').click(),
         about: sources,
         install: installApp,
@@ -1337,6 +1509,10 @@ function tick() {
   const time = now(),
     changed = follow && t !== time;
   if (changed) t = time;
+  for (const [ts, row] of forecastMaps[0]) {
+    if (row.fromCache && (Date.now() - row.loaded >= PointCache.lifetime ||
+        (ts >= PointTime.today(row.loaded) && ts < time))) forecastMaps[0].delete(ts);
+  }
   // Uma previsão experimental vencida nunca aparece como passado observado.
   for (const [ts, row] of forecastMaps[1]) {
     if (ts < time && row.origin === 'WeatherNext 3') forecastMaps[1].delete(ts);
@@ -1374,8 +1550,9 @@ if (selected && /^\d{13}$/.test(passage) && +passage >= Date.UTC(1940, 0, 1) && 
   rolling = false;
   follow = false;
 }
-choose(selected || { label: 'Ipanema, Rio de Janeiro', lat: -22.9845, lon: -43.2044 });
+choose(selected || PointRecent.last() || { label: 'Ipanema, Rio de Janeiro', lat: -22.9845, lon: -43.2044, demo:true });
 startMap();
+locateOnOpen();
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker
     .register('./sw.js', { scope: './', updateViaCache: 'none' })
