@@ -925,12 +925,13 @@ function layerKey() {
   const scale = PointLayers.scale(layer, fixedRange || layers?.temperatureRange());
   const temp = layer === 'temp';
   const type = fixedRange ? 'Fixa' : 'Regional';
-  const title = temp ? '<span>' + name + '<small>' + type + ' · °C</small></span>' : name;
+  const subtitle = temp ? type + ' · °C' : meta[layer]?.[1];
+  const title = subtitle ? '<span>' + name + '<small>' + subtitle + '</small></span>' : name;
   $('key').innerHTML = icon('layers') + title +
     (scale ? '<span class="ramp"><i style="background:' + scale.gradient + '"></i>' +
       '<span class="scale" style="--tick:' + scale.position + '%">' + scale.labels.map(v => '<span>' + v + '</span>').join('') + '</span></span>' : '');
   $('key').setAttribute('aria-label', 'Camadas do mapa' + (layer === 'off' ? '' : ', ' + name) +
-    (scale ? ', escala ' + (temp ? type + ' em graus Celsius ' : '') + 'de ' + scale.labels[0] + ' até ' + scale.labels.at(-1) : ''));
+    (scale ? ', escala ' + (temp ? type + ' em graus Celsius ' : '') + 'de ' + scale.labels[0] + ' até ' + scale.labels.at(-1) + (temp ? '' : ' ' + subtitle) : ''));
 }
 function updateLayer() {
   if (layer === 'off') $('layerbox').hidden = true;

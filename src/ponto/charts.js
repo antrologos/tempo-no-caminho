@@ -35,10 +35,13 @@ function drawChart(svg, { times, t, now, rows, clock, field, wn, place }) {
     muted = '#51627a';
   const nums = data.filter(Number.isFinite);
   for (const item of scenarios) if (item) nums.push(item.low, item.high);
-  const lo = rain || !nums.length ? 0 : Math.floor(Math.min(...nums) - 0.3);
+  // A margem visual não deve sugerir vento negativo ou umidade acima de 100%.
+  const minValue = ['temp','feel','dew'].includes(field) ? -Infinity : 0;
+  const maxValue = ['cloud','humid'].includes(field) ? 100 : field === 'dir' ? 360 : Infinity;
+  const lo = rain || !nums.length ? 0 : Math.max(minValue, Math.floor(Math.min(...nums) - 0.3));
   const hi = rain
     ? Math.max(1, Math.ceil(Math.max(...nums)))
-    : Math.max(lo + 1, Math.ceil(Math.max(...nums) + 0.3));
+    : Math.min(maxValue, Math.max(lo + 1, Math.ceil(Math.max(...nums) + 0.3)));
   const Y = (v) => bottom - ((bottom - top) * (v - lo)) / (hi - lo);
   let s = '';
   const rect = (x, y, width, h, c, r = 0) => {

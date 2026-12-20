@@ -2562,7 +2562,7 @@ const PointLayers = (() => {
       gradient:'linear-gradient(to right,' + stops.map(s=>s[1]).join(',') + ')',
       position:100*tick/(stops.length-1),
       labels:temp ? ['≤'+range[0],stops[tick][0],'≥'+range[1]] :
-        [stops[0][0],String(stops[tick][0]).replace('.',','),stops.at(-1)[0] + '+ ' + FIELDS[mode][1]]
+        [stops[0][0],String(stops[tick][0]).replace('.',','),stops.at(-1)[0] + '+']
     };
   }
   function paint(ctx, {points,area:{nx,ny,offsets}}, mode, t, palette){
@@ -3080,10 +3080,13 @@ function drawChart(svg, { times, t, now, rows, clock, field, wn, place }) {
     muted = '#51627a';
   const nums = data.filter(Number.isFinite);
   for (const item of scenarios) if (item) nums.push(item.low, item.high);
-  const lo = rain || !nums.length ? 0 : Math.floor(Math.min(...nums) - 0.3);
+  // A margem visual não deve sugerir vento negativo ou umidade acima de 100%.
+  const minValue = ['temp','feel','dew'].includes(field) ? -Infinity : 0;
+  const maxValue = ['cloud','humid'].includes(field) ? 100 : field === 'dir' ? 360 : Infinity;
+  const lo = rain || !nums.length ? 0 : Math.max(minValue, Math.floor(Math.min(...nums) - 0.3));
   const hi = rain
     ? Math.max(1, Math.ceil(Math.max(...nums)))
-    : Math.max(lo + 1, Math.ceil(Math.max(...nums) + 0.3));
+    : Math.min(maxValue, Math.max(lo + 1, Math.ceil(Math.max(...nums) + 0.3)));
   const Y = (v) => bottom - ((bottom - top) * (v - lo)) / (hi - lo);
   let s = '';
   const rect = (x, y, width, h, c, r = 0) => {
@@ -4469,12 +4472,13 @@ function layerKey() {
   const scale = PointLayers.scale(layer, fixedRange || layers?.temperatureRange());
   const temp = layer === 'temp';
   const type = fixedRange ? 'Fixa' : 'Regional';
-  const title = temp ? '<span>' + name + '<small>' + type + ' · °C</small></span>' : name;
+  const subtitle = temp ? type + ' · °C' : meta[layer]?.[1];
+  const title = subtitle ? '<span>' + name + '<small>' + subtitle + '</small></span>' : name;
   $('key').innerHTML = icon('layers') + title +
     (scale ? '<span class="ramp"><i style="background:' + scale.gradient + '"></i>' +
       '<span class="scale" style="--tick:' + scale.position + '%">' + scale.labels.map(v => '<span>' + v + '</span>').join('') + '</span></span>' : '');
   $('key').setAttribute('aria-label', 'Camadas do mapa' + (layer === 'off' ? '' : ', ' + name) +
-    (scale ? ', escala ' + (temp ? type + ' em graus Celsius ' : '') + 'de ' + scale.labels[0] + ' até ' + scale.labels.at(-1) : ''));
+    (scale ? ', escala ' + (temp ? type + ' em graus Celsius ' : '') + 'de ' + scale.labels[0] + ' até ' + scale.labels.at(-1) + (temp ? '' : ' ' + subtitle) : ''));
 }
 function updateLayer() {
   if (layer === 'off') $('layerbox').hidden = true;

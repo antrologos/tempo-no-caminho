@@ -36,7 +36,7 @@ function forecast(q) {
   put('precipitation', 'mm', (i) => (i % 6 === 0 ? 0 : 3));
   put('precipitation_probability', '%', () => 70);
   put('temperature_2m', '°C', (i) => 23 + Math.sin(i / 4) * 5);
-  put('wind_speed_10m', 'km/h', () => 20);
+  put('wind_speed_10m', 'km/h', (i) => i % 6 ? 20 : 0);
   put('weather_code', 'wmo code', (i) => (i % 3 === 1 ? 95 : 45));
   for (const [i, n] of [10, 25, 50, 75, 90].entries())
     put('precipitation_p' + n, 'mm', () => [0, 0, 1, 3, 6][i]);
@@ -192,6 +192,12 @@ async function gesture(p, rotate) {
     await readyLayer(/Temperatura/);
     await click('#tabs [data-mode="wind"]');
     await readyLayer(/Vento/);
+    assert.match(await text('#chart'), /0 a 21 km\/h/);
+    assert.equal(await text('#key small'), 'km/h');
+    assert.ok(await p.evaluate(() => {
+      const [,mid,end] = [...document.querySelectorAll('#key .scale span')].map(e=>e.getBoundingClientRect());
+      return end.left - mid.right >= 6;
+    }), 'Separar as marcas 15 e 70+');
     await click('#tabs [data-mode="rain"]');
     await click('#how');
     assert.match(await text('#content'), /litro/);

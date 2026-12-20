@@ -232,7 +232,7 @@ const PointLayers = (() => {
       gradient:'linear-gradient(to right,' + stops.map(s=>s[1]).join(',') + ')',
       position:100*tick/(stops.length-1),
       labels:temp ? ['≤'+range[0],stops[tick][0],'≥'+range[1]] :
-        [stops[0][0],String(stops[tick][0]).replace('.',','),stops.at(-1)[0] + '+ ' + FIELDS[mode][1]]
+        [stops[0][0],String(stops[tick][0]).replace('.',','),stops.at(-1)[0] + '+']
     };
   }
   function paint(ctx, {points,area:{nx,ny,offsets}}, mode, t, palette){
