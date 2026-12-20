@@ -1,5 +1,5 @@
 {
- "id":"/tempo-no-caminho/ponto/","name":"Tempo no Ponto","short_name":"No Ponto","lang":"pt-BR",
+ "id":"/tempo-no-ponto/","name":"Tempo no Ponto","short_name":"No Ponto","lang":"pt-BR",
  "description":"Escolha um lugar no mapa e acompanhe a previsão e o histórico hora a hora.",
  "display":"standalone","scope":"./","start_url":"./?app=ponto","background_color":"#ffffff","theme_color":"#151f2b",
  "categories":["weather","travel"],

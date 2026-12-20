@@ -2,8 +2,8 @@
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path');
-const root = process.env.PONTO_DOCS || path.join(__dirname, '../docs');
-const url = 'https://antrologos.github.io/tempo-no-caminho/ponto/';
+const root = process.env.PONTO_DOCS || path.join(__dirname, '../dist');
+const url = 'https://antrologos.github.io/tempo-no-ponto/';
 const read = name => fs.readFileSync(path.join(root,'ponto',name),'utf8');
 const H = 3600000;
 const feature = (name,city,state,lat,lon) => ({

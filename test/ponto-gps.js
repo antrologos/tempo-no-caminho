@@ -3,8 +3,8 @@
 const assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 const fs = require('node:fs'), path = require('node:path');
-const html = path.join(process.env.PONTO_DOCS || path.join(__dirname, '../docs'), 'ponto/index.html');
-const site = 'https://antrologos.github.io/tempo-no-caminho/ponto/';
+const html = path.join(process.env.PONTO_DOCS || path.join(__dirname, '../dist'), 'ponto/index.html');
+const site = 'https://antrologos.github.io/tempo-no-ponto/';
 const coord = {latitude:-22.9845123, longitude:-43.2044123, accuracy:18};
 
 (async () => {

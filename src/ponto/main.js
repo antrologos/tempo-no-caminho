@@ -99,8 +99,7 @@ let map,
   fixedRange = null,
   frames = [],
   radarTime = null,
-  radarTimer = null,
-  installEvent;
+  radarTimer = null;
 let pins = [];
 try {
   pins = JSON.parse(localStorage.getItem('tnp-pins') || '[]')
@@ -1387,90 +1386,22 @@ function sources() {
   );
 }
 $('origin').onclick = sources;
-// Versões antigas do Caminho podem abrir /ponto/ na própria janela no
-// Android. Só o atalho do Ponto acrescenta o marcador de lançamento.
-const standalone = matchMedia('(display-mode: standalone)');
-const android = navigator.userAgentData?.platform === 'Android' || /Android/i.test(navigator.userAgent);
-const launchedFromIcon = new URLSearchParams(location.search).get('app') === 'ponto';
-let installedHere = false;
-function updateInstall() {
-  $('install').hidden = installedHere || navigator.standalone === true ||
-    (standalone.matches && (!android || launchedFromIcon));
-  if ($('install-now')) $('install-now').hidden = !installEvent;
-}
 function installHelp() {
-  // Link limpo, sem os parâmetros da conversa ou as coordenadas do ponto.
-  const home = new URL('./', location.href);
-  const link = home.origin + home.pathname;
-  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const chrome = android && home.protocol === 'https:' && /^\/[\w./-]*$/.test(home.pathname);
-  const browser = ios ? 'Safari' : 'Chrome';
-  modal(
-    'Instalar o Tempo no Ponto',
-    (android && standalone.matches && !launchedFromIcon
-      ? '<p>Se você veio pelo <b>Tempo no Caminho</b>, abra este mapa no Chrome para instalar o <b>Tempo no Ponto</b> com ícone próprio.</p>'
-      : '') +
-      '<button class="primary" id="install-now" hidden>Instalar agora</button>' +
-      (chrome ? '<a id="open-chrome">Abrir no Chrome</a>' : '') +
-      (ios
-        ? '<p>No <b>Safari</b>, toque em <b>Compartilhar</b> e escolha <b>Adicionar à Tela de Início</b>.</p>'
-        : android
-          ? '<p>No <b>Chrome</b>, abra o menu <b>⋮</b> e escolha <b>Adicionar à tela inicial</b> e depois <b>Instalar</b>. Em algumas versões, toque em <b>Instalar aplicativo</b>.</p>'
-          : '<p>No <b>Chrome</b> ou no <b>Edge</b>, procure o ícone de instalação na barra de endereços ou a opção de instalar no menu do navegador.</p>') +
-      '<p>Se essa opção não aparecer, copie o link, abra o ' + browser +
-      ' e cole na barra de endereços.</p>' +
-      '<div id="install-link" tabindex="0"></div>' +
-      '<button id="copy-install">Copiar link</button>' +
-      '<p id="copy-status" role="status"></p>' +
-      '<small>Se já tiver instalado, procure o ícone “No Ponto” na lista de aplicativos.</small>'
-  );
-  if (chrome) $('open-chrome').href = 'intent://' + home.host + home.pathname +
-    '#Intent;scheme=https;package=com.android.chrome;end';
-  $('install-now').onclick = installApp;
-  updateInstall();
-  const address = $('install-link'), status = $('copy-status');
-  address.textContent = link;
-  $('copy-install').onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(link);
-      status.textContent = 'Link copiado. Cole na barra de endereços do ' + browser + '.';
-    } catch {
-      if (!address.isConnected) return;
-      address.focus();
-      window.getSelection()?.selectAllChildren(address);
-      status.textContent = 'Selecione o link acima e escolha Copiar.';
-    }
-  };
+  modal('Instalar o Tempo no Ponto', '');
+  PointInstall.render($('content'), installApp);
 }
 async function installApp() {
-  if (!installEvent) return installHelp();
-  const event = installEvent;
-  installEvent = null;
+  if (!PointInstall.canPrompt()) return installHelp();
   if ($('dialog').open) closeModal();
-  try {
-    // A caixa nativa exige um toque do usuário e só pode ser solicitada uma vez.
-    const result = await event.prompt();
-    const choice = result || await event.userChoice;
-    if (choice?.outcome === 'dismissed') notify('Instalação cancelada.');
-  } catch {
-    installHelp();
-  }
+  const outcome = await PointInstall.prompt();
+  if (outcome === 'dismissed') notify('Instalação cancelada.');
+  if (outcome === 'failed') installHelp();
 }
 $('install').onclick = installApp;
-standalone.addEventListener?.('change', updateInstall);
-updateInstall();
-window.addEventListener('beforeinstallprompt', (e) => {
-  e.preventDefault();
-  installEvent = e;
-  updateInstall();
-});
-window.addEventListener('appinstalled', () => {
-  installedHere = true;
-  installEvent = null;
-  if ($('install-now') && $('dialog').open) closeModal();
-  updateInstall();
-  notify('Instalação confirmada pelo navegador.');
+PointInstall.listen(installed => {
+  $('install').hidden = PointInstall.isApp();
+  if (installed && $('install-now') && $('dialog').open) closeModal();
+  if (installed) notify('Instalação confirmada pelo navegador.');
 });
 $('intro').onclick = () => {
   cancelSearch();
@@ -1486,7 +1417,7 @@ $('intro').onclick = () => {
       ['guide', 'Como ler o gráfico?'],
       ['about', 'Fontes, precisão e privacidade'],
       ['install', $('install').hidden ? 'Instalação e link do aplicativo' : 'Instalar este aplicativo'],
-      ['trip', 'Abrir Tempo no Caminho ↗']
+      ['keys', 'Chave do Google']
     ],
     '',
     (k) =>
@@ -1500,7 +1431,7 @@ $('intro').onclick = () => {
         guide: () => $('how').click(),
         about: sources,
         install: installApp,
-        trip: () => window.open('../', '_blank', 'noopener')
+        keys: () => pointApiSettings()
       })[k](),
     '<p>Toque no mapa ou procure um lugar. Use dois dedos para ampliar e girar. A bússola volta ao norte.</p>'
   );

@@ -132,9 +132,6 @@ const MapCtl = (() => {
     if(S.demo || S.busy || picking) return;
     const m = $('#mapmenu'), w = el.clientWidth, h = el.clientHeight;
     m.dataset.lat = lngLat.lat; m.dataset.lon = lngLat.lng;
-    const link = $('#view-point');
-    link.hidden = Live.on();
-    link.href = 'ponto/#' + lngLat.lat.toFixed(5) + ',' + (((lngLat.lng + 180) % 360 + 360) % 360 - 180).toFixed(5);
     m.hidden = false;
     m.style.left = Math.max(8, Math.min(w - 206, pt.x - 24)) + 'px';
     m.style.top = Math.max(8, Math.min(h - m.offsetHeight - 8, pt.y + 10)) + 'px';

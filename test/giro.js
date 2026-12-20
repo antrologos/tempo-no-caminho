@@ -46,6 +46,7 @@ async function check(touch){
     await p.emulateMedia({reducedMotion:'reduce'});
     await planTrip(p);
     await p.waitForFunction(() => window.__tempoNoCaminho.MapCtl.canPick() && !window.__tempoNoCaminho.S.busy);
+    assert.equal(await p.locator('#drawer a[href*="ponto/"], #readout a[href*="ponto/"]').count(), 0);
     if(touch) await p.locator('#sheetbar [data-sheet=mini]').tap();
     const before = await camera(p);
     if(touch){
@@ -61,6 +62,9 @@ async function check(touch){
       const box = await p.locator('.maplibregl-canvas').boundingBox();
       const x = box.x+box.width/3, y = box.y+box.height/2;
       await p.mouse.click(x,y,{button:'right'});
+      await p.locator('#mapmenu').waitFor();
+      assert.deepEqual(await p.locator('#mapmenu [role=menuitem]').evaluateAll(
+        items => items.map(item => item.dataset.act)), ['from', 'via', 'to', 'close']);
       await p.locator('#mapmenu [data-act=close]').click();
       const rotate = async () => {
         await p.mouse.move(x,y);

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-  <meta name="app-version" content="5.14.1">
+  <meta name="app-version" content="5.14.2">
 <title>Tempo no caminho</title>
 <meta name="description" content="Previsão do tempo ao longo de um trajeto: a chance e a força da chuva em cada trecho, na hora em que você passa por ele.">
 <meta name="theme-color" content="#F1F3F4" media="(prefers-color-scheme: light)">
@@ -635,9 +635,6 @@ body.editing-route :is(#layers,#fitall){display:none!important}
 .mapmenu{position:absolute;z-index:9;display:grid;gap:2px;min-width:190px;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 8px 26px rgba(0,0,0,.3)}
 .mapmenu[hidden],.pickbar[hidden]{display:none}
 .mapmenu{max-height:calc(100% - 16px);overflow-y:auto}
-.point-app,.mapmenu a{color:var(--focus);font-weight:700;text-decoration:none}
-.mapmenu a{display:block;padding:10px;font-size:14px}
-.mapmenu a:hover{background:var(--soft)}
 .mapmenu button{padding:10px;border:0;border-radius:8px;background:none;color:var(--ink);font-size:14.5px;font-weight:600;text-align:left}
 .mapmenu button:hover{background:var(--soft)}
 @media (max-width:959px){ body.picking .plan, body.picking .layout{display:none} }
@@ -770,8 +767,6 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
 /* Observações e comparação experimental de volumes */
 .observation{margin:10px 0;padding:10px 12px;border-left:3px solid var(--line);background:var(--soft);border-radius:6px;font-size:13.5px;line-height:1.4;color:var(--muted)}
 .observation.active-storm{border-left-color:var(--a2);color:var(--ink);font-weight:650}
-.mapmenu a[hidden],.point-app[hidden]{display:none}
-.point-hours{grid-column:1/-1;padding:10px 0 4px;text-align:center;font-size:14px}
 #radar-panel{margin:12px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.45;min-width:0}
 #radar-panel summary{cursor:pointer;padding:12px 0;font-weight:650;color:var(--ink)}
 #radar-panel p,#radar-panel small{display:block;margin:4px 0 11px;overflow-wrap:anywhere}
@@ -1209,7 +1204,6 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
           <button type="button" role="menuitem" data-act="from">Partir daqui</button>
           <button type="button" role="menuitem" data-act="via">Passar por aqui</button>
           <button type="button" role="menuitem" data-act="to">Chegar aqui</button>
-          <a id="view-point" role="menuitem" href="ponto/" target="_blank" rel="noopener">Ver tempo aqui ↗</a>
           <button type="button" role="menuitem" data-act="close">Fechar</button>
         </div>
         <div class="layers" id="layers" hidden>
@@ -1502,7 +1496,6 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
         <div class="conf-btns"><button type="button" class="btn-conf" id="upd-btn">Procurar atualização</button></div>
         <p class="conf-status" id="upd-status" role="status"></p>
       </section>
-      <section class="menu-sec"><a class="point-app" href="ponto/" target="_blank" rel="noopener">Tempo no Ponto ↗</a><p>Veja o tempo em um lugar, hora a hora, sem alterar a viagem.</p></section>
       <section class="menu-sec" id="coverage-sec">
         <h3><a href="https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/coverage.md" target="_blank" rel="noopener noreferrer">Cobertura das estações</a></h3>
         <p>O laboratório experimental mede a disponibilidade dos dados de chuva em 150 instrumentos brasileiros. Na sua viagem, a previsão é consultada nos pontos da rota, inclusive fora do Brasil.</p>
@@ -6230,8 +6223,6 @@ function renderReadout(){
     `<div class="ro-place">${esc(name)}</div>` +
     `<div class="ro-where">${esc(where)}</div>` +
     rainReading(p,trip) +
-    (!S.demo && !Live.on() && Number.isFinite(s.lat) && Number.isFinite(s.lon) ?
-      `<a class="point-app point-hours" href="ponto/#${s.lat.toFixed(5)},${s.lon.toFixed(5)}@${Math.floor(p.t/HOUR)*HOUR}" target="_blank" rel="noopener">Ver outras horas aqui ↗</a>` : '') +
     `<dl class="ro-facts">${facts.map(([label,text]) => `<div${['Atenção','Neblina','Cobertura'].includes(label)?' class="ro-warning"':''}><dt>${label}</dt><dd>${esc(text)}</dd></div>`).join('')}</dl>` +
     (gg && gg.pop != null && p.popApp != null ? '<details class="why" '+(why?'open':'')+'><summary>Por que as fontes diferem?</summary><p>O Google fornece sua probabilidade e o volume previsto em uma hora. Os modelos do Open-Meteo estimam a chance pelo conjunto de cenários e a mediana dos volumes nos cenários com precipitação.</p></details>' : '');
 }
@@ -8798,9 +8789,6 @@ const MapCtl = (() => {
     if(S.demo || S.busy || picking) return;
     const m = $('#mapmenu'), w = el.clientWidth, h = el.clientHeight;
     m.dataset.lat = lngLat.lat; m.dataset.lon = lngLat.lng;
-    const link = $('#view-point');
-    link.hidden = Live.on();
-    link.href = 'ponto/#' + lngLat.lat.toFixed(5) + ',' + (((lngLat.lng + 180) % 360 + 360) % 360 - 180).toFixed(5);
     m.hidden = false;
     m.style.left = Math.max(8, Math.min(w - 206, pt.x - 24)) + 'px';
     m.style.top = Math.max(8, Math.min(h - m.offsetHeight - 8, pt.y + 10)) + 'px';

@@ -31,12 +31,18 @@
         text-decoration: none; color: #11459c; background: #f0f4f7; margin-top: 10px;
       }
       .primary { background: #f5c211; color: #151f2b }
-      a:last-child { background: transparent; text-decoration: underline; text-underline-offset: 3px }
+      a#open-app { background: transparent; text-decoration: underline; text-underline-offset: 3px }
       :focus-visible { outline: 3px solid #195ccb; outline-offset: 2px }
       #install-link { user-select: all; -webkit-user-select: all; color: #526173; overflow-wrap: anywhere; font-size: 15px }
       #status { color: #11459c; font-size: 15px; font-weight: 600 }
       #status:empty { display: none }
-      section { border-top: 1px solid #dce3e9; margin-top: 18px }
+      .install-steps { padding-left: 22px }
+      li { margin-bottom: 9px }
+      li::marker { color: #11459c; font-weight: 700 }
+      #copy-status { color: #11459c; font-weight: 550; font-size: 15px }
+      #copy-status:empty { display:none }
+      #install-link { border-top: 1px solid #dce3e9; padding-top: 12px }
+      #open-app { font-size:15px }
     </style>
   </head>
   <body>
@@ -45,72 +51,25 @@
         <img src="icon-192.png" width="54" height="54" alt="" />
         <div><span>Instalar aplicativo</span><h1>Tempo no Ponto</h1></div>
       </header>
-      <p>Consulte a previsão no mapa com um ícone próprio, separado do Tempo no Caminho.</p>
-      <button class="primary" id="install-now" hidden>Instalar agora</button>
-      <a class="primary" id="open-chrome" hidden>Abrir no Chrome
-        <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M2 14L14 2M3 2h11v11" />
-        </svg>
-      </a>
-      <p id="steps">No <b>Chrome</b>, toque em <b>⋮</b> e escolha <b>Adicionar à tela inicial</b>.
-        Depois, toque em <b>Instalar</b>.</p>
-      <section>
-        <p>Se o mapa abriu dentro de outro app, copie o link e cole na barra de endereços do <b id="browser">Chrome</b>.</p>
-        <div id="install-link" tabindex="0">https://antrologos.github.io/tempo-no-caminho/ponto/</div>
-        <button id="copy-install">Copiar link</button>
-      </section>
+      <div id="actions">
+        <p>Abra esta página em uma guia do Chrome. No menu ⋮ escolha Adicionar à tela inicial e depois Instalar.</p>
+      </div>
       <p id="status" role="status"></p>
       <a id="open-app" href="./">Usar sem instalar</a>
     </main>
     <script>
-      const $ = (id) => document.getElementById(id);
-      const home = new URL('./', location.href);
-      const link = home.origin + home.pathname;
-      const address = $('install-link'), message = $('status'), install = $('install-now');
-      const android = navigator.userAgentData?.platform === 'Android' || /Android/i.test(navigator.userAgent);
-      const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-      address.textContent = link;
-      if (android && home.protocol === 'https:' && /^\/[\w./-]*$/.test(home.pathname)) {
-        $('open-chrome').href = 'intent://' + home.host + home.pathname +
-          '#Intent;scheme=https;package=com.android.chrome;end';
-        $('open-chrome').hidden = false;
-      } else if (ios) {
-        $('browser').textContent = 'Safari';
-        $('steps').innerHTML = 'No <b>Safari</b>, toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>.';
-      } else if (!android) {
-        $('steps').innerHTML = 'No <b>Chrome</b> ou no <b>Edge</b>, procure a opção de instalar na barra de endereços ou no menu do navegador.';
-      }
-      $('copy-install').onclick = async () => {
-        try {
-          await navigator.clipboard.writeText(link);
-          message.textContent = 'Link copiado. Cole na barra de endereços do ' + $('browser').textContent + '.';
-        } catch {
-          address.focus();
-          getSelection()?.selectAllChildren(address);
-          message.textContent = 'Selecione o link acima e escolha Copiar.';
-        }
-      };
-      window.addEventListener('beforeinstallprompt', (event) => {
-        event.preventDefault();
-        install.hidden = false;
-        $('open-chrome').hidden = true;
-        install.onclick = async () => {
-          install.hidden = true;
-          install.onclick = null;
-          try {
-            const result = await event.prompt();
-            const choice = result || await event.userChoice;
-            if (choice?.outcome === 'dismissed') message.textContent = 'Instalação cancelada.';
-          } catch {
-            message.textContent = 'Use o menu do navegador para instalar.';
-          }
-        };
+      /*__INSTALL__*/
+      const message = document.getElementById('status');
+      PointInstall.render(document.getElementById('actions'), async () => {
+        const choice = await PointInstall.prompt();
+        if (choice === 'dismissed') message.textContent = 'Instalação cancelada.';
+        if (choice === 'failed') message.textContent = 'Use o menu do navegador para instalar.';
       });
-      window.addEventListener('appinstalled', () => {
-        install.hidden = $('open-chrome').hidden = $('steps').hidden = true;
-        message.textContent = 'Instalação confirmada pelo navegador. Procure o ícone “No Ponto”.';
-        $('open-app').textContent = 'Abrir o mapa';
+      PointInstall.listen(installed => {
+        if (installed) {
+          message.textContent = 'Instalação confirmada pelo navegador. Procure o ícone “No Ponto”.';
+          document.getElementById('open-app').textContent = 'Abrir o mapa';
+        } else if (PointInstall.canPrompt()) message.textContent = '';
       });
       if ('serviceWorker' in navigator)
         navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })

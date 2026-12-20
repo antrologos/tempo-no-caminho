@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f0f4f7">
+  <meta name="referrer" content="no-referrer">
+  <title>Escolha o aplicativo</title>
+  <style>
+    * { box-sizing:border-box }
+    body { margin:0; min-height:100vh; min-height:100dvh; padding:18px; background:#f0f4f7; color:#151f2b; font:16px/1.45 system-ui,sans-serif; display:grid; place-items:center }
+    main { padding:24px; background:white; border-radius:24px; width:min(100%,440px); box-shadow:0 8px 32px #14233710 }
+    h1 { font-size:23px; line-height:1.25; margin:0 }
+    p { margin:12px 0 20px; color:#425567 }
+    a { border-radius:13px; color:#151f2b; text-decoration:none; font-weight:650; padding:12px; display:flex; gap:10px; align-items:center; line-height:1.3; background:#f0f4f7 }
+    a:focus-visible { outline:3px solid #195ccb; outline-offset:3px }
+    #back-route { background:#f5c211 }
+    img { border-radius:8px }
+    section { border-top:1px solid #dce3e9; margin-top:22px; padding-top:6px }
+    #install { background:white; justify-content:center; color:#11459c; font-size:15px; margin-top:4px }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Qual aplicativo você quer abrir?</h1>
+    <p>Se você tocou no ícone do Caminho, use o botão amarelo para voltar à tela de rotas.</p>
+    <a id="back-route" href="../index.html"><img src="../icon-192.png" width="38" height="38" alt="">Voltar ao Tempo no Caminho</a>
+    <section>
+      <p>O Tempo no Ponto mudou de endereço e tem um ícone próprio.</p>
+      <a id="open-point" href="/tempo-no-ponto/" target="_blank" rel="noopener noreferrer"><img src="/tempo-no-ponto/icon-192.png" width="38" height="38" alt="">Abrir o Tempo no Ponto ↗</a>
+      <a id="install" href="/tempo-no-ponto/instalar.html" target="_blank" rel="noopener noreferrer">Instalar o Tempo no Ponto ↗</a>
+    </section>
+  </main>
+  <script>
+    // Ao voltar à rota, não deixar a tela antiga no histórico desta janela.
+    const back = document.getElementById('back-route');
+    back.addEventListener('click', e => {
+      if(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      location.replace(back.href);
+    });
+  </script>
+</body>
+</html>

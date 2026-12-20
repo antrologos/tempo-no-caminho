@@ -617,9 +617,6 @@ body.editing-route :is(#layers,#fitall){display:none!important}
 .mapmenu{position:absolute;z-index:9;display:grid;gap:2px;min-width:190px;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 8px 26px rgba(0,0,0,.3)}
 .mapmenu[hidden],.pickbar[hidden]{display:none}
 .mapmenu{max-height:calc(100% - 16px);overflow-y:auto}
-.point-app,.mapmenu a{color:var(--focus);font-weight:700;text-decoration:none}
-.mapmenu a{display:block;padding:10px;font-size:14px}
-.mapmenu a:hover{background:var(--soft)}
 .mapmenu button{padding:10px;border:0;border-radius:8px;background:none;color:var(--ink);font-size:14.5px;font-weight:600;text-align:left}
 .mapmenu button:hover{background:var(--soft)}
 @media (max-width:959px){ body.picking .plan, body.picking .layout{display:none} }
@@ -752,5 +749,3 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
 /* Observações e comparação experimental de volumes */
 .observation{margin:10px 0;padding:10px 12px;border-left:3px solid var(--line);background:var(--soft);border-radius:6px;font-size:13.5px;line-height:1.4;color:var(--muted)}
 .observation.active-storm{border-left-color:var(--a2);color:var(--ink);font-weight:650}
-.mapmenu a[hidden],.point-app[hidden]{display:none}
-.point-hours{grid-column:1/-1;padding:10px 0 4px;text-align:center;font-size:14px}

@@ -7,9 +7,9 @@ const { chromium } = require('playwright'),
 const H = 3600000;
 const server = http.createServer((req, res) => {
   const file = path.basename(req.url) || 'index.html',
-    dir = req.url.startsWith('/ponto/') ? 'ponto/' : '';
+    dir = req.url.startsWith('/tempo-no-ponto/') ? 'ponto/' : '';
   const name = req.url.endsWith('/') ? 'index.html' : file;
-  const filename = path.join(__dirname, '../docs/', dir, name);
+  const filename = path.join(__dirname, '../dist/', dir, name);
   if (!fs.existsSync(filename) || !fs.statSync(filename).isFile()) return res.writeHead(404).end();
   res.setHeader(
     'Content-Type',
@@ -78,7 +78,7 @@ async function gesture(p, rotate) {
     args: ['--enable-unsafe-swiftshader']
   });
   try {
-    const url = 'http://127.0.0.1:' + server.address().port + '/ponto/';
+    const url = 'http://127.0.0.1:' + server.address().port + '/tempo-no-ponto/';
     const p = await browser.newPage({
       viewport: { width: 390, height: 844 },
       hasTouch: true,
@@ -96,7 +96,7 @@ async function gesture(p, rotate) {
           return route.fulfill({
             contentType: 'application/javascript',
             body:
-              fs.readFileSync(path.join(__dirname, '../docs/ponto/maplibre-gl.js'), 'utf8') +
+              fs.readFileSync(path.join(__dirname, '../dist/ponto/maplibre-gl.js'), 'utf8') +
               '\nmaplibregl.Map=class extends maplibregl.Map{constructor(o){super(o);window.testMap=this}};'
           });
         return route.continue();
@@ -242,7 +242,7 @@ async function gesture(p, rotate) {
       return [r.scope, await caches.keys()];
     });
     assert.equal(sw[0], url);
-    assert.ok(sw[1].some((k) => k.startsWith('ponto-v')));
+    assert.ok(sw[1].some((k) => k.startsWith('tnp-v')));
     await p.unrouteAll();
     await p.context().setOffline(true);
     await p.reload();

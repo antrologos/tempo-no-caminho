@@ -4,9 +4,23 @@ Previsão do tempo ao longo de um trajeto. Você informa de onde sai, para onde 
 
 É um app de página única, que roda inteiro no navegador. Não tem servidor próprio nem cadastro.
 
-## [Tempo no Caminho 5.14.1](https://antrologos.github.io/tempo-no-caminho/) · [Tempo no Ponto](https://antrologos.github.io/tempo-no-caminho/ponto/)
+## [Tempo no Caminho 5.14.2](https://antrologos.github.io/tempo-no-caminho/) · [Tempo no Ponto](https://antrologos.github.io/tempo-no-ponto/)
 
-São dois aplicativos instaláveis. [Instalar o Tempo no Ponto](https://antrologos.github.io/tempo-no-caminho/ponto/instalar.html) abre a página de instalação mesmo com o site antigo guardado no telefone. Se o Android encaminhar o link ao Caminho, use **Abrir no Chrome** ou **Copiar link** e cole na barra do Chrome. No Chrome do Android, abra cada endereço e escolha **Adicionar à tela inicial → Instalar** no menu do navegador. Eles têm ícones, identificadores e caches próprios. As chaves pessoais e viagens ficam no Tempo no Caminho.
+São dois aplicativos instaláveis, com ícones, identificadores e caches próprios. O navegador pode aproveitar a permissão de localização e a chave do Google no mesmo perfil. Viagens, favoritos, consultas, preferências e dados offline de cada aplicativo ficam separados.
+
+**[Instalar o Tempo no Ponto no Android](https://antrologos.github.io/tempo-no-ponto/android.html)**
+
+1. Se o link abrir dentro do Caminho, toque em **Copiar link de instalação**. Abra o Chrome pelo ícone do navegador e cole o endereço em uma nova guia comum.
+2. Na página de instalação, use **Instalar agora** quando disponível ou **⋮ do Chrome → Adicionar à tela inicial → Instalar**. O ícone do Ponto se chama **No Ponto**.
+3. Se o Android abrir links no Caminho antigo, você também pode entrar em **Configurações → Aplicativos → No caminho → Abrir por padrão** e desativar **Abrir links compatíveis**, quando essa opção existir. Isso afeta também links do Caminho. Não é necessário limpar os dados do site.
+
+Para outros navegadores, [abra o instalador](https://antrologos.github.io/tempo-no-ponto/instalar.html). No iPhone, use **Safari → Compartilhar → Adicionar à Tela de Início**.
+
+### O que mudou na versão 5.14.2
+
+- O [Ponto](https://antrologos.github.io/tempo-no-ponto/) tem endereço próprio, fora da pasta do [Caminho](https://antrologos.github.io/tempo-no-caminho/index.html). Instale pelo endereço novo. No endereço anterior, use **Voltar ao Tempo no Caminho** para recuperar a tela de rotas. Se um ícone antigo retomar uma janela que ficou aberta, feche essa janela nos aplicativos recentes.
+- A interface de um app não abre o outro nem transfere coordenadas. As duas aplicações usam o mesmo domínio. A separação dos dados é feita pelo código e não funciona como uma barreira de segurança entre páginas da mesma origem.
+- A opção **Chave do Google** do Ponto permite gerenciar a chave local usada pelo Caminho. Salvar ou remover a chave vale para os dois. A operação no Ponto não consulta o Google. A previsão e o mapa do Ponto continuam disponíveis sem chave. As APIs Google no Caminho podem gerar cobranças.
 
 ### O que mudou na versão 5.14.1
 
@@ -17,7 +31,18 @@ São dois aplicativos instaláveis. [Instalar o Tempo no Ponto](https://antrolog
 
 - **Gire o mapa** com dois dedos. Afaste os dedos para ampliar. No computador, use o botão direito ou Ctrl enquanto arrasta. Toque na bússola para voltar ao norte. Em acompanhamento, explorar o mapa pausa a câmera e mantém o GPS.
 - **Dois gráficos com a mesma hora.** O primeiro mostra a chance de chover. O segundo mostra a quantidade em uma hora. A leitura do trecho informa quando se trata do volume se chover, do total previsto pelo Google ou da média do WeatherNext 3. Um milímetro é um litro por metro quadrado.
-- No planejamento, **Ver tempo aqui** no mapa ou **Ver outras horas aqui** no trecho abre uma consulta separada. Escolher outra hora não altera a viagem.
+- A versão 5.14 permitia abrir o Ponto de dentro do Caminho. Esses atalhos foram retirados na 5.14.2 para manter os aplicativos independentes.
+
+### Publicação independente
+
+O código é mantido neste repositório. `npm run build` gera as duas saídas. Rode `npm run test:ponto` para validar a instalação, a migração e a separação das janelas e dos dados.
+
+| Aplicativo | Saída | Publicação em GitHub Pages |
+| --- | --- | --- |
+| Tempo no Caminho | `docs/` | `antrologos/tempo-no-caminho`, pasta `docs/` |
+| Tempo no Ponto | `dist/ponto/` | `antrologos/antrologos.github.io`, pasta `tempo-no-ponto/` |
+
+Cada publicação tem seu próprio commit. Para atualizar o Ponto copie o conteúdo de `dist/ponto/` para a pasta `tempo-no-ponto/` no checkout do site, valide o conteúdo e publique só essa pasta na main do site. O diretório antigo `docs/ponto/` serve somente para recuperação. Mantenha nele o aviso e o serviço de desativação do cache anterior. Não coloque o novo aplicativo ali.
 
 ### Tempo no Ponto
 
@@ -34,7 +59,7 @@ Toque em um lugar sem endereço, pesquise um nome ou cole latitude e longitude. 
 - **Privacidade.** O mapa usa MapLibre, OpenFreeMap, OpenMapTiles e OpenStreetMap. A busca online envia o texto e uma referência aproximada ao Photon. As consultas de tempo enviam coordenadas ao Open-Meteo. A camada de radar usa uma região arredondada a meio grau. Para identificar a área do GPS, o Photon recebe coordenadas arredondadas. A posição do GPS só é salva se você criar um favorito. Com o histórico ativo, o navegador guarda previsões principais de até seis locais escolhidos por até seis horas. A tela informa quando usa uma cópia e avisa após 30 minutos. A instalação offline preserva a interface. Novas consultas, mapas, estações e WeatherNext 3 precisam de conexão.
 - **Avaliação contínua.** Veja o [relatório de acerto](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/point.md) e o [método](lab/PONTO.md). O laboratório avalia locais públicos fixos, por rede, região e antecedência, sem receber o histórico ou o GPS dos usuários. Falsos avisos, eventos perdidos, cobertura e calibração são medidos. As medições não acionam mudanças automáticas nos pesos.
 
-Para desenvolver, use **npm install**, **python3 build.py** e **npm run test:ponto**. O código do novo aplicativo está em `src/ponto/` e a versão publicável em `docs/ponto/`. A versão local de MapLibre GL JS está sob a [licença distribuída com o pacote](docs/ponto/LICENSE.txt).
+Para desenvolver, use **npm install**, **python3 build.py** e **npm run test:ponto**. O código do novo aplicativo está em `src/ponto/` e a versão publicável em `dist/ponto/`. A versão local de MapLibre GL JS está sob a [licença distribuída com o pacote](dist/ponto/LICENSE.txt).
 
 O aplicativo permanece experimental. Considere o trecho, o intervalo de validade, a fonte e a idade dos dados antes de decidir. Consulte também a Defesa Civil e o INMET. Alertas no celular dependem da tela ativa, das permissões, da rede e da cobertura dos serviços.
 

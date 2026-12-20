@@ -1179,7 +1179,6 @@ header #intro {
   min-height: 44px;
   white-space: nowrap;
 }
-#open-chrome,
 #copy-install {
   display: flex;
   align-items: center;
@@ -1192,11 +1191,19 @@ header #intro {
   color: var(--deep);
   text-decoration: none;
 }
-#open-chrome {
+#copy-install.primary {
   color: var(--ink);
   background: var(--yellow);
 }
+.install-steps {
+  padding-left: 22px;
+  margin: 14px 0;
+  font-size: 15px;
+}
+.install-steps li { margin-bottom: 8px; }
+.install-steps li::marker { color: var(--deep); font-weight: 750; }
 #install-link {
+  color: var(--sub);
   overflow-wrap: anywhere;
   font-size: 15px;
   margin-bottom: 10px;

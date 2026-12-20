@@ -517,8 +517,6 @@ function renderReadout(){
     `<div class="ro-place">${esc(name)}</div>` +
     `<div class="ro-where">${esc(where)}</div>` +
     rainReading(p,trip) +
-    (!S.demo && !Live.on() && Number.isFinite(s.lat) && Number.isFinite(s.lon) ?
-      `<a class="point-app point-hours" href="ponto/#${s.lat.toFixed(5)},${s.lon.toFixed(5)}@${Math.floor(p.t/HOUR)*HOUR}" target="_blank" rel="noopener">Ver outras horas aqui ↗</a>` : '') +
     `<dl class="ro-facts">${facts.map(([label,text]) => `<div${['Atenção','Neblina','Cobertura'].includes(label)?' class="ro-warning"':''}><dt>${label}</dt><dd>${esc(text)}</dd></div>`).join('')}</dl>` +
     (gg && gg.pop != null && p.popApp != null ? '<details class="why" '+(why?'open':'')+'><summary>Por que as fontes diferem?</summary><p>O Google fornece sua probabilidade e o volume previsto em uma hora. Os modelos do Open-Meteo estimam a chance pelo conjunto de cenários e a mediana dos volumes nos cenários com precipitação.</p></details>' : '');
 }

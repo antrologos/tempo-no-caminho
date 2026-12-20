@@ -1,5 +1,5 @@
 /* Só o aplicativo. Locais e previsões nunca são gravados no cache offline. */
-const name = 'ponto-v__VERSION__';
+const name = 'tnp-v__VERSION__';
 const shell = [
   './',
   'index.html',
@@ -23,7 +23,7 @@ self.addEventListener('activate', (e) =>
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((k) => k.startsWith('ponto-v') && k !== name).map((k) => caches.delete(k)))
+        Promise.all(keys.filter((k) => k.startsWith('tnp-v') && k !== name).map((k) => caches.delete(k)))
       )
       .then(() => self.clients.claim())
   )

@@ -5,8 +5,10 @@
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), http = require('node:http');
-const root = process.env.TNC_DOCS || path.join(__dirname, '../docs');
-const prefix = '/tempo-no-caminho/';
+const sites = [
+  ['/tempo-no-caminho/', process.env.TNC_DOCS || path.join(__dirname, '../docs')],
+  ['/tempo-no-ponto/', path.join(process.env.PONTO_DOCS || path.join(__dirname, '../dist'), 'ponto')]
+];
 const install = process.argv.includes('--install');
 const mime = {
   '.html': 'text/html; charset=utf-8', '.webmanifest': 'application/manifest+json',
@@ -14,7 +16,9 @@ const mime = {
 };
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1');
-  if (!url.pathname.startsWith(prefix)) return res.writeHead(404).end();
+  const site = sites.find(([prefix]) => url.pathname.startsWith(prefix));
+  if (!site) return res.writeHead(404).end();
+  const [prefix, root] = site;
   const file = url.pathname.slice(prefix.length) + (url.pathname.endsWith('/') ? 'index.html' : '');
   const filename = path.join(root, file), type = mime[path.extname(file)];
   if (!type || !fs.existsSync(filename)) return res.writeHead(404).end();
@@ -26,18 +30,20 @@ async function installAndLaunch(browser, route, point) {
   const cdp = await browser.newBrowserCDPSession();
   const installed = [];
   try {
-    for (const [manifestId, installUrlOrBundleUrl] of [[route.id, route.url], [point.id, point.url]]) {
+    for (const [manifestId, installUrlOrBundleUrl] of [[route.id, route.url], [point.id, point.url + 'android.html']]) {
       await cdp.send('PWA.install', { manifestId, installUrlOrBundleUrl });
       installed.push(manifestId);
     }
     const { targetId: routeId } = await cdp.send('PWA.launch', { manifestId: route.id });
     const { targetId: pointId } = await cdp.send('PWA.launch', { manifestId: point.id });
     assert.ok(routeId && pointId && routeId !== pointId);
-    await assert.rejects(cdp.send('PWA.launch', { manifestId: route.id, url: point.url }), /not in the scope/);
+    for (const [app, other] of [[route, point], [point, route]]) {
+      await assert.rejects(cdp.send('PWA.launch', { manifestId: app.id, url: other.start }), /not in the scope/);
+    }
   } finally {
     for (const manifestId of installed) await cdp.send('PWA.uninstall', { manifestId });
   }
-  console.log('OK · instalação simultânea, aberturas independentes e recusa do link do Ponto pelo Caminho.');
+  console.log('OK · instalação simultânea e abertura independente, sem captura de links entre os aplicativos.');
 }
 
 (async () => {
@@ -47,9 +53,10 @@ async function installAndLaunch(browser, route, point) {
   try {
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const origin = 'http://127.0.0.1:' + server.address().port;
-    const url = origin + prefix;
+    const url = origin + '/tempo-no-caminho/';
+    const pointURL = origin + '/tempo-no-ponto/';
     const route = { url, id: origin + '/', scope: url + 'index.html', start: url + 'index.html' };
-    const point = { url: url + 'ponto/', id: url + 'ponto/', scope: url + 'ponto/', start: url + 'ponto/?app=ponto' };
+    const point = { url: pointURL, id: pointURL, scope: pointURL, start: pointURL + '?app=ponto' };
     const env = { ...process.env };
     for (const key of ['HOME', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME']) {
       env[key] = path.join(tmp, key);
@@ -64,8 +71,8 @@ async function installAndLaunch(browser, route, point) {
     await ctx.route('**/*', r => new URL(r.request().url()).origin === origin ? r.continue() : r.abort());
     const page = await ctx.newPage(), cdp = await ctx.newCDPSession(page);
     const deepLink = route.start + '?via=teste#preservar';
-    for (const [app, target] of [[route, url], [route, deepLink], [point, point.url]]) {
-      await page.goto(target);
+    for (const [app, target] of [[route, url], [route, deepLink], [point, point.url + 'android.html'], [point, point.url]]) {
+      assert.equal((await page.goto(target)).status(), 200, target);
       await page.waitForFunction((sw) => navigator.serviceWorker.controller?.scriptURL === sw, app.url + 'sw.js');
       assert.equal(page.url(), target);
       const { manifest, errors } = await cdp.send('Page.getAppManifest');
@@ -75,8 +82,31 @@ async function installAndLaunch(browser, route, point) {
       assert.equal((await cdp.send('Page.getAppId')).appId, app.id);
       assert.deepEqual((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors, []);
     }
-    assert.ok(!point.url.startsWith(route.scope));
-    console.log('OK · IDs, escopos, links, instalabilidade e controle dos dois aplicativos no Pages local.');
+    // O escopo original do Caminho incluía toda a pasta /tempo-no-caminho/.
+    assert.ok(!point.url.startsWith(route.url));
+    const state = await page.evaluate(async () => ({
+      scopes: (await navigator.serviceWorker.getRegistrations()).map(r => r.scope).sort(),
+      stores: await Promise.all((await caches.keys()).map(async name => {
+        const cache = await caches.open(name);
+        return { name, urls: (await cache.keys()).map(r => r.url) };
+      }))
+    }));
+    assert.deepEqual(state.scopes, [route.url, point.url].sort());
+    for (const [app, other, prefix] of [[route, point, 'tnc-v'], [point, route, 'tnp-v']]) {
+      const shell = state.stores.find(store => store.urls.includes(app.url));
+      assert.ok(shell?.name.startsWith(prefix), JSON.stringify(state));
+      assert.ok(shell.urls.includes(app.url + 'manifest.webmanifest'));
+      assert.ok(!shell.urls.some(url => url.startsWith(other.url)));
+    }
+    await ctx.setOffline(true);
+    for (const [app, title] of [[route, 'Tempo no caminho'], [point, 'Tempo no Ponto']]) {
+      const response = await page.goto(app.start, { waitUntil: 'domcontentloaded' });
+      assert.ok(response.fromServiceWorker() && response.ok());
+      assert.equal(await page.title(), title);
+      assert.equal(await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL), app.url + 'sw.js');
+    }
+    await ctx.setOffline(false);
+    console.log('OK · IDs, escopos, links, instalabilidade, caches separados e aberturas offline no Pages local.');
     if (install) await installAndLaunch(ctx.browser(), route, point);
   } finally {
     await ctx?.close();
