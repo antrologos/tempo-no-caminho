@@ -31,6 +31,7 @@ python3 -m pip install -r lab/requirements.txt
 python3 -m unittest discover -s lab -t .
 python3 -m lab.collect network --expanded
 python3 -m lab.coverage
+python3 -m lab.point_obs
 python3 -m lab.collect verify
 python3 -m lab.operational
 python3 -m lab.science --data lab/data --output lab/reports/latest.json --seasonal-output lab/reports/seasonal.md
@@ -50,6 +51,18 @@ Na automação, só uma falha transitória de transporte do histórico do Weathe
 Nos 120 pontos originais, a consulta histórica normalmente busca as últimas seis horas encerradas há pelo menos uma hora. Se o agendamento atrasar, a consulta pode abranger até 24 horas para cobrir o intervalo desde o último lote do painel. O horário da requisição e o tamanho da janela ficam registrados nos erros mesmo quando a resposta cruza a hora cheia. Para ser pontuado, um valor histórico ainda depende de observação disponível. Esses dados não entram na avaliação prospectiva.
 
 Uma rodada inicial não tem previsões vencidas a pontuar. O relatório sai vazio até haver pares elegíveis.
+
+## Medições do Tempo no Ponto
+
+O fluxo prepara `reports/point-observations.json` no ramo `lab-open-data` a partir das coletas existentes. Para reproduzir, execute `python3 -m lab.point_obs --data caminho/data --output caminho/reports/point-observations.json`. Se houver lotes em `caminho/world`, o extrato inclui as observações brasileiras desses arquivos. O programa não consulta serviços externos. Se o arquivo estiver vazio ou ultrapassar 3 MB em JSON ou 1 MB com gzip, a publicação anterior fica preservada.
+
+O extrato reúne até 720 horas por variável nas estações brasileiras com medições válidas. O app baixa o mesmo arquivo público para qualquer ponto do Brasil e o mantém em memória por até 30 minutos. No aparelho, escolhe para cada hora e variável a estação mais próxima em um raio de 5 km. Quando a altitude do ponto está disponível, admite até 100 m de desnível. Para o Cemaden, usa a cota estimada do terreno. Chuva, relevo e outras condições locais podem variar mesmo dentro desses limites.
+
+No esquema 1, `generated_at` indica a geração do arquivo em UTC. Cada item de `stations` identifica a estação, fonte, coordenadas e altitude em metros. Cada vetor de `series` começa pelo número de horas desde 1970-01-01 00 UTC. Seguem as medições em ordem horária, com `null` nas lacunas internas e zero apenas quando medido. O início e o fim podem variar entre campos.
+
+- `rain` é o volume em mm e `gust` a rajada máxima em km/h na hora **iniciada** no horário indicado. A chuva vem do INMET, de retransmissões elegíveis pelo NOAA/GHCNh ou dos pluviômetros provisórios do Cemaden. Só o INMET fornece a rajada horária.
+- `temp` e `dew` são temperatura do ar e ponto de orvalho em °C. Essas leituras e `humid` em % correspondem ao instante do boletim. `wind` em km/h é o vento sustentado, com média de dez minutos no INMET.
+- Dos aeroportos NOAA/AWC entram temperatura e vento na hora UTC exata e, nos corredores, ponto de orvalho. A duração da média do vento depende da rede. Os aeródromos adicionais do lote mundial têm no máximo duas coletas diárias. A indicação de chuva no METAR não informa o volume da hora.
 
 ## Fontes, permissões e escalas
 
@@ -98,4 +111,6 @@ python3 -m lab.archive --data lab/data --output caminho/privado
 
 ## Observações atuais no aplicativo
 
-A rotina independente [Observações recentes do Brasil](https://github.com/antrologos/tempo-no-caminho/actions/workflows/agora.yml) tenta obter um extrato nacional do [GOES-19 GLM](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/LIGHTNING.md) e de [METAR e SPECI](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/VISIBILITY.md) a cada dez minutos. Atrasos do GitHub ou do provedor podem ocorrer. O aplicativo valida a data de cada produto e descarta leituras antigas. O ramo meteo-agora serve de cache descartável, conserva somente o último instantâneo e recusa a substituição de ramos sem o marcador e o autor esperados. O arquivo de pesquisa lab-open-data fica separado. A variável AGORA_DISABLED=true pausa as observações rápidas. LAB_DISABLED=true pausa ambos os fluxos.
+A rotina [Observações recentes de visibilidade e raios](https://github.com/antrologos/tempo-no-caminho/actions/workflows/agora.yml) solicita a cada dez minutos o [GOES-19 nas Américas](LIGHTNING.md) e os [boletins METAR e SPECI mundiais](VISIBILITY.md). O GitHub pode atrasar ou omitir execuções. Cada rodada do laboratório chama também o mesmo coletor em paralelo, independentemente da reserva do Open-Meteo. Um único grupo de concorrência e a verificação por fonte em `lab.agora` evitam consultas duplicadas. A renovação é devida após oito minutos desde a gravação ou, para o GOES, dez minutos desde o fim do último intervalo válido.
+
+Se a nova leitura de uma fonte vier vazia, inválida, vencida ou mais antiga, o ramo `meteo-agora` preserva os bytes anteriores dessa fonte, sem alterar os horários. O aplicativo verifica a validade novamente e pode consultar as fontes diretas enquanto a tela está aberta. O ramo de cache só contém o último par de arquivos e exige marcador e autor conhecidos. O arquivo de pesquisa `lab-open-data` fica separado. A variável `AGORA_DISABLED=true` pausa as coletas de observações no GitHub. `LAB_DISABLED=true` pausa ambos os fluxos. As opções do celular controlam as consultas feitas pelo próprio navegador.

@@ -1,8 +1,8 @@
 # Avaliação por trimestre meteorológico
 
-Previsões coletadas desde 2026-11-19T23:42:22.133107+00:00 até 2026-12-19T23:42:22.133107+00:00 (corte exclusivo).
+Previsões coletadas desde 2026-11-20T01:16:24.180057+00:00 até 2026-12-20T01:16:24.180057+00:00 (corte exclusivo).
 
-**0 de 451 grupos** com suporte para comparação descritiva. Os demais continuam em observação. Não há mudança automática de pesos.
+**0 de 565 grupos** com suporte para comparação descritiva. Os demais continuam em observação. Não há mudança automática de pesos.
 
 DJF reúne dezembro, janeiro e fevereiro, com o ano de fevereiro. MAM, JJA e SON são os demais trimestres. Esses recortes não definem a estação chuvosa de cada localidade.
 
@@ -14,23 +14,23 @@ Cada linha usa as mesmas horas para as famílias e referências. A média dá pe
 
 | Trimestre | Rede | Região | Grupos com pares | Com suporte |
 |---|---|---|---:|---:|
-| DJF 2027 | CEMADEN | Centro-Oeste | 12/16 | 0 |
-| DJF 2027 | CEMADEN | Nordeste | 12/16 | 0 |
-| DJF 2027 | CEMADEN | Norte | 12/16 | 0 |
-| DJF 2027 | CEMADEN | Sudeste | 12/16 | 0 |
-| DJF 2027 | CEMADEN | Sul | 12/16 | 0 |
-| DJF 2027 | INMET | Centro-Oeste | 16/40 | 0 |
-| DJF 2027 | INMET | Nordeste | 15/40 | 0 |
-| DJF 2027 | INMET | Norte | 16/40 | 0 |
-| DJF 2027 | INMET | Sudeste | 15/40 | 0 |
-| DJF 2027 | INMET | Sul | 20/40 | 0 |
+| DJF 2027 | CEMADEN | Centro-Oeste | 16/24 | 0 |
+| DJF 2027 | CEMADEN | Nordeste | 16/24 | 0 |
+| DJF 2027 | CEMADEN | Norte | 16/24 | 0 |
+| DJF 2027 | CEMADEN | Sudeste | 16/24 | 0 |
+| DJF 2027 | CEMADEN | Sul | 16/24 | 0 |
+| DJF 2027 | INMET | Centro-Oeste | 25/50 | 0 |
+| DJF 2027 | INMET | Nordeste | 25/50 | 0 |
+| DJF 2027 | INMET | Norte | 25/50 | 0 |
+| DJF 2027 | INMET | Sudeste | 25/50 | 0 |
+| DJF 2027 | INMET | Sul | 25/50 | 0 |
 | DJF 2027 | NOAA-AWC | Centro-Oeste | 15/15 | 0 |
 | DJF 2027 | NOAA-AWC | Nordeste | 15/15 | 0 |
 | DJF 2027 | NOAA-AWC | Norte | 15/15 | 0 |
 | DJF 2027 | NOAA-AWC | Sudeste | 15/15 | 0 |
 | DJF 2027 | NOAA-AWC | Sul | 15/15 | 0 |
-| DJF 2027 | NOAA-GHCNh | Norte | 0/32 | 0 |
-| DJF 2027 | NOAA-GHCNh | Centro-Oeste | 0/16 | 0 |
-| DJF 2027 | NOAA-GHCNh | Nordeste | 0/16 | 0 |
-| DJF 2027 | NOAA-GHCNh | Sudeste | 0/16 | 0 |
-| DJF 2027 | NOAA-GHCNh | Sul | 0/16 | 0 |
+| DJF 2027 | NOAA-GHCNh | Norte | 0/40 | 0 |
+| DJF 2027 | NOAA-GHCNh | Centro-Oeste | 0/20 | 0 |
+| DJF 2027 | NOAA-GHCNh | Nordeste | 0/20 | 0 |
+| DJF 2027 | NOAA-GHCNh | Sudeste | 0/20 | 0 |
+| DJF 2027 | NOAA-GHCNh | Sul | 0/20 | 0 |
