@@ -2,7 +2,7 @@
 
 Experimento de curto prazo. Nenhum ajuste deste ensaio está ativo nos aplicativos.
 
-De 2026-12-19T16:00:00Z até 2026-12-20T16:25:11Z (UTC). Estações e horas com medição 0 de 0 encerradas. Pendentes 180.
+De 2026-12-19T16:00:00Z até 2026-12-20T16:48:14Z (UTC). Estações e horas com medição 0 de 0 encerradas. Pendentes 180.
 
 ## Probabilidade de chuva
 
@@ -21,4 +21,4 @@ Rodadas com os três quadros válidos · 0 de 1. Estimativas emitidas para horas
 Usamos apenas a primeira hora completa. Falta de dados ou movimento inconclusivo deixam a extrapolação sem valor. As taxas estimadas por satélite são diferentes das medições na superfície.
 
 
-Amostra exploratória. As fontes de previsão e as regras dos aplicativos podem mudar. Google Weather e WeatherNext 3 ficam fora desta comparação. [Método](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/PROXIMAS.md) · [Detalhes](near-term.json)
+Amostra exploratória. As fontes de previsão e as regras dos aplicativos podem mudar. Veja os testes de [Google Weather e WeatherNext 3](external.md) nos respectivos horários. [Método](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/PROXIMAS.md) · [Detalhes](near-term.json)
