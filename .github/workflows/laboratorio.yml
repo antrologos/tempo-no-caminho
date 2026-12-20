@@ -113,6 +113,37 @@ jobs:
             git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Registrar ensaio prospectivo $(date -u +%FT%TZ)"
             git push origin HEAD:refs/heads/lab-open-data
           fi
+      - name: Testar a calibração nas duas horas seguintes e o movimento de chuva do GOES-19
+        id: near
+        if: steps.shadow.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          GOES_DISABLED: ${{ vars.LAB_GOES_RAIN_DISABLED }}
+        run: |
+          args=(--freeze)
+          if [ "$GOES_DISABLED" != true ]; then args+=(--goes); fi
+          python3 -m lab.near_term --data "$DATABASE/data" --output "$DATABASE/reports" "${args[@]}"
+          head -n 17 "$DATABASE/reports/near-term.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Preservar estimativas de curto prazo e abstenções
+        if: steps.near.outcome == 'success'
+        run: |
+          cd "$DATABASE"
+          if [ -d experiments/curto-v1 ]; then
+            find experiments/curto-v1 -type f -name '*.json.gz' -print0 | xargs -0 -r git add --
+          fi
+          git add -- reports/near-term.json reports/near-term.md
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Ensaio de curto prazo $(date -u +%FT%TZ)"
+            git push origin HEAD:refs/heads/lab-open-data
+          fi
+      - name: Comparar atualizações e a retirada de cada família de modelos
+        id: simplicity
+        continue-on-error: true
+        timeout-minutes: 20
+        run: |
+          python3 -m lab.simplicity --data "$DATABASE/data" --output "$DATABASE/reports"
+          head -n 14 "$DATABASE/reports/simplicity.md" >> "$GITHUB_STEP_SUMMARY"
       - name: Comparar as fontes de chuva nas mesmas estações e horas
         id: paired
         continue-on-error: true
@@ -186,7 +217,7 @@ jobs:
           if [ -d world ]; then
             git add -- 'world/20??/??/??/*.json.gz'
           fi
-          for file in paired.md paired.json sources.md sources.json routes.md routes.json routes-audit.csv routes-hourly.csv.gz extremes.md extremes.json operational.json operational.md seasonal.md seasonal-history.md latest.json coverage.md coverage.json world.md world.json point-observations.json point.md training.json training-month.txt; do
+          for file in simplicity.md simplicity.json paired.md paired.json sources.md sources.json routes.md routes.json routes-audit.csv routes-hourly.csv.gz extremes.md extremes.json operational.json operational.md seasonal.md seasonal-history.md latest.json coverage.md coverage.json world.md world.json point-observations.json point.md training.json training-month.txt; do
             if [ -f "reports/$file" ]; then git add -- "reports/$file"; fi
           done
           if ! git diff --cached --quiet; then
@@ -197,6 +228,7 @@ jobs:
         if: >-
           steps.recovery.outcome == 'failure' || steps.score.outcome == 'failure' ||
           steps.capture.outcome == 'failure' || steps.coverage.outcome == 'failure' ||
+          steps.near.outcome == 'failure' || steps.simplicity.outcome == 'failure' ||
           steps.shadow.outcome == 'failure' || steps.paired.outcome == 'failure' || steps.sources.outcome == 'failure' ||
           steps.routes.outcome == 'failure' || steps.extremes.outcome == 'failure' ||
           steps.training.outcome == 'failure' || steps.operational.outcome == 'failure' ||
@@ -204,6 +236,8 @@ jobs:
         env:
           CAPTURE: ${{ steps.capture.outcome }}
           RECOVERY: ${{ steps.recovery.outcome }}
+          NEAR: ${{ steps.near.outcome }}
+          SIMPLICITY: ${{ steps.simplicity.outcome }}
           SHADOW: ${{ steps.shadow.outcome }}
           PAIRED: ${{ steps.paired.outcome }}
           SOURCES: ${{ steps.sources.outcome }}
@@ -216,7 +250,7 @@ jobs:
           WORLD: ${{ steps.world.outcome }}
           POINT_OBS: ${{ steps.point_obs.outcome }}
         run: |
-          for stage in CAPTURE RECOVERY EXTREMES SHADOW PAIRED SOURCES ROUTES OPERATIONAL COVERAGE SCORE TRAINING WORLD POINT_OBS; do
+          for stage in CAPTURE RECOVERY EXTREMES SHADOW NEAR SIMPLICITY PAIRED SOURCES ROUTES OPERATIONAL COVERAGE SCORE TRAINING WORLD POINT_OBS; do
             if [ "${!stage}" = failure ]; then
               echo "::error::Falha na etapa $stage. Consulte o registro dessa etapa."
             fi

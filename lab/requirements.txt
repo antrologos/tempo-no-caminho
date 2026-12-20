@@ -1,2 +1,4 @@
 eccodes==2.50.1
 duckdb==1.4.4
+numpy==2.5.5
+h5py==3.16.0
