@@ -219,19 +219,27 @@ def window_support(rows, start, span, reserved_test=False):
         i = (r.valid-start)*4 // timedelta(days=span)
         quarters[i].add(r.valid.date())
     occupancy = [len(x) for x in quarters]
-    temporal = (n["unique_site_hours"] >= 300 and n["days"] >= (80 if span == 120 else 42)
-                and min(occupancy) >= (14 if span == 120 else 7)
-                and min(n["event_days"], n["negative_days"]) >= 12
-                and min(n["event_hours"], n["unique_site_hours"]-n["event_hours"]) >= 30)
+    requirements = {
+        "site_hours": n["unique_site_hours"] >= 300,
+        "calendar_days": n["days"] >= (80 if span == 120 else 42),
+        "calendar_quarters": min(occupancy) >= (14 if span == 120 else 7),
+        "event_days": n["event_days"] >= 12,
+        "negative_days": n["negative_days"] >= 12,
+        "event_hours": n["event_hours"] >= 30,
+        "negative_hours": n["unique_site_hours"] - n["event_hours"] >= 30,
+    }
+    temporal = all(requirements.values())
     regions = sorted(k for k,v in n["hours_by_region"].items() if v >= 60
                      and n["stations_by_region"][k] >= 2 and n["event_hours_by_region"].get(k, 0) >= 12)
     diverse = (supported_context(n) and len(regions) >= 2
                and n["largest_region_share"] <= .80 and n["largest_event_region_share"] <= .80
                and n["largest_station_share"] <= .60 and n["largest_event_station_share"] <= .60)
-    adequate = temporal and (supported_context(n) if reserved_test else diverse)
+    requirements["reserved_context" if reserved_test else "geography"] = (
+        supported_context(n) if reserved_test else diverse)
+    blocked = [k for k, ok in requirements.items() if not ok]
     return dict(n, start=start.isoformat(), end_exclusive=(start+timedelta(days=span)).isoformat(),
                 days_by_quarter=occupancy, supported_regions=regions, reserved_test=reserved_test,
-                temporal_support=temporal, geographical_support=diverse, eligible=adequate)
+                temporal_support=temporal, geographical_support=diverse, eligible=not blocked, blocked_by=blocked)
 
 
 def balance(rows):
@@ -310,12 +318,22 @@ def experiment(rows, names, cutoff, holdout=None, threshold=0.30, *, region=None
         start = cutoff - timedelta(days=days_back)
         end = start + timedelta(days=span)
         test = name == "test"
-        sample = [r for r in rows
-                  if start <= r.decision < r.valid <= r.known < end
-                  and r.valid < end - timedelta(days=2)
-                  and (not blocked or (withheld(r) if test else r.site not in reserved))]
+        sample, embargoed = [], set()
+        last = end - timedelta(days=2)
+        for r in rows:
+            if not start <= r.decision < r.valid <= r.known < end:
+                continue
+            if blocked and (not withheld(r) if test else r.site in reserved):
+                continue
+            # Aguardar dois dias no teste corrente. Nas janelas de ajuste
+            # e combinação o mesmo intervalo separa as etapas.
+            if r.valid >= last:
+                embargoed.add((r.site, r.valid))
+            else:
+                sample.append(r)
         windows[name] = sample
         meta[name] = window_support(sample, start, span, blocked and test)
+        meta[name].update(valid_until_exclusive=last.isoformat(), embargoed_site_hours=len(embargoed))
         enough &= meta[name]["eligible"]
     out = dict(status="insufficient_support", windows=meta, families=names, holdout=holdout, reserved_region=region)
     if not enough:

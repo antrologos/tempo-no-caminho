@@ -4,7 +4,7 @@ from functools import lru_cache
 from zoneinfo import ZoneInfo
 
 from .. import sources
-from .archive import CORE, ENSEMBLES, HOUR, UTC
+from .archive import CORE, ENSEMBLES, HOUR, UTC, utc
 from .metrics import Scores, ratio
 
 # As famílias determinística e probabilística são comparações separadas.
@@ -26,6 +26,7 @@ LABELS = {
     "ensemble_ge_0.2mm": "Conjuntos ≥0,2 mm",
     "ensemble_ge_6mm": "Conjuntos ≥6 mm",
     "gust_ge_45kmh": "Rajada ≥45 km/h",
+    "gust_ge_60kmh": "Rajada ≥60 km/h",
     "visibility_lt_1000m": "Visibilidade <1 km",
     "thunder": "Trovoada",
     "fog": "Nevoeiro",
@@ -162,8 +163,13 @@ def markdown(report, filename):
              "O Cemaden é provisório. Os painéis compartilham horas, estações e eventos. "
              "Nunca some linhas para inferir número de tempestades ou horas independentes.", "",
              f"[Resultados por família e amostras insuficientes]({filename}) · "
-             "[Método e limites](https://github.com/antrologos/tempo-no-caminho/tree/main/lab/science)", "",
-             "## Cobertura das comparações", "",
+             "[Método e limites](https://github.com/antrologos/tempo-no-caminho/tree/main/lab/science)", ""]
+    if (filename == "latest.json" and report["since"] and
+            utc(report["as_of"]) - utc(report["since"]) == 30*24*HOUR):
+        lines += ["A janela de 30 dias sempre fica abaixo do mínimo de 14 dias em cada um dos três meses. "
+                  "Para acompanhar o trimestre, consulte o [histórico de 240 dias](seasonal-history.md), "
+                  "atualizado mensalmente.", ""]
+    lines += ["## Cobertura das comparações", "",
              "| Trimestre | Rede | Região | Grupos com pares | Com suporte |",
              "|---|---|---|---:|---:|"]
     by_group = {}
@@ -191,4 +197,19 @@ def markdown(report, filename):
                          f'{r["region"]} | {r["lead"]} | {LABELS[r["target"]]} | '
                          f'{r["n"]} | {r["events"]} | {avg["brier"]:.4f} | {auto["brier"]:.4f} | '
                          f'{avg["false_alarms"]} | {avg["misses"]} | {avg["absolute_calibration_gap"]:.4f} |')
+    if report.get("experiments"):
+        lines += ["", "## Disponibilidade para testar combinações de modelos", "",
+                  "Cada coluna conta horas distintas por estação com previsão e medição compatíveis. "
+                  "Uma hora com várias antecedências conta uma vez por linha. Os dois dias mais recentes "
+                  "ficam em espera para reduzir o efeito de atrasos nas medições. "
+                  "As três etapas exigem diversidade de locais, dias e eventos.", "",
+                  "| Rede | Indicador | Ajuste | Combinação | Teste | Em espera | Situação |",
+                  "|---|---|---:|---:|---:|---:|---|"]
+        for trial in report["experiments"].values():
+            windows = trial["windows"]
+            n = [windows[k]["unique_site_hours"] for k in ("fit", "stack", "test")]
+            waiting = windows["test"]["embargoed_site_hours"]
+            status = "Exploratório" if trial["status"] == "exploratory_only" else "Amostra insuficiente"
+            lines.append(f'| {trial["source"]} | {LABELS[trial["target"]]} | {n[0]} | {n[1]} | '
+                         f'{n[2]} | {waiting} | {status} |')
     return "\n".join(lines) + "\n"

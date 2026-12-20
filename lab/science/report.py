@@ -55,7 +55,8 @@ def labels(f, obs, source, model, kind="hour"):
         if model in ENSEMBLES:
             mm = f.get("members_mm") or []
             count = MEMBERS[model.removeprefix("ensemble_")][1]
-            valid = len(mm) == count and all(numeric(v, 0) is not None for v in mm)
+            valid = (isinstance(mm, (list, tuple)) and len(mm) == count
+                     and all(numeric(v, 0) is not None for v in mm))
             for amount in RAIN_CUTS:
                 p = sum(v >= amount for v in mm)/count if valid else None
                 yield f"ensemble_ge_{amount}mm", p, exceed(y, amount), 0.30
@@ -119,7 +120,9 @@ def labels(f, obs, source, model, kind="hour"):
 
 def historical_quantiles(files, obs, since, counts):
     """WN3 retrospectivo sem emissão comprovada. Nunca entra em treino, teste ou skill."""
-    groups = defaultdict(list)
+    # Soma compensada de Neumaier. Preserva a precisão sem manter uma
+    # lista de perdas por quantil para cada hora dos meses de histórico.
+    groups = defaultdict(lambda: [0, 0.0, 0.0])
     seen = set()
     for batch in files:
         for row in read_batch(batch, counts):
@@ -141,9 +144,15 @@ def historical_quantiles(files, obs, since, counts):
                 y = numeric(match.values.get("precipitation_mm"), 0) if match else None
                 if y is not None:
                     for q, x in present:
-                        groups[source, row["region"], q].append(pinball(q/100, x, y))
-    return [dict(source=s, region=r, quantile=q/100, n=len(xs), mean_pinball_mm=sum(xs)/len(xs))
-            for (s, r, q), xs in sorted(groups.items())]
+                        group = groups[source, row["region"], q]
+                        loss = pinball(q/100, x, y)
+                        total = group[1]
+                        updated = total + loss
+                        group[0] += 1
+                        group[1] = updated
+                        group[2] += (total-updated)+loss if total >= loss else (loss-updated)+total
+    return [dict(source=s, region=r, quantile=q/100, n=n, mean_pinball_mm=(total+correction)/n)
+            for (s, r, q), (n, total, correction) in sorted(groups.items())]
 
 
 def forecast_frames(batch, cutoff, counts, inventory):
@@ -341,6 +350,9 @@ def evaluate_archive(data, cutoff, train=False, holdout=None, days=None, *, regi
                   site_hours_by_source=dict(Counter(source for _, source, _ in obs)),
                   forecast_files=len(files["forecasts"]), scores=rows, training_enabled=train,
                   retrospective_only=hindcasts, seasonal=seasonal.summary())
+    # O treino usa só Example. Liberar os índices horários e contadores
+    # antes de materializar as previsões de teste das diferentes famílias.
+    del obs, frozen, seasonal, summaries
     if train:
         report["experiments"] = {}
         for target, names in PANELS.items():

@@ -1,6 +1,6 @@
 # Piloto privado de chuva horária
 
-Ensaio manual, local e de uso interno não comercial. Serve para verificar se é possível conservar e avaliar previsões **antes** de observar o resultado. Nenhum dado do piloto vai ao aplicativo, ao GitHub ou a um workflow. O ensaio usa apenas os pontos públicos do INMET já cadastrados. O relatório padrão não acessa GPS, conta Google ou API paga. Há uma comparação diária opcional sujeita a cobrança pelo Google, desativada por padrão.
+Ensaio local e de uso interno não comercial. Serve para verificar se é possível conservar e avaliar previsões **antes** de observar o resultado. Nenhum dado do piloto vai ao aplicativo, ao GitHub ou a um workflow. O ensaio usa apenas os pontos públicos do INMET já cadastrados. O relatório padrão não acessa GPS, conta Google ou API paga. Há uma comparação diária opcional sujeita a cobrança pelo Google, desativada por padrão.
 
 ## Executar
 
@@ -45,6 +45,29 @@ O relatório reúne a média e a mediana P50 do WeatherNext 3, o `best_match` e 
 - `pending` conta horas em andamento ou encerradas há menos de uma hora. `missing_inmet` indica medição direta indisponível no corte. `verified` conta as horas por ponto efetivamente avaliadas e `unique_hours` conta os horários distintos.
 - A comparação mostra erro absoluto médio e viés em mm na mesma amostra. Para 0,2 e 6 mm, `below_when_wet` indica previsão de volume abaixo do limiar quando o instrumento mediu ao menos esse valor. `above_when_dry` indica o inverso. Esses contadores são de volumes, sem converter quantidades em probabilidades ou aplicar as regras de aviso do aplicativo.
 - Nenhum resultado escolhe pesos, ativa calibração ou gera classificação automática. A população é pequena e privilegia instrumentos disponíveis. Horas e regiões vizinhas podem compartilhar eventos meteorológicos.
+
+## Ciclo privado das rodadas
+
+O ciclo lê o piloto original e as rodadas datadas, aceita as revisões de observações presentes no acervo local e calcula novamente os totais. Nenhuma medição é substituída por zero. A mesma estação e hora contam uma única vez, na primeira rodada elegível. Se a tentativa só tiver a reserva, o programa registra a lacuna e não inclui nenhuma previsão daquela rodada.
+
+Use um diretório de trabalho privado, sem sincronização externa. Aponte `--data` para a pasta de dados da cópia local atualizada de `lab-open-data`, mantendo a pasta irmã `benchmarks`. O comando padrão mostra o relatório agregado no terminal sem consultar nenhum serviço.
+
+```sh
+python3 -B -m unittest lab.test_private_cycle lab.test_comparison lab.test_prospective
+python3 -B -m lab.private_cycle --data /caminho/externo/data
+```
+
+- **Persistência.** Para guardar um resumo agregado acrescente `--save-summary`. O arquivo `~/.tempo-no-caminho-piloto/summary.json` é privado (0600) e só muda quando o resultado muda. A reexecução com os mesmos dados não duplica medições nem capturas. O resumo substitui o anterior, preserva as fotografias originais e omite identificadores de estações, horários individuais e séries brutas. Não publique os arquivos do ensaio nem o resultado do terminal.
+- **Captura adicional.** Somente a opção explícita `--capture` autoriza uma nova tentativa com o Open-Meteo. Ela utiliza os mesmos dois pedidos do piloto, sujeitos aos termos de uso e à cota descrita acima. Cada tentativa fica registrada mesmo se a rede falhar. O intervalo entre tentativas deve exceder 24 h e a rodada do dia UTC não pode ter reserva anterior. O programa verifica a cota, procura uma fotografia do aplicativo com decisão de até 13 minutos atrás e exige previsão futura em pelo menos dois locais selecionados. A margem de dois minutos diminui o risco de encerrar a captura fora da janela de 15 minutos. Só os pares que satisfazem todas as condições após o recebimento entram no ensaio.
+- **Periodicidade.** Um agendador local pode repetir o comando de relatório com `--save-summary` após a atualização do acervo. O ciclo não atualiza o ramo de dados por conta própria. Os lotes de previsão podem já ter mais de 13 minutos quando se tornam públicos. O resultado `no_recent_app` deixa a captura para outra oportunidade. Em `quota_unavailable`, confira as cotas e a atualidade dos diários. A reserva local não é transmitida aos outros processos. Não programe coletas concorrentes. Nenhuma opção do ciclo lê a chave ou faz requisições à Weather API do Google.
+
+### Leitura do resultado acumulado
+
+O grupo `mature` inclui apenas rodadas cujo último intervalo planejado terminou há pelo menos uma hora. São 26 horas após a hora cheia UTC da reserva, já que o ensaio exclui a hora em andamento e considera as 24 seguintes. Em `in_progress`, o resultado parcial aparece separado. Os dois grupos podem receber correções de medição. As contagens de `point_hours` separam horário ainda pendente, ausência de medição, falta de previsão correspondente e duplicata. O campo `by_version` acompanha o grupo maduro por versão e assinatura do cálculo.
+
+O valor `n` representa pares válidos de estação e hora. `unique_hours` conta quantos intervalos distintos contribuíram. Com ao menos dois pares, o relatório mostra os erros de volume, a fração das medições no intervalo P10–P90 do WeatherNext 3, a largura média dessa faixa e a perda de cada quantil. Uma faixa larga pode cobrir muitos valores e ainda ser pouco informativa.
+
+Em `uncertainty`, a diferença de erro absoluto médio de cada referência usa como base a mediana do aplicativo. Valores negativos favorecem a referência. Com pelo menos 12 semanas distintas de capturas verificadas, calculamos uma faixa descritiva de 95% por reamostragem conjunta de semanas UTC (segunda a domingo), com 2.000 repetições e semente fixa. Os pontos e horários da mesma rodada ficam no mesmo bloco, com a mesma seleção de blocos para todas as fontes. Abaixo desse mínimo operacional o intervalo fica ausente. Mesmo acima dele, episódios que atravessam semanas, cobertura desigual e a escolha de estações disponíveis podem distorcer o resultado. A faixa não autoriza concluir superioridade, recalibrar o aplicativo nem orientar decisões na estrada.
 
 ## Comparação opcional com a Weather API do Google
 

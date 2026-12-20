@@ -111,8 +111,9 @@ def read_batch(batch, counts, *, keep_rejected_metar=False):
             row["quality"] = "rejected"
             row["values"] = {}
             counts["rejected_metar"] += 1
-        elif source in ("INMET", "CEMADEN") and (
-                row.get("quality") == "suspect" or any((row.get("quality_flags") or {}).values())):
+        elif source in GAUGES and (
+                row.get("quality") == "suspect" or any((row.get("quality_flags") or {}).values())
+                or (source == "NOAA-GHCNh" and row.get("quality_reason"))):
             # Um instrumento reprovado deve bloquear retransmissões da mesma hora.
             row["quality"] = "rejected"
             row["values"] = {}
@@ -177,13 +178,11 @@ def load_observations(files, since, cutoff, counts, train):
     fit_end, stack_end = cutoff-timedelta(days=120), cutoff-timedelta(days=60)
     for batch in sorted(files):
         known = batch[0]  # publicação atômica do lote, após a recuperação individual
-        for row in read_batch(batch, counts):
+        for row in read_batch(batch, counts, keep_rejected_metar=True):
             if row["quality"] == "missing":
                 counts["observation_missing"] += 1
                 # Uma revisão explícita pode retirar uma medição anterior.
                 # Ao contrário de uma reprovação, não veta a fonte complementar.
-                if row["source"] not in ("INMET", "CEMADEN"):
-                    continue
             t = utc(row.get("observed_at") or row["valid_at"])
             if utc(row["retrieved_at"]) < t or t < since - HOUR:
                 counts["observation_outside_window"] += 1
@@ -220,17 +219,28 @@ def load_observations(files, since, cutoff, counts, train):
                     wmo = station[-5:]
                 station = row.get("inmet_id") or ghcnh.INMET_ALIAS.get(station) or wmo or station
             values = row["values"]
+            # Manter o registro original para o diagnóstico de lacunas.
+            # Um volume inválido não invalida vento ou temperatura.
+            amount = values.get("precipitation_mm")
+            if source in GAUGES and amount is not None and (numeric(amount, 0) is None or amount > 500):
+                values = dict(values, precipitation_mm=None)
+                counts["invalid_observed_rain"] += 1
             if row.get("wind_average_minutes") == 10:
                 values["wind_speed_10min_kmh"] = values.get("wind_speed_kmh")
             obs = Observation(station, row["point_id"], t, known, values, dist,
                               wmo, row["quality"] == "rejected", row["quality"] == "missing")
-            key = (source, station, end)
+            # Dois METAR/SPECI distintos podem cair na mesma hora nominal.
+            # Resolver revisões do mesmo boletim antes de escolher o mais próximo.
+            key = (source, station, t if source == "NOAA-AWC" else end)
             if key in final:
                 counts["station_hour_overlap"] += 1
                 old = final[key]
                 # Na mesma estação e hora, uma retirada posterior (ou a sua
                 # correção) prevalece mesmo após revisão das coordenadas.
-                revised = known > old.known and (obs.missing or obs.rejected or old.missing or old.rejected)
+                revised = (known > old.known and (obs.missing or obs.rejected or old.missing or old.rejected)
+                           or known == old.known and obs.rejected and not old.rejected)
+                if known == old.known and old.rejected and not obs.rejected:
+                    continue
                 if not revised and old.rank(end) <= obs.rank(end):
                     continue
             final[key] = obs
@@ -240,13 +250,23 @@ def load_observations(files, since, cutoff, counts, train):
     def by_point(records, fitting=False):
         result = {}
         excluded = set()
-        for (source, _, end), obs in records.items():
+        nearest = {}
+        for (source, station, end), obs in records.items():
             if source == "INMET" and (obs.rejected or
                     fitting and numeric(obs.values.get("precipitation_mm"), 0) is not None):
                 excluded.update(obs.aliases(end))
-        for (source, _, end), obs in records.items():
+            if source == "NOAA-AWC" and not (obs.rejected or obs.missing):
+                hour = (end + HOUR/2).replace(minute=0, second=0, microsecond=0)
+                old = nearest.get((station, hour))
+                if old is None or obs.rank(hour) < old.rank(hour):
+                    nearest[station, hour] = obs
+        for (source, station, end), obs in records.items():
             if obs.rejected or obs.missing:
                 continue
+            if source == "NOAA-AWC":
+                end = (end + HOUR/2).replace(minute=0, second=0, microsecond=0)
+                if nearest[station, end] is not obs:
+                    continue
             if source == "NOAA-GHCNh" and any(k in excluded for k in obs.aliases(end)):
                 counts["training_overlap_inmet" if fitting else "quality_overlap_inmet"] += 1
                 continue

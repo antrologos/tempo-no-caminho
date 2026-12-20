@@ -24,7 +24,7 @@ jobs:
   avaliar:
     if: github.ref_name == github.event.repository.default_branch && vars.LAB_DISABLED != 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 110
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
@@ -79,6 +79,16 @@ jobs:
         run: |
           python3 -m lab.operational --data "$DATABASE/data" --output "$DATABASE/reports"
           head -n 24 "$DATABASE/reports/operational.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Preservar a coleta e a cota antes dos ensaios mais demorados
+        run: |
+          cd "$DATABASE"
+          for scope in data benchmarks; do
+            if [ -d "$scope" ]; then git add -- "$scope/20??/??/??/*.json*"; fi
+          done
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Coleta de previsões e medições $(date -u +%FT%TZ)"
+            git push origin HEAD:refs/heads/lab-open-data
+          fi
       - name: Medir chuva intensa, falsos avisos e chuvas perdidas nos instrumentos
         id: extremes
         continue-on-error: true
@@ -86,6 +96,37 @@ jobs:
         run: |
           python3 -m lab.extremes --data "$DATABASE/data" --output "$DATABASE/reports"
           head -n 13 "$DATABASE/reports/extremes.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Registrar alternativas antes da hora e conferir os testes reservados
+        id: shadow
+        continue-on-error: true
+        timeout-minutes: 20
+        run: |
+          python3 -m lab.shadow --data "$DATABASE/data" --output "$DATABASE/reports" --freeze
+          head -n 14 "$DATABASE/reports/shadow.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Registrar as previsões experimentais antes das horas avaliadas
+        if: steps.shadow.outcome == 'success'
+        run: |
+          cd "$DATABASE"
+          find trials -type f \( -name 'protocol.json' -o -name '*.json.gz' \) -print0 | xargs -0 -r git add --
+          git add -- reports/shadow.json reports/shadow.md
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Registrar ensaio prospectivo $(date -u +%FT%TZ)"
+            git push origin HEAD:refs/heads/lab-open-data
+          fi
+      - name: Comparar as fontes de chuva nas mesmas estações e horas
+        id: paired
+        continue-on-error: true
+        timeout-minutes: 20
+        run: |
+          python3 -m lab.paired_sources --data "$DATABASE/data" --output "$DATABASE/reports"
+          head -n 14 "$DATABASE/reports/paired.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Auditar o alinhamento dos pluviômetros e das grades meteorológicas
+        id: sources
+        continue-on-error: true
+        timeout-minutes: 20
+        run: |
+          python3 -m lab.source_audit --data "$DATABASE/data" --output "$DATABASE/reports"
+          head -n 14 "$DATABASE/reports/sources.md" >> "$GITHUB_STEP_SUMMARY"
       - name: Comparar passagens simuladas com as medições nos corredores
         id: routes
         continue-on-error: true
@@ -145,7 +186,7 @@ jobs:
           if [ -d world ]; then
             git add -- 'world/20??/??/??/*.json.gz'
           fi
-          for file in routes.md routes.json routes-audit.csv routes-hourly.csv.gz extremes.md extremes.json operational.json operational.md seasonal.md seasonal-history.md latest.json coverage.md coverage.json world.md world.json point-observations.json point.md training.json training-month.txt; do
+          for file in paired.md paired.json sources.md sources.json routes.md routes.json routes-audit.csv routes-hourly.csv.gz extremes.md extremes.json operational.json operational.md seasonal.md seasonal-history.md latest.json coverage.md coverage.json world.md world.json point-observations.json point.md training.json training-month.txt; do
             if [ -f "reports/$file" ]; then git add -- "reports/$file"; fi
           done
           if ! git diff --cached --quiet; then
@@ -156,12 +197,16 @@ jobs:
         if: >-
           steps.recovery.outcome == 'failure' || steps.score.outcome == 'failure' ||
           steps.capture.outcome == 'failure' || steps.coverage.outcome == 'failure' ||
+          steps.shadow.outcome == 'failure' || steps.paired.outcome == 'failure' || steps.sources.outcome == 'failure' ||
           steps.routes.outcome == 'failure' || steps.extremes.outcome == 'failure' ||
           steps.training.outcome == 'failure' || steps.operational.outcome == 'failure' ||
           steps.world.outcome == 'failure' || steps.point_obs.outcome == 'failure'
         env:
           CAPTURE: ${{ steps.capture.outcome }}
           RECOVERY: ${{ steps.recovery.outcome }}
+          SHADOW: ${{ steps.shadow.outcome }}
+          PAIRED: ${{ steps.paired.outcome }}
+          SOURCES: ${{ steps.sources.outcome }}
           EXTREMES: ${{ steps.extremes.outcome }}
           ROUTES: ${{ steps.routes.outcome }}
           OPERATIONAL: ${{ steps.operational.outcome }}
@@ -171,7 +216,7 @@ jobs:
           WORLD: ${{ steps.world.outcome }}
           POINT_OBS: ${{ steps.point_obs.outcome }}
         run: |
-          for stage in CAPTURE RECOVERY EXTREMES ROUTES OPERATIONAL COVERAGE SCORE TRAINING WORLD POINT_OBS; do
+          for stage in CAPTURE RECOVERY EXTREMES SHADOW PAIRED SOURCES ROUTES OPERATIONAL COVERAGE SCORE TRAINING WORLD POINT_OBS; do
             if [ "${!stage}" = failure ]; then
               echo "::error::Falha na etapa $stage. Consulte o registro dessa etapa."
             fi

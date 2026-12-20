@@ -1,5 +1,7 @@
 # Laboratório meteorológico do Tempo no Caminho
 
+[Ensaio de previsões futuras](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/shadow.md) · [Fontes nas mesmas horas](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/paired.md) · [Grades e horários](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/sources.md) · [Método e critérios](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/ENSAIO.md)
+
 [Chuva forte, falsos avisos e perdas](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/extremes.md) · [Método e exemplos](EXTREMES.md) · [Comparação privada de fontes](PROSPECTIVO.md)
 
 [Avaliação mundial do GFS em aeródromos](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/world.md) · [Método e custos da amostra mundial](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/WORLD.md)

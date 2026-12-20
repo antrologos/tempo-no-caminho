@@ -58,8 +58,14 @@ class CalendarTests(TestCase):
             self.assertNotIn("skill_vs_equal", daily["models"]["best_match"])
             self.assertEqual(daily["status"],"insufficient_support")
             self.assertIn("com suporte", markdown(report,"latest.json"))
+            self.assertIn("seasonal-history.md", markdown(report,"latest.json"))
             self.assertNotIn("## Comparação descritiva", markdown(report,"latest.json"))
             self.assertIs(report["publish_allowed"],False)
+            training = evaluate_archive(root, base.CUTOFF, train=True)
+            text = markdown(training, "training.json")
+            self.assertNotIn("seasonal-history.md", text)
+            self.assertIn("| INMET | Chuva ≥0,2 mm | 0 | 0 | 0 | 1 | Amostra insuficiente |", text)
+            self.assertIn("| INMET | Rajada ≥60 km/h |", text)
 
     def test_intersection_and_missing(self):
         group = Paired()

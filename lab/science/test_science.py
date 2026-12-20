@@ -159,6 +159,49 @@ class ArchiveTests(TestCase):
         with self.assertRaises(ValueError):
             evaluate_archive(self.root, CUTOFF, train=True, days=30)
 
+    def test_metar_withdrawal_does_not_rewrite_training(self):
+        self.save("forecasts", [forecast(m, visibility_m=900) for m in sources.MODELS])
+        original = observation(visibility_m=600)
+        self.save("observations", [original])
+        withdrawal = END+timedelta(days=31)
+        self.save("observations", [dict(original, quality="suspect", retrieved_at=sources.iso(withdrawal))],
+                  decision=withdrawal, ident="rev")
+        # A revisão exatamente no corte ainda não está disponível.
+        earlier = evaluate_archive(self.root, withdrawal, days=40)
+        self.assertEqual(get(earlier, "visibility_lt_1000m", "hits"), 1)
+        later = evaluate_archive(self.root, END+timedelta(days=150), train=True)
+        self.assertEqual(get(later, "visibility_lt_1000m"), 0)
+        self.assertEqual(later["counts"]["rejected_metar"], 1)
+        fit = later["experiments"]["visibility_lt_1000m"]["windows"]["fit"]
+        self.assertEqual((fit["n"], fit["event_hours"]), (1, 1))
+
+    def test_suspect_metar_does_not_remove_other_report_in_same_hour(self):
+        self.save("forecasts", [forecast(visibility_m=900)])
+        stamp = sources.iso(END+H/12)
+        alternative = dict(observation(visibility_m=2000), model="SPECI", valid_at=stamp)
+        original = observation(visibility_m=600)
+        self.save("observations", [alternative, original])
+        self.save("observations", [dict(original, quality="suspect")], decision=END+4*H, ident="rev")
+        self.assertEqual(get(self.score(), "visibility_lt_1000m", "false_alarms"), 1)
+        self.save("observations", [original], decision=END+5*H, ident="fix")
+        self.assertEqual(get(self.score(), "visibility_lt_1000m", "hits"), 1)
+
+    def test_rejected_relay_and_out_of_range_amount(self):
+        gauge = dict(observation(True, precipitation_mm=1), source="NOAA-GHCNh", model="GHCNh",
+                     station_id="BRM00081682", interval_start=sources.iso(END-H))
+        self.save("forecasts", [forecast(m, precipitation_mm=1, gust_kmh=60) for m in sources.MODELS])
+        self.save("observations", [observation(True, precipitation_mm=501, gust_kmh=65)])
+        self.save("ghcnh", [gauge])
+        report = evaluate_archive(self.root, END+72*H, train=True)
+        self.assertEqual(report["counts"]["invalid_observed_rain"], 1)
+        self.assertEqual(get(report, "gust_ge_60kmh", "hits"), 1)
+        self.assertEqual(report["experiments"]["rain_ge_0.2mm"]["windows"]["test"]["n"], 0)
+        self.assertEqual(report["experiments"]["NOAA-GHCNh/rain_ge_0.2mm"]["windows"]["test"]["n"], 1)
+        self.save("ghcnh", [dict(gauge, quality_flags={"rain": 1})], decision=END+4*H, ident="rev")
+        later = evaluate_archive(self.root, END+72*H, train=True)
+        self.assertFalse(any(r["n"] for r in later["scores"] if r["target"] == "rain_mm"))
+        self.assertEqual(later["experiments"]["NOAA-GHCNh/rain_ge_0.2mm"]["windows"]["test"]["n"], 0)
+
     def test_wis2_withdrawal_preserves_past_and_allows_noaa(self):
         site = next(p for p in sources.stations() if p["archive_id"])
         point = site["point_id"]
@@ -421,3 +464,16 @@ class TrainingTests(TestCase):
         self.assertEqual(trial["status"], "insufficient_support")
         self.assertEqual(trial["windows"]["fit"]["n"], 0)
         self.assertNotIn("posterior", trial)
+
+    def test_embargo_and_ineligible_hours_have_distinct_counts(self):
+        from dataclasses import replace
+        row = next(self.generated())
+        at = CUTOFF - timedelta(days=2)
+        recent = replace(row, decision=at-H, valid=at, known=at+H)
+        sample = [recent, replace(recent, horizon="6-12h", decision=at-8*H),
+                  replace(recent, valid=at-H/2), replace(recent, point="future", known=CUTOFF)]
+        test = experiment(sample, ("a", "b"), CUTOFF)["windows"]["test"]
+        self.assertEqual((test["n"], test["embargoed_site_hours"]), (1, 1))
+        self.assertEqual(test["valid_until_exclusive"], at.isoformat())
+        self.assertIn("site_hours", test["blocked_by"])
+        self.assertIn("geography", test["blocked_by"])
