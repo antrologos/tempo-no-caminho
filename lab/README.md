@@ -1,5 +1,7 @@
 # Laboratório meteorológico do Tempo no Caminho
 
+[Os avisos já estão melhores?](DECISAO.md) · [Viagens completas](VIAGENS.md) · [Próximos minutos](IMMEDIATE_SKILL.md) · [Temperatura e vento](EMOS.md) · [Critérios da prova de chuva](PROVA_CONJUNTA.md)
+
 [O que a combinação acrescenta, atraso do radar e testes de temperatura, umidade e vento](VALIDACAO.md) · Evidências, nove artigos e próximos testes
 
 [Calibração regional e WeatherNext 3 em 22 sábados](retrospective/REGIOES.md) · [Pancadas isoladas](PANCADAS.md) · [Radar no Brasil](RADAR_BR.md) · [Lacunas de coleta](IMEDIATO.md#como-reduzir-as-lacunas-sem-inventar-medições)
