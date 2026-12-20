@@ -38,3 +38,15 @@ python3 -m unittest lab.test_nowcast lab.test_advection
 python3 -m lab.nowcast --store "$STORE" --cache "$CACHE" --freeze --goes --output "$REPORTS"
 python3 -m lab.nowcast --store "$STORE" --data "$DATA" --output "$REPORTS"
 ```
+
+## Como reduzir as lacunas sem inventar medições
+
+A partir de 20/12/2026 o fluxo de observações verifica se o quarto de hora que ainda pode receber uma previsão está sem arquivo. Após oito minutos da janela de emissão, ou se a anterior também ficou vazia, pode chamar a rotina de curto prazo. A verificação considera um minuto de preparação além da margem final. Somente execuções agendadas independentes fazem essa checagem. Falhas de acesso ao GitHub não autorizam uma nova coleta. O fluxo chamado volta a conferir o carimbo da janela sob o mesmo controle de concorrência, antes de consultar qualquer fonte. As duas rotinas podem sofrer atrasos simultâneos no GitHub Actions. Há trabalho adicional do executor, sem elevação da cota de previsões pagas.
+
+Em falhas transitórias, a segunda tentativa municipal consulta o [mapa de Blumenau](BLUMENAU.md), que publica os mesmos acumulados. O mapa e a página compartilham a infraestrutura da prefeitura.
+
+Cada emissão também registra, na mesma hora de fechamento, as projeções para as três janelas de 15 minutos seguintes. Guardamos o acumulado de 15 minutos em cada ponto e o de 60 minutos para verificação horária. Usamos o movimento validado do radar ou GOES. Quando o deslocamento não é confiável, preservamos a taxa do último quadro válido e marcamos a persistência. Uma imagem inválida não gera chuva zero. A operação não baixa outras imagens. O campo `advance` conserva fonte e método. Os valores não são transferidos para o placar original.
+
+- O denominador das reservas começa na primeira emissão com o recurso. Uma janela sem registro direto continua sendo uma falha de emissão. Contamos os pares de ponto e hora em que uma projeção anterior acrescentou previsão. Se houver várias, a mais próxima elegível vence, antes de consultar o pluviômetro. Não substituímos um valor direto, mesmo que esteja errado.
+- Para os oito pontos locais, conferimos 15 minutos exatos. Para os 90 nacionais, só acumulados de 60 minutos iniciados na hora cheia. Os dois denominadores são distintos. Só o [relatório com dados nacionais](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/nowcast.md) tem medições dessa segunda rede.
+- O sinal de [pancadas isoladas](PANCADAS.md) é registrado apenas para a hora cheia prevista diretamente. A classificação de isolamento depende dos dois vizinhos, por isso a conferência só ocorre depois de encerrar a hora seguinte. A previsão de chuva forte nas duas horas segue no bloco separado [forte-2h-v1](SHORT_STORM.md).

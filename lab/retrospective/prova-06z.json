@@ -1,0 +1,2440 @@
+{
+  "cuts": {
+    "old_gfs": 0.3,
+    "wn3": 0.45,
+    "wn3_reg": 0.45,
+    "mean": 0.46,
+    "mean_reg": 0.45
+  },
+  "planned": 28776,
+  "measured": {
+    "n": 17751,
+    "sites": 506,
+    "cycles": 22,
+    "rain": 1186,
+    "heavy": 115
+  },
+  "scores": {
+    "old_gfs": {
+      "rain": {
+        "n": 17751,
+        "wet": 1186,
+        "hits": 197,
+        "false": 311,
+        "misses": 989,
+        "correct_dry": 16254,
+        "brier": 0.054658178366312066
+      },
+      "rain30": {
+        "n": 17751,
+        "wet": 1186,
+        "hits": 197,
+        "false": 311,
+        "misses": 989,
+        "correct_dry": 16254,
+        "brier": 0.054658178366312066
+      },
+      "heavy05": {
+        "n": 17751,
+        "wet": 115,
+        "hits": 9,
+        "false": 279,
+        "misses": 106,
+        "correct_dry": 17357,
+        "brier": 0.00633231863738527
+      },
+      "heavy30": {
+        "n": 17751,
+        "wet": 115,
+        "hits": 0,
+        "false": 0,
+        "misses": 115,
+        "correct_dry": 17636,
+        "brier": 0.00633231863738527
+      }
+    },
+    "wn3": {
+      "rain": {
+        "n": 17751,
+        "wet": 1186,
+        "hits": 276,
+        "false": 187,
+        "misses": 910,
+        "correct_dry": 16378,
+        "brier": 0.04758410958268434
+      },
+      "rain30": {
+        "n": 17751,
+        "wet": 1186,
+        "hits": 460,
+        "false": 459,
+        "misses": 726,
+        "correct_dry": 16106,
+        "brier": 0.04758410958268434
+      },
+      "heavy05": {
+        "n": 17751,
+        "wet": 115,
+        "hits": 72,
+        "false": 653,
+        "misses": 43,
+        "correct_dry": 16983,
+        "brier": 0.005949071616847233
+      },
+      "heavy30": {
+        "n": 17751,
+        "wet": 115,
+        "hits": 0,
+        "false": 0,
+        "misses": 115,
+        "correct_dry": 17636,
+        "brier": 0.005949071616847233
+      }
+    },
+    "wn3_reg": {
+      "rain": {
+        "n": 17751,
+        "wet": 1186,
+        "hits": 312,
+        "false": 199,
+        "misses": 874,
+        "correct_dry": 16366,
+        "brier": 0.04712225384192688
+      },
+      "rain30": {
+        "n": 17751,
+        "wet": 1186,
+        "hits": 468,
+        "false": 440,
+        "misses": 718,
+        "correct_dry": 16125,
+        "brier": 0.04712225384192688
+      },
+      "heavy05": {
+        "n": 17751,
+        "wet": 115,
+        "hits": 73,
+        "false": 656,
+        "misses": 42,
+        "correct_dry": 16980,
+        "brier": 0.005940186595606633
+      },
+      "heavy30": {
+        "n": 17751,
+        "wet": 115,
+        "hits": 0,
+        "false": 0,
+        "misses": 115,
+        "correct_dry": 17636,
+        "brier": 0.005940186595606633
+      }
+    },
+    "mean": {
+      "rain": {
+        "n": 17751,
+        "wet": 1186,
+        "hits": 300,
+        "false": 172,
+        "misses": 886,
+        "correct_dry": 16393,
+        "brier": 0.04701452892195195
+      },
+      "rain30": {
+        "n": 17751,
+        "wet": 1186,
+        "hits": 450,
+        "false": 399,
+        "misses": 736,
+        "correct_dry": 16166,
+        "brier": 0.04701452892195195
+      },
+      "heavy05": {
+        "n": 17751,
+        "wet": 115,
+        "hits": 69,
+        "false": 590,
+        "misses": 46,
+        "correct_dry": 17046,
+        "brier": 0.005955148288322595
+      },
+      "heavy30": {
+        "n": 17751,
+        "wet": 115,
+        "hits": 6,
+        "false": 5,
+        "misses": 109,
+        "correct_dry": 17631,
+        "brier": 0.005955148288322595
+      }
+    },
+    "mean_reg": {
+      "rain": {
+        "n": 17751,
+        "wet": 1186,
+        "hits": 324,
+        "false": 197,
+        "misses": 862,
+        "correct_dry": 16368,
+        "brier": 0.04672897036497664
+      },
+      "rain30": {
+        "n": 17751,
+        "wet": 1186,
+        "hits": 459,
+        "false": 410,
+        "misses": 727,
+        "correct_dry": 16155,
+        "brier": 0.04672897036497664
+      },
+      "heavy05": {
+        "n": 17751,
+        "wet": 115,
+        "hits": 70,
+        "false": 590,
+        "misses": 45,
+        "correct_dry": 17046,
+        "brier": 0.005946182321133276
+      },
+      "heavy30": {
+        "n": 17751,
+        "wet": 115,
+        "hits": 6,
+        "false": 10,
+        "misses": 109,
+        "correct_dry": 17626,
+        "brier": 0.005946182321133276
+      }
+    }
+  },
+  "primary": {
+    "n": 17751,
+    "wet": 1186,
+    "base": {
+      "n": 17751,
+      "wet": 1186,
+      "hits": 276,
+      "false": 187,
+      "misses": 910,
+      "correct_dry": 16378,
+      "brier": 0.04758410958268434,
+      "alerts": 463
+    },
+    "combo": {
+      "n": 17751,
+      "wet": 1186,
+      "hits": 312,
+      "false": 199,
+      "misses": 874,
+      "correct_dry": 16366,
+      "brier": 0.04712225384192688,
+      "alerts": 511
+    },
+    "equal": {
+      "n": 17751,
+      "wet": 1186,
+      "hits": 281,
+      "false": 182,
+      "misses": 905,
+      "correct_dry": 16383,
+      "brier": 0.04712225384192688,
+      "alerts": 463,
+      "boundary_ties": 0
+    },
+    "delta": {
+      "false": 12,
+      "misses": -36,
+      "brier": -0.00046185574075745944,
+      "rescued": 46,
+      "lost": 10,
+      "avoided_false": 31,
+      "added_false": 43,
+      "blocks": 12,
+      "ci": {
+        "false_per_1000": [
+          -1.0071097298949723,
+          1.6452204989754418
+        ],
+        "misses_per_1000": [
+          -3.1744751827058755,
+          -0.8308096265592732
+        ],
+        "brier": [
+          -0.0008773025377849877,
+          -6.191945599346251e-05
+        ]
+      }
+    },
+    "delta_equal": {
+      "false": -5,
+      "misses": -5,
+      "brier": -0.00046185574075745944,
+      "rescued": 10,
+      "lost": 5,
+      "avoided_false": 27,
+      "added_false": 22,
+      "blocks": 12,
+      "ci": {
+        "false_per_1000": [
+          -0.6174555126293643,
+          0.05495756577886877
+        ],
+        "misses_per_1000": [
+          -0.6174555126293643,
+          0.05495756577886877
+        ],
+        "brier": [
+          -0.0008773025377849877,
+          -6.191945599346251e-05
+        ]
+      }
+    }
+  },
+  "both": false,
+  "vs_combined": {
+    "n": 17751,
+    "wet": 1186,
+    "base": {
+      "n": 17751,
+      "wet": 1186,
+      "hits": 300,
+      "false": 172,
+      "misses": 886,
+      "correct_dry": 16393,
+      "brier": 0.04701452892195195,
+      "alerts": 472
+    },
+    "combo": {
+      "n": 17751,
+      "wet": 1186,
+      "hits": 276,
+      "false": 187,
+      "misses": 910,
+      "correct_dry": 16378,
+      "brier": 0.04758410958268434,
+      "alerts": 463
+    },
+    "equal": {
+      "n": 17751,
+      "wet": 1186,
+      "hits": 296,
+      "false": 176,
+      "misses": 890,
+      "correct_dry": 16389,
+      "brier": 0.04758410958268434,
+      "alerts": 472,
+      "boundary_ties": 0
+    },
+    "delta": {
+      "false": 15,
+      "misses": 24,
+      "brier": 0.0005695806607323856,
+      "rescued": 17,
+      "lost": 41,
+      "avoided_false": 31,
+      "added_false": 46,
+      "blocks": 12,
+      "ci": {
+        "false_per_1000": [
+          -0.621139112569991,
+          2.5609793500205393
+        ],
+        "misses_per_1000": [
+          0.054741266166181975,
+          2.9084103785762374
+        ],
+        "brier": [
+          0.00018424833434330052,
+          0.0009756732303024714
+        ]
+      }
+    },
+    "delta_equal": {
+      "false": 4,
+      "misses": 4,
+      "brier": 0.0005695806607323856,
+      "rescued": 23,
+      "lost": 27,
+      "avoided_false": 29,
+      "added_false": 33,
+      "blocks": 12,
+      "ci": {
+        "false_per_1000": [
+          -0.2912767900594486,
+          0.879330543553356
+        ],
+        "misses_per_1000": [
+          -0.2912767900594486,
+          0.879330543553356
+        ],
+        "brier": [
+          0.00018424833434330052,
+          0.0009756732303024714
+        ]
+      }
+    }
+  },
+  "vs_combined_reg": {
+    "n": 17751,
+    "wet": 1186,
+    "base": {
+      "n": 17751,
+      "wet": 1186,
+      "hits": 324,
+      "false": 197,
+      "misses": 862,
+      "correct_dry": 16368,
+      "brier": 0.04672897036497664,
+      "alerts": 521
+    },
+    "combo": {
+      "n": 17751,
+      "wet": 1186,
+      "hits": 312,
+      "false": 199,
+      "misses": 874,
+      "correct_dry": 16366,
+      "brier": 0.04712225384192688,
+      "alerts": 511
+    },
+    "equal": {
+      "n": 17751,
+      "wet": 1186,
+      "hits": 318,
+      "false": 203,
+      "misses": 868,
+      "correct_dry": 16362,
+      "brier": 0.04712225384192688,
+      "alerts": 521,
+      "boundary_ties": 0
+    },
+    "delta": {
+      "false": 2,
+      "misses": 12,
+      "brier": 0.00039328347695023746,
+      "rescued": 20,
+      "lost": 32,
+      "avoided_false": 29,
+      "added_false": 31,
+      "blocks": 12,
+      "ci": {
+        "false_per_1000": [
+          -0.7915953068904626,
+          1.075567626307188
+        ],
+        "misses_per_1000": [
+          -0.36651629873512814,
+          1.8405340277313165
+        ],
+        "brier": [
+          5.4825175339706375e-05,
+          0.0007265100214518689
+        ]
+      }
+    },
+    "delta_equal": {
+      "false": 6,
+      "misses": 6,
+      "brier": 0.00039328347695023746,
+      "rescued": 17,
+      "lost": 23,
+      "avoided_false": 23,
+      "added_false": 29,
+      "blocks": 12,
+      "ci": {
+        "false_per_1000": [
+          -0.18605149299362192,
+          0.9625849607918727
+        ],
+        "misses_per_1000": [
+          -0.18605149299362192,
+          0.9625849607918727
+        ],
+        "brier": [
+          5.4825175339706375e-05,
+          0.0007265100214518689
+        ]
+      }
+    }
+  },
+  "combined_change": {
+    "n": 17751,
+    "wet": 1186,
+    "base": {
+      "n": 17751,
+      "wet": 1186,
+      "hits": 300,
+      "false": 172,
+      "misses": 886,
+      "correct_dry": 16393,
+      "brier": 0.04701452892195195,
+      "alerts": 472
+    },
+    "combo": {
+      "n": 17751,
+      "wet": 1186,
+      "hits": 324,
+      "false": 197,
+      "misses": 862,
+      "correct_dry": 16368,
+      "brier": 0.04672897036497664,
+      "alerts": 521
+    },
+    "equal": {
+      "n": 17751,
+      "wet": 1186,
+      "hits": 301,
+      "false": 171,
+      "misses": 885,
+      "correct_dry": 16394,
+      "brier": 0.04672897036497664,
+      "alerts": 472,
+      "boundary_ties": 0
+    },
+    "delta": {
+      "false": 25,
+      "misses": -24,
+      "brier": -0.00028555855697531135,
+      "rescued": 32,
+      "lost": 8,
+      "avoided_false": 17,
+      "added_false": 42,
+      "blocks": 12,
+      "ci": {
+        "false_per_1000": [
+          0.05370735353463236,
+          2.8242236835419003
+        ],
+        "misses_per_1000": [
+          -2.356509444358518,
+          -0.11119371004991858
+        ],
+        "brier": [
+          -0.0006373240189229741,
+          4.125579840249721e-05
+        ]
+      }
+    },
+    "delta_equal": {
+      "false": -1,
+      "misses": -1,
+      "brier": -0.00028555855697531135,
+      "rescued": 7,
+      "lost": 6,
+      "avoided_false": 16,
+      "added_false": 15,
+      "blocks": 12,
+      "ci": {
+        "false_per_1000": [
+          -0.6855628388192014,
+          0.43039699485705607
+        ],
+        "misses_per_1000": [
+          -0.6855628388192014,
+          0.43039699485705607
+        ],
+        "brier": [
+          -0.0006373240189229741,
+          4.125579840249721e-05
+        ]
+      }
+    }
+  },
+  "vs_gfs": {
+    "n": 17751,
+    "wet": 1186,
+    "base": {
+      "n": 17751,
+      "wet": 1186,
+      "hits": 197,
+      "false": 311,
+      "misses": 989,
+      "correct_dry": 16254,
+      "brier": 0.054658178366312066,
+      "alerts": 508
+    },
+    "combo": {
+      "n": 17751,
+      "wet": 1186,
+      "hits": 276,
+      "false": 187,
+      "misses": 910,
+      "correct_dry": 16378,
+      "brier": 0.04758410958268434,
+      "alerts": 463
+    },
+    "equal": {
+      "n": 17751,
+      "wet": 1186,
+      "hits": 261,
+      "false": 247,
+      "misses": 925,
+      "correct_dry": 16318,
+      "brier": 0.04758410958268434,
+      "alerts": 508,
+      "boundary_ties": 0
+    },
+    "delta": {
+      "false": -124,
+      "misses": -79,
+      "brier": -0.007074068783627728,
+      "rescued": 172,
+      "lost": 93,
+      "avoided_false": 273,
+      "added_false": 149,
+      "blocks": 12,
+      "ci": {
+        "false_per_1000": [
+          -14.88377825395794,
+          -0.1630745490916165
+        ],
+        "misses_per_1000": [
+          -10.819934411003059,
+          1.6796818157573792
+        ],
+        "brier": [
+          -0.009699861606311021,
+          -0.004801208221660152
+        ]
+      }
+    },
+    "delta_equal": {
+      "false": -64,
+      "misses": -64,
+      "brier": -0.007074068783627728,
+      "rescued": 147,
+      "lost": 83,
+      "avoided_false": 255,
+      "added_false": 191,
+      "blocks": 12,
+      "ci": {
+        "false_per_1000": [
+          -6.114542445759668,
+          -1.4475089827514245
+        ],
+        "misses_per_1000": [
+          -6.114542445759668,
+          -1.4475089827514245
+        ],
+        "brier": [
+          -0.009699861606311021,
+          -0.004801208221660152
+        ]
+      }
+    }
+  },
+  "fixed": {
+    "n": 17751,
+    "wet": 1186,
+    "base": {
+      "n": 17751,
+      "wet": 1186,
+      "hits": 276,
+      "false": 187,
+      "misses": 910,
+      "correct_dry": 16378,
+      "brier": 0.04758410958268434,
+      "alerts": 463
+    },
+    "combo": {
+      "n": 17751,
+      "wet": 1186,
+      "hits": 312,
+      "false": 199,
+      "misses": 874,
+      "correct_dry": 16366,
+      "brier": 0.04712225384192688,
+      "alerts": 511
+    },
+    "equal": {
+      "n": 17751,
+      "wet": 1186,
+      "hits": 281,
+      "false": 182,
+      "misses": 905,
+      "correct_dry": 16383,
+      "brier": 0.04712225384192688,
+      "alerts": 463,
+      "boundary_ties": 0
+    },
+    "delta": {
+      "false": 12,
+      "misses": -36,
+      "brier": -0.00046185574075745944,
+      "rescued": 46,
+      "lost": 10,
+      "avoided_false": 31,
+      "added_false": 43,
+      "blocks": 12,
+      "ci": {
+        "false_per_1000": [
+          -1.0071097298949723,
+          1.6452204989754418
+        ],
+        "misses_per_1000": [
+          -3.1744751827058755,
+          -0.8308096265592732
+        ],
+        "brier": [
+          -0.0008773025377849877,
+          -6.191945599346251e-05
+        ]
+      }
+    },
+    "delta_equal": {
+      "false": -5,
+      "misses": -5,
+      "brier": -0.00046185574075745944,
+      "rescued": 10,
+      "lost": 5,
+      "avoided_false": 27,
+      "added_false": 22,
+      "blocks": 12,
+      "ci": {
+        "false_per_1000": [
+          -0.6174555126293643,
+          0.05495756577886877
+        ],
+        "misses_per_1000": [
+          -0.6174555126293643,
+          0.05495756577886877
+        ],
+        "brier": [
+          -0.0008773025377849877,
+          -6.191945599346251e-05
+        ]
+      }
+    }
+  },
+  "strong": {
+    "n": 17751,
+    "wet": 115,
+    "base": {
+      "n": 17751,
+      "wet": 115,
+      "hits": 72,
+      "false": 653,
+      "misses": 43,
+      "correct_dry": 16983,
+      "brier": 0.005949071616847233,
+      "alerts": 725
+    },
+    "combo": {
+      "n": 17751,
+      "wet": 115,
+      "hits": 73,
+      "false": 656,
+      "misses": 42,
+      "correct_dry": 16980,
+      "brier": 0.005940186595606633,
+      "alerts": 729
+    },
+    "equal": {
+      "n": 17751,
+      "wet": 115,
+      "hits": 74,
+      "false": 651,
+      "misses": 41,
+      "correct_dry": 16985,
+      "brier": 0.005940186595606633,
+      "alerts": 725,
+      "boundary_ties": 0
+    },
+    "delta": {
+      "false": 3,
+      "misses": -1,
+      "brier": -8.885021240600567e-06,
+      "rescued": 4,
+      "lost": 3,
+      "avoided_false": 37,
+      "added_false": 40,
+      "blocks": 12,
+      "ci": {
+        "false_per_1000": [
+          -1.2312134612546441,
+          1.2336111577991133
+        ],
+        "misses_per_1000": [
+          -0.43092549191389684,
+          0.3046320838911643
+        ],
+        "brier": [
+          -3.3209954531559425e-05,
+          1.5076382802331244e-05
+        ]
+      }
+    },
+    "delta_equal": {
+      "false": -2,
+      "misses": -2,
+      "brier": -8.885021240600567e-06,
+      "rescued": 2,
+      "lost": 0,
+      "avoided_false": 18,
+      "added_false": 16,
+      "blocks": 12,
+      "ci": {
+        "false_per_1000": [
+          -0.38713829767906216,
+          0.0
+        ],
+        "misses_per_1000": [
+          -0.38713829767906216,
+          0.0
+        ],
+        "brier": [
+          -3.3209954531559425e-05,
+          1.5076382802331244e-05
+        ]
+      }
+    }
+  },
+  "groups": {
+    "held": {
+      "old_gfs": {
+        "rain": {
+          "n": 3781,
+          "wet": 268,
+          "hits": 48,
+          "false": 81,
+          "misses": 220,
+          "correct_dry": 3432,
+          "brier": 0.05704550018930232
+        }
+      },
+      "wn3": {
+        "rain": {
+          "n": 3781,
+          "wet": 268,
+          "hits": 80,
+          "false": 39,
+          "misses": 188,
+          "correct_dry": 3474,
+          "brier": 0.0463797927218194
+        }
+      },
+      "wn3_reg": {
+        "rain": {
+          "n": 3781,
+          "wet": 268,
+          "hits": 89,
+          "false": 40,
+          "misses": 179,
+          "correct_dry": 3473,
+          "brier": 0.045762560829737946
+        }
+      },
+      "mean": {
+        "rain": {
+          "n": 3781,
+          "wet": 268,
+          "hits": 86,
+          "false": 39,
+          "misses": 182,
+          "correct_dry": 3474,
+          "brier": 0.04605422276516628
+        }
+      },
+      "mean_reg": {
+        "rain": {
+          "n": 3781,
+          "wet": 268,
+          "hits": 88,
+          "false": 41,
+          "misses": 180,
+          "correct_dry": 3472,
+          "brier": 0.04560049602794437
+        }
+      }
+    },
+    "known_area": {
+      "old_gfs": {
+        "rain": {
+          "n": 13970,
+          "wet": 918,
+          "hits": 149,
+          "false": 230,
+          "misses": 769,
+          "correct_dry": 12822,
+          "brier": 0.05401204638258077
+        }
+      },
+      "wn3": {
+        "rain": {
+          "n": 13970,
+          "wet": 918,
+          "hits": 196,
+          "false": 148,
+          "misses": 722,
+          "correct_dry": 12904,
+          "brier": 0.04791005962212102
+        }
+      },
+      "wn3_reg": {
+        "rain": {
+          "n": 13970,
+          "wet": 918,
+          "hits": 223,
+          "false": 159,
+          "misses": 695,
+          "correct_dry": 12893,
+          "brier": 0.04749025665360092
+        }
+      },
+      "mean": {
+        "rain": {
+          "n": 13970,
+          "wet": 918,
+          "hits": 214,
+          "false": 133,
+          "misses": 704,
+          "correct_dry": 12919,
+          "brier": 0.04727443712372766
+        }
+      },
+      "mean_reg": {
+        "rain": {
+          "n": 13970,
+          "wet": 918,
+          "hits": 236,
+          "false": 156,
+          "misses": 682,
+          "correct_dry": 12896,
+          "brier": 0.04703439351947335
+        }
+      }
+    },
+    "since_release": {
+      "old_gfs": {
+        "rain": {
+          "n": 10742,
+          "wet": 872,
+          "hits": 132,
+          "false": 228,
+          "misses": 740,
+          "correct_dry": 9642,
+          "brier": 0.06750484127506523
+        }
+      },
+      "wn3": {
+        "rain": {
+          "n": 10742,
+          "wet": 872,
+          "hits": 162,
+          "false": 137,
+          "misses": 710,
+          "correct_dry": 9733,
+          "brier": 0.059931473261840236
+        }
+      },
+      "wn3_reg": {
+        "rain": {
+          "n": 10742,
+          "wet": 872,
+          "hits": 185,
+          "false": 141,
+          "misses": 687,
+          "correct_dry": 9729,
+          "brier": 0.05931593293723245
+        }
+      },
+      "mean": {
+        "rain": {
+          "n": 10742,
+          "wet": 872,
+          "hits": 186,
+          "false": 121,
+          "misses": 686,
+          "correct_dry": 9749,
+          "brier": 0.05907125291451723
+        }
+      },
+      "mean_reg": {
+        "rain": {
+          "n": 10742,
+          "wet": 872,
+          "hits": 203,
+          "false": 138,
+          "misses": 669,
+          "correct_dry": 9732,
+          "brier": 0.05872778400564117
+        }
+      }
+    },
+    "before_release": {
+      "old_gfs": {
+        "rain": {
+          "n": 7009,
+          "wet": 314,
+          "hits": 65,
+          "false": 83,
+          "misses": 249,
+          "correct_dry": 6612,
+          "brier": 0.03496937069534239
+        }
+      },
+      "wn3": {
+        "rain": {
+          "n": 7009,
+          "wet": 314,
+          "hits": 114,
+          "false": 50,
+          "misses": 200,
+          "correct_dry": 6645,
+          "brier": 0.028660528381158772
+        }
+      },
+      "wn3_reg": {
+        "rain": {
+          "n": 7009,
+          "wet": 314,
+          "hits": 127,
+          "false": 58,
+          "misses": 187,
+          "correct_dry": 6637,
+          "brier": 0.02843420977832687
+        }
+      },
+      "mean": {
+        "rain": {
+          "n": 7009,
+          "wet": 314,
+          "hits": 114,
+          "false": 51,
+          "misses": 200,
+          "correct_dry": 6644,
+          "brier": 0.028536382377774994
+        }
+      },
+      "mean_reg": {
+        "rain": {
+          "n": 7009,
+          "wet": 314,
+          "hits": 121,
+          "false": 59,
+          "misses": 193,
+          "correct_dry": 6636,
+          "brier": 0.02833957728065387
+        }
+      }
+    },
+    "N": {
+      "old_gfs": {
+        "rain": {
+          "n": 1848,
+          "wet": 51,
+          "hits": 3,
+          "false": 5,
+          "misses": 48,
+          "correct_dry": 1792,
+          "brier": 0.02621507918509971
+        }
+      },
+      "wn3": {
+        "rain": {
+          "n": 1848,
+          "wet": 51,
+          "hits": 3,
+          "false": 8,
+          "misses": 48,
+          "correct_dry": 1789,
+          "brier": 0.02651064171381292
+        }
+      },
+      "wn3_reg": {
+        "rain": {
+          "n": 1848,
+          "wet": 51,
+          "hits": 0,
+          "false": 2,
+          "misses": 51,
+          "correct_dry": 1795,
+          "brier": 0.025485847791609218
+        }
+      },
+      "mean": {
+        "rain": {
+          "n": 1848,
+          "wet": 51,
+          "hits": 2,
+          "false": 7,
+          "misses": 49,
+          "correct_dry": 1790,
+          "brier": 0.02596145714492436
+        }
+      },
+      "mean_reg": {
+        "rain": {
+          "n": 1848,
+          "wet": 51,
+          "hits": 0,
+          "false": 2,
+          "misses": 51,
+          "correct_dry": 1795,
+          "brier": 0.025285936222979158
+        }
+      }
+    },
+    "NE": {
+      "old_gfs": {
+        "rain": {
+          "n": 2792,
+          "wet": 83,
+          "hits": 1,
+          "false": 6,
+          "misses": 82,
+          "correct_dry": 2703,
+          "brier": 0.027176740763331864
+        }
+      },
+      "wn3": {
+        "rain": {
+          "n": 2792,
+          "wet": 83,
+          "hits": 4,
+          "false": 3,
+          "misses": 79,
+          "correct_dry": 2706,
+          "brier": 0.025655561381014422
+        }
+      },
+      "wn3_reg": {
+        "rain": {
+          "n": 2792,
+          "wet": 83,
+          "hits": 6,
+          "false": 5,
+          "misses": 77,
+          "correct_dry": 2704,
+          "brier": 0.025630101149078054
+        }
+      },
+      "mean": {
+        "rain": {
+          "n": 2792,
+          "wet": 83,
+          "hits": 3,
+          "false": 2,
+          "misses": 80,
+          "correct_dry": 2707,
+          "brier": 0.02569215168487125
+        }
+      },
+      "mean_reg": {
+        "rain": {
+          "n": 2792,
+          "wet": 83,
+          "hits": 5,
+          "false": 6,
+          "misses": 78,
+          "correct_dry": 2703,
+          "brier": 0.02563657305131187
+        }
+      }
+    },
+    "CO": {
+      "old_gfs": {
+        "rain": {
+          "n": 3730,
+          "wet": 176,
+          "hits": 3,
+          "false": 5,
+          "misses": 173,
+          "correct_dry": 3549,
+          "brier": 0.04249313208431235
+        }
+      },
+      "wn3": {
+        "rain": {
+          "n": 3730,
+          "wet": 176,
+          "hits": 23,
+          "false": 42,
+          "misses": 153,
+          "correct_dry": 3512,
+          "brier": 0.03940875470414085
+        }
+      },
+      "wn3_reg": {
+        "rain": {
+          "n": 3730,
+          "wet": 176,
+          "hits": 16,
+          "false": 17,
+          "misses": 160,
+          "correct_dry": 3537,
+          "brier": 0.03892936004101469
+        }
+      },
+      "mean": {
+        "rain": {
+          "n": 3730,
+          "wet": 176,
+          "hits": 21,
+          "false": 26,
+          "misses": 155,
+          "correct_dry": 3528,
+          "brier": 0.03877414911873259
+        }
+      },
+      "mean_reg": {
+        "rain": {
+          "n": 3730,
+          "wet": 176,
+          "hits": 15,
+          "false": 14,
+          "misses": 161,
+          "correct_dry": 3540,
+          "brier": 0.038626538362513806
+        }
+      }
+    },
+    "SE": {
+      "old_gfs": {
+        "rain": {
+          "n": 4998,
+          "wet": 418,
+          "hits": 31,
+          "false": 64,
+          "misses": 387,
+          "correct_dry": 4516,
+          "brier": 0.06993734070723423
+        }
+      },
+      "wn3": {
+        "rain": {
+          "n": 4998,
+          "wet": 418,
+          "hits": 40,
+          "false": 37,
+          "misses": 378,
+          "correct_dry": 4543,
+          "brier": 0.06382409888547838
+        }
+      },
+      "wn3_reg": {
+        "rain": {
+          "n": 4998,
+          "wet": 418,
+          "hits": 61,
+          "false": 58,
+          "misses": 357,
+          "correct_dry": 4522,
+          "brier": 0.06346688020421429
+        }
+      },
+      "mean": {
+        "rain": {
+          "n": 4998,
+          "wet": 418,
+          "hits": 56,
+          "false": 36,
+          "misses": 362,
+          "correct_dry": 4544,
+          "brier": 0.06325119399679022
+        }
+      },
+      "mean_reg": {
+        "rain": {
+          "n": 4998,
+          "wet": 418,
+          "hits": 71,
+          "false": 54,
+          "misses": 347,
+          "correct_dry": 4526,
+          "brier": 0.06294328533080931
+        }
+      }
+    },
+    "S": {
+      "old_gfs": {
+        "rain": {
+          "n": 4383,
+          "wet": 458,
+          "hits": 159,
+          "false": 231,
+          "misses": 299,
+          "correct_dry": 3694,
+          "brier": 0.07708605660640587
+        }
+      },
+      "wn3": {
+        "rain": {
+          "n": 4383,
+          "wet": 458,
+          "hits": 206,
+          "false": 97,
+          "misses": 252,
+          "correct_dry": 3828,
+          "brier": 0.058876576468912804
+        }
+      },
+      "wn3_reg": {
+        "rain": {
+          "n": 4383,
+          "wet": 458,
+          "hits": 229,
+          "false": 117,
+          "misses": 229,
+          "correct_dry": 3808,
+          "brier": 0.05826969167403069
+        }
+      },
+      "mean": {
+        "rain": {
+          "n": 4383,
+          "wet": 458,
+          "hits": 218,
+          "false": 101,
+          "misses": 240,
+          "correct_dry": 3824,
+          "brier": 0.05797138918018668
+        }
+      },
+      "mean_reg": {
+        "rain": {
+          "n": 4383,
+          "wet": 458,
+          "hits": 233,
+          "false": 121,
+          "misses": 225,
+          "correct_dry": 3804,
+          "brier": 0.05761184181469558
+        }
+      }
+    },
+    "+12": {
+      "old_gfs": {
+        "rain": {
+          "n": 2442,
+          "wet": 155,
+          "hits": 74,
+          "false": 94,
+          "misses": 81,
+          "correct_dry": 2193,
+          "brier": 0.04605120147116261
+        }
+      },
+      "wn3": {
+        "rain": {
+          "n": 2442,
+          "wet": 155,
+          "hits": 52,
+          "false": 35,
+          "misses": 103,
+          "correct_dry": 2252,
+          "brier": 0.04037545833413274
+        }
+      },
+      "wn3_reg": {
+        "rain": {
+          "n": 2442,
+          "wet": 155,
+          "hits": 61,
+          "false": 31,
+          "misses": 94,
+          "correct_dry": 2256,
+          "brier": 0.03899318560343542
+        }
+      },
+      "mean": {
+        "rain": {
+          "n": 2442,
+          "wet": 155,
+          "hits": 62,
+          "false": 29,
+          "misses": 93,
+          "correct_dry": 2258,
+          "brier": 0.03732443464480492
+        }
+      },
+      "mean_reg": {
+        "rain": {
+          "n": 2442,
+          "wet": 155,
+          "hits": 68,
+          "false": 28,
+          "misses": 87,
+          "correct_dry": 2259,
+          "brier": 0.03642276202505593
+        }
+      }
+    },
+    "+18": {
+      "old_gfs": {
+        "rain": {
+          "n": 2391,
+          "wet": 227,
+          "hits": 38,
+          "false": 41,
+          "misses": 189,
+          "correct_dry": 2123,
+          "brier": 0.07418307838250215
+        }
+      },
+      "wn3": {
+        "rain": {
+          "n": 2391,
+          "wet": 227,
+          "hits": 67,
+          "false": 33,
+          "misses": 160,
+          "correct_dry": 2131,
+          "brier": 0.060069630262144506
+        }
+      },
+      "wn3_reg": {
+        "rain": {
+          "n": 2391,
+          "wet": 227,
+          "hits": 75,
+          "false": 37,
+          "misses": 152,
+          "correct_dry": 2127,
+          "brier": 0.05906505889193694
+        }
+      },
+      "mean": {
+        "rain": {
+          "n": 2391,
+          "wet": 227,
+          "hits": 73,
+          "false": 32,
+          "misses": 154,
+          "correct_dry": 2132,
+          "brier": 0.05942215272891816
+        }
+      },
+      "mean_reg": {
+        "rain": {
+          "n": 2391,
+          "wet": 227,
+          "hits": 77,
+          "false": 36,
+          "misses": 150,
+          "correct_dry": 2128,
+          "brier": 0.058662739237891094
+        }
+      }
+    },
+    "+30": {
+      "old_gfs": {
+        "rain": {
+          "n": 2042,
+          "wet": 166,
+          "hits": 26,
+          "false": 12,
+          "misses": 140,
+          "correct_dry": 1864,
+          "brier": 0.05995994638341765
+        }
+      },
+      "wn3": {
+        "rain": {
+          "n": 2042,
+          "wet": 166,
+          "hits": 50,
+          "false": 10,
+          "misses": 116,
+          "correct_dry": 1866,
+          "brier": 0.051744769821396794
+        }
+      },
+      "wn3_reg": {
+        "rain": {
+          "n": 2042,
+          "wet": 166,
+          "hits": 57,
+          "false": 10,
+          "misses": 109,
+          "correct_dry": 1866,
+          "brier": 0.05024508040632641
+        }
+      },
+      "mean": {
+        "rain": {
+          "n": 2042,
+          "wet": 166,
+          "hits": 56,
+          "false": 12,
+          "misses": 110,
+          "correct_dry": 1864,
+          "brier": 0.05057264201468521
+        }
+      },
+      "mean_reg": {
+        "rain": {
+          "n": 2042,
+          "wet": 166,
+          "hits": 61,
+          "false": 11,
+          "misses": 105,
+          "correct_dry": 1865,
+          "brier": 0.04944007474536655
+        }
+      }
+    },
+    "+39": {
+      "old_gfs": {
+        "rain": {
+          "n": 2046,
+          "wet": 94,
+          "hits": 8,
+          "false": 32,
+          "misses": 86,
+          "correct_dry": 1920,
+          "brier": 0.04288129877051657
+        }
+      },
+      "wn3": {
+        "rain": {
+          "n": 2046,
+          "wet": 94,
+          "hits": 5,
+          "false": 10,
+          "misses": 89,
+          "correct_dry": 1942,
+          "brier": 0.038341808102216
+        }
+      },
+      "wn3_reg": {
+        "rain": {
+          "n": 2046,
+          "wet": 94,
+          "hits": 6,
+          "false": 8,
+          "misses": 88,
+          "correct_dry": 1944,
+          "brier": 0.03774736270552049
+        }
+      },
+      "mean": {
+        "rain": {
+          "n": 2046,
+          "wet": 94,
+          "hits": 5,
+          "false": 9,
+          "misses": 89,
+          "correct_dry": 1943,
+          "brier": 0.03789207317851323
+        }
+      },
+      "mean_reg": {
+        "rain": {
+          "n": 2046,
+          "wet": 94,
+          "hits": 6,
+          "false": 9,
+          "misses": 88,
+          "correct_dry": 1943,
+          "brier": 0.03748654441222643
+        }
+      }
+    },
+    "+48": {
+      "old_gfs": {
+        "rain": {
+          "n": 2358,
+          "wet": 147,
+          "hits": 18,
+          "false": 53,
+          "misses": 129,
+          "correct_dry": 2158,
+          "brier": 0.055261178126675206
+        }
+      },
+      "wn3": {
+        "rain": {
+          "n": 2358,
+          "wet": 147,
+          "hits": 20,
+          "false": 36,
+          "misses": 127,
+          "correct_dry": 2175,
+          "brier": 0.05410909890313237
+        }
+      },
+      "wn3_reg": {
+        "rain": {
+          "n": 2358,
+          "wet": 147,
+          "hits": 27,
+          "false": 40,
+          "misses": 120,
+          "correct_dry": 2171,
+          "brier": 0.05454112734953847
+        }
+      },
+      "mean": {
+        "rain": {
+          "n": 2358,
+          "wet": 147,
+          "hits": 21,
+          "false": 30,
+          "misses": 126,
+          "correct_dry": 2181,
+          "brier": 0.05397045087890398
+        }
+      },
+      "mean_reg": {
+        "rain": {
+          "n": 2358,
+          "wet": 147,
+          "hits": 27,
+          "false": 41,
+          "misses": 120,
+          "correct_dry": 2170,
+          "brier": 0.05439164522806603
+        }
+      }
+    },
+    "+57": {
+      "old_gfs": {
+        "rain": {
+          "n": 2458,
+          "wet": 108,
+          "hits": 5,
+          "false": 35,
+          "misses": 103,
+          "correct_dry": 2315,
+          "brier": 0.04401852471934892
+        }
+      },
+      "wn3": {
+        "rain": {
+          "n": 2458,
+          "wet": 108,
+          "hits": 22,
+          "false": 31,
+          "misses": 86,
+          "correct_dry": 2319,
+          "brier": 0.03792842188192838
+        }
+      },
+      "wn3_reg": {
+        "rain": {
+          "n": 2458,
+          "wet": 108,
+          "hits": 17,
+          "false": 33,
+          "misses": 91,
+          "correct_dry": 2317,
+          "brier": 0.039495304018079845
+        }
+      },
+      "mean": {
+        "rain": {
+          "n": 2458,
+          "wet": 108,
+          "hits": 21,
+          "false": 26,
+          "misses": 87,
+          "correct_dry": 2324,
+          "brier": 0.0390134365153606
+        }
+      },
+      "mean_reg": {
+        "rain": {
+          "n": 2458,
+          "wet": 108,
+          "hits": 14,
+          "false": 31,
+          "misses": 94,
+          "correct_dry": 2319,
+          "brier": 0.04049633510158358
+        }
+      }
+    },
+    "+69": {
+      "old_gfs": {
+        "rain": {
+          "n": 1970,
+          "wet": 156,
+          "hits": 18,
+          "false": 12,
+          "misses": 138,
+          "correct_dry": 1802,
+          "brier": 0.06113982666536429
+        }
+      },
+      "wn3": {
+        "rain": {
+          "n": 1970,
+          "wet": 156,
+          "hits": 25,
+          "false": 18,
+          "misses": 131,
+          "correct_dry": 1796,
+          "brier": 0.05445853581594367
+        }
+      },
+      "wn3_reg": {
+        "rain": {
+          "n": 1970,
+          "wet": 156,
+          "hits": 31,
+          "false": 24,
+          "misses": 125,
+          "correct_dry": 1790,
+          "brier": 0.053010815331815134
+        }
+      },
+      "mean": {
+        "rain": {
+          "n": 1970,
+          "wet": 156,
+          "hits": 28,
+          "false": 21,
+          "misses": 128,
+          "correct_dry": 1793,
+          "brier": 0.054106887988868556
+        }
+      },
+      "mean_reg": {
+        "rain": {
+          "n": 1970,
+          "wet": 156,
+          "hits": 35,
+          "false": 25,
+          "misses": 121,
+          "correct_dry": 1789,
+          "brier": 0.052980450250329984
+        }
+      }
+    },
+    "+78": {
+      "old_gfs": {
+        "rain": {
+          "n": 2044,
+          "wet": 133,
+          "hits": 10,
+          "false": 32,
+          "misses": 123,
+          "correct_dry": 1879,
+          "brier": 0.0544453775255482
+        }
+      },
+      "wn3": {
+        "rain": {
+          "n": 2044,
+          "wet": 133,
+          "hits": 35,
+          "false": 14,
+          "misses": 98,
+          "correct_dry": 1897,
+          "brier": 0.0441445121743096
+        }
+      },
+      "wn3_reg": {
+        "rain": {
+          "n": 2044,
+          "wet": 133,
+          "hits": 38,
+          "false": 16,
+          "misses": 95,
+          "correct_dry": 1895,
+          "brier": 0.04406600432401777
+        }
+      },
+      "mean": {
+        "rain": {
+          "n": 2044,
+          "wet": 133,
+          "hits": 34,
+          "false": 13,
+          "misses": 99,
+          "correct_dry": 1898,
+          "brier": 0.04441576816712517
+        }
+      },
+      "mean_reg": {
+        "rain": {
+          "n": 2044,
+          "wet": 133,
+          "hits": 36,
+          "false": 16,
+          "misses": 97,
+          "correct_dry": 1895,
+          "brier": 0.0442553218921919
+        }
+      }
+    },
+    "solar_00": {
+      "old_gfs": {
+        "rain": {
+          "n": 2462,
+          "wet": 155,
+          "hits": 18,
+          "false": 53,
+          "misses": 137,
+          "correct_dry": 2254,
+          "brier": 0.05542027711211765
+        }
+      },
+      "wn3": {
+        "rain": {
+          "n": 2462,
+          "wet": 155,
+          "hits": 21,
+          "false": 37,
+          "misses": 134,
+          "correct_dry": 2270,
+          "brier": 0.05426934222670577
+        }
+      },
+      "wn3_reg": {
+        "rain": {
+          "n": 2462,
+          "wet": 155,
+          "hits": 29,
+          "false": 41,
+          "misses": 126,
+          "correct_dry": 2266,
+          "brier": 0.0546657997155558
+        }
+      },
+      "mean": {
+        "rain": {
+          "n": 2462,
+          "wet": 155,
+          "hits": 22,
+          "false": 31,
+          "misses": 133,
+          "correct_dry": 2276,
+          "brier": 0.054054284534331
+        }
+      },
+      "mean_reg": {
+        "rain": {
+          "n": 2462,
+          "wet": 155,
+          "hits": 29,
+          "false": 42,
+          "misses": 126,
+          "correct_dry": 2265,
+          "brier": 0.05443824656742085
+        }
+      }
+    },
+    "solar_06": {
+      "old_gfs": {
+        "rain": {
+          "n": 6412,
+          "wet": 405,
+          "hits": 41,
+          "false": 79,
+          "misses": 364,
+          "correct_dry": 5928,
+          "brier": 0.05305239513340219
+        }
+      },
+      "wn3": {
+        "rain": {
+          "n": 6412,
+          "wet": 405,
+          "hits": 107,
+          "false": 55,
+          "misses": 298,
+          "correct_dry": 5952,
+          "brier": 0.04478579986054874
+        }
+      },
+      "wn3_reg": {
+        "rain": {
+          "n": 6412,
+          "wet": 405,
+          "hits": 112,
+          "false": 59,
+          "misses": 293,
+          "correct_dry": 5948,
+          "brier": 0.04488374794448475
+        }
+      },
+      "mean": {
+        "rain": {
+          "n": 6412,
+          "wet": 405,
+          "hits": 111,
+          "false": 51,
+          "misses": 294,
+          "correct_dry": 5956,
+          "brier": 0.044926629583382366
+        }
+      },
+      "mean_reg": {
+        "rain": {
+          "n": 6412,
+          "wet": 405,
+          "hits": 111,
+          "false": 58,
+          "misses": 294,
+          "correct_dry": 5949,
+          "brier": 0.04508381574817604
+        }
+      }
+    },
+    "solar_12": {
+      "old_gfs": {
+        "rain": {
+          "n": 4516,
+          "wet": 248,
+          "hits": 82,
+          "false": 125,
+          "misses": 166,
+          "correct_dry": 4143,
+          "brier": 0.04405249567318204
+        }
+      },
+      "wn3": {
+        "rain": {
+          "n": 4516,
+          "wet": 248,
+          "hits": 57,
+          "false": 45,
+          "misses": 191,
+          "correct_dry": 4223,
+          "brier": 0.03904405229272731
+        }
+      },
+      "wn3_reg": {
+        "rain": {
+          "n": 4516,
+          "wet": 248,
+          "hits": 67,
+          "false": 39,
+          "misses": 181,
+          "correct_dry": 4229,
+          "brier": 0.03802534441434676
+        }
+      },
+      "mean": {
+        "rain": {
+          "n": 4516,
+          "wet": 248,
+          "hits": 67,
+          "false": 38,
+          "misses": 181,
+          "correct_dry": 4230,
+          "brier": 0.03718127900303807
+        }
+      },
+      "mean_reg": {
+        "rain": {
+          "n": 4516,
+          "wet": 248,
+          "hits": 74,
+          "false": 37,
+          "misses": 174,
+          "correct_dry": 4231,
+          "brier": 0.03650975330762073
+        }
+      }
+    },
+    "solar_18": {
+      "old_gfs": {
+        "rain": {
+          "n": 4361,
+          "wet": 378,
+          "hits": 56,
+          "false": 54,
+          "misses": 322,
+          "correct_dry": 3929,
+          "brier": 0.06757156016393186
+        }
+      },
+      "wn3": {
+        "rain": {
+          "n": 4361,
+          "wet": 378,
+          "hits": 91,
+          "false": 50,
+          "misses": 287,
+          "correct_dry": 3933,
+          "brier": 0.056767924737510904
+        }
+      },
+      "wn3_reg": {
+        "rain": {
+          "n": 4361,
+          "wet": 378,
+          "hits": 104,
+          "false": 60,
+          "misses": 274,
+          "correct_dry": 3923,
+          "brier": 0.05557507036301753
+        }
+      },
+      "mean": {
+        "rain": {
+          "n": 4361,
+          "wet": 378,
+          "hits": 100,
+          "false": 52,
+          "misses": 278,
+          "correct_dry": 3931,
+          "brier": 0.05629283409852753
+        }
+      },
+      "mean_reg": {
+        "rain": {
+          "n": 4361,
+          "wet": 378,
+          "hits": 110,
+          "false": 60,
+          "misses": 268,
+          "correct_dry": 3923,
+          "brier": 0.05537801361733323
+        }
+      }
+    }
+  },
+  "errors": {
+    "old_gfs": {
+      "false": 311,
+      "known_both": 304,
+      "rain_one_hour_away": 70,
+      "light": {
+        "events": 642,
+        "detected": 65
+      },
+      "intermediate": {
+        "events": 429,
+        "detected": 105
+      },
+      "strong": {
+        "events": 115,
+        "detected": 27
+      },
+      "isolated": {
+        "events": 236,
+        "detected": 12
+      },
+      "longer": {
+        "events": 927,
+        "detected": 182
+      }
+    },
+    "wn3": {
+      "false": 187,
+      "known_both": 183,
+      "rain_one_hour_away": 83,
+      "light": {
+        "events": 642,
+        "detected": 77
+      },
+      "intermediate": {
+        "events": 429,
+        "detected": 145
+      },
+      "strong": {
+        "events": 115,
+        "detected": 54
+      },
+      "isolated": {
+        "events": 236,
+        "detected": 7
+      },
+      "longer": {
+        "events": 927,
+        "detected": 263
+      }
+    },
+    "wn3_reg": {
+      "false": 199,
+      "known_both": 195,
+      "rain_one_hour_away": 83,
+      "light": {
+        "events": 642,
+        "detected": 89
+      },
+      "intermediate": {
+        "events": 429,
+        "detected": 165
+      },
+      "strong": {
+        "events": 115,
+        "detected": 58
+      },
+      "isolated": {
+        "events": 236,
+        "detected": 9
+      },
+      "longer": {
+        "events": 927,
+        "detected": 293
+      }
+    },
+    "mean": {
+      "false": 172,
+      "known_both": 167,
+      "rain_one_hour_away": 76,
+      "light": {
+        "events": 642,
+        "detected": 87
+      },
+      "intermediate": {
+        "events": 429,
+        "detected": 160
+      },
+      "strong": {
+        "events": 115,
+        "detected": 53
+      },
+      "isolated": {
+        "events": 236,
+        "detected": 8
+      },
+      "longer": {
+        "events": 927,
+        "detected": 284
+      }
+    },
+    "mean_reg": {
+      "false": 197,
+      "known_both": 190,
+      "rain_one_hour_away": 88,
+      "light": {
+        "events": 642,
+        "detected": 98
+      },
+      "intermediate": {
+        "events": 429,
+        "detected": 168
+      },
+      "strong": {
+        "events": 115,
+        "detected": 58
+      },
+      "isolated": {
+        "events": 236,
+        "detected": 9
+      },
+      "longer": {
+        "events": 927,
+        "detected": 306
+      }
+    }
+  },
+  "calibration": {
+    "old_gfs": [
+      {
+        "start": 0,
+        "end": 0.01,
+        "n": 1457,
+        "forecast": 0.004646659532209391,
+        "observed": 0.015099519560741249
+      },
+      {
+        "start": 0.01,
+        "end": 0.05,
+        "n": 11690,
+        "forecast": 0.02555236246220088,
+        "observed": 0.024550898203592814
+      },
+      {
+        "start": 0.05,
+        "end": 0.1,
+        "n": 1032,
+        "forecast": 0.0734265602447819,
+        "observed": 0.08236434108527131
+      },
+      {
+        "start": 0.1,
+        "end": 0.2,
+        "n": 2106,
+        "forecast": 0.14261731087110335,
+        "observed": 0.16619183285849953
+      },
+      {
+        "start": 0.2,
+        "end": 0.3,
+        "n": 958,
+        "forecast": 0.24986437580988471,
+        "observed": 0.255741127348643
+      },
+      {
+        "start": 0.3,
+        "end": 0.4,
+        "n": 336,
+        "forecast": 0.3368160034829423,
+        "observed": 0.3601190476190476
+      },
+      {
+        "start": 0.4,
+        "end": 0.5,
+        "n": 172,
+        "forecast": 0.4208495617873682,
+        "observed": 0.4418604651162791
+      }
+    ],
+    "wn3": [
+      {
+        "start": 0.01,
+        "end": 0.05,
+        "n": 13669,
+        "forecast": 0.02475612045058727,
+        "observed": 0.014777964737727705
+      },
+      {
+        "start": 0.05,
+        "end": 0.1,
+        "n": 1624,
+        "forecast": 0.06982596108297279,
+        "observed": 0.1145320197044335
+      },
+      {
+        "start": 0.1,
+        "end": 0.2,
+        "n": 1035,
+        "forecast": 0.14154551318649042,
+        "observed": 0.1961352657004831
+      },
+      {
+        "start": 0.2,
+        "end": 0.3,
+        "n": 504,
+        "forecast": 0.24345135843022989,
+        "observed": 0.26785714285714285
+      },
+      {
+        "start": 0.3,
+        "end": 0.4,
+        "n": 330,
+        "forecast": 0.3470628538166422,
+        "observed": 0.37575757575757573
+      },
+      {
+        "start": 0.4,
+        "end": 0.5,
+        "n": 216,
+        "forecast": 0.4454186591453183,
+        "observed": 0.4537037037037037
+      },
+      {
+        "start": 0.5,
+        "end": 0.6,
+        "n": 156,
+        "forecast": 0.5481316470626643,
+        "observed": 0.5576923076923077
+      },
+      {
+        "start": 0.6,
+        "end": 0.8,
+        "n": 185,
+        "forecast": 0.6815240081881967,
+        "observed": 0.6864864864864865
+      },
+      {
+        "start": 0.8,
+        "end": 1.0,
+        "n": 32,
+        "forecast": 0.8438297180040262,
+        "observed": 0.75
+      }
+    ],
+    "wn3_reg": [
+      {
+        "start": 0.01,
+        "end": 0.05,
+        "n": 13626,
+        "forecast": 0.024816047028557584,
+        "observed": 0.014824600029355643
+      },
+      {
+        "start": 0.05,
+        "end": 0.1,
+        "n": 1652,
+        "forecast": 0.07043192561557247,
+        "observed": 0.11319612590799032
+      },
+      {
+        "start": 0.1,
+        "end": 0.2,
+        "n": 1008,
+        "forecast": 0.1427346807260901,
+        "observed": 0.18353174603174602
+      },
+      {
+        "start": 0.2,
+        "end": 0.3,
+        "n": 557,
+        "forecast": 0.24703028300135266,
+        "observed": 0.2585278276481149
+      },
+      {
+        "start": 0.3,
+        "end": 0.4,
+        "n": 285,
+        "forecast": 0.34894224355593095,
+        "observed": 0.38596491228070173
+      },
+      {
+        "start": 0.4,
+        "end": 0.5,
+        "n": 217,
+        "forecast": 0.44957862511464963,
+        "observed": 0.4608294930875576
+      },
+      {
+        "start": 0.5,
+        "end": 0.6,
+        "n": 152,
+        "forecast": 0.5467170157545262,
+        "observed": 0.5592105263157895
+      },
+      {
+        "start": 0.6,
+        "end": 0.8,
+        "n": 204,
+        "forecast": 0.6891395745902043,
+        "observed": 0.6666666666666666
+      },
+      {
+        "start": 0.8,
+        "end": 1.0,
+        "n": 50,
+        "forecast": 0.8437387163901687,
+        "observed": 0.74
+      }
+    ],
+    "mean": [
+      {
+        "start": 0.01,
+        "end": 0.05,
+        "n": 13659,
+        "forecast": 0.02475307914106659,
+        "observed": 0.014935207555457939
+      },
+      {
+        "start": 0.05,
+        "end": 0.1,
+        "n": 1667,
+        "forecast": 0.07039502714731845,
+        "observed": 0.11457708458308338
+      },
+      {
+        "start": 0.1,
+        "end": 0.2,
+        "n": 1050,
+        "forecast": 0.14029561545311398,
+        "observed": 0.1895238095238095
+      },
+      {
+        "start": 0.2,
+        "end": 0.3,
+        "n": 526,
+        "forecast": 0.24623741093605872,
+        "observed": 0.26996197718631176
+      },
+      {
+        "start": 0.3,
+        "end": 0.4,
+        "n": 254,
+        "forecast": 0.3464094917462226,
+        "observed": 0.3661417322834646
+      },
+      {
+        "start": 0.4,
+        "end": 0.5,
+        "n": 195,
+        "forecast": 0.44396402683452896,
+        "observed": 0.5025641025641026
+      },
+      {
+        "start": 0.5,
+        "end": 0.6,
+        "n": 141,
+        "forecast": 0.5485851199116938,
+        "observed": 0.5390070921985816
+      },
+      {
+        "start": 0.6,
+        "end": 0.8,
+        "n": 182,
+        "forecast": 0.6891852369334787,
+        "observed": 0.6703296703296703
+      },
+      {
+        "start": 0.8,
+        "end": 1.0,
+        "n": 77,
+        "forecast": 0.8620554579448904,
+        "observed": 0.7922077922077922
+      }
+    ],
+    "mean_reg": [
+      {
+        "start": 0.01,
+        "end": 0.05,
+        "n": 13614,
+        "forecast": 0.024955933211203023,
+        "observed": 0.015204936095196122
+      },
+      {
+        "start": 0.05,
+        "end": 0.1,
+        "n": 1691,
+        "forecast": 0.07044465375152696,
+        "observed": 0.10999408633944412
+      },
+      {
+        "start": 0.1,
+        "end": 0.2,
+        "n": 1052,
+        "forecast": 0.14119431464319498,
+        "observed": 0.18250950570342206
+      },
+      {
+        "start": 0.2,
+        "end": 0.3,
+        "n": 525,
+        "forecast": 0.24629496574492463,
+        "observed": 0.2704761904761905
+      },
+      {
+        "start": 0.3,
+        "end": 0.4,
+        "n": 248,
+        "forecast": 0.3433747837099246,
+        "observed": 0.3790322580645161
+      },
+      {
+        "start": 0.4,
+        "end": 0.5,
+        "n": 183,
+        "forecast": 0.44797907800606857,
+        "observed": 0.43169398907103823
+      },
+      {
+        "start": 0.5,
+        "end": 0.6,
+        "n": 150,
+        "forecast": 0.5434205656558837,
+        "observed": 0.5666666666666667
+      },
+      {
+        "start": 0.6,
+        "end": 0.8,
+        "n": 195,
+        "forecast": 0.6956469295709773,
+        "observed": 0.6512820512820513
+      },
+      {
+        "start": 0.8,
+        "end": 1.0,
+        "n": 93,
+        "forecast": 0.8669726461633732,
+        "observed": 0.7956989247311828
+      }
+    ]
+  },
+  "lock_sha256": "acb6ee0ef493ee69fc4fc4ffd06d94f0ea1583ef51d51d0a97473d200d46c18e",
+  "sha256": {
+    "stations.csv": "7df436ffde7226e91ccc8514b286d7587e7dcd0f02e4e501528bac0e1f21f9f5",
+    "gauges.npz": "e7dc2a71f270f3ac2d85898bd1e8f21d8aacd1bd6d6691d24209b9e9035341f3",
+    "bulk/expanded.npz": "519a549ce04500e0aa4fd9f274c595c48a73bf52f68c9cdcdfc64a04c4ac068f",
+    "x3/annual.npz": "e216bb26d6bc6262e62722c4f0f5273f859cac899486addbc8ba6d2bb53ee720",
+    "x3/weather.npz": "a0cc32901cf4224c3755954513b16162ccdb3baf325b587a073cf75429789cb0",
+    "reserva/wn.npz": "c3f1b6740bb9a14a00e597bedcfee300fa94146422259aa63e4dde8702d82691",
+    "reserva/gfs.npz": "4d21bdda28c5431ce11260e5d726f77d13573fc39bca76afd7631cbca00c3d53"
+  }
+}

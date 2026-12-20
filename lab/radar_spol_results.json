@@ -1,0 +1,330 @@
+{
+  "doi": "10.7910/DVN/ZADDNQ",
+  "version": 2,
+  "usable_rate": false,
+  "tracking_dbz": 20,
+  "verification_dbz": 35,
+  "interior_side": 24,
+  "years": {
+    "2015": {
+      "scans": 15802,
+      "first_nominal": "2015-03-01T00:00:00",
+      "last_nominal": "2015-12-31T22:40:00",
+      "invalid_pixels": 8,
+      "invalid_scans": 8,
+      "pairs_15min": 7566,
+      "lead_15min": {
+        "regular": 6119,
+        "evaluated": 6098,
+        "translated": 3563,
+        "scores": {
+          "days": 198,
+          "motion": {
+            "hits": 25970,
+            "false_alarms": 25371,
+            "misses": 23696,
+            "csi": 0.346096
+          },
+          "persistence": {
+            "hits": 17585,
+            "false_alarms": 31775,
+            "misses": 32081,
+            "csi": 0.215923
+          },
+          "delta_csi_day_bootstrap_95": [
+            0.108434,
+            0.150526
+          ]
+        }
+      },
+      "lead_30min": {
+        "regular": 5178,
+        "evaluated": 5154,
+        "translated": 3077,
+        "scores": {
+          "days": 190,
+          "motion": {
+            "hits": 14206,
+            "false_alarms": 32304,
+            "misses": 29285,
+            "csi": 0.187427
+          },
+          "persistence": {
+            "hits": 8124,
+            "false_alarms": 34501,
+            "misses": 35367,
+            "csi": 0.104165
+          },
+          "delta_csi_day_bootstrap_95": [
+            0.067864,
+            0.097804
+          ]
+        }
+      }
+    },
+    "2016": {
+      "scans": 17455,
+      "first_nominal": "2016-01-01T17:25:00",
+      "last_nominal": "2016-12-31T22:29:00",
+      "invalid_pixels": 29,
+      "invalid_scans": 28,
+      "pairs_15min": 7335,
+      "lead_15min": {
+        "regular": 5796,
+        "evaluated": 5762,
+        "translated": 3150,
+        "scores": {
+          "days": 225,
+          "motion": {
+            "hits": 20426,
+            "false_alarms": 21038,
+            "misses": 19381,
+            "csi": 0.335705
+          },
+          "persistence": {
+            "hits": 13984,
+            "false_alarms": 26556,
+            "misses": 25823,
+            "csi": 0.21072
+          },
+          "delta_csi_day_bootstrap_95": [
+            0.10497,
+            0.143493
+          ]
+        }
+      },
+      "lead_30min": {
+        "regular": 4834,
+        "evaluated": 4799,
+        "translated": 2656,
+        "scores": {
+          "days": 215,
+          "motion": {
+            "hits": 10825,
+            "false_alarms": 25171,
+            "misses": 22331,
+            "csi": 0.185592
+          },
+          "persistence": {
+            "hits": 6400,
+            "false_alarms": 27997,
+            "misses": 26756,
+            "csi": 0.104656
+          },
+          "delta_csi_day_bootstrap_95": [
+            0.065218,
+            0.09549
+          ]
+        }
+      }
+    },
+    "2017": {
+      "scans": 16024,
+      "first_nominal": "2017-01-04T11:00:00",
+      "last_nominal": "2017-12-31T23:40:00",
+      "invalid_pixels": 16,
+      "invalid_scans": 16,
+      "pairs_15min": 5952,
+      "lead_15min": {
+        "regular": 4418,
+        "evaluated": 4401,
+        "translated": 2367,
+        "scores": {
+          "days": 186,
+          "motion": {
+            "hits": 14041,
+            "false_alarms": 13024,
+            "misses": 12188,
+            "csi": 0.357705
+          },
+          "persistence": {
+            "hits": 9853,
+            "false_alarms": 16248,
+            "misses": 16376,
+            "csi": 0.231961
+          },
+          "delta_csi_day_bootstrap_95": [
+            0.099324,
+            0.149975
+          ]
+        }
+      },
+      "lead_30min": {
+        "regular": 3367,
+        "evaluated": 3352,
+        "translated": 1799,
+        "scores": {
+          "days": 153,
+          "motion": {
+            "hits": 6484,
+            "false_alarms": 13747,
+            "misses": 12400,
+            "csi": 0.198707
+          },
+          "persistence": {
+            "hits": 3516,
+            "false_alarms": 15194,
+            "misses": 15368,
+            "csi": 0.103175
+          },
+          "delta_csi_day_bootstrap_95": [
+            0.0631,
+            0.127673
+          ]
+        }
+      }
+    },
+    "2018": {
+      "scans": 19917,
+      "first_nominal": "2018-01-01T00:00:00",
+      "last_nominal": "2018-12-31T23:45:00",
+      "invalid_pixels": 38,
+      "invalid_scans": 28,
+      "pairs_15min": 11304,
+      "lead_15min": {
+        "regular": 10094,
+        "evaluated": 10059,
+        "translated": 4906,
+        "scores": {
+          "days": 253,
+          "motion": {
+            "hits": 22922,
+            "false_alarms": 23079,
+            "misses": 22164,
+            "csi": 0.336272
+          },
+          "persistence": {
+            "hits": 18047,
+            "false_alarms": 27178,
+            "misses": 27039,
+            "csi": 0.249737
+          },
+          "delta_csi_day_bootstrap_95": [
+            0.070883,
+            0.102194
+          ]
+        }
+      },
+      "lead_30min": {
+        "regular": 9081,
+        "evaluated": 9044,
+        "translated": 4464,
+        "scores": {
+          "days": 249,
+          "motion": {
+            "hits": 12075,
+            "false_alarms": 29863,
+            "misses": 27800,
+            "csi": 0.173148
+          },
+          "persistence": {
+            "hits": 8225,
+            "false_alarms": 32099,
+            "misses": 31650,
+            "csi": 0.114277
+          },
+          "delta_csi_day_bootstrap_95": [
+            0.046985,
+            0.070556
+          ]
+        }
+      }
+    },
+    "2019": {
+      "scans": 18337,
+      "first_nominal": "2019-01-01T00:00:00",
+      "last_nominal": "2019-12-31T23:45:00",
+      "invalid_pixels": 25,
+      "invalid_scans": 21,
+      "pairs_15min": 8885,
+      "lead_15min": {
+        "regular": 7588,
+        "evaluated": 7553,
+        "translated": 3613,
+        "scores": {
+          "days": 217,
+          "motion": {
+            "hits": 21827,
+            "false_alarms": 20561,
+            "misses": 19962,
+            "csi": 0.350072
+          },
+          "persistence": {
+            "hits": 16438,
+            "false_alarms": 24854,
+            "misses": 25351,
+            "csi": 0.246658
+          },
+          "delta_csi_day_bootstrap_95": [
+            0.081688,
+            0.125107
+          ]
+        }
+      },
+      "lead_30min": {
+        "regular": 6617,
+        "evaluated": 6577,
+        "translated": 3136,
+        "scores": {
+          "days": 206,
+          "motion": {
+            "hits": 11598,
+            "false_alarms": 24960,
+            "misses": 23731,
+            "csi": 0.192373
+          },
+          "persistence": {
+            "hits": 7722,
+            "false_alarms": 27090,
+            "misses": 27607,
+            "csi": 0.123712
+          },
+          "delta_csi_day_bootstrap_95": [
+            0.048797,
+            0.091167
+          ]
+        }
+      }
+    }
+  },
+  "combined": {
+    "scans": 87535,
+    "invalid_scans": 101,
+    "invalid_pixels": 116,
+    "pairs_15min": 41042,
+    "lead_15min": {
+      "regular": 34015,
+      "evaluated": 33873,
+      "translated": 17599,
+      "motion": {
+        "hits": 105186,
+        "false_alarms": 103073,
+        "misses": 97391,
+        "csi": 0.344139
+      },
+      "persistence": {
+        "hits": 75907,
+        "false_alarms": 126611,
+        "misses": 126670,
+        "csi": 0.230589
+      }
+    },
+    "lead_30min": {
+      "regular": 29077,
+      "evaluated": 28926,
+      "translated": 15132,
+      "motion": {
+        "hits": 55188,
+        "false_alarms": 126045,
+        "misses": 115547,
+        "csi": 0.185956
+      },
+      "persistence": {
+        "hits": 33987,
+        "false_alarms": 136881,
+        "misses": 136748,
+        "csi": 0.110485
+      }
+    }
+  }
+}

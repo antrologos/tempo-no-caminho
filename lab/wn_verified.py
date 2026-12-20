@@ -59,9 +59,20 @@ def _select(history, urls, since, counts):
     """Fixar a tentativa mais recente antes de consultar histórico ou medições."""
     selected = {}
     for decision, file, info in history:
+        # Falha sem recebimento não tem seis horários atribuíveis. Contar
+        # consultas por fechamento, sem inventar uma previsão nem sobrescrever
+        # um recibo válido de outra rodada.
+        if since <= decision < LOCK:
+            for error in info.get("errors", []):
+                if error.get("wn3_requested") is True:
+                    counts["wn3_failed_requests"] += 1
+                    if error.get("retry_after"):
+                        counts["wn3_failed_retries"] += 1
         for request in info.get("requests", []):
             if "wn3_receipts" not in request:
                 continue
+            if since <= decision < LOCK and request.get("retry_after"):
+                counts["wn3_successful_retries"] += 1
             receipts = request["wn3_receipts"]
             block = urls.get((info["panel_sha256"], request["url"]))
             if (block is None or file.name != "receipt.json" and not re.fullmatch(r"hindcasts-(gauges|cemaden)-[0-9]{2}\.jsonl\.gz", file.name)
@@ -91,7 +102,7 @@ def _select(history, urls, since, counts):
 
 def _first(history, sites, attempted, since):
     """Preserva o primeiro retorno histórico por bloco, inclusive incompleto ou divergente."""
-    first = {}
+    first, latest = {}, {}
     for decision, path, info in history:
         grouped = defaultdict(list)
         for row in read_batch((decision, path, info), Counter()):
@@ -101,7 +112,13 @@ def _first(history, sites, attempted, since):
             end = utc(row["valid_at"])
             key = site["block"], end
             received = utc(row["retrieved_at"])
-            if key in attempted and since <= end-HOUR and end+HOUR <= received:
+            if end+HOUR > received or end-HOUR < since:
+                continue
+            # O último horário alcançado por qualquer bloco deste painel é
+            # só um diagnóstico de atraso. Nunca autoriza trocar um retorno.
+            panel = site["block"][0]
+            latest[panel] = max(end, latest.get(panel, end))
+            if key in attempted:
                 grouped[key, received].append(row)
         for (key, received), rows in grouped.items():
             rank = received, decision, path.name
@@ -114,7 +131,7 @@ def _first(history, sites, attempted, since):
                     values = {r["point_id"]: (r["values"]["p50_mm"], r["values"]["precipitation_mm"])
                               for r in rows}
                 first[key] = rank, signature, values
-    return first
+    return first, latest
 
 
 def _applications(data, files, panels, sites, slots, since, cut, counts):
@@ -143,6 +160,61 @@ def _applications(data, files, panels, sites, slots, since, cut, counts):
             yield key, (path, value)
 
 
+def assess(data, history, sites, urls, since, cut, counts):
+    """Usar os mesmos recibos e o mesmo primeiro retorno nos dois placares."""
+    selected = _select(_issues(data, history, since, cut), urls, since, counts)
+    ready = {key: value for key, value in selected.items() if key[1]+HOUR < cut}
+    issued = {key: value for key, value in ready.items() if value[1] is not None}
+    first, latest = _first(history, sites, issued, since) if issued else ({}, {})
+    cases = Counter()
+    verified = {}
+    for key in issued:
+        if key not in first:
+            cases["missing_history"] += 1
+            (panel, _), end = key
+            if cut.replace(minute=0, second=0, microsecond=0) - end > 24*HOUR:
+                cases["outside_lookback"] += 1
+            elif panel not in latest or latest[panel] < end:
+                cases["awaiting_history"] += 1
+            else:
+                cases["history_gap"] += 1
+        elif first[key][1] is None:
+            cases["incomplete"] += 1
+        elif first[key][2] is None:
+            cases["changed"] += 1
+        else:
+            verified[key] = first[key]
+    pending = sum(signature is not None and key not in ready
+                  for key, (_, signature) in selected.items())
+    blocks = dict(attempts=len(selected), pending=pending, issued=pending+len(issued),
+                  ready=len(ready), mature_receipts=len(issued), verified=len(verified),
+                  missing_receipt=sum(sig is None for _, sig in selected.values()),
+                  incomplete=cases["incomplete"], changed=cases["changed"],
+                  missing_history=cases["missing_history"],
+                  awaiting_history=cases["awaiting_history"], history_gap=cases["history_gap"],
+                  outside_lookback=cases["outside_lookback"],
+                  verified_rate=ratio(len(verified), len(issued)))
+    return ready, verified, blocks
+
+
+def history_status(blocks, counts):
+    lines = []
+    failures = counts.get("wn3_failed_requests", 0)
+    retries = counts.get("wn3_successful_retries", 0)
+    if failures or retries:
+        lines += [f'A coleta em grupos de dez locais registrou respostas recuperadas na segunda '
+                  f'tentativa ({retries}) e falhas finais ({failures}, incluindo '
+                  f'{counts.get("wn3_failed_retries", 0)} após repetição). '
+                  'As falhas sem resposta ficam fora da contagem de recibos por hora.', ""]
+    if blocks["missing_history"]:
+        lines += [f'Entre os blocos sem histórico, há {blocks["awaiting_history"]} à espera de que o painel '
+                  f'alcance a hora avaliada, {blocks["history_gap"]} em horários já alcançados pelo painel '
+                  f'e {blocks["outside_lookback"]} fora da janela regular de 24 h. '
+                  'A verificação pode começar uma hora após o fim do intervalo. A coleta nacional tem '
+                  'rodadas de seis em seis horas, sujeitas à cota disponível.', ""]
+    return lines
+
+
 def report(data, cut):
     if cut.utcoffset() is None:
         raise ValueError("Corte sem fuso horário")
@@ -152,29 +224,7 @@ def report(data, cut):
     files, panels = batches(data, since-8*HOUR, cut, counts)
     sites, groups, urls = _panels()
     history = [b for b in files["hindcasts"] if panels[b[2]["panel_sha256"]] in op.NETWORK]
-    selected = _select(_issues(data, history, since, cut), urls, since, counts)
-    ready = {key: value for key, value in selected.items() if key[1]+HOUR < cut}
-    issued = {key: value for key, value in ready.items() if value[1] is not None}
-    first = _first(history, sites, issued, since) if issued else {}
-    cases = Counter()
-    verified = {}
-    for key in issued:
-        if key not in first:
-            cases["missing_history"] += 1
-        elif first[key][1] is None:
-            cases["incomplete"] += 1
-        elif first[key][2] is None:
-            cases["changed"] += 1
-        else:
-            verified[key] = first[key][2]
-    pending = sum(signature is not None and key not in ready
-                  for key, (_, signature) in selected.items())
-    blocks = dict(attempts=len(selected), pending=pending, issued=pending+len(issued),
-                  ready=len(ready), mature_receipts=len(issued), verified=len(verified),
-                  missing_receipt=sum(sig is None for _, sig in selected.values()),
-                  incomplete=cases["incomplete"], changed=cases["changed"],
-                  missing_history=cases["missing_history"],
-                  verified_rate=ratio(len(verified), len(issued)))
+    ready, verified, blocks = assess(data, history, sites, urls, since, cut, counts)
     apps = dict(_applications(data, files, panels, sites, ready, since, cut, counts)) if ready else {}
     gauges = op.observations(files, panels, sites, since, cut, counts) if ready else {}
     common, outside, channels = [], [], Counter()
@@ -193,7 +243,7 @@ def report(data, cut):
             if key not in verified or path is None or value is None:
                 outside.append(mm)
                 continue
-            p50, mean = verified[key][point]
+            p50, mean = verified[key][2][point]
             common.append(dict(site=point, end=end, mm=mm, path=path, point=value,
                                wn3_p50=p50, wn3_mean=mean))
             channels[channel] += 1
@@ -220,6 +270,7 @@ def markdown(result):
              f'Dos {b["mature_receipts"]} recibos com prazo vencido, {b["verified"]} coincidiram '
              f'por inteiro, {b["changed"]} divergiram, {b["incomplete"]} tinham retorno incompleto '
              f'e {b["missing_history"]} ficaram sem histórico.', "",
+             *history_status(b, result["counts"]),
              "Usamos a primeira resposta histórica recebida ao menos uma hora após o fim do intervalo. "
              "O Caminho e o Ponto usam a última rodada do mesmo painel a até 30 minutos do recibo, "
              "arquivada antes do início da hora. **Há forte risco de viés** ao reter apenas blocos "

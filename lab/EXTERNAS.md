@@ -54,12 +54,28 @@ O [Open-Meteo](https://open-meteo.com/en/docs/ensemble-api) fornece o resumo `go
 
 Para cada uma das próximas seis horas completas, calculamos uma assinatura SHA-256 do bloco de dez posições, coordenadas de grade, horário, modelo e oito valores por local, sem publicar valores futuros. O bloco fica sem recibo se incompleto ou tardio. A consulta inaugural de dez locais em [1731fdc](https://github.com/antrologos/tempo-no-caminho/commit/1731fdc) usou uma chamada adicional em 20/12/2026 e debitou dez unidades estimadas. As alterações da série são verificadas em [wn_commit.py](wn_commit.py) e [wn_verified.py](wn_verified.py).
 
+Uma rodada nacional completa pode gerar **54 recibos** em nove consultas, antes de descontar sobreposições entre rodadas. Com `LAB_WN_RECEIPTS=1`, o coletor pode repetir uma única consulta transitória por painel de estações durante a rodada. A primeira tentativa e a repetição consomem dez unidades estimadas cada. A repetição exige saldo para concluir a fila nacional, respeita os limites por minuto, hora e dia e não se aplica a HTTP 401, 403 ou 429. Vale a hora real de recebimento da resposta, mesmo ao cruzar a meia-noite. O suplemento posterior continua restrito ao histórico.
+
+Nos manifestos, `retry_after` guarda a causa da primeira falha. Se a consulta terminar sem resposta utilizável, `wn3_requested` identifica a tentativa com recibos. Os dois placares contam essas falhas por consulta em `counts.wn3_failed_requests`, incluindo `wn3_failed_retries` após repetição. `wn3_successful_retries` conta respostas recuperadas, sujeitas à mesma validação dos demais blocos. Sem resposta não há hora real de recebimento para atribuir seis posições. Por isso essas falhas ficam separadas de `blocks.missing_receipt`, que registra posições sem assinatura nas respostas recebidas.
+
 1. Selecionamos a última tentativa antecipada do bloco, sem olhar as observações. Verificamos a hora de fechamento da coleta. O relógio do coletor não certifica o instante de publicação pelo fornecedor.
 2. Depois de uma hora do fim do intervalo, procuramos o primeiro retorno histórico elegível. A assinatura de todo o bloco precisa coincidir. Mudanças, lacunas e ausência de histórico são contabilizadas separadamente. Não se tenta outro retorno para obter um resultado favorável.
 3. Para o bloco confirmado, usamos a última fotografia do mesmo painel com decisão a até 30 minutos do registro e processamento antes da hora avaliada. A precipitação em mm é acumulada nos 60 minutos anteriores ao horário de fim. Exigimos volume medido elegível e previsões comparáveis. Calculamos o erro absoluto médio, os falsos sinais e as perdas nos limiares de 0,2 e 6 mm. As versões, os critérios de cobertura e a seleção dos instrumentos podem afetar os resultados.
 4. **A amostra confirmada pode favorecer situações meteorológicas estáveis.** Qualquer mudança em um dos 80 valores pode eliminar todo o bloco. As taxas de confirmação e os eventos nas horas excluídas ajudam a diagnosticar o viés. O [piloto privado](PROSPECTIVO.md) preserva valores antecipados em uma amostra menor, mesmo se sofrerem revisão. O quadro retrospectivo em [wn_reference.py](wn_reference.py) mede uma série histórica mais ampla, sem exigir identidade com a emissão original.
 
 O P50 é a mediana. Não significa 50% de chance de chover. A média e o P50 pertencem ao mesmo produto. O placar horário acompanha até 30 dias e respeita a reserva de 29/03/2027 do protocolo original. Os resultados podem mudar com correções tardias das observações.
+
+### Por que um recibo já vencido pode aguardar o histórico?
+
+A verificação exige pelo menos uma hora de atraso após o fim do intervalo. O coletor de instrumentos pode rodar a cada duas horas, mas o histórico do WeatherNext 3 acompanha a previsão nacional em janelas de seis horas. A fila do agendador e a cota móvel de 24 horas podem adiar a rodada. Quando as consultas de um painel atravessam a hora cheia, a próxima rodada calcula a janela pelo ponto menos adiantado entre os recebidos. A janela permanece entre 6 e 24 horas, sem chamada adicional. Os dois placares detalham `blocks.missing_history` em três grupos mutuamente exclusivos.
+
+| Campo | Situação no corte do relatório |
+|---|---|
+| `awaiting_history` | Nenhum bloco do mesmo painel chegou à hora avaliada e ela ainda cabe na janela regular de 24 horas. |
+| `history_gap` | O painel já alcançou a hora, mas falta o retorno desse grupo de dez locais dentro da janela. |
+| `outside_lookback` | A hora ficou fora do alcance máximo de 24 horas da próxima consulta regular. |
+
+Por exemplo, no [corte de 20/12/2026 às 20h44 UTC](https://github.com/antrologos/tempo-no-caminho/blob/ba6c6a4/reports/wn_skill.md), os seis recibos iniciais cobriam horas com fim das 18h às 23h UTC. Quatro ainda não podiam ser verificados. Os das 18h e 19h aguardavam o painel do INMET, cujo último histórico chegava às 15h. O uso móvel registrado era de 8.866 das 9.000 unidades estimadas, sem saldo para reservar a rodada nacional de 2.124 unidades. Nenhum desses seis casos constituía uma divergência demonstrada.
 
 ### Conferência sem rede
 

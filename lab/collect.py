@@ -144,8 +144,14 @@ def retry_room(root, now, panel, product, index):
     """Custear nova tentativa sem consumir o restante da rodada em curso."""
     panels = (s.EXTRA,) if panel == s.EXTRA else (s.POINTS, s.STATIONS, s.CEMADEN)
     sizes = {p: (len(s.read_panel(p))+9)//10 for p in panels}
-    reserve = sum(sizes.values()) * COST["history"]
-    products = ("forecast",) if panel == s.EXTRA else PRODUCTS["forecasts"]
+    # Todos os painéis de previsão precedem todos os de histórico. Na fase
+    # histórica, só falta concluir a fila de históricos a partir deste bloco.
+    if product == "history":
+        reserve = 0
+        products = ("history",)
+    else:
+        reserve = sum(sizes.values()) * COST["history"]
+        products = ("forecast",) if panel == s.EXTRA else PRODUCTS["forecasts"]
     for p in panels[panels.index(panel):]:
         for k in products:
             if p == panel and products.index(k) < products.index(product):
@@ -207,11 +213,13 @@ def collect(root, name, hours, fetch=s.get, clock=s.now, compact=False, *, panel
                     result, sha, received = fetch(url)
                 except (URLError, TimeoutError, ConnectionError) as exc:
                     code = getattr(exc, "code", None)
-                    retry = f"HTTP {code}" if code else type(exc).__name__
-                    if (name not in ("forecasts", "observations") or retried or retry not in TRANSIENT or
-                            (name == "forecasts" and not retry_room(root, clock(), panel, product, index))):
+                    reason = f"HTTP {code}" if code else type(exc).__name__
+                    if (not (name in ("forecasts", "observations") or receipts)
+                            or retried or reason not in TRANSIENT
+                            or (COST[product] and not retry_room(root, clock(), panel, product, index))):
                         raise
                     retried = True
+                    retry = reason
                     time.sleep(3)
                     check = clock()
                     quota(root / check.strftime("%Y/%m/%d"), COST[product], check)
@@ -241,6 +249,10 @@ def collect(root, name, hours, fetch=s.get, clock=s.now, compact=False, *, panel
                          "reason": f"HTTP {status}" if status else type(exc).__name__}
                 if product == "history":
                     error.update(requested_at=s.iso(requested), hours=hours)
+                    if receipts:
+                        error["wn3_requested"] = True
+                    if retry:
+                        error["retry_after"] = retry
                 errors.append(error)
                 throttled = status in (401, 403, 429)
     decision = clock()
@@ -286,7 +298,14 @@ def history_hours(root, panel, clock=s.now):
             m = verify(path)
             if not m["records"] or m["panel_sha256"] != s.digest(panel.read_bytes()):
                 continue
-            last = max(row["valid_at"] for row in read(path.with_suffix(".jsonl.gz")))
+            # As consultas de um painel podem atravessar a hora cheia. O
+            # último bloco pode ter uma hora a mais que o primeiro, cuja
+            # lacuna sumiria se usássemos o maior horário de todo o painel.
+            latest = {}
+            for row in read(path.with_suffix(".jsonl.gz")):
+                point = row["point_id"]
+                latest[point] = max(latest.get(point, ""), row["valid_at"])
+            last = min(latest.values())
             end = datetime.fromisoformat(last.replace("Z", "+00:00"))
             return min(24, max(6, (hour-end)//HOUR-1))
     return 6

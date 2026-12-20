@@ -144,6 +144,7 @@ def report(ready, confirmed, apps, gauges, sites, batches, since, cut):
     keys = sorted(confirmed.keys() & apps.keys())
     replay = _replay(keys, apps, batches, sites, since, cut)
     groups = {"forward": [], "pilot": []}
+    regional = []
     for key in keys:
         point, end = key
         app = apps[key]
@@ -164,6 +165,9 @@ def report(ready, confirmed, apps, gauges, sites, batches, since, cut):
             combo = dict(rain=wet, heavy=strong)
         if key not in gauges:
             continue
+        if min(receipt, app["decision"], app["generated"]) >= REGIONAL_START:
+            regional.append(dict(region=sites[point]["region"], mean=mean, p90=qs[-1], rain=rain,
+                                 combo=combo, window=risk.get("window"), mm=gauges[key]))
         groups[phase].append(dict(
             site=point, end=end, mm=gauges[key], rain=rain, heavy=heavy,
             app=app, combo=combo,
@@ -194,6 +198,59 @@ def report(ready, confirmed, apps, gauges, sites, batches, since, cut):
                 source="wn3", model_sha256=s.digest(encode(model)), cutoff=model["cutoff"],
                 transfer=dict(source="gfs_seamless", model="mean", cutoff=combined["cutoff"],
                               model_sha256=s.digest(encode(combined))),
+                regional=regional_report(regional),
                 confirmed=len(confirmed), without_snapshot=len(confirmed)-len(keys),
                 without_gauge=sum(key not in gauges for key in keys),
                 **{phase: summarize(rows) for phase, rows in groups.items()})
+
+
+REGIONAL_START = utc("2026-12-20T23:00:00Z")
+REGIONS = {"Norte": "N", "Nordeste": "NE", "Centro-Oeste": "CO", "Sudeste": "SE", "Sul": "S"}
+
+
+def regional_model(lock, key, region):
+    """Fold the regional intercept and mean effects into the frozen national design."""
+    width, column = {"wn3": (3, 1), "mean": (4, 3)}[key]
+    regions = lock["regions"]
+    i = regions.index(REGIONS[region])
+    model = {"cutoff": lock[key]["cutoff"]}
+    for target in ("rain", "conditional"):
+        b = lock[key][target]
+        if len(b) != width+2*len(regions):
+            raise ValueError("Coeficientes regionais incompatíveis")
+        coef = b[:width]
+        coef[0] += b[width+i]/2
+        coef[column] += b[width+len(regions)+i]/2
+        model[target] = coef
+    return model
+
+
+def regional_report(rows):
+    lock = json.loads(FROZEN.with_name("regional-frozen.json").read_text(encoding="utf-8"))
+    models = {(region, k): regional_model(lock, k, region)
+              for region in REGIONS for k in ("wn3", "mean")}
+    by_region = defaultdict(list)
+    for r in rows:
+        by_region[r["region"]].append(r)
+
+    def compare(sample):
+        out = {}
+        for key, national in (("wn3", "rain"), ("mean", "combo")):
+            pairs, changes = [], []
+            limit = frozen(key)["cutoff"]
+            for row in sample:
+                if row[national] is None:
+                    continue
+                reference = row["rain"] if key == "wn3" else row["combo"]["rain"]
+                values = (row["mean"], row["p90"]) if key == "wn3" else (*row["window"], row["mean"])
+                prob = predict(models[row["region"], key], *values)[0]
+                y = row["mm"] >= .2
+                pairs.append((reference >= limit, prob >= lock[key]["cutoff"], y))
+                changes.append((prob-y)**2 - (reference-y)**2)
+            score = _contrast(pairs, lock[key]["cutoff"])
+            score["regional"] = score.pop("wn3")
+            out[key] = dict(score, reference_cutoff=limit, delta_brier=ratio(sum(changes), len(changes)))
+        return out
+
+    return dict(start=s.iso(REGIONAL_START), model_sha256=s.digest(encode(lock)), all=compare(rows),
+                by_region={k: compare(v) for k, v in sorted(by_region.items())})

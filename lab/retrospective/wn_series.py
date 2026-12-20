@@ -38,13 +38,21 @@ def calendar():
                 yield t, h
 
 
-def fresh_calendar():
-    """Rodadas de quinta-feira às 12 UTC, de 2 de julho a 26 de novembro."""
-    first = np.datetime64("2026-07-02T12", "h")
+def _weekly_pairs(first):
     for i in range(22):
         t = first + np.timedelta64(168*i, "h")
         for h in SLOTS[i % len(SLOTS)]:
             yield t, h
+
+
+def fresh_calendar():
+    """Rodadas de quinta-feira às 12 UTC, de 2 de julho a 26 de novembro."""
+    yield from _weekly_pairs(np.datetime64("2026-07-02T12", "h"))
+
+
+def saturday_calendar():
+    """Reserva de sábado às 06 UTC, com os mesmos prazos das quintas."""
+    yield from _weekly_pairs(np.datetime64("2026-07-04T06", "h"))
 
 
 def cache_paths(folder, t, h):
@@ -131,7 +139,9 @@ def export(path, sites, records, snapshot=SNAPSHOT):
         atomic(path, stream.getvalue())
 
 
-def collect(stations, cache, output, offline=False, fresh=False):
+def collect(stations, cache, output, offline=False, fresh=False, saturdays=False):
+    if fresh and saturdays:
+        raise ValueError("Escolha apenas um calendário")
     now = np.datetime64(datetime.now(timezone.utc).replace(tzinfo=None))
     if now < CUTOFF:
         raise ValueError("Apenas histórico encerrado há pelo menos uma hora")
@@ -140,9 +150,15 @@ def collect(stations, cache, output, offline=False, fresh=False):
     digest = hashlib.sha256(np.stack((y, x)).astype('<i4').tobytes()).hexdigest()
     folder = cache / SNAPSHOT / digest
     records = {}
-    schedule = tuple(fresh_calendar() if fresh else calendar())
-    limit = FRESH_MAX_BYTES if fresh else MAX_BYTES
-    ledger = folder / "remaining-12Z" if fresh else None
+    if saturdays:
+        schedule = tuple(saturday_calendar())
+        limit, ledger = FRESH_MAX_BYTES, folder / "remaining-06Z"
+    elif fresh:
+        schedule = tuple(fresh_calendar())
+        limit, ledger = FRESH_MAX_BYTES, folder / "remaining-12Z"
+    else:
+        schedule = tuple(calendar())
+        limit, ledger = MAX_BYTES, None
     budget = [int(ledger.read_text()) if ledger is not None and ledger.exists() else limit]
     if not 0 <= budget[0] <= limit:
         raise ValueError("Saldo de leitura inválido")
@@ -188,8 +204,11 @@ def collect(stations, cache, output, offline=False, fresh=False):
             failures = 0
         records[t, h] = [checked(np.load(path, allow_pickle=False), len(y)) for path in paths]
         if not offline:
-            export(output, sites, records)
+            if not saturdays:
+                export(output, sites, records)
             print(len(records), t, h, limit-budget[0], flush=True)
+    if saturdays and len(records) != len(schedule):
+        raise ValueError(f"Reserva incompleta: {len(records)} de {len(schedule)} mapas")
     if not records:
         raise ValueError("Nenhuma rodada completa")
     export(output, sites, records)
@@ -200,5 +219,7 @@ if __name__ == '__main__':
     for flag in ("stations", "output", "cache"):
         cli.add_argument(f"--{flag}", type=Path, required=True)
     cli.add_argument("--offline", action="store_true")
-    cli.add_argument("--fresh", action="store_true", help="Quintas-feiras de julho a novembro de 2026 às 12 UTC")
+    schedules = cli.add_mutually_exclusive_group()
+    schedules.add_argument("--fresh", action="store_true", help="Quintas-feiras de julho a novembro de 2026 às 12 UTC")
+    schedules.add_argument("--saturdays", action="store_true", help="Sábados de julho a novembro de 2026 às 06 UTC")
     collect(**vars(cli.parse_args()))

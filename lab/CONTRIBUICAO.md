@@ -54,3 +54,7 @@ python3 -m lab.wn_skill --data "$DATABASE/data" --output "$DATABASE/reports"
 Medições do INMET, Cemaden/MCTI e NOAA. Google DeepMind WeatherNext 3 via [Open-Meteo](https://open-meteo.com/). Dados históricos sob [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), com horários alinhados e métricas calculadas pelo laboratório.
 
 © 2024-6 Google LLC, whose machine learning models were used to create the experimental data made available under the following licence terms https://storage.googleapis.com/weathernext-public/terms-of-use.pdf. This data is intended for experimental modelling only and is not intended, validated, or approved for real world use.
+
+## Comparação futura por região
+
+Desde as 23 UTC de 20/12/2026, o relatório reserva uma seção para os [coeficientes regionais](retrospective/regional-frozen.json) fixados antes da [prova dos sábados](retrospective/REGIOES.md). Só são elegíveis recibos e previsões abertas registrados a partir desse instante. O WeatherNext 3 isolado tem o mesmo limite de 45% nas duas versões. Na combinação com GFS Seamless o limite é 46% na versão nacional e 45% na regional. A janela temporal e a máscara de verificação são as mesmas dentro de cada comparação. O JSON registra as diferenças de falsos avisos, perdas e Brier no total e por região em `verified.shadow.regional`. A comparação continua experimental.

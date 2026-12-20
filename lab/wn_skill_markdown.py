@@ -1,5 +1,5 @@
 """Apresentação pública do diagnóstico de percentis e sinais incrementais."""
-from . import paired_sources as paired, wn_reference
+from . import paired_sources as paired, wn_reference, wn_verified
 from .paired_sources import fmt, pct
 from .science.archive import CORE, ENSEMBLES
 from .wn_skill_scores import LEVELS
@@ -200,6 +200,21 @@ def _shadow(r):
             lines.append(f'| {label} | {pct(c["cutoff"])} | {c["n"]} | {c["events"]} | '
                          f'{old["false_alarms"]} | {new["false_alarms"]} | {old["misses"]} | {new["misses"]} |')
         lines.append("")
+    region = r["regional"]
+    lines += ["#### O ajuste regional melhora a previsão de chuva?", "",
+              f'Previsões novas desde {region["start"]}. Cada linha usa os mesmos locais e horas '
+              'para as duas regras. As diferenças são do regional menos o nacional. '
+              'O JSON mostra também as cinco regiões quando há medições.', "",
+              "| Fonte | Pares | Chuvas | Δ falsos | Δ perdas | Δ Brier |",
+              "|---|---:|---:|---:|---:|---:|"]
+    for k, label in (("wn3", "WeatherNext 3"), ("mean", "WeatherNext 3 e GFS Seamless")):
+        row = region["all"][k]
+        if row["n"]:
+            lines.append(f'| {label} | {row["n"]} | {row["events"]} | {row["delta_false"]:+d} | '
+                         f'{row["delta_misses"]:+d} | {fmt(row["delta_brier"],6)} |')
+        else:
+            lines.append(f"| {label} | 0 | — | — | — | — |")
+    lines.append("")
     return lines + ["Caminho a 30% usa a probabilidade arquivada de cada evento. As outras referências reproduzem "
                     "os sinais de intensidade dos dois apps com fontes abertas na estação. Uma pancada breve pode "
                     "gerar um sinal forte e acumular menos de 6 mm na hora. O ensaio não inclui Google Weather, GPS "
@@ -228,6 +243,7 @@ def markdown(result):
         "## Consulta antecipada com recibo confirmado", "",
         f'{receipts} Há {b["pending"]} recibos pendentes e {b["missing_receipt"]} tentativas sem recibo. '
         f'As tentativas maduras abrangem {v["opportunities"]} combinações de estação e hora.', "",
+        *wn_verified.history_status(b, result["counts"]),
         "**Risco de viés de seleção.** A mudança de um único campo em uma das dez estações elimina o bloco. "
         "Isso pode favorecer tempo estável. O relógio do coletor não certifica a emissão do fornecedor. "
         "A decisão aberta precisa estar a até 30 minutos do recibo.", "",

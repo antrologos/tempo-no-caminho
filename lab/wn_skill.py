@@ -10,26 +10,13 @@ from .collect import HOUR, atomic, encode
 from .prospective import NOTICE
 from .route_eval import measured, probability
 from .science.archive import CORE, ENSEMBLES, batches, numeric, read_batch, utc
-from .science.metrics import ratio
 from .science.report import horizon
 from .wn_skill_markdown import markdown
 
 
-def _confirmed(history, sites, issued, since):
+def _confirmed(history, sites, verified):
     """Reler os percentis apenas do retorno exato que passou pelo verificador de blocos."""
-    first = receipts._first(history, sites, issued, since) if issued else {}
-    counts = Counter()
-    matched = {}
-    for key in issued:
-        if key not in first:
-            counts["missing_history"] += 1
-            continue
-        rank, signature, values = first[key]
-        if values is None:
-            counts["incomplete" if signature is None else "changed"] += 1
-            continue
-        matched[key] = rank, signature
-
+    matched = {key: (rank, signature) for key, (rank, signature, _) in verified.items()}
     # _first retorna P50 e média. O acervo pode conter vários retornos para
     # a mesma hora, inclusive um anterior aos demais com decisão posterior.
     batches_needed = {(rank[1], rank[2]) for rank, _ in matched.values()}
@@ -57,21 +44,7 @@ def _confirmed(history, sites, issued, since):
                 confirmed[index] = tuple(v[f"p{q}_mm"] for q in scores.LEVELS), v["precipitation_mm"]
     if len(confirmed) != wn_commit.N*len(matched):
         raise ValueError("Não foi possível recuperar todos os blocos confirmados")
-    return confirmed, dict(verified=len(matched), verified_rate=ratio(len(matched), len(issued)),
-                           **{k: counts[k] for k in ("missing_history", "incomplete", "changed")})
-
-
-def _prospective(data, history, sites, urls, since, cut, counts):
-    window = [b for b in history if b[0] >= since-8*HOUR]
-    attempts = receipts._select(receipts._issues(data, window, since, cut), urls, since, counts)
-    ready = {k: v for k, v in attempts.items() if k[1]+HOUR < cut}
-    issued = {k: v for k, v in ready.items() if v[1] is not None}
-    pending = sum(sig is not None and key not in ready for key, (_, sig) in attempts.items())
-    confirmed, stats = _confirmed(window, sites, issued, since)
-    blocks = dict(attempts=len(attempts), ready=len(ready), mature_receipts=len(issued),
-                  issued=pending+len(issued), pending=pending,
-                  missing_receipt=sum(sig is None for _, sig in attempts.values()), **stats)
-    return ready, confirmed, blocks
+    return confirmed
 
 
 def _retrospective(history, panels, sites, counts):
@@ -153,7 +126,9 @@ def report(data, cut):
     files, panels = batches(data, start-72*HOUR, cut, counts)
     sites, _, urls = receipts._panels()
     history = [b for b in files["hindcasts"] if panels[b[2]["panel_sha256"]] in op.NETWORK]
-    ready, confirmed, blocks = _prospective(data, history, sites, urls, since, cut, counts)
+    window = [b for b in history if b[0] >= since-8*HOUR]
+    ready, verified, blocks = receipts.assess(data, window, sites, urls, since, cut, counts)
+    confirmed = _confirmed(window, sites, verified)
     retrospective = _retrospective(history, panels, sites, counts)
     latest, contemporary = _applications(data, files, panels, sites, ready, start, cut, counts)
     observations = op.observations(files, panels, sites, start, cut, counts)

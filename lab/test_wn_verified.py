@@ -105,7 +105,28 @@ class ReceiptTests(TestCase):
         pending = self.report(END+H)
         self.assertEqual(pending["blocks"]["pending"], 1)
         self.assertEqual(pending["blocks"]["mature_receipts"], 0)
-        self.assertEqual(self.report()["blocks"]["missing_history"], 1)
+        report = self.report()
+        self.assertEqual(report["blocks"]["missing_history"], 1)
+        self.assertEqual(report["blocks"]["awaiting_history"], 1)
+        self.assertIn("à espera", wn.markdown(report))
+
+    def test_missing_history_distinguishes_lag_gap_and_regular_window(self):
+        self.record(self.sig)
+        self.archive(panel=s.CEMADEN)
+        # Um painel diferente já alcançou a hora. O do recibo ainda não.
+        def breakdown(cut):
+            b = self.report(cut)["blocks"]
+            missing = tuple(b[k] for k in ("awaiting_history", "history_gap", "outside_lookback"))
+            self.assertEqual(sum(missing), b["missing_history"])
+            self.assertEqual(b["verified"], 0)
+            return missing
+
+        self.assertEqual(breakdown(END+2*H), (1, 0, 0))
+        # O mesmo painel agora contém um horário posterior ao que falta.
+        self.archive(history(received=END+2*H, end=END+H), delay=2*H)
+        self.assertEqual(breakdown(END+3*H), (0, 1, 0))
+        self.assertEqual(breakdown(END+24*H+H/2), (0, 1, 0))
+        self.assertEqual(breakdown(END+25*H), (0, 0, 1))
 
     def test_missing_receipt_and_historical_alone_never_verify(self):
         self.archive()

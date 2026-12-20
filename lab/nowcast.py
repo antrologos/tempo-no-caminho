@@ -16,6 +16,7 @@ from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
 from . import agora, goes_rain, lightning, radar_br, shadow, short_storm, sources as s
+from . import blu as blu_map, nowcast_coverage as coverage, pulse
 from .collect import atomic, encode
 from .science.archive import numeric, utc
 from .science.metrics import Scores
@@ -72,12 +73,12 @@ def blu_failure(exc):
 
 
 def fetch_blu():
-    req = Request(BLU, headers={'User-Agent':
-        'TempoNoCaminho/1.0 (https://github.com/antrologos/tempo-no-caminho)'})
-    for attempt in (1, 2):
+    for attempt, url in enumerate((BLU, blu_map.URL), 1):
+        req = Request(url, headers={'User-Agent':
+            'TempoNoCaminho/1.0 (https://github.com/antrologos/tempo-no-caminho)'})
         try:
             with urlopen(req, timeout=15) as response:
-                if response.geturl() != BLU or response.status != 200:
+                if response.geturl() != url or response.status != 200:
                     raise ValueError('Origem AlertaBlu inesperada')
                 return response.read(MAX_PAGE+1)
         except (OSError, HTTPException) as exc:
@@ -92,6 +93,8 @@ def parse_blu(raw, received):
     """Somente colunas explícitas, com hora local de leitura e valores em mm."""
     if len(raw) > MAX_PAGE:
         raise ValueError('Página excessiva')
+    if raw.lstrip().startswith(b'['):
+        return blu_map.parse(raw, received, NEIGHBORHOODS)
     tables = re.findall(r'<table\b[^>]*\bid="tabela_pluvio_stations"[^>]*>(.*?)</table>',
                         raw.decode(), re.S)
     if len(tables) != 1:
@@ -267,7 +270,8 @@ def issue(folder, cache, *, clock=s.now, fetch=fetch_blu, goes=None, radar=radar
         received = clock()
         gauges = parse_blu(raw, received)
         blu = dict(status='received' if gauges else 'empty', retrieved=s.iso(received),
-                   sha256=s.digest(raw), rows=gauges)
+                   sha256=s.digest(raw), rows=gauges,
+                   source='map' if raw.lstrip().startswith(b'[') else 'table')
     except FAILURES as exc:
         gauges = {}
         blu = dict(status=blu_failure(exc), rows={})
@@ -282,25 +286,32 @@ def issue(folder, cache, *, clock=s.now, fetch=fetch_blu, goes=None, radar=radar
     # de margem. A verificação usa outra previsão, na grade fixa dos sensores.
     immediate = clock().replace(second=0, microsecond=0)+2*MIN
     rows = {}
+    ahead = {t: {} for t in coverage.starts(start)}
     for point in SITES:
         gauge = gauges.get(point, {})
         last = gauge.get('mm', {}).get('15') if gauge and utc(gauge['end']) >= decision-STEP else None
         row = dict(last_15_mm=last, flashes=counts.get(point))
         live = dict(last_15_mm=last)
         for name, source in frames.items():
-            row[name], live[name] = projections(source, point, (start, immediate))
+            row[name], live[name], *later = projections(source, point, (start, immediate, *ahead))
+            for bucket, result in zip(ahead.values(), later, strict=True):
+                bucket.setdefault(point, {})[name] = result
         row['combined'] = {str(m): combined(row, m) for m in DURATIONS}
         row['immediate'] = {str(m): combined(live, m) for m in DURATIONS}
         for kind in ('immediate', 'combined'):
             row[kind+'_glm'] = {k: electrical_signal(mm, row['flashes']) for k, mm in row[kind].items()}
         rows[point] = row
     strong = short_storm.issue(meta, rows, decision)
+    extra = dict(advance=dict(model=coverage.MODEL,
+                              targets={s.iso(t): coverage.pack(v) for t, v in ahead.items()}))
+    if start.minute == 0:
+        extra['pulse'] = pulse.issue(frames['goes'], shadow.SITES, decision)
     closed = clock()
     if not entered <= decision <= closed <= min(start-MIN, immediate):
         return 'missed_deadline'
     shadow.seal(path, dict(name=NAME, panel=PANEL, decision=s.iso(decision),
                            sealed=s.iso(closed), start=s.iso(start), immediate=s.iso(immediate),
-                           sources=meta, rows=rows, short_storm=strong))
+                           sources=meta, rows=rows, short_storm=strong, **extra))
     return 'issued'
 
 
@@ -429,12 +440,25 @@ def report(folder, now, data=None):
                   scores={area: short_storm.windows() for area in groups})
     status = {name: Counter() for name in ('blu', 'glm', 'goes', 'radar')}
     issues = 0
+    direct, advance = {}, {}
+    showers = pulse.window() if national is not None else None
     first = latest = None
     for doc in issued(folder, begin, now):
         start = utc(doc['start'])
         issues += 1
         first = first or start
         latest = doc
+        if 'advance' in doc:
+            coverage.collect(advance, doc)
+            direct[start] = {m: {point for point, r in doc['rows'].items()
+                                 if r['combined'][m] is not None} for m in ('15', '60')}
+        event = doc.get('pulse', {})
+        if (showers is not None and event.get('model') == pulse.MODEL
+                and not start.minute and start+120*MIN <= now):
+            for point in shadow.SITES:
+                previous, current, following = (shadow.observation(national, point, start+i*MIN)
+                                                for i in (0, 60, 120))
+                pulse.add(showers, event['rows'][point], previous, current, following)
         trial = doc.get('short_storm', {})
         eligible = trial.get('model') == short_storm.MODEL
         if eligible:
@@ -471,9 +495,15 @@ def report(folder, now, data=None):
     # só é devido se já tiver sido emitido, pois o quarto atual ainda está aberto.
     last = max(next_slot(now)-STEP, utc(latest['start'])) if latest else None
     slots = ((last-first)//STEP)+1 if first else 0
+    def measure(point, end, minutes):
+        if point in NEIGHBORHOODS:
+            return blu_amount(municipal, point, end-minutes*MIN, minutes)
+        return shadow.observation(national, point, end) if national is not None else None
+
+    extra = coverage.summarize(advance, direct, last, now, SITES, NEIGHBORHOODS, measure)
     return dict(experiment=NAME, since=s.iso(begin), as_of=s.iso(now), publish_allowed=False,
                 first_start=s.iso(first) if first else None, slots=slots, missing_slots=slots-issues,
-                issues=issues, sources=status, scores=blocks, latest=latest, short_storm=strong)
+                issues=issues, sources=status, scores=blocks, latest=latest, short_storm=strong, advance=extra, pulse=showers)
 
 
 def markdown(result):
@@ -541,6 +571,9 @@ def markdown(result):
                 lines.append(f"| {duration} | {labels[name]} | {item['measured']} / {item['closed']} "
                              f"| {item['available']} | {item['common']} | {pair('mae')} | {pair('hits')} "
                              f"| {pair('false_alarms')} | {pair('misses')} |")
+    lines += coverage.markdown(result['advance'])
+    if result['pulse'] is not None:
+        lines += pulse.markdown(result['pulse'])
     lines += short_storm.markdown(result['short_storm'])
     lines += ['', 'As janelas se sobrepõem e os bairros são próximos. A contagem de pares não representa '
               'tempestades independentes. [Método e limites](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/IMEDIATO.md)', '']
