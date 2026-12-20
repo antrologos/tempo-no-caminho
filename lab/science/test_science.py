@@ -200,6 +200,29 @@ class ArchiveTests(TestCase):
         self.assertEqual(get(report, "crps_mm", "coverage"), 0)
         self.assertIsNone(get(report, "crps_mm", "mean_crps"))
 
+    def test_operational_hours_do_not_displace_regular_forecasts(self):
+        site = sources.stations()[0]
+        point = site["point_id"]
+        rain = dict(observation(True, precipitation_mm=2), point_id=point,
+                    station_id=site["inmet_id"] or site["wmo_id"], distance_km=0)
+        self.save("inmet", [rain], panel=sources.STATIONS)
+        # +13 e +12, com lotes fechados aos 30 minutos, caem na mesma
+        # faixa de 6–12 h de antecedência em relação ao início da chuva.
+        regular = END - 11.5*H
+        rows = [dict(forecast(m, precipitation_mm=2), point_id=point,
+                     retrieved_at=sources.iso(regular)) for m in sources.MODELS]
+        self.save("forecasts", rows, regular, "gauges-00", sources.STATIONS)
+        before = evaluate_archive(self.root, END+72*H, train=True)
+        self.assertEqual(before["experiments"]["rain_ge_0.2mm"]["windows"]["test"]["n"], 1)
+        earlier = regular - H
+        extra = [dict(forecast(m, precipitation_mm=0), point_id=point,
+                      retrieved_at=sources.iso(earlier), operational_only=True) for m in sources.MODELS]
+        self.save("forecasts", extra, earlier, "gauges-23", sources.STATIONS)
+        after = evaluate_archive(self.root, END+72*H, train=True)
+        self.assertEqual(after["counts"]["operational_only"], len(extra))
+        for field in ("scores", "seasonal", "experiments", "inventory"):
+            self.assertEqual(after[field], before[field])
+
     def test_historical_stations_and_wis2_quality(self):
         gauge = dict(observation(True, precipitation_mm=3), source="NOAA-GHCNh", model="GHCNh",
                      station_id="BRM00081682", interval_start=sources.iso(END-H))

@@ -71,7 +71,9 @@ As comparações em `experiments` usam as mesmas oportunidades com todas as fam�
 
 O fluxo mensal roda `python3 -m lab.science --train --regions` com o diretório de dados e a saída configurados. O campo `outside_region` reserva cada uma das cinco macrorregiões para o teste final, em rodadas independentes. As estações reservadas não entram no ajuste nem no cálculo dos pesos. O teste fora da região avalia a transferência dos parâmetros nacionais. Se faltarem exemplos, cada rodada registra as janelas insuficientes.
 
-Na chuva, o treino compara as janelas comuns aos painéis de corredores e estações do INMET, com fins de intervalo de 1 a 12, 19 a 24, 43 a 48 e 67 a 72 horas após a hora UTC de referência. A hora já iniciada continua excluída. O diagnóstico individual mantém todas as horas coletadas, com os painéis separados.
+Na chuva, o treino conserva as janelas originais dos painéis de corredores e estações do INMET, com fins de intervalo de 1 a 12, 19 a 24, 43 a 48 e 67 a 72 horas após a hora UTC de referência. A hora já iniciada continua excluída.
+
+O coletor marca com `operational_only: true` as horas 13 a 18 adicionais das 50 estações do INMET e dos 40 pluviômetros originais do Cemaden. O relatório científico registra a quantidade em `counts.operational_only` e as exclui antes de escolher a primeira emissão de cada faixa de antecedência. Assim, uma previsão adicional não desloca uma previsão do desenho original no treino, no inventário nem nos diagnósticos. As janelas dos corredores e do painel complementar permanecem iguais.
 
 `best_match` serve de referência no placar individual e nas comparações pareadas. A estimação de pesos exclui esse agregador. Cada variante determinística e seu conjunto ficam em ensaios separados para evitar contar duas vezes a mesma família.
 

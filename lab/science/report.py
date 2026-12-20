@@ -151,6 +151,11 @@ def forecast_frames(batch, cutoff, counts, inventory):
     decision = batch[0]
     frames = defaultdict(dict)
     for row in read_batch(batch, counts):
+        # Uma emissão extra pode antecipar a regular na mesma faixa.
+        # Excluí-la antes da escolha da primeira emissão preserva o ensaio.
+        if row.get("operational_only"):
+            counts["operational_only"] += 1
+            continue
         end = utc(row["valid_at"])
         if decision >= end:
             counts["not_prospective"] += 1

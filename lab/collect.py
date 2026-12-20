@@ -16,8 +16,9 @@ from urllib.error import HTTPError, URLError
 from . import sources as s
 
 HOUR = timedelta(hours=1)
-# Janelas de horas inteiras. Emissões sucessivas a cada seis horas cobrem o dia.
-ENDS = (*range(1,13), *range(19,25), *range(43,49), *range(67,73))
+# Fins dos intervalos desde a hora UTC de início do lote de estações.
+ENDS = (*range(1, 25), *range(43, 49), *range(67, 73))
+OPERATIONAL_ONLY = range(13, 19)  # ampliação exclusiva da avaliação operacional
 
 # Unidades conservadoras estimadas por lote de dez pontos, por produto.
 COST = {"forecast": 45, "ensemble": 122, "history": 10, "awc": 0}
@@ -115,12 +116,14 @@ def quota(directory, cost, now, pause=time.sleep):
     atomic(path, encode(ledger))
 
 
-def keep_hours(rows, selected):
+def keep_hours(rows, selected, *, operational_only=()):
     """Conservar vizinhos temporais do mesmo lote, sem criar previsões extras."""
     volumes = {(r["point_id"],r["model"],r["valid_at"]):r["values"].get("precipitation_mm")
                for r in rows if r["model"] in s.MODELS and r["model"] != "best_match"}
     kept = [r for r in rows if r["valid_at"] in selected]
     for r in kept:
+        if r["valid_at"] in operational_only:
+            r["operational_only"] = True
         if r["model"] not in s.MODELS or r["model"] == "best_match":
             continue
         end = datetime.fromisoformat(r["valid_at"].replace("Z","+00:00"))
@@ -182,8 +185,6 @@ def collect(root, name, hours, fetch=s.get, clock=s.now, compact=False, *, panel
         if path.exists():
             return verify(path)
     pts = s.stations() if panel == s.STATIONS else s.read_panel(panel) if extra else s.points()
-    target = started.replace(minute=0, second=0, microsecond=0)
-    selected = {s.iso(target + h * HOUR) for h in ENDS}
     rows, requests, errors = [], [], []
     throttled = retried = False
     products = ("forecast",) if panel == s.EXTRA and name == "forecasts" else PRODUCTS[name]
@@ -240,7 +241,10 @@ def collect(root, name, hours, fetch=s.get, clock=s.now, compact=False, *, panel
         # Um lote pode cruzar a hora cheia. Não incluir previsões já vencidas.
         rows = [row for row in rows if row["valid_at"] > s.iso(decision)]
         if extra and panel != s.EXTRA:
-            rows = keep_hours(rows, selected)
+            target = started.replace(minute=0, second=0, microsecond=0)
+            selected = {s.iso(target + h * HOUR) for h in ENDS}
+            additional = {s.iso(target + h * HOUR) for h in OPERATIONAL_ONLY}
+            rows = keep_hours(rows, selected, operational_only=additional)
     return save(path, name, rows, requests, errors, decision, panel=panel)
 
 

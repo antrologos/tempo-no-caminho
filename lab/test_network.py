@@ -54,8 +54,7 @@ class Network(TestCase):
         self.assertEqual(len(set(p["point_id"] for p in sites+s.points())), 180)
         self.assertEqual(len({(p["latitude"], p["longitude"]) for p in sites}), 150)
         self.assertEqual(len({p["wigos_id"] for p in s.stations()}), 50)
-        self.assertEqual(len({e for e in c.ENDS}), 30)
-        self.assertEqual(len({e % 6 for e in c.ENDS if e > 66}), 6)
+        self.assertEqual(c.ENDS, (*range(1, 25), *range(43, 49), *range(67, 73)))
 
     def test_zero_trace_gaps_revisions_duplicates_and_cutoff(self):
         self.batch("inmet-wis2-01.json", [(0,2,{}),(1,None,{}),(2,.1,{}),(3,None,{"qc":1}),
@@ -212,18 +211,49 @@ class Network(TestCase):
         self.assertEqual(len(calls), 1)
         self.assertEqual(result["errors"][0]["reason"], "HTTP 429")
 
-    def test_horizons_kept_for_new_points(self):
-        def fake(product,batch,result,received):
+    def test_station_hours_without_additional_requests(self):
+        def fake(product, batch, result, received):
+            model = "ecmwf_ifs" if product == "forecast" else "ensemble_gfs_seamless"
             for p in batch:
-                for h in range(1,73):
-                    yield dict(point_id=p["point_id"], quality="ok", model=product,
+                for h in range(1, 73):
+                    yield dict(point_id=p["point_id"], quality="ok", model=model,
+                               values={"precipitation_mm": h},
                                valid_at=s.iso(NOW+h*HOUR), retrieved_at=s.iso(received))
-        with patch("lab.sources.om_records",fake), patch("lab.collect.quota"):
-            m = c.collect(self.root,"forecasts",72,fetch=lambda url: ({},"sha",NOW),
-                          clock=lambda: NOW,panel=s.CEMADEN)
-            self.assertEqual(m["records"],40*2*30)
-            self.assertEqual(m["panel_file"], "cemaden.csv")
-            self.assertEqual(m["points"],40)
+        for panel in (s.STATIONS, s.CEMADEN, s.POINTS, s.EXTRA):
+            with self.subTest(panel=panel.name), patch("lab.sources.om_records", fake), \
+                    patch("lab.collect.quota") as charge:
+                root = self.root / panel.stem
+                # O lote do INMET atravessa uma hora cheia. +1 já venceu,
+                # mas a janela adicional ainda deve ser relativa ao início.
+                received = NOW+HOUR if panel == s.STATIONS else NOW
+                start = iter([NOW])
+                m = c.collect(root, "forecasts", 72, fetch=lambda url: ({}, "sha", received),
+                              clock=lambda: next(start, received), panel=panel)
+                sites = s.read_panel(panel)
+                station_panel = panel in (s.STATIONS, s.CEMADEN)
+                products = ("forecast",) if panel == s.EXTRA else ("forecast", "ensemble")
+                expected_urls = [s.url_for(k, sites[i:i+10], 72) for k in products
+                                 for i in range(0, len(sites), 10)]
+                self.assertEqual([r["url"] for r in m["requests"]], expected_urls)
+                self.assertEqual([call.args[1] for call in charge.call_args_list],
+                                 [c.COST[k] for k in products for _ in range(len(sites)//10)])
+                hours = set(c.ENDS if station_panel else range(1, 73))
+                if panel == s.STATIONS:
+                    hours.remove(1)
+                extra = set(range(13, 19)) if station_panel else set()
+                self.assertEqual(m["records"], len(sites)*len(products)*len(hours))
+                self.assertEqual((m["panel_file"], m["points"]), (panel.name, len(sites)))
+                rows = list(c.read(next(root.rglob("*.jsonl.gz"))))
+                for model in m["models"]:
+                    values = {r["values"]["precipitation_mm"]: r for r in rows
+                              if r["model"] == model and r["point_id"] == sites[0]["point_id"]}
+                    self.assertEqual(set(values), hours)
+                    self.assertEqual({h for h, r in values.items() if r.get("operational_only")}, extra)
+                    if station_panel and model == "ecmwf_ifs":
+                        self.assertEqual(values[24]["next_mm"], 25)
+                        self.assertEqual(values[43]["previous_mm"], 42)
+                        self.assertNotIn("next_mm", values[12])
+                        self.assertNotIn("previous_mm", values[19])
 
     def test_classifying_simultaneous_gaps(self):
         self.batch("inmet-wis2-02.json", [(0,None,{}),(1,0,{}),(2,None,{"bad":1})])

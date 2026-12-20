@@ -3,12 +3,16 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 import json
 from pathlib import Path
 
 from . import operational as op, sources as s
 from .collect import HOUR, atomic, encode, read
+from .route_observations import missing_index, missing_reason
+from .route_report import audit_csv, markdown
+from .route_panel import EXPANDED
 from .science.archive import batches, numeric, utc
 from .science.metrics import Scores, ratio
 
@@ -30,11 +34,23 @@ FIRST = datetime(2026, 12, 19, 6, tzinfo=s.UTC)  # primeira janela do arquivo op
 STEP = 6 * HOUR
 ALERT = .30
 EVENTS = {"rain": ("pop", .2), "heavy": ("p6", 6)}
+MAX_AGE = 2 * STEP
+# A lista ampliada e a nova regra foram definidas depois de inspecionar o histórico.
+PROSPECTIVE = datetime(2026, 12, 20, 18, tzinfo=s.UTC)
+
+
+@dataclass
+class Snapshot:
+    decision: datetime
+    generated: datetime
+    version: tuple[str, str]
+    rows: dict
 
 
 def forecasts(files, panels, archive, sites, counts, cutoff):
     """Lê apenas resultados congelados, sem recriar previsões nem escolher pelo desfecho."""
-    selected = {}
+    selected = defaultdict(list)
+    needed = {point for _, stops in ROUTES + EXPANDED for point, _ in stops}
     for decision, raw, info in files["forecasts"]:
         departure = FIRST + ((decision - FIRST) // STEP + 1) * STEP
         if departure >= cutoff:
@@ -60,37 +76,66 @@ def forecasts(files, panels, archive, sites, counts, cutoff):
         if generated >= departure or generated - decision > HOUR/2:
             counts["late_or_replayed"] += 1
             continue
-        # Uma só rodada por rede na saída. Não preencher lacunas com previsões antigas.
-        key = departure, source
-        if key in selected:
-            counts["superseded"] += 1
-        selected[key] = (meta, payload)
-    needed = {point for _, stops in ROUTES for point, _ in stops}
-    values = {}
-    for (departure, source), (meta, path) in selected.items():
+        snapshot = Snapshot(decision, generated, (meta["release"], meta["engine"]), {})
         seen = set()
-        for row in read(path):
+        for row in read(payload):
             point, end = row["point"], utc(row["end"])
             if (point not in sites or sites[point]["region"] != row["region"]
                     or sites[point]["network"] != source or (point, end) in seen
                     or end.minute or end.second or end.microsecond
-                    or end-HOUR < utc(meta["decision_at"])):
+                    or end-HOUR < decision):
                 raise ValueError("ponto ou hora incompatível no arquivo operacional")
             seen.add((point, end))
-            if point not in needed or not departure < end <= departure + STEP:
+            if point not in needed or not departure < end <= departure + MAX_AGE:
                 continue
-            values[point, end] = row["app"]
+            snapshot.rows[point, end] = row["app"]
         if len(seen) != meta["records"]:
             raise ValueError("contagem de previsões divergente")
-    counts["snapshots"] = len(selected)
-    return values, {key: (meta["release"], meta["engine"]) for key, (meta, _) in selected.items()}
+        counts["snapshots"] += 1
+        # A rodada anterior pode prever a mesma hora. Nunca deslocar a hora prevista.
+        for start in (departure, departure + STEP):
+            if start < cutoff and start - decision <= MAX_AGE:
+                selected[start, source].append(snapshot)
+    return selected
 
 
-def measured(obs, point, source, end):
+def probability(value):
+    p = numeric(value, 0)
+    return p if p is not None and p <= 1 else None
+
+
+def select(candidates, departure, sources):
+    """Fixar a versão pelo horário e pela rede antes de consultar as medições."""
+    available = {src: candidates.get((departure, src), ()) for src in sources}
+    primary = {src: seq[-1] for src, seq in available.items()
+               if seq and departure - seq[-1].decision <= STEP}
+    versions = {item.version for item in primary.values()}
+    if len(versions) > 1:
+        return {}, {}, True
+    latest = max((seq[-1] for seq in available.values() if seq),
+                 key=lambda x: (x.decision, x.generated, x.version), default=None)
+    if not latest:
+        return {}, {}, False
+    compatible = {src: [x for x in reversed(seq) if x.version == latest.version]
+                  for src, seq in available.items()}
+    return primary, compatible, False
+
+
+def choose(primary, compatible, key, field):
+    """Manter inclusive uma probabilidade zero. Só preencher um valor ausente ou inválido."""
+    for item in compatible:
+        p = probability(item.rows.get(key, {}).get(field))
+        if p is not None:
+            return p, item, item is not primary
+    return None, None, False
+
+
+def measured(obs, point, source, end, site):
     channels = (source, "NOAA-GHCNh") if source == "INMET" else (source,)
     for channel in channels:
         row = obs.get((point, channel, end))
-        if row:
+        expected = site.get("station_id") if source == "CEMADEN" else site.get("inmet_id") or site.get("wmo_id")
+        if row and expected and row.station == expected and row.observed == end:
             mm = numeric(row.values.get("precipitation_mm"), 0)
             if mm is not None and mm <= 500:
                 return mm, channel
@@ -102,20 +147,20 @@ class Score:
 
     def __init__(self):
         self.points = Scores(ALERT)
+        self.partial_points = Scores(ALERT)
         self.trips = Counter()
         self.errors = []
 
     def add(self, stops, probabilities, observed, threshold):
-        warned, wet = [], []
+        warned, wet, pairs = [], [], []
         missing_forecast = missing_observation = False
         self.trips["scheduled"] += 1
         for (_, offset), p, mm in zip(stops, probabilities, observed, strict=True):
-            p = numeric(p, 0)
-            if p is not None and p > 1:
-                p = None
+            p = probability(p)
             mm = numeric(mm, 0)
             y = int(mm >= threshold) if mm is not None and mm <= 500 else None
             self.points.add(p, y)
+            pairs.append((p, y))
             missing_forecast |= p is None
             missing_observation |= y is None
             if p is not None and p >= ALERT:
@@ -127,6 +172,14 @@ class Score:
         self.trips["missing_forecast"] += missing_forecast
         self.trips["missing_observation"] += missing_observation
         if missing_observation or missing_forecast:
+            cause = ("missing_both" if missing_observation and missing_forecast else
+                     "only_missing_forecast" if missing_forecast else "only_missing_observation")
+            self.trips[cause] += 1
+            partial = any(p is not None and y is not None for p, y in pairs)
+            self.trips["partial" if partial else "no_pairs"] += 1
+            if partial:
+                for p, y in pairs:
+                    self.partial_points.add(p, y)
             return
         self.trips["complete"] += 1
         if wet and warned:
@@ -141,119 +194,150 @@ class Score:
             self.trips["correct_negatives"] += 1
 
     def summary(self):
-        t, p, errors = self.trips, self.points.summary(), self.errors
+        t, errors = self.trips, self.errors
         return {
             **{k: t[k] for k in ("scheduled", "complete", "missing_forecast", "missing_observation",
                 "hits", "misses", "false_alarms", "correct_negatives", "hits_without_shared_stop",
-                "unforecast_wet_points")},
+                "partial", "no_pairs", "only_missing_forecast", "only_missing_observation",
+                "missing_both", "unforecast_wet_points")},
             "coverage": ratio(t["complete"], t["scheduled"]),
             "false_alarm_ratio": ratio(t["false_alarms"], t["hits"] + t["false_alarms"]),
             "miss_rate": ratio(t["misses"], t["hits"] + t["misses"]),
             "first_encounter": {"n": len(errors), "bias_h": ratio(sum(errors), len(errors)),
                                 "mae_h": ratio(sum(map(abs, errors)), len(errors))},
-            "checkpoints": {k: p[k] for k in ("opportunities", "forecasts", "observations", "n",
-                "coverage", "hits", "false_alarms", "misses", "correct_negatives", "brier")},
+            "checkpoints": point_summary(self.points),
+            "partial_checkpoints": point_summary(self.partial_points),
         }
 
 
-def evaluate(data, archive, clock=s.now, days=30):
-    cutoff = clock()
-    since = max(FIRST, cutoff - timedelta(days=days))
-    counts = Counter()
-    files, panels = batches(data, since-STEP, cutoff, counts)
-    sites = {p["point_id"]: dict(p, network=op.NETWORK[panel.name])
-             for panel in (s.STATIONS, s.CEMADEN) for p in s.read_panel(panel)}
-    values, versions = forecasts(files, panels, archive, sites, counts, cutoff)
-    obs = op.observations(files, panels, sites, since, cutoff, counts)
-    totals = {event: Score() for event in EVENTS}
+def point_summary(score):
+    result = score.summary()
+    return {k: result[k] for k in ("opportunities", "forecasts", "observations", "n",
+            "coverage", "hits", "false_alarms", "misses", "correct_negatives", "brier")}
+
+
+def new_scores():
+    return {event: Score() for event in EVENTS}
+
+
+def summaries(scores):
+    return {event: score.summary() for event, score in scores.items()}
+
+
+def evaluate_panel(panel, design, start, cutoff, sites, candidates, obs, gaps, audit):
+    totals, strict, prospective, recovered = (new_scores() for _ in range(4))
+    counts, missing = Counter(), Counter()
+    coverage = defaultdict(lambda: dict(opportunities=0, forecasts=0, observations=0,
+                                      n=0, fallback=0, channels=Counter(), missing=Counter()))
     by_engine = defaultdict(Score)
     routes = []
-    start = FIRST + ((since-FIRST) // STEP) * STEP
-    if start < since:
-        start += STEP
-    for name, stops in ROUTES:
+    for name, stops in design:
         region, = {sites[p]["region"] for p, _ in stops}
-        scores = {event: Score() for event in EVENTS}
+        sources = [sites[p]["network"] for p, _ in stops]
+        scores = new_scores()
         departure = start
         while departure < cutoff:
             if departure + (stops[-1][1] + 1)*HOUR >= cutoff:
                 counts["pending_trips"] += 1
                 break
-            observations, inputs, engines = [], [], set()
-            for point, offset in stops:
+            primary, compatible, mixed = select(candidates, departure, sources)
+            if mixed:
+                counts["mixed_engine_trips"] += 1
+            measurements, inputs = [], []
+            for (point, offset), source in zip(stops, sources, strict=True):
                 end = departure + (offset + 1)*HOUR
-                source = sites[point]["network"]
-                mm, channel = measured(obs, point, source, end)
+                key = point, end
+                predictions = {event: choose(primary.get(source), compatible.get(source, ()), key, field)
+                               for event, (field, _) in EVENTS.items()}
+                inputs.append(predictions)
+                mm, channel = measured(obs, point, source, end, sites[point])
+                measurements.append(mm)
+                reason = None if channel else missing_reason(gaps, point, end, cutoff)
                 if channel:
                     counts[channel] += 1
-                observations.append(mm)
-                inputs.append(values.get((point, end), {}))
-                engines.add(versions.get((departure, source)))
-            if len(engines - {None}) > 1:
-                counts["mixed_engine_trips"] += 1
-                inputs = [{} for _ in stops]
-            for event, (field, threshold) in EVENTS.items():
-                probabilities = [app.get(field) for app in inputs]
+                else:
+                    missing[reason] += 1
+                p, _, backup = predictions["rain"]
+                for group in (("region", region), ("network", source),
+                              ("region_network", region, source), ("station", point),
+                              ("daily", departure.date().isoformat(), region, source)):
+                    row = coverage[group]
+                    row["opportunities"] += 1
+                    row["forecasts"] += p is not None
+                    row["observations"] += mm is not None
+                    row["n"] += p is not None and mm is not None
+                    row["fallback"] += backup
+                    row["channels" if channel else "missing"][channel or reason] += 1
+                if audit is not None:
+                    for event, (prob, item, fallback) in predictions.items():
+                        audit.append(dict(panel=panel, route=name, departure=s.iso(departure),
+                            prospective=departure >= PROSPECTIVE, point=point, region=region,
+                            network=source, start=s.iso(end-HOUR), end=s.iso(end), mm=mm,
+                            channel=channel, missing=reason, event=event, probability=prob,
+                            fallback=fallback, mixed_versions=mixed,
+                            decision=s.iso(item.decision) if item else None,
+                            generated=s.iso(item.generated) if item else None,
+                            age_h=round((departure-item.decision)/HOUR, 4) if item else None,
+                            release=item.version[0] if item else None,
+                            engine=item.version[1] if item else None))
+            for event, (_, threshold) in EVENTS.items():
+                selected = [row[event] for row in inputs]
+                probabilities = [p for p, _, _ in selected]
+                original = [None if backup else p for p, _, backup in selected]
+                strict[event].add(stops, original, measurements, threshold)
                 for score in (totals[event], scores[event]):
-                    score.add(stops, probabilities, observations, threshold)
-                if len(engines) == 1 and None not in engines:
-                    release, engine = next(iter(engines))
-                    by_engine[release, engine, event].add(stops, probabilities, observations, threshold)
+                    score.add(stops, probabilities, measurements, threshold)
+                if departure >= PROSPECTIVE:
+                    prospective[event].add(stops, probabilities, measurements, threshold)
+                if any(backup for _, _, backup in selected) and all(
+                        p is not None and mm is not None for p, mm in zip(probabilities, measurements, strict=True)):
+                    recovered[event].add(stops, probabilities, measurements, threshold)
+                # Manter as lacunas no denominador de cada versão identificada.
+                if all(compatible.get(source) for source in sources):
+                    release, engine = compatible[sources[0]][0].version
+                    by_engine[release, engine, event].add(stops, probabilities, measurements, threshold)
+                counts[event + "_fallback"] += sum(backup for _, _, backup in selected)
+                counts[event + "_fallback_pairs"] += sum(
+                    backup and mm is not None for (_, _, backup), mm in zip(selected, measurements, strict=True))
             departure += STEP
-        routes.append(dict(name=name, region=region, stops=stops,
-                           **{k: score.summary() for k, score in scores.items()}))
-    return dict(schema=1, since=s.iso(since), as_of=s.iso(cutoff), status="descriptive_only",
-                publish_allowed=False, counts=counts, alert=ALERT,
-                thresholds_mm={k:v for k, (_, v) in EVENTS.items()}, routes=routes,
-                totals={k:score.summary() for k, score in totals.items()},
+        routes.append(dict(name=name, region=region, stops=stops, **summaries(scores)))
+    sections = defaultdict(list)
+    for (dimension, *key), values in sorted(coverage.items()):
+        fields = {"region": ("region",), "network": ("network",),
+                  "region_network": ("region", "network"), "station": ("point",),
+                  "daily": ("date", "region", "network")}[dimension]
+        row = dict(zip(fields, key, strict=True))
+        if dimension == "station":
+            site = sites[row["point"]]
+            row.update(name=site["name"], region=site["region"], network=site["network"])
+        sections[dimension].append(dict(**row, **values))
+    return dict(counts=counts, missing_reasons=missing, coverage=sections,
+                totals=summaries(totals), strict_totals=summaries(strict),
+                prospective=summaries(prospective), recovered=summaries(recovered), routes=routes,
                 by_engine=[dict(release=release, engine=engine, event=event, **score.summary())
                            for (release, engine, event), score in sorted(by_engine.items())])
 
 
-def markdown(report):
-    def fmt(value):
-        return "—" if value is None else f"{value:.2f}".replace(".", ",")
-
-    def events(t, key):
-        return str(t[key]) if t["complete"] else "—"
-
-    lines = ["# Chuva em passagens simuladas", "",
-             f'Janela de {report["since"]} até {report["as_of"]}. Horas UTC. '
-             'Dez sequências de estações públicas, sem GPS dos usuários.', "",
-             "Só entram no placar saídas com previsão e medição em todos os pontos. "
-             "A cobertura inclui saídas sem dados no denominador. Um aviso exige ao menos 30% "
-             "em algum ponto. O evento exige chuva medida em algum dos horários de passagem.", "",
-             "| Chuva na hora | Completas / previstas no calendário | Com aviso e chuva | Falsos | Perdas | Sem aviso e sem chuva |",
-             "|---|---:|---:|---:|---:|---:|"]
-    for event, label in (("rain", "≥ 0,2 mm"), ("heavy", "≥ 6 mm")):
-        t = report["totals"][event]
-        lines.append(f'| {label} | {t["complete"]}/{t["scheduled"]} | {events(t,"hits")} | '
-                     f'{events(t,"false_alarms")} | {events(t,"misses")} | {events(t,"correct_negatives")} |')
-    rain = report["totals"]["rain"]
-    p, first = rain["checkpoints"], rain["first_encounter"]
-    lines += ["", f'Para chuva de 0,2 mm ou mais, houve {p["n"]}/{p["opportunities"]} pares de ponto e hora. '
-              f'Faltou previsão em {rain["missing_forecast"]} saídas e medição em {rain["missing_observation"]}. '
-              'As lacunas podem coincidir.', "",
-              (f'Entre os pares válidos houve {p["false_alarms"]} avisos falsos e {p["misses"]} perdas. '
-               if p["n"] else "Ainda não há pares válidos. ") +
-              f'Em {rain["unforecast_wet_points"]} passagens com chuva medida faltou previsão.', "",
-              (f'Em {first["n"]} saídas houve aviso e chuva, das quais {rain["hits_without_shared_stop"]} '
-               f'sem coincidência de ponto. A diferença absoluta média entre o primeiro aviso e o primeiro '
-               f'ponto com chuva foi de {fmt(first["mae_h"])} h. A hora exata de início é desconhecida.'
-               if first["n"] else "Ainda não há saídas completas com aviso e chuva para comparar horários."), "",
-              "Os números descrevem o painel e incluem versões distintas. Há dependência entre episódios. "
-              "O ensaio não mede a precisão da navegação, o trecho entre estações ou a rede viária inteira. "
-              "As leituras do Cemaden são provisórias. Nenhum peso é alterado.", "",
-              "## Por percurso · chuva de pelo menos 0,2 mm", "",
-              "| Região | Percurso | Completas / programadas | Falsos | Perdas | Pares de ponto e hora |",
-              "|---|---|---:|---:|---:|---:|"]
-    for route in report["routes"]:
-        r = route["rain"]
-        p = r["checkpoints"]
-        lines.append(f'| {route["region"]} | {route["name"]} | {r["complete"]}/{r["scheduled"]} | '
-                     f'{events(r,"false_alarms")} | {events(r,"misses")} | {p["n"]}/{p["opportunities"]} |')
-    return "\n".join([*lines, "", "[Métricas completas](routes.json) · "
-                      "[Método e fontes](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/ROTA.md)", ""])
+def evaluate(data, archive, clock=s.now, days=30, audit=None):
+    cutoff = clock()
+    since = max(FIRST, cutoff - timedelta(days=days))
+    counts = Counter()
+    files, panels = batches(data, since-MAX_AGE, cutoff, counts)
+    sites = {p["point_id"]: dict(p, network=op.NETWORK[panel.name])
+             for panel in (s.STATIONS, s.CEMADEN) for p in s.read_panel(panel)}
+    candidates = forecasts(files, panels, archive, sites, counts, cutoff)
+    obs = op.observations(files, panels, sites, since, cutoff, counts)
+    gaps = missing_index(files, since, cutoff, sites)
+    start = FIRST + ((since-FIRST) // STEP) * STEP
+    if start < since:
+        start += STEP
+    args = start, cutoff, sites, candidates, obs, gaps, audit
+    base = evaluate_panel("original", ROUTES, *args)
+    base["counts"].update(counts)
+    return dict(schema=2, since=s.iso(since), as_of=s.iso(cutoff), status="descriptive_only",
+                prospective_since=s.iso(PROSPECTIVE), max_age_h=MAX_AGE/HOUR,
+                publish_allowed=False, alert=ALERT, thresholds_mm={k:v for k, (_, v) in EVENTS.items()},
+                **base, expanded=evaluate_panel("expanded", EXPANDED, *args))
 
 
 def main():
@@ -261,10 +345,14 @@ def main():
     parser.add_argument("--data", type=Path, default=Path("lab/data"))
     parser.add_argument("--output", type=Path, default=Path("lab/reports"))
     parser.add_argument("--benchmarks", type=Path, help="Fotografias geradas por lab.operational")
+    parser.add_argument("--as-of", type=utc, help="Corte ISO 8601 com fuso, exclusivo")
     args = parser.parse_args()
-    report = evaluate(args.data, args.benchmarks or args.data.parent / "benchmarks")
+    audit = []
+    report = evaluate(args.data, args.benchmarks or args.data.parent / "benchmarks",
+                      clock=lambda: args.as_of or s.now(), audit=audit)
     atomic(args.output/"routes.json", encode(report))
     atomic(args.output/"routes.md", markdown(report).encode("utf8"))
+    atomic(args.output/"routes-audit.csv", audit_csv(audit))
     print(report["totals"]["rain"])
 
 

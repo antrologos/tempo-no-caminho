@@ -1,6 +1,8 @@
 """Teste sem rede das passagens simuladas e da elegibilidade temporal."""
 from datetime import timedelta
+import csv
 import gzip
+from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -45,6 +47,23 @@ class RouteTests(TestCase):
         self.assertIsNone(t["false_alarm_ratio"])
         self.assertIsNone(t["first_encounter"]["bias_h"])
 
+    def test_partial_and_unpaired_do_not_count_as_complete(self):
+        score = routes.Score()
+        score.add(STOPS, [.6, .4], [1, 0], .2)       # completo
+        score.add(STOPS, [0, None], [.2, 0], .2)     # previsão ausente
+        score.add(STOPS, [.3, 0], [0, None], .2)     # observação ausente
+        score.add(STOPS, [None, 0], [None, 0], .2)   # lacunas no mesmo ponto
+        score.add(STOPS, [None, .5], [1, None], .2)  # nenhum par no mesmo ponto
+        t = score.summary()
+        self.assertEqual((t["scheduled"], t["complete"], t["partial"], t["no_pairs"]), (5, 1, 3, 1))
+        self.assertEqual((t["only_missing_forecast"], t["only_missing_observation"], t["missing_both"]),
+                         (1, 1, 2))
+        self.assertEqual((t["hits"], t["misses"], t["false_alarms"], t["correct_negatives"]), (1, 0, 0, 0))
+        self.assertEqual((t["checkpoints"]["opportunities"], t["checkpoints"]["n"]), (10, 5))
+        partial = t["partial_checkpoints"]
+        self.assertEqual((partial["opportunities"], partial["n"], partial["coverage"]), (6, 3, .5))
+        self.assertEqual((partial["misses"], partial["false_alarms"], partial["correct_negatives"]), (1, 1, 1))
+
     def test_hit_wrong_place_and_timing(self):
         score = routes.Score()
         score.add(STOPS, [.30, 0], [0, .2], .2)
@@ -66,7 +85,7 @@ class RouteTests(TestCase):
         self.data = Path(work.name)/"data"
         self.archive = Path(work.name)/"benchmarks"
 
-    def snapshot(self, decision, delay, suffix="1", pop=.4):
+    def snapshot(self, decision, delay, suffix="1", pop=.4, version=("test", "test")):
         rows, predicted = [], []
         for point, offset in STOPS:
             end = START + (offset+1)*H
@@ -83,7 +102,7 @@ class RouteTests(TestCase):
         collect.atomic(target.with_suffix(".jsonl.gz"), content)
         collect.atomic(target, collect.encode(dict(schema=1, input=info["sha256"], panel="stations.csv",
                       generated_at=s.iso(decision+delay), decision_at=s.iso(decision),
-                      release="test", engine="test", records=len(predicted), sha256=s.digest(content))))
+                      release=version[0], engine=version[1], records=len(predicted), sha256=s.digest(content))))
         return target
 
     def observe(self, reject=False):
@@ -97,11 +116,122 @@ class RouteTests(TestCase):
                              values={"precipitation_mm":.2 if offset else 0}))
         collect.save(self.data/"inmet-01.json", "inmet", rows, [], [], START+5*H, panel=s.STATIONS)
 
-    def result(self, at=START+5*H+timedelta(minutes=20)):
+    def report(self, at=START+5*H+timedelta(minutes=20)):
         report = routes.evaluate(self.data, self.archive, clock=lambda:at)
         self.assertFalse(report["publish_allowed"])
-        self.assertIn("Chuva em passagens simuladas", routes.markdown(report))
+        return report
+
+    def result(self, at=START+5*H+timedelta(minutes=20)):
+        report = self.report(at)
         return next(r for r in report["routes"] if r["name"].startswith("Belém"))
+
+    def test_report_without_data(self):
+        self.assertIn("Chuva em passagens simuladas", routes.markdown(self.report()))
+
+    def test_previous_snapshot_age_limits(self):
+        self.observe()
+        self.snapshot(START-12*H-timedelta(seconds=1), H/6)
+        self.assertEqual(self.result()["rain"]["missing_forecast"], 1)
+        self.snapshot(START-12*H, H/6, "2")
+        report = self.report()
+        self.assertEqual(report["strict_totals"]["rain"]["complete"], 0)
+        self.assertEqual(report["totals"]["rain"]["hits"], 1)
+        self.assertEqual(report["expanded"]["totals"]["rain"]["complete"], 0)
+        self.snapshot(START-8*H, H/6, "3", pop=.1)
+        report = self.report()
+        self.assertEqual(report["strict_totals"]["rain"]["complete"], 0)
+        self.assertEqual(report["totals"]["rain"]["misses"], 1)
+        self.snapshot(START-6*H, H/6, "4")
+        report = self.report()
+        self.assertEqual(report["strict_totals"]["rain"]["hits"], 1)
+        self.assertEqual(report["totals"]["rain"]["hits"], 1)
+
+    def test_fill_only_missing_probability_not_zero(self):
+        self.observe()
+        self.snapshot(START-8*H, H/6)
+        self.snapshot(START-2*H, H/6, "2", pop=None)
+        report = self.report()
+        self.assertEqual(report["strict_totals"]["rain"]["partial"], 1)
+        self.assertEqual(report["totals"]["rain"]["hits"], 1)
+        self.assertEqual(report["totals"]["heavy"]["complete"], 0)
+        self.snapshot(START-H, H/6, "3", pop=0)
+        report = self.report()
+        for key in ("totals", "strict_totals"):
+            self.assertEqual(report[key]["rain"]["misses"], 1)
+            self.assertEqual(report[key]["rain"]["checkpoints"]["brier"], .5)
+
+    def test_incompatible_versions_do_not_fill_holes(self):
+        self.observe()
+        self.snapshot(START-8*H, H/6, version=("old", "test"))
+        self.snapshot(START-7*H, H/6, "2", version=("test", "old"))
+        self.snapshot(START-H, H/6, "3", pop=None)
+        t = self.result()["rain"]
+        self.assertEqual((t["complete"], t["partial"], t["only_missing_forecast"]), (0, 1, 1))
+
+    def test_conflicting_primary_versions_across_networks(self):
+        candidates = {}
+        for source in ("CEMADEN", "INMET"):
+            entry = routes.Snapshot(START-H, START-H/2, ("test", source), {})
+            candidates[START, source] = [entry]
+        primary, compatible, conflict = routes.select(candidates, START, ("CEMADEN", "INMET"))
+        self.assertTrue(conflict)
+        self.assertFalse(primary)
+        self.assertFalse(compatible)
+
+    def test_previous_run_is_not_retrospectively_reconstructed(self):
+        self.observe()
+        # A rodada de oito horas já estava atrasada na saída anterior.
+        self.snapshot(START-8*H, H/2+timedelta(seconds=1))
+        self.assertEqual(self.result()["rain"]["missing_forecast"], 1)
+        self.snapshot(START-6*H-H/6, H/6, "2")  # gerada no limite da saída anterior
+        self.assertEqual(self.result()["rain"]["missing_forecast"], 1)
+
+    def test_no_time_shift_between_departures(self):
+        self.observe()
+        self.snapshot(START-2*H, H/6)
+        # O lote tem só os horários da primeira saída, embora ainda tenha menos de 12 h.
+        t = self.result(START+12*H)["rain"]
+        self.assertEqual((t["scheduled"], t["complete"], t["missing_both"]), (2, 1, 1))
+        self.assertEqual(t["checkpoints"]["forecasts"], 2)
+
+    def test_prospective_counts_start_at_protocol_boundary(self):
+        before = self.report(routes.PROSPECTIVE)
+        after = self.report(routes.PROSPECTIVE + routes.STEP + timedelta(seconds=1))
+        for old, new, design in ((before, after, routes.ROUTES),
+                                 (before["expanded"], after["expanded"], routes.EXPANDED)):
+            self.assertEqual(old["prospective"]["rain"]["scheduled"], 0)
+            self.assertEqual(new["prospective"]["rain"]["scheduled"], len(design))
+
+    def test_station_gaps_age_without_assuming_dry(self):
+        self.snapshot(START-8*H, H/6)
+        audit = []
+        report = routes.evaluate(self.data, self.archive, clock=lambda: START+5*H+H/3, audit=audit)
+        stops = [row for row in audit if row["point"] in dict(STOPS) and row["event"] == "rain"]
+        self.assertEqual([r["missing"] for r in stops], ["no_report", "pending"])
+        self.assertEqual([r["end"] for r in stops], [s.iso(START+H), s.iso(START+5*H)])
+        self.assertTrue(all(r["mm"] is None and r["fallback"] and r["age_h"] == 8 for r in stops))
+        self.assertEqual((report["counts"]["rain_fallback"], report["counts"]["rain_fallback_pairs"]), (2, 0))
+        self.assertEqual(report["totals"]["rain"]["checkpoints"]["n"], 0)
+        later = self.report(START+7*H)
+        second = next(row for row in later["coverage"]["station"] if row["point"] == STOPS[1][0])
+        self.assertEqual(second["missing"], {"no_report": 1})
+
+    def test_coverage_reconciles_by_dimension_and_panel(self):
+        self.snapshot(START-8*H, H/6)
+        self.observe(reject=True)
+        report = self.report()
+        self.assertEqual(report["missing_reasons"]["rejected"], 1)
+        self.assertEqual(report["counts"]["rain_fallback_pairs"], 1)
+        for panel in (report, report["expanded"]):
+            totals = panel["totals"]["rain"]["checkpoints"]
+            self.assertEqual(sum(panel["missing_reasons"].values()), totals["opportunities"]-totals["observations"])
+            for dimension in ("region", "network", "region_network", "station", "daily"):
+                rows = panel["coverage"][dimension]
+                for key in ("n", "forecasts", "observations", "opportunities"):
+                    self.assertEqual(sum(row[key] for row in rows), totals[key], (dimension, key))
+                for row in rows:
+                    self.assertEqual(sum(row["channels"].values()), row["observations"])
+                    self.assertEqual(sum(row["missing"].values()), row["opportunities"]-row["observations"])
 
     def test_predeparture_freeze(self):
         self.observe()
@@ -129,3 +259,30 @@ class RouteTests(TestCase):
         target.with_suffix(".jsonl.gz").write_bytes(b"bad")
         with self.assertRaises(ValueError):
             self.result()
+
+    def test_csv_retains_missing_values_and_recovers_only_new_complete_trips(self):
+        self.snapshot(START-8*H, H/6)
+        self.observe()
+        audit = []
+        report = routes.evaluate(self.data, self.archive, clock=lambda: START+5*H+H/3, audit=audit)
+        recovered = report["recovered"]["rain"]
+        self.assertEqual((recovered["complete"], recovered["hits"]), (1, 1))
+        rows = list(csv.DictReader(StringIO(routes.audit_csv(audit).decode())))
+        self.assertEqual(len(rows), len(audit))
+        bel = [r for r in rows if r["point"] == STOPS[0][0]]
+        self.assertEqual({r["event"] for r in bel}, {"rain", "heavy"})
+        by_event = {r["event"]:r for r in bel}
+        self.assertEqual(float(by_event["rain"]["mm"]), 0)
+        self.assertEqual(by_event["rain"]["fallback"], "True")
+        self.assertEqual(by_event["heavy"]["probability"], "")
+        self.assertTrue(any(not r["mm"] and r["missing"] for r in rows))
+        self.snapshot(START-H, H/6, "2")
+        self.assertEqual(self.report()["recovered"]["rain"]["complete"], 0)
+
+    def test_wrong_station_cannot_provide_a_measurement(self):
+        from .science.archive import Observation
+        site = {"inmet_id": "A001", "wmo_id": "00100"}
+        t = START+H
+        obs = {("IN00100", "INMET", t): Observation("A002", "IN00100", t, t,
+               {"precipitation_mm": 1}, 0, "", False, False)}
+        self.assertEqual(routes.measured(obs, "IN00100", "INMET", t, site), (None, None))
