@@ -13,7 +13,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.error import HTTPError, URLError
 
-from . import sources as s
+from . import sources as s, wn_commit
 
 HOUR = timedelta(hours=1)
 # Fins dos intervalos desde a hora UTC de início do lote de estações.
@@ -187,6 +187,8 @@ def collect(root, name, hours, fetch=s.get, clock=s.now, compact=False, *, panel
     pts = s.stations() if panel == s.STATIONS else s.read_panel(panel) if extra else s.points()
     rows, requests, errors = [], [], []
     throttled = retried = False
+    receipts = (name == "hindcasts" and panel in (s.STATIONS, s.CEMADEN)
+                and os.environ.get("LAB_WN_RECEIPTS") == "1")
     products = ("forecast",) if panel == s.EXTRA and name == "forecasts" else PRODUCTS[name]
     for product in products:
         batches = [pts] if product == "awc" else [pts[i:i + 10] for i in range(0, len(pts), 10)]
@@ -194,6 +196,8 @@ def collect(root, name, hours, fetch=s.get, clock=s.now, compact=False, *, panel
             if throttled:
                 break
             url = s.url_for(product, batch, hours)
+            if receipts:
+                url = url.replace("forecast_hours=0", "forecast_hours=10")
             check = clock()
             quota(root / check.strftime("%Y/%m/%d"), COST[product], check)
             requested = clock()
@@ -219,10 +223,13 @@ def collect(root, name, hours, fetch=s.get, clock=s.now, compact=False, *, panel
                             r.pop("original", None)
                             r.pop("wx_codes", None)
                 else:
-                    part = list(s.om_records(product, batch, result, received))
+                    data = wn_commit.past(result, hours) if receipts else result
+                    part = list(s.om_records(product, batch, data, received))
                 if not part:
                     raise ValueError("sem registros")
                 requests.append({"url": url, "sha256": sha, "retrieved_at": s.iso(received), "records": len(part)})
+                if receipts:
+                    requests[-1]["wn3_receipts"] = wn_commit.receipts(batch, result, received)
                 if recovery:
                     requests[-1]["recovered_manifest_sha256"] = recovery
                 if retry:
@@ -237,6 +244,8 @@ def collect(root, name, hours, fetch=s.get, clock=s.now, compact=False, *, panel
                 errors.append(error)
                 throttled = status in (401, 403, 429)
     decision = clock()
+    if receipts:
+        wn_commit.finalize(requests, decision)
     if name == "forecasts":
         # Um lote pode cruzar a hora cheia. Não incluir previsões já vencidas.
         rows = [row for row in rows if row["valid_at"] > s.iso(decision)]

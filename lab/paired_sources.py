@@ -337,7 +337,7 @@ def markdown(report):
               "também compartilham modelos. Os resultados não alteram pesos nem permitem escolher "
               "um vencedor com base em poucos episódios.", "",
               "A [comparação retrospectiva do WeatherNext 3](operational.md) usa volumes com emissão desconhecida. "
-              "O Google Weather não integra o arquivo aberto. "
+              "O [Google Weather](external.md) tem um teste de minutos com alvo próprio. "
               f'Consulte o [protocolo privado]({base}PROSPECTIVO.md) para outras comparações.', "",
               f'[Método e limitações]({base}PARES.md) · [Resultados agregados por fonte em JSON](paired.json) · '
               '[Casos extremos](extremes.md)', ""]

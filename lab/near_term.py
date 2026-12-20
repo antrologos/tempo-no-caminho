@@ -273,7 +273,7 @@ def markdown(result):
             a,b=v['rain'],v['heavy']
             lines.append(f"| {label} | {num(v['mae'])} | {a['false_alarms']} | {a['misses']} | {b['false_alarms']} | {b['misses']} |")
     lines += ['', 'Amostra exploratória. As fontes de previsão e as regras dos aplicativos podem mudar. '
-              'Google Weather e WeatherNext 3 ficam fora desta comparação. '
+              'Veja os testes de [Google Weather e WeatherNext 3](external.md) nos respectivos horários. '
               '[Método](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/PROXIMAS.md) · [Detalhes](near-term.json)', '']
     return '\n'.join(lines)
 

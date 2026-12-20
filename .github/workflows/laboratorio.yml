@@ -24,7 +24,7 @@ jobs:
   avaliar:
     if: github.ref_name == github.event.repository.default_branch && vars.LAB_DISABLED != 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
         with:
@@ -57,6 +57,7 @@ jobs:
         timeout-minutes: 25
         env:
           CORE: ${{ steps.rotation.outputs.capture }}
+          LAB_WN_RECEIPTS: '1'
         run: |
           args=(--expanded)
           if [ "$CORE" != true ]; then args+=(--skip-core); fi
@@ -201,6 +202,20 @@ jobs:
             python3 -m lab.science --data "$DATABASE/data" --train --regions --output "$DATABASE/reports/training.json" --seasonal-output "$DATABASE/reports/seasonal-history.md"
             date -u +%Y-%m > "$DATABASE/reports/training-month.txt"
           fi
+      - name: Reservar no máximo uma avaliação Google por faixa de seis horas UTC
+        id: google
+        env:
+          HAS_KEY: ${{ secrets.LAB_GOOGLE_WEATHER_KEY != '' }}
+          DISABLED: ${{ vars.LAB_GOOGLE_DISABLED }}
+        run: python3 -m lab.google_check plan --folder "$DATABASE/experiments/google-minutes-v1"
+      - name: Verificar Google Weather e WeatherNext 3 em cada rodada
+        id: external
+        continue-on-error: true
+        env:
+          MODE: ${{ steps.google.outputs.mode }}
+        run: |
+          python3 -m lab.external --data "$DATABASE/data" --output "$DATABASE/reports" --mode "$MODE"
+          head -n 10 "$DATABASE/reports/external.md" >> "$GITHUB_STEP_SUMMARY"
       - name: Guardar fotografias, falhas e métricas experimentais
         run: |
           mkdir -p "$DATABASE/panels/v1"
@@ -217,18 +232,44 @@ jobs:
           if [ -d world ]; then
             git add -- 'world/20??/??/??/*.json.gz'
           fi
-          for file in simplicity.md simplicity.json paired.md paired.json sources.md sources.json routes.md routes.json routes-audit.csv routes-hourly.csv.gz extremes.md extremes.json operational.json operational.md seasonal.md seasonal-history.md latest.json coverage.md coverage.json world.md world.json point-observations.json point.md training.json training-month.txt; do
+          if [ -d experiments/google-minutes-v1 ]; then
+            git add -- 'experiments/google-minutes-v1/????-??-??-??.json'
+          fi
+          for file in external.md external.json shadow.md near-term.md simplicity.md simplicity.json paired.md paired.json sources.md sources.json routes.md routes.json routes-audit.csv routes-hourly.csv.gz extremes.md extremes.json operational.json operational.md seasonal.md seasonal-history.md latest.json coverage.md coverage.json world.md world.json point-observations.json point.md training.json training-month.txt; do
             if [ -f "reports/$file" ]; then git add -- "reports/$file"; fi
           done
           if ! git diff --cached --quiet; then
             git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Ensaio do laboratório $(date -u +%FT%TZ)"
             git push origin HEAD:refs/heads/lab-open-data
           fi
+      # A reserva precisa estar no remoto antes de qualquer requisição faturável.
+      # Nenhuma espera, credencial ou consulta quando o segredo dedicado não existe.
+      - name: Conferir minutos Google em memória contra METAR
+        if: steps.google.outputs.reservation != '' && steps.external.outcome == 'success'
+        timeout-minutes: 105
+        env:
+          RESERVATION: ${{ steps.google.outputs.reservation }}
+          LAB_GOOGLE_WEATHER_KEY: ${{ secrets.LAB_GOOGLE_WEATHER_KEY }}
+        run: python3 -m lab.google_check check --folder "$DATABASE/experiments/google-minutes-v1"
+      - name: Atualizar somente contagens e relatório da rodada Google
+        if: steps.google.outputs.reservation != '' && steps.external.outcome == 'success'
+        env:
+          RESERVATION: ${{ steps.google.outputs.reservation }}
+        run: |
+          python3 -m lab.external --data "$DATABASE/data" --output "$DATABASE/reports" --mode enabled
+          head -n 17 "$DATABASE/reports/external.md" >> "$GITHUB_STEP_SUMMARY"
+          cd "$DATABASE"
+          git add -- "experiments/google-minutes-v1/$RESERVATION" reports/external.md reports/external.json
+          for file in shadow.md near-term.md simplicity.md operational.md extremes.md sources.md paired.md; do
+            if [ -f "reports/$file" ]; then git add -- "reports/$file"; fi
+          done
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Verificação agregada de precipitação $(date -u +%FT%TZ)"
+          git push origin HEAD:refs/heads/lab-open-data
       - name: Sinalizar interrupções e lacunas
         if: >-
           steps.recovery.outcome == 'failure' || steps.score.outcome == 'failure' ||
           steps.capture.outcome == 'failure' || steps.coverage.outcome == 'failure' ||
-          steps.near.outcome == 'failure' || steps.simplicity.outcome == 'failure' ||
+          steps.external.outcome == 'failure' || steps.near.outcome == 'failure' || steps.simplicity.outcome == 'failure' ||
           steps.shadow.outcome == 'failure' || steps.paired.outcome == 'failure' || steps.sources.outcome == 'failure' ||
           steps.routes.outcome == 'failure' || steps.extremes.outcome == 'failure' ||
           steps.training.outcome == 'failure' || steps.operational.outcome == 'failure' ||
@@ -236,6 +277,7 @@ jobs:
         env:
           CAPTURE: ${{ steps.capture.outcome }}
           RECOVERY: ${{ steps.recovery.outcome }}
+          EXTERNAL: ${{ steps.external.outcome }}
           NEAR: ${{ steps.near.outcome }}
           SIMPLICITY: ${{ steps.simplicity.outcome }}
           SHADOW: ${{ steps.shadow.outcome }}
@@ -250,7 +292,7 @@ jobs:
           WORLD: ${{ steps.world.outcome }}
           POINT_OBS: ${{ steps.point_obs.outcome }}
         run: |
-          for stage in CAPTURE RECOVERY EXTREMES SHADOW NEAR SIMPLICITY PAIRED SOURCES ROUTES OPERATIONAL COVERAGE SCORE TRAINING WORLD POINT_OBS; do
+          for stage in CAPTURE RECOVERY EXTREMES SHADOW NEAR EXTERNAL SIMPLICITY PAIRED SOURCES ROUTES OPERATIONAL COVERAGE SCORE TRAINING WORLD POINT_OBS; do
             if [ "${!stage}" = failure ]; then
               echo "::error::Falha na etapa $stage. Consulte o registro dessa etapa."
             fi

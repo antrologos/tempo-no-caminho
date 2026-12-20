@@ -1,5 +1,7 @@
 # A chuva nas próximas duas horas completas
 
+[Placar do Google Weather e WeatherNext 3](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/external.md) · [Método e ativação da chave do laboratório](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/EXTERNAS.md)
+
 [Resultados por aplicativo](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/near-term.md) · [Registro de cada emissão](https://github.com/antrologos/tempo-no-caminho/tree/lab-open-data/experiments/curto-v1) · [Efeito de simplificar ou atualizar](SIMPLICIDADE.md)
 
 O objetivo é reduzir sinais falsos sem perder chuvas. Este ensaio exploratório, identificado por `curto-v1`, não muda os pesos dos aplicativos. É separado do [ensaio confirmatório](ENSAIO.md). O teste público usa o modo aberto do Caminho e a fonte principal Open-Meteo do Ponto. O [teste de integração por minuto do Google](CURTO.md) é sintético e o [piloto WeatherNext 3](PROSPECTIVO.md) é privado.

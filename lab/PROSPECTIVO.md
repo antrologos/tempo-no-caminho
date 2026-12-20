@@ -1,5 +1,7 @@
 # Piloto privado de chuva horária
 
+[Placar do Google Weather e WeatherNext 3](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/external.md) · [Método e ativação da chave do laboratório](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/EXTERNAS.md)
+
 Ensaio local e de uso interno não comercial. Serve para verificar se é possível conservar e avaliar previsões **antes** de observar o resultado. Nenhum dado do piloto vai ao aplicativo, ao GitHub ou a um workflow. O ensaio usa apenas os pontos públicos do INMET já cadastrados. O relatório padrão não acessa GPS, conta Google ou API paga. Há uma comparação diária opcional sujeita a cobrança pelo Google, desativada por padrão.
 
 ## Executar
