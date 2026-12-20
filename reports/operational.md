@@ -1,9 +1,9 @@
 # Previsão do aplicativo nos instrumentos
 
 <!-- external-comparison -->
-> [Google Weather e WeatherNext 3 · resultados e cobertura](external.md) · 2026-12-20T17:13:22Z
+> [Google Weather e WeatherNext 3 · resultados e cobertura](external.md) · 2026-12-20T18:12:00Z
 >
-> **Google Weather** · 0 pares no teste de minutos. Janela reservada. Aguardando a verificação.
+> **Google Weather** · 4 pares no teste de minutos. Comparação com boletins de aeroportos concluída.
 >
 > **WeatherNext 3** · 0 pares com consulta antecipada confirmada, 6 blocos de dez locais pendentes e 1621 pares históricos. Os testes usam alvos diferentes.
 <!-- /external-comparison -->
