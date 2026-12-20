@@ -1,15 +1,15 @@
 # Quando a chuva supera a previsão
 
-De 2026-12-19T16:00:00Z até 2026-12-20T14:44:44Z. Horários em UTC. Pares com medição em 87 instrumentos e 21 horas distintas.
+De 2026-12-19T16:00:00Z até 2026-12-20T16:24:06Z. Horários em UTC. Pares com medição em 87 instrumentos e 23 horas distintas.
 
 Uma única previsão por estação e hora, registrada antes do início do intervalo. Aviso experimental a partir de 30%. As regras completas do celular podem produzir avisos diferentes.
 
-Das 1980 combinações de estação e hora do calendário, 1980 tinham previsão de chuva e 1980 tinham previsão do risco de pelo menos 6 mm. Este teste aceita atualizações até o início de cada hora, inclusive depois da partida simulada. Ele não mede disponibilidade no celular.
+Das 2160 combinações de estação e hora do calendário, 2160 tinham previsão de chuva e 2160 tinham previsão do risco de pelo menos 6 mm. Este teste aceita atualizações até o início de cada hora, inclusive depois da partida simulada. Ele não mede disponibilidade no celular.
 
 | Chuva em 1 h | Pares válidos | Acertos com chuva | Perdas | Falsos avisos | Previsões de zero com medição | Ocorrências entre esses zeros |
 |---|---:|---:|---:|---:|---:|---:|
-| ≥ 0,2 mm | 1456 | 49 | 26 | 221 | 312 | 1 |
-| ≥ 6 mm | 1456 | 0 | 12 | 0 | 1371 | 11 |
+| ≥ 0,2 mm | 1581 | 52 | 28 | 247 | 329 | 1 |
+| ≥ 6 mm | 1581 | 0 | 13 | 0 | 1492 | 12 |
 
 Zero significa que o cálculo não atribuiu peso a cenários que atingissem o limiar. Ainda pode chover mais do que todos os cenários indicam.
 
@@ -21,8 +21,8 @@ Simulação exploratória com os mesmos pares. Se nenhum cenário atinge o limia
 
 | Chuva | Avisos adicionais corretos | Falsos avisos adicionais | Perdas que restariam |
 |---|---:|---:|---:|
-| ≥ 0,2 mm | 25 | 849 | 1 |
-| ≥ 6 mm | 1 | 84 | 11 |
+| ≥ 0,2 mm | 27 | 926 | 1 |
+| ≥ 6 mm | 1 | 88 | 12 |
 
 ## Comparação nas mesmas estações e horas
 
@@ -30,10 +30,10 @@ Inclui apenas pares com probabilidade do aplicativo e três conjuntos completos.
 
 | Chuva | Cálculo | Pares | Perdas | Falsos avisos | Brier |
 |---|---|---:|---:|---:|---:|
-| ≥ 0,2 mm | Aplicativo | 865 | 14 | 194 | 0,0880 |
-| ≥ 0,2 mm | Referência | 865 | 14 | 191 | 0,0879 |
-| ≥ 6 mm | Aplicativo | 865 | 10 | 0 | 0,0116 |
-| ≥ 6 mm | Referência | 865 | 10 | 0 | 0,0116 |
+| ≥ 0,2 mm | Aplicativo | 946 | 14 | 218 | 0,0866 |
+| ≥ 0,2 mm | Referência | 946 | 14 | 213 | 0,0864 |
+| ≥ 6 mm | Aplicativo | 946 | 11 | 0 | 0,0117 |
+| ≥ 6 mm | Referência | 946 | 11 | 0 | 0,0117 |
 
 ## Registros mais recentes de pelo menos 6 mm em uma hora
 
@@ -41,6 +41,7 @@ O máximo considera os membros disponíveis das três famílias no horário indi
 
 | Início UTC | Local | Versão | Medido | Mediana | Máximo dos conjuntos | Membros ≥ 6 mm / válidos | Chance ≥ 0,2 mm | Chance ≥ 6 mm |
 |---|---|---|---:|---:|---:|---:|---:|---:|
+| 2026-12-20 14h | Ponta Porã | 5.15.0 | 41,6 | 0,10 | 4,80 | 0/122 | 67,9% | 0% |
 | 2026-12-20 12h | Ponta Porã | 5.15.0 | 21,6 | 0,60 | 4,80 | 0/122 | 75,3% | 0% |
 | 2026-12-20 11h | Ponta Porã | 5.14.2 | 6,2 | 0,70 | 5,90 | 0/122 | 66,0% | 0% |
 | 2026-12-20 08h | Ponta Porã | 5.9.0 | 18,2 | 0,45 | 5,77 | 0/122 | 44,6% | 0% |
