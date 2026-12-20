@@ -131,12 +131,89 @@ def _overview(r, label):
             f'{c["extra_false"]} | {c["neither"]} |')
 
 
+def _transfer(t):
+    lines = [f'**Somar GFS Seamless ajuda?** Janelas completas em {t["complete_windows"]["n"]} pares. '
+             f'Faltou pelo menos uma hora do GFS em {t["missing_windows"]}.']
+    if not t["rain"]["n"] and not t["heavy5"]["n"]:
+        return lines + ["Ainda sem pares para comparar as três previsões.", ""]
+    lines += ["", "Cada grupo usa as mesmas estações e horas para as três previsões. Quanto menor o escore "
+              "de Brier, menor o erro quadrático médio das probabilidades.", "",
+              "| Evento | Previsão | Corte | Pares | Eventos | Acertos de chuva | Falsos | Perdas | Brier |",
+              "|---|---|---:|---:|---:|---:|---:|---:|---:|"]
+    for key, label in (("rain", "Chuva"), ("heavy5", "Forte · 5%"), ("heavy30", "Forte · 30%")):
+        z = t[key]
+        if not z["n"]:
+            continue
+        for source, title, metrics, cutoff in (
+                ("path", "Caminho", z["vs_path"]["reference"], z["vs_path"]["reference_cutoff"]),
+                ("wn3", "WN3", z["vs_wn3"]["reference"], z["vs_wn3"]["reference_cutoff"]),
+                ("combined", "GFS Seamless + WN3", z["vs_wn3"]["combined"], z["vs_wn3"]["cutoff"])):
+            lines.append(f'| {label} | {title} | {pct(cutoff)} | {z["n"]} | {z["events"]} | '
+                         f'{metrics["hits"]} | {metrics["false_alarms"]} | {metrics["misses"]} | '
+                         f'{fmt(z["brier"][source], 6)} |')
+    return lines + [""]
+
+
+def _shadow(r):
+    lines = ["### O ajuste congelado do WeatherNext 3 reduziria os dois erros?", "",
+             f'O teste exige que as duas previsões tenham sido registradas a partir de {r["start"]}. '
+             "O piloto anterior fica separado. O WeatherNext 3 isolado usa a média e o percentil 90 de chuva. "
+             "Os coeficientes foram estimados com dados de 2024–2025. Os cortes para chuva, escolhidos com dados "
+             f'do primeiro semestre de 2026, são {pct(r["cutoff"])} para WN3 isolado e '
+             f'{pct(r["transfer"]["cutoff"])} para a combinação.', "",
+             "**Transferência exploratória.** O ajuste treinado com GFS da NOAA recebe aqui outro produto, "
+             "o GFS Seamless do Open-Meteo. Combinamos a média do WN3 com o volume do GFS na hora e seu máximo "
+             "entre duas horas antes e duas depois. As cinco previsões precisam estar completas no mesmo lote e "
+             "estação. Exigimos que as cinco horas comecem depois da coleta, o que pode excluir os primeiros "
+             "horários. O recibo não identifica o ciclo de emissão. A janela de até seis horas após a coleta "
+             "difere dos prazos do treino.", "",
+             "A chance de chuva forte é a chance de chuva multiplicada pela chance de atingir 6 mm se chover. "
+             "Testamos o risco de chuva forte a 5% e 30% separadamente.", ""]
+    if r["confirmed"]:
+        lines += [f'De {r["confirmed"]} casos confirmados por estação e hora, {r["without_snapshot"]} '
+                  f'ficaram sem previsão contemporânea dos apps. Em outros {r["without_gauge"]} faltou medição. '
+                  "Cada comparação usa somente as horas com os dois sinais disponíveis.", ""]
+    names = {"rain_vs_path30": "Chuva · Caminho a 30%"}
+    for threshold in (5, 30):
+        for source, label in (("path6", "Caminho a 30%"), ("path", "Caminho"), ("point", "Ponto")):
+            names[f"heavy{threshold}_vs_{source}"] = f"Forte · {label}"
+    for phase, title in (("forward", "Avaliação após a fixação da regra"), ("pilot", "Piloto anterior")):
+        a = r[phase]
+        if not a["n"]:
+            if phase == "forward":
+                lines += ["**Ainda sem pares após a fixação da regra.** O efeito nos avisos continua indeterminado.", ""]
+            continue
+        lines += [f'#### {title}', "",
+                  f'{a["n"]} pares em {a["stations"]} estações e {a["hours"]} horas distintas, '
+                  f'com {a["rain"]} chuvas, das quais {a["heavy"]} fortes.', "", *_transfer(a["transfer"]),
+                  "**WeatherNext 3 isolado e sinais dos aplicativos.** Esta comparação também inclui horas sem "
+                  "a janela completa do GFS.", "",
+                  "| Referência | Corte WN3 | Pares | Eventos | Falsos da referência | Falsos WN3 | "
+                  "Perdas da referência | Perdas WN3 |",
+                  "|---|---:|---:|---:|---:|---:|---:|---:|"]
+        for name, label in names.items():
+            c = a["comparisons"][name]
+            if not c["n"]:
+                lines.append(f'| {label} | {pct(c["cutoff"])} | 0 | — | — | — | — | — |')
+                continue
+            old, new = c["reference"], c["wn3"]
+            lines.append(f'| {label} | {pct(c["cutoff"])} | {c["n"]} | {c["events"]} | '
+                         f'{old["false_alarms"]} | {new["false_alarms"]} | {old["misses"]} | {new["misses"]} |')
+        lines.append("")
+    return lines + ["Caminho a 30% usa a probabilidade arquivada de cada evento. As outras referências reproduzem "
+                    "os sinais de intensidade dos dois apps com fontes abertas na estação. Uma pancada breve pode "
+                    "gerar um sinal forte e acumular menos de 6 mm na hora. O ensaio não inclui Google Weather, GPS "
+                    "ou sons da navegação. O JSON separa a combinação por horário de início do intervalo "
+                    "(faixas de seis horas em UTC) e pela antecedência entre a disponibilidade das duas previsões "
+                    "e o início da hora avaliada.", ""]
+
+
 def markdown(result):
     v, h = result["verified"], result["retrospective"]
     b = v["blocks"]
-    receipts = (f'Dos {b["mature_receipts"]} recibos com prazo vencido, {b["verified"]} blocos coincidiram '
-                f'por inteiro, {b["changed"]} mudaram, {b["incomplete"]} ficaram incompletos e '
-                f'{b["missing_history"]} sem histórico.' if b["mature_receipts"]
+    receipts = (f'Recibos com prazo vencido ({b["mature_receipts"]}) distribuídos por blocos '
+                f'idênticos ({b["verified"]}), alterados ({b["changed"]}), incompletos ({b["incomplete"]}) '
+                f'e sem histórico ({b["missing_history"]}).' if b["mature_receipts"]
                 else "Nenhum recibo atingiu o prazo de verificação.")
     return "\n".join([
         "# O que o WeatherNext 3 acrescenta à detecção de chuva?", "",
@@ -154,7 +231,8 @@ def markdown(result):
         "**Risco de viés de seleção.** A mudança de um único campo em uma das dez estações elimina o bloco. "
         "Isso pode favorecer tempo estável. O relógio do coletor não certifica a emissão do fornecedor. "
         "A decisão aberta precisa estar a até 30 minutos do recibo.", "",
-        *_section(v),
+        *(_shadow(v["shadow"]) if "shadow" in v else []),
+        *(_section(v) if v["measured"]["n"] else []),
         "## Histórico retrospectivo", "",
         "**Emissão desconhecida.** O histórico chegou pelo menos uma hora após o fim do intervalo. "
         "A comparação com previsões abertas anteriores à hora não demonstra ganho em tempo real.", "",

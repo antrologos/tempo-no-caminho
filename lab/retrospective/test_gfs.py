@@ -21,6 +21,34 @@ class GfsTest(unittest.TestCase):
         np.testing.assert_array_equal(y, [454, 344])
         np.testing.assert_array_equal(x, [533, 472])
 
+    def test_weekday_and_cycle_include_both_bounds(self):
+        start, end = date(2026, 7, 2), date(2026, 11, 26)
+        runs = gfs.dates(start, end, weekday=3, cycle=12)
+        self.assertEqual(len(runs), 22)
+        self.assertEqual(str(runs[0]), "2026-07-02T12")
+        self.assertEqual(str(runs[-1]), "2026-11-26T12")
+        self.assertTrue(np.all(np.diff(runs) == np.timedelta64(168, "h")))
+        np.testing.assert_array_equal(runs, gfs.dates(date(2026, 7, 1), end, 3, 12))
+        np.testing.assert_array_equal(gfs.dates(start, end), gfs.dates(start, end, 0, 0))
+        self.assertFalse(np.intersect1d(runs, gfs.dates(start, end)).size)
+        for weekday, cycle in ((-1, 0), (7, 0), (3, 3), (3, 24)):
+            with self.subTest(weekday=weekday, cycle=cycle), self.assertRaises(ValueError):
+                gfs.dates(start, end, weekday, cycle)
+        with self.assertRaises(ValueError):
+            gfs.dates(start, start, weekday=0)
+
+    def test_calendar_respects_cycle_and_weekday(self):
+        start, end = date(2026, 7, 1), date(2026, 7, 31)
+        runs = gfs.dates(start, end, 3, 12)
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp, "result.json")
+            path.write_text(json.dumps({"gfs": {"dates": ["2026-07-02T12", "2026-07-30T12"]}}),
+                            encoding="utf-8")
+            np.testing.assert_array_equal(gfs.calendar(path, runs), runs[[0, -1]])
+            for weekday, cycle in ((0, 12), (3, 0), (0, 0)):
+                with self.subTest(weekday=weekday, cycle=cycle), self.assertRaises(ValueError):
+                    gfs.calendar(path, gfs.dates(start, end, weekday, cycle))
+
     def test_hourly_rate_paired_positions_and_missing(self):
         # A taxa de +0 deve ficar fora da amostra. A de +2 vale por uma hora.
         flux = np.zeros((2, 105, 2, 3), dtype=np.float32)

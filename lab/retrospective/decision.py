@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import extension, paired_alerts, study, wn_annual, wn_series
+from . import diagnostics, extension, paired_alerts, study, wn_annual, wn_series
 
 FEATURES = {"gfs": ("rain", "near"), "wn3": ("wn3", "q90"),
             "mean": ("rain", "near", "wn3"), "joint": ("rain", "near", "wn3", "q90")}
@@ -120,6 +120,9 @@ def choose(y, risk, ref):
 
 
 def freeze(train, dev):
+    if (train["held"].any() or dev["held"].any() or train["end"].max() >= study.FIT_END
+            or dev["init"].min() < study.TEST_START or dev["end"].max() >= extension.JULY):
+        raise ValueError("Treino ou seleção invadem a reserva espacial ou temporal")
     wet = train["y"] >= .2
     models = {}
     for key, columns in FEATURES.items():
@@ -136,3 +139,111 @@ def freeze(train, dev):
     winner = min(models, key=lambda k: models[k]["criterion"])
     return dict(winner=winner, protocol_sha256=digest(LOCK.with_name("PROVA-12Z.md")),
                 training=extension.counts(train, np.ones(len(wet), bool)), baseline=scores, **models)
+
+
+def both_improve(delta):
+    ci = delta["ci"]
+    return bool(ci and ci["false_per_1000"][1] < 0 and ci["misses_per_1000"][1] < 0)
+
+
+def calibration(y, risk):
+    bins = [0, .01, .05, .1, .2, .3, .4, .5, .6, .8, 1.]
+    idx = np.searchsorted(bins[1:-1], risk, side="right")
+    rows = []
+    for j in np.unique(idx):
+        m = idx == j
+        rows.append(dict(start=bins[j], end=bins[j+1], n=int(m.sum()),
+                         forecast=float(risk[m].mean()), observed=float(y[m].mean())))
+    return rows
+
+
+def groups(p):
+    yield "held", p["held"]
+    yield "known_area", ~p["held"]
+    yield "since_release", p["init"] >= extension.RELEASE
+    yield "before_release", p["init"] < extension.RELEASE
+    for r, name in enumerate(study.REGIONS):
+        yield name, p["region"] == r
+    for h in np.unique(p["lead"]):
+        yield f"+{h}", p["lead"] == h
+    for k in range(4):
+        yield f"solar_{k*6:02}", p["hour"]//6 == k
+
+
+def evaluate(p, models, probs):
+    key = models["winner"]
+    chosen = models[key]["cutoff"]
+    all_rows = np.ones(len(p["y"]), bool)
+
+    def compare(ref="old_gfs", base_cut=.3, target="rain"):
+        return paired_alerts.evaluate(p["y"] >= EVENTS[target], probs[ref][target],
+                                      probs[key][target], p["init"], p["lead"],
+                                      p["site"], cutoff=base_cut,
+                                      candidate_cutoff=chosen if target == "rain" else base_cut)
+
+    def scores(sel):
+        out = {}
+        for k, pr in probs.items():
+            cut = models[k]["cutoff"] if k in FEATURES or k == "pool" else (.42 if k == "old_joint" else .3)
+            out[k] = {"cutoff": cut}
+            for metric, event, threshold in (("fixed", "rain", .3), ("tuned", "rain", cut),
+                                             ("storm05", "heavy", .05), ("storm30", "heavy", .3)):
+                out[k][metric] = study.score(p["y"][sel] >= EVENTS[event], pr[event][sel], threshold)
+        return out
+
+    primary = compare()
+    if not primary:
+        raise ValueError("Sem observações pareadas")
+    detail = {}
+    for name, use in groups(p):
+        if not use.any():
+            continue
+        row = scores(use)
+        detail[name] = {k: {m: row[k][m] for m in ("tuned", "storm05")}
+                        for k in ("old_gfs", "wn3", key)}
+    return dict(pairs=extension.counts(p, all_rows), winner=key, cutoff=chosen, primary=primary,
+                simultaneous=both_improve(primary["delta"]), scores=scores(all_rows),
+                vs_joint42=compare("old_joint", .42), vs_wn3=compare("wn3", models["wn3"]["cutoff"]),
+                heavy05=compare(base_cut=.05, target="heavy"), groups=detail,
+                calibration={k: {t: calibration(p["y"] >= v, probs[k][t]) for t, v in EVENTS.items()}
+                             for k in ("old_gfs", "wn3", key)})
+
+
+def reproduced(a, b):
+    """Ignore floating-point reduction noise in Brier scores, never in coefficients."""
+    if isinstance(b, dict):
+        return a.keys() == b.keys() and all(
+            (abs(a[k]-v) < 1.e-12 if k == "brier" else reproduced(a[k], v)) for k, v in b.items())
+    return a == b
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("step", choices=("freeze", "test"))
+    ap.add_argument("root", type=Path)
+    ap.add_argument("output", type=Path)
+    args = ap.parse_args()
+    if args.output.resolve() == LOCK.resolve():
+        ap.error("Conserve a versão de referência. Escolha outro arquivo de saída.")
+    train, dev = panel(args.root, False)
+    model = freeze(train, dev)
+    if args.step == "freeze":
+        write(args.output, model)
+        return
+    frozen = json.loads(LOCK.read_text())
+    if not reproduced(model, frozen):
+        raise ValueError("A seleção reproduzida não coincide com a registrada")
+    model = frozen
+    p, possible = panel(args.root, True)
+    probs = {**references(train, p), **probabilities(p, model)}
+    report = evaluate(p, model, probs)
+    report["exploratory"] = diagnostics.run(args.root, p, probs, model)
+    paths = ["stations.csv", "gauges.npz", "x3/annual.npz", "x3/weather.npz", "bulk/expanded.npz",
+             "new/gfs.npz", "new/wn.npz"]
+    report.update(planned=possible, sha256={k: digest(args.root/k) for k in paths},
+                  lock_sha256=digest(LOCK))
+    write(args.output, report)
+
+
+if __name__ == "__main__":
+    main()

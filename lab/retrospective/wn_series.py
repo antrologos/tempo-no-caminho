@@ -22,6 +22,7 @@ SNAPSHOT = "XJ1DB1TAKWPH838SH8Y0"
 SLOTS = ((12, 48), (18, 57), (30, 69), (39, 78))
 CUTOFF = np.datetime64("2026-12-01T00", "h")
 MAX_BYTES = 2_700_000_000
+FRESH_MAX_BYTES = 1_320_000_000
 PIXELS = 1801 * 3600
 
 
@@ -35,6 +36,23 @@ def calendar():
             h = SLOTS[i % len(SLOTS)][member]
             if t + np.timedelta64(h, 'h') < CUTOFF:
                 yield t, h
+
+
+def fresh_calendar():
+    """Rodadas de quinta-feira às 12 UTC, de 2 de julho a 26 de novembro."""
+    first = np.datetime64("2026-07-02T12", "h")
+    for i in range(22):
+        t = first + np.timedelta64(168*i, "h")
+        for h in SLOTS[i % len(SLOTS)]:
+            yield t, h
+
+
+def cache_paths(folder, t, h):
+    """Preserva os arquivos originais de 00 UTC e distingue as demais horas."""
+    stamp = str(t.astype("datetime64[h]"))
+    if stamp.endswith("T00"):
+        stamp = stamp[:10]
+    return [folder / f"{stamp}-{h}-{name}.npy" for name in ("mean", "p90")]
 
 
 def check_layout(rate, lead):
@@ -67,7 +85,7 @@ def checked(mm, n):
     return mm
 
 
-def open_archive():
+def open_archive(schedule=None):
     import icechunk as ic
     import zarr
     auth = ic.containers_credentials({wn3.CHUNKS: ic.Credentials.HttpAccess()})
@@ -76,13 +94,13 @@ def open_archive():
     repo = ic.Repository.open(ic.http_storage(wn3.URL), config=config, authorize_virtual_chunk_access=auth)
     s = repo.readonly_session(snapshot_id=SNAPSHOT)
     group = zarr.open_group(store=s.store, mode="r", zarr_format=3, use_consolidated=False)
-    times = np.unique([t for t, h in calendar()])
+    times = np.unique([t for t, h in (calendar() if schedule is None else schedule)])
     indices, stats = wn3.validate(group, times)
     check_layout(group[wn3.FIELD], group["lead_time"])
     return s, dict(zip(times, indices)), stats
 
 
-async def fetch(store, key, budget):
+async def fetch(store, key, budget, ledger=None):
     from zarr.abc.store import RangeByteRequest
     from zarr.core.buffer import default_buffer_prototype
     n = await store.getsize(key)
@@ -90,6 +108,9 @@ async def fetch(store, key, budget):
     if stop < 1 or stop > 15_000_000 or stop > budget[0]:
         raise ValueError("Mapa ausente ou acima do orçamento de leitura")
     budget[0] -= stop
+    if ledger is not None:
+        # O saldo é persistido antes da leitura, inclusive em caso de interrupção.
+        atomic(ledger, str(budget[0]).encode())
     buf = await store.get(key, default_buffer_prototype(), RangeByteRequest(0, stop))
     if buf is None or len(buf) != stop:
         raise ValueError("Faixa incompleta")
@@ -110,7 +131,7 @@ def export(path, sites, records, snapshot=SNAPSHOT):
         atomic(path, stream.getvalue())
 
 
-def collect(stations, cache, output, offline=False):
+def collect(stations, cache, output, offline=False, fresh=False):
     now = np.datetime64(datetime.now(timezone.utc).replace(tzinfo=None))
     if now < CUTOFF:
         raise ValueError("Apenas histórico encerrado há pelo menos uma hora")
@@ -119,19 +140,24 @@ def collect(stations, cache, output, offline=False):
     digest = hashlib.sha256(np.stack((y, x)).astype('<i4').tobytes()).hexdigest()
     folder = cache / SNAPSHOT / digest
     records = {}
-    budget = [MAX_BYTES]
+    schedule = tuple(fresh_calendar() if fresh else calendar())
+    limit = FRESH_MAX_BYTES if fresh else MAX_BYTES
+    ledger = folder / "remaining-12Z" if fresh else None
+    budget = [int(ledger.read_text()) if ledger is not None and ledger.exists() else limit]
+    if not 0 <= budget[0] <= limit:
+        raise ValueError("Saldo de leitura inválido")
     session = None
     failures = 0
     async def pair_for_date(t, h, paths):
         nonlocal session
         if session is None:
-            session = open_archive()
+            session = open_archive(schedule)
         source, runs, stats = session
 
         async def request_one(index, path):
             if not path.is_file():
                 key = f"{wn3.FIELD}/c/{runs[t]}/{stats[index]}/{h-1}/0/0"
-                raw = await fetch(source.store, key, budget)
+                raw = await fetch(source.store, key, budget, ledger)
                 mm = decode_prefix(raw, y, x)
                 with BytesIO() as stream:
                     np.save(stream, mm)
@@ -143,8 +169,8 @@ def collect(stations, cache, output, offline=False):
             if isinstance(issue, Exception):
                 raise issue
 
-    for t, h in calendar():
-        paths = [folder / f"{str(t)[:10]}-{h}-{name}.npy" for name in ("mean", "p90")]
+    for t, h in schedule:
+        paths = cache_paths(folder, t, h)
         if not all(path.is_file() for path in paths):
             if offline:
                 continue
@@ -163,7 +189,7 @@ def collect(stations, cache, output, offline=False):
         records[t, h] = [checked(np.load(path, allow_pickle=False), len(y)) for path in paths]
         if not offline:
             export(output, sites, records)
-            print(len(records), t, h, MAX_BYTES-budget[0], flush=True)
+            print(len(records), t, h, limit-budget[0], flush=True)
     if not records:
         raise ValueError("Nenhuma rodada completa")
     export(output, sites, records)
@@ -174,4 +200,5 @@ if __name__ == '__main__':
     for flag in ("stations", "output", "cache"):
         cli.add_argument(f"--{flag}", type=Path, required=True)
     cli.add_argument("--offline", action="store_true")
+    cli.add_argument("--fresh", action="store_true", help="Quintas-feiras de julho a novembro de 2026 às 12 UTC")
     collect(**vars(cli.parse_args()))

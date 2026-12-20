@@ -4,7 +4,7 @@ from collections import Counter, defaultdict
 from datetime import timedelta
 from pathlib import Path
 
-from . import extremes, operational as op, sources as s, wn_commit, wn_reference
+from . import extremes, operational as op, sources as s, wn_commit, wn_reference, wn_shadow
 from . import wn_verified as receipts, wn_skill_scores as scores
 from .collect import HOUR, atomic, encode
 from .prospective import NOTICE
@@ -113,7 +113,10 @@ def _applications(data, files, panels, sites, ready, since, cut, counts):
             app = _app(meta, row, end, models)
             latest.setdefault(key, app)
             if eligible:
-                contemporary[key] = app
+                # Usar no replay o mesmo lote já selecionado, mesmo se depois
+                # chegou uma previsão mais recente para essa estação e hora.
+                contemporary[key] = dict(app, batch=meta["input"], decision=decision,
+                                          generated=utc(meta["generated_at"]))
     return latest, contemporary
 
 
@@ -164,11 +167,12 @@ def report(data, cut):
             gauges[point, end] = mm
     attempted = {key: mm for key, mm in gauges.items() if (sites[key[0]]["block"], key[1]) in ready}
     verified = _compare(attempted, sites, contemporary, confirmed)
+    shadow = wn_shadow.report(ready, confirmed, contemporary, attempted, sites, files["forecasts"], start, cut)
     historical = _compare(gauges, sites, latest, retrospective)
     return dict(schema=1, as_of=s.iso(cut), status="descriptive_only", publish_allowed=False,
                 counts=counts, notice=NOTICE,
                 verified=dict(status="forward_receipts_only", since=s.iso(since), blocks=blocks,
-                              opportunities=wn_commit.N*len(ready), **verified),
+                              opportunities=wn_commit.N*len(ready), shadow=shadow, **verified),
                 retrospective=dict(status="retrospective_only", since=s.iso(start), **historical))
 
 

@@ -1,5 +1,7 @@
 # Laboratório meteorológico do Tempo no Caminho
 
+[O que mudou nos avisos em 22 novas datas](retrospective/AVISOS.md) · [Chuva forte nas próximas duas horas](SHORT_STORM.md) · [Acompanhamento com previsões registradas antes da chuva](CONTRIBUICAO.md)
+
 [O que melhorou e o que ainda falha na previsão de chuva](BALANCO.md) · Comparação de 20/12/2026 com os mesmos dados e instruções para reprodução.
 
 [Combinar o GFS e o WeatherNext 3 reduz falsos avisos e perdas?](retrospective/WEATHERNEXT.md) · [Plano de análise](retrospective/PROTOCOLO-WN3.md) · [Dados da comparação](retrospective/comparacao-wn3.json)

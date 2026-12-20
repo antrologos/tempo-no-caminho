@@ -1,8 +1,9 @@
-"""GFS histórico das 00 UTC na célula de 0,25° mais próxima da estação.
+"""GFS histórico semanal na célula de 0,25° mais próxima da estação.
 
 python -m pip install icechunk==2.5.0 zarr==3.4.2
 python -m lab.retrospective.gfs --stations stations.csv --output gfs.npz --cache blocos
 
+O padrão é segunda às 00 UTC. Para quinta às 12 UTC, use --weekday 3 --cycle 12.
 Para repetir localmente, acrescente --offline --snapshot ID à chamada com cache.
 CSV com station,lat,lon. O NPZ guarda rain_mm[rodada, estação, hora].
 lead_hour indica o fim do intervalo de uma hora em UTC, a partir de init_time.
@@ -52,14 +53,18 @@ def grid(lat, lon):
     return y, x
 
 
-def dates(start, end):
+def dates(start, end, weekday=0, cycle=0):
+    """Inicializações semanais dentro do intervalo de datas UTC, incluindo os dois limites."""
+    if weekday not in range(7) or cycle not in (0, 6, 12, 18):
+        raise ValueError("dia da semana ou ciclo GFS inválido")
     if end < start:
         raise ValueError("período invertido")
-    start += timedelta(days=(-start.weekday()) % 7)
+    start += timedelta(days=(weekday - start.weekday()) % 7)
     if start > end:
-        raise ValueError("período sem segunda-feira")
-    return np.arange(np.datetime64(start), np.datetime64(end) + np.timedelta64(1, "D"),
-                     np.timedelta64(7, "D")).astype("datetime64[h]")
+        raise ValueError("período sem o dia da semana solicitado")
+    days = np.arange(np.datetime64(start), np.datetime64(end) + np.timedelta64(1, "D"),
+                     np.timedelta64(7, "D"))
+    return days.astype("datetime64[h]") + np.timedelta64(cycle, "h")
 
 
 def calendar(path, times):
@@ -69,11 +74,11 @@ def calendar(path, times):
     if not isinstance(result, dict) or not isinstance(result.get("gfs"), dict):
         raise ValueError("resultado sem calendário GFS")
     selected = result["gfs"].get("dates")
-    allowed = {str(t) for t in times if date.fromisoformat(str(t)[:10]).weekday() == 0}
+    allowed = {str(t) for t in times}
     if (not isinstance(selected, list) or not selected
             or any(not isinstance(t, str) or t not in allowed for t in selected)
             or selected != sorted(set(selected))):
-        raise ValueError("o calendário deve listar segundas às 00 UTC em ordem crescente na janela")
+        raise ValueError("o calendário deve listar as rodadas solicitadas em ordem crescente na janela")
     return np.array(selected, dtype="datetime64[h]")
 
 
@@ -171,6 +176,10 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--start", type=date.fromisoformat, default=date(2024, 1, 1))
     parser.add_argument("--end", type=date.fromisoformat, default=date(2026, 11, 30))
+    parser.add_argument("--weekday", type=int, choices=range(7), default=0,
+                        help="dia da semana em UTC, de 0 (segunda) a 6 (domingo)")
+    parser.add_argument("--cycle", type=int, choices=(0, 6, 12, 18), default=0,
+                        help="hora de inicialização em UTC")
     parser.add_argument("--snapshot", help="ID de versão Icechunk para reprodução")
     parser.add_argument("--cache", type=Path, help="salva por rodada para retomar a coleta")
     parser.add_argument("--offline", action="store_true")
@@ -178,7 +187,7 @@ def main():
     args = parser.parse_args()
     sites = stations(args.stations)
     y, x = grid(*sites[1:])
-    times = dates(args.start, args.end)
+    times = dates(args.start, args.end, args.weekday, args.cycle)
     if args.calendar:
         times = calendar(args.calendar, times)
 

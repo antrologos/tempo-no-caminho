@@ -2,7 +2,15 @@
 
 [Relatório atualizado](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/wn_skill.md) · [Resultados detalhados](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/wn_skill.json) · [Como funcionam os recibos](EXTERNAS.md)
 
-Quando a previsão aberta deixa passar uma chuva, o WeatherNext 3 também a perde? Se o volume sinaliza uma pancada, até que ponto acerta a intensidade? O laboratório compara acumulados de uma hora nos mesmos instrumentos e horários. Cada par vale uma vez. Os resultados são descritivos. Não treinamos modelos com produtos Google, não escolhemos pesos com essas comparações e não mudamos os avisos do aplicativo.
+Quando a previsão aberta deixa passar uma chuva, o WeatherNext 3 também a perde? Se o volume sinaliza uma pancada, até que ponto acerta a intensidade? O laboratório compara acumulados de uma hora nos mesmos instrumentos e horários. Cada par vale uma vez. Os resultados são descritivos. Este relatório não ajusta pesos nem muda os avisos do aplicativo. A calibração experimental usa o arquivo histórico licenciado do WeatherNext 3 via dynamical.org. A Weather API do Google Maps fica fora dela.
+
+## Regras escolhidas antes das novas medições
+
+A partir das 20 UTC de 20/12/2026, o laboratório passa a testar os coeficientes [congelados](retrospective/frozen.json) na [segunda prova histórica](retrospective/AVISOS.md). Entram na avaliação futura somente previsões com recibo confirmado e uma previsão aberta contemporânea, ambas registradas depois desse marco. Os registros anteriores formam um piloto separado. A falta de uma observação ou confirmação deixa o caso de fora. O relatório continua mostrando a cobertura dos recibos.
+
+- O WeatherNext 3 isolado usa média e percentil 90. O corte para sinalizar pelo menos 0,2 mm em uma hora é 45%. A referência de 30% usa a chance de chuva do Caminho aberto. Para 6 mm há dois limites experimentais, 5% e 30%. Reproduzimos também os sinais de chuva forte do código dos aplicativos com a fotografia aberta da mesma rodada. Eles podem envolver códigos de tempo e outras condições. A versão do Caminho que usa Google Weather fica fora da comparação.
+- O ensaio de combinação exige as cinco horas do mesmo lote GFS Seamless, da mesma estação, centradas na previsão de interesse e todas iniciadas após a coleta. Aplica a média do WeatherNext 3 e o corte de 46% junto ao volume do GFS e seu pico de cinco horas. A comparação com o WeatherNext 3 isolado usa a mesma interseção. É um teste de transferência. O GFS Seamless pode reunir rodadas diferentes do arquivo NOAA, e o fornecedor não informa o ciclo exato de cada valor.
+- O arquivo usou prazos de 12 a 78 horas desde a inicialização. A aplicação experimental considera no máximo seis horas entre a disponibilidade da previsão e o início do intervalo avaliado. A confirmação seleciona registros sem revisão. Os efeitos de prazo, fonte e cobertura impedem tratar os dois resultados como uma só amostra. A análise prospectiva original mantém seus prazos e critérios.
 
 ## Duas amostras separadas
 

@@ -94,3 +94,32 @@ A seleção dos ciclos e prazos é fixa e independente da chuva. A coleta em ord
 A distribuição pública da dynamical.org expõe os arquivos estatísticos espaciais anuais de 2024 e 2025 em `6hr_inits.zarr` e a versão referenciada por Icechunk em 2026. O acumulado nativo da hora é em metros. A transformação para mm é equivalente à leitura da taxa média do catálogo multiplicada por 3.600. Na grade a 0,1° a latitude cresce de sul para norte e a longitude usa 0 a 360°. Os vetores anuais separados de coordenadas não estavam disponíveis diretamente no espelho. As dimensões, unidades e o calendário foram conferidos pelos metadados e pelo esquema do Google. A orientação e o alinhamento temporal receberam também controles empíricos com estações e horas deslocadas. Esses controles não certificam cada registro. O receptor verifica o tipo e o tamanho descomprimido indicado no cabeçalho Zstandard e exige que a faixa recebida alcance todas as células brasileiras do painel. A conferência é do recorte, sem verificação do restante do mapa mundial.
 
 Os intervalos reamostram os blocos de tempo, sem refazer os modelos ou corrigir viés de seleção das estações. A quantidade igual de avisos usa ordenação por probabilidade, com desempate determinístico pelo SHA-256 do ciclo, prazo e índice da estação. O teste exploratório do limite congelado e o treino recente reaplicam a triagem de estações com apenas zeros usando só os dados até junho. O relatório separa esses diagnósticos da comparação primária.
+
+## Segunda prova
+
+[Resultados](AVISOS.md) · [Plano](PROVA-12Z.md) · [Parâmetros fixados](frozen.json) · [Dados agregados](prova-12z.json)
+
+Os três ZIPs do INMET e os recortes das segundas são os da ampliação acima. A pasta de trabalho deve conter `stations.csv`, `gauges.npz`, `bulk/expanded.npz` (o GFS com as 153 segundas), `x3/annual.npz`, `x3/weather.npz`, `new/wn.npz` e `new/gfs.npz`. O GFS de 126 datas do primeiro piloto é insuficiente. A seleção ignora as segundas de julho a novembro de 2026. O código exige os arquivos completos para evitar misturar séries parciais.
+
+Para quem já fez a ampliação e **ainda não tem os novos recortes**, os comandos abaixo reutilizam as segundas. As duas novas coletas públicas leram cerca de 1,24 GB nesta execução, sem contar metadados. O coletor WeatherNext limita o saldo das faixas comprimidas a 1,32 GB por cache das 12 UTC. Nenhuma das duas coletas faz parte da rotina automática.
+
+```sh
+mkdir -p "$D/bulk" "$D/x3" "$D/new"
+cp "$D/gfs.npz" "$D/bulk/expanded.npz"
+cp "$D/annual.npz" "$D/weather.npz" "$D/x3/"
+python3 -m lab.retrospective.gfs --stations "$D/stations.csv" --output "$D/new/gfs.npz" \
+  --start 2026-07-02 --end 2026-11-26 --weekday 3 --cycle 12 \
+  --snapshot PZ7PP2KEKZEYXKE2QHE0 --cache "$D/new/gfs-cache"
+python3 -m lab.retrospective.wn_series --fresh --stations "$D/stations.csv" \
+  --output "$D/new/wn.npz" --cache "$D/new/wn-cache"
+```
+
+Com os arquivos prontos e NumPy instalado, as duas etapas funcionam sem rede. A primeira não abre os recortes das quintas. A segunda exige que o ajuste reproduza o arquivo congelado antes de abrir a prova. O campo `sha256` identifica os insumos. Os campos `primary` e `simultaneous` respondem à pergunta principal. Em `scores`, o código `old_gfs` identifica a referência, `wn3` o ajuste logístico isolado e `mean` o ajuste selecionado. Os diagnósticos exploratórios são calculados por último.
+
+```sh
+python3 -m lab.retrospective.decision freeze "$D" "$D/selecionado.json"
+python3 -m lab.retrospective.decision test "$D" "$D/prova-12z.json"
+python3 -m unittest lab.retrospective.test_decision lab.retrospective.test_wn_fresh
+```
+
+A rotina automática usa só os coeficientes congelados no [relatório de contribuição](../CONTRIBUICAO.md). Ela não refaz o treino, não altera os cortes e não publica regras para os aplicativos.

@@ -1,16 +1,59 @@
-"""Ensaios locais, sem acesso ao fornecedor nem simulação de alertas reais."""
+"""Ensaios locais com previsões sintéticas e sem acesso ao fornecedor."""
 from datetime import timedelta
 import json
 from unittest import TestCase
 from unittest.mock import patch
 
 from . import operational as op, sources as s, test_wn_verified as fx
-from . import wn_commit, wn_reference, wn_skill, wn_skill_scores as sc, wn_verified
+from . import wn_commit, wn_reference, wn_shadow, wn_skill, wn_skill_scores as sc, wn_verified
 
 END, H = fx.END, fx.H
 
 
 class ScoreTests(TestCase):
+    def test_frozen_model_uses_mean_and_p90_and_conditional_probability(self):
+        model = dict(rain=[0, 1, 0], conditional=[0, 0, 1])
+        rain, heavy = wn_shadow.predict(model, .2, .6)
+        self.assertAlmostEqual(rain, 2/3)
+        self.assertAlmostEqual(heavy, (2/3)*(4/5))
+        self.assertEqual(wn_shadow.predict(model, 0, 0), (.5, .25))
+        for v in (None, -1, float("nan")):
+            with self.assertRaises(ValueError):
+                wn_shadow.predict(model, 0, v)
+
+    def test_invalid_rule_is_rejected(self):
+        for bad in (dict(cutoff=1), dict(rain=[0, 1]), dict(conditional=[0, False, 1])):
+            rule = dict(cutoff=.4, rain=[0]*3, conditional=[0]*3) | bad
+            with patch.object(wn_shadow, "FROZEN") as f:
+                f.read_text.return_value = json.dumps({"wn3": rule})
+                with self.assertRaises(ValueError):
+                    wn_shadow.frozen()
+
+    def test_window_needs_five_hours_from_one_station(self):
+        samples = {("A", END + i*H): v for i, v in enumerate([0, .4, .5, 1, 2], -2)}
+        self.assertEqual(wn_shadow._window(samples, "A", END), (.5, 2))
+        samples["B", END + 2*H] = samples.pop(("A", END + 2*H))
+        self.assertIsNone(wn_shadow._window(samples, "A", END))
+        samples["A", END + 2*H] = -1
+        self.assertIsNone(wn_shadow._window(samples, "A", END))
+
+    def test_transfer_uses_triple_intersection_and_reports_brier(self):
+        row = dict(mm=1, rain=.45, heavy=.05, app=dict(rain=.3, heavy=None),
+                   combo=dict(rain=.46, heavy=.25))
+        rows = [row, dict(row, mm=0, rain=.44, app=dict(rain=.2, heavy=0)),
+                dict(row, mm=10, combo=None)]
+        z = wn_shadow._transfer(rows, .45, .46)
+        self.assertEqual(z["missing_windows"], 1)
+        rain = z["rain"]
+        self.assertEqual((rain["n"], rain["events"]), (2, 1))
+        self.assertEqual(rain["vs_path"]["combined"], rain["vs_wn3"]["combined"])
+        self.assertEqual(rain["vs_wn3"]["delta_false"], 1)
+        self.assertEqual(rain["vs_path"]["delta_misses"], 0)
+        self.assertAlmostEqual(rain["brier"]["combined"], (.54**2 + .46**2)/2)
+        self.assertEqual(z["heavy5"]["n"], 1)
+        self.assertEqual(z["heavy5"]["vs_wn3"]["combined"]["false_alarms"], 1)
+        self.assertEqual(z["heavy30"]["vs_wn3"]["combined"]["false_alarms"], 0)
+
     def test_quantiles_use_family_mass_including_boundary_and_absence(self):
         self.assertEqual(sc.quantiles([0], [1]*4), (0, 0, 0, 1, 1))
         self.assertEqual(sc.quantiles(list(range(10))), (0, 2, 4, 7, 8))
@@ -58,7 +101,9 @@ class SkillTests(TestCase):
         self.assertFalse(r["publish_allowed"])
         body = json.dumps(r, allow_nan=False, sort_keys=True)
         self.assertNotIn(self.block.sig, body)
-        self.assertNotIn("brier", body)
+        # Apenas os modelos congelados fornecem probabilidades de WN3.
+        self.assertNotIn("brier", json.dumps(r["retrospective"]))
+        self.assertNotIn("brier", json.dumps({k: v for k, v in r["verified"].items() if k != "shadow"}))
         self.assertNotIn("temperature_c", body)
         text = wn_skill.markdown(r)
         self.assertEqual(text, wn_skill.markdown(json.loads(body)))
@@ -71,6 +116,15 @@ class SkillTests(TestCase):
         self.block.record(self.block.sig)
         self.block.archive()
         v, h = self.result()
+        self.assertNotIn("shadow", h)
+        self.assertEqual(v["shadow"]["forward"]["n"], 0)
+        self.assertEqual(v["shadow"]["pilot"]["n"], 1)
+        self.assertEqual(v["shadow"]["without_snapshot"], 9)
+        self.assertEqual(v["shadow"]["pilot"]["transfer"]["missing_windows"], 1)
+        self.assertIsNone(v["shadow"]["pilot"]["transfer"]["rain"]["brier"]["combined"])
+        # Os volumes sozinhos não bastam para reproduzir os códigos de chuva.
+        self.assertEqual(v["shadow"]["pilot"]["comparisons"]["heavy5_vs_path"]["n"], 0)
+        self.assertEqual(v["shadow"]["pilot"]["comparisons"]["heavy5_vs_point"]["n"], 0)
         self.assertEqual(v["blocks"], wn_verified.report(self.data, END+2*H)["blocks"])
         self.assertEqual(h["common_n"], wn_reference.report(self.data, END+2*H)["common_n"])
         for r in (h, v):
@@ -94,6 +148,7 @@ class SkillTests(TestCase):
         self.block.archive(delay=2*H)
         v, h = self.result(END+3*H)
         self.assertEqual(v["blocks"]["changed"], 1)
+        self.assertEqual(v["shadow"]["confirmed"], 0)
         self.assertEqual(v["outside"]["heavy"], 1)
         self.assertEqual(v["common_n"], 0)
         self.assertEqual(h["common_n"], 1)
@@ -117,6 +172,76 @@ class SkillTests(TestCase):
         v, h = self.result()
         self.assertFalse(v["heavy_cases"][0]["app30"])
         self.assertTrue(h["heavy_cases"][0]["app30"])
+        c = v["shadow"]["pilot"]["comparisons"]["heavy30_vs_path6"]
+        self.assertEqual(c["reference"]["misses"], 1)
+
+    def test_frozen_rule_uses_only_earlier_snapshot_for_app_replay(self):
+        self.block.record(self.block.sig)
+        sample = self.block.fx.sample
+
+        def with_codes(decision, model, values):
+            # Lote contemporâneo com indicação de pancada forte nos dois apps.
+            # A fotografia posterior não tem códigos.
+            if model in op.MODELS:
+                values = dict(values, weather_code=82)
+            return sample(decision, model, values)
+
+        with patch.object(self.block.fx, "sample", with_codes):
+            self.block.apps()
+        self.block.fx.snapshot(.3, ahead=2)
+        self.block.archive()
+        model = dict(cutoff=.5, rain=[0]*3, conditional=[0]*3)
+        with patch.object(wn_shadow, "START", fx.DECISION), patch.object(wn_shadow, "frozen", return_value=model):
+            v, _ = self.result()
+        result = v["shadow"]
+        self.assertEqual(result["pilot"]["n"], 0)
+        c = result["forward"]["comparisons"]
+        self.assertEqual(c, result["forward"]["by_lead"]["1-3h"])
+        self.assertEqual(c["rain_vs_path30"]["both"], 1)  # igualdade no corte
+        self.assertEqual(c["heavy5_vs_path6"]["rescued"], 1)
+        for source in ("path", "point"):
+            self.assertEqual(c["heavy5_vs_" + source]["both"], 1)
+            self.assertEqual(c["heavy30_vs_" + source]["delta_misses"], 1)
+
+    def test_missing_measurement_is_not_scored_as_dry(self):
+        self.block.record(self.block.sig)
+        self.block.fx.snapshot(.4)
+        self.block.archive()
+        v, _ = self.result()
+        self.assertEqual(v["shadow"]["without_gauge"], 1)
+        self.assertEqual(v["shadow"]["pilot"]["n"], 0)
+
+    def test_transfer_uses_archived_gfs_peak_and_mean_wn3(self):
+        self.block.record(self.block.sig, received=END-4*H, j=2)
+        save = fx.collect.save
+
+        def with_neighbors(path, name, rows, requests, errors, decision, **opts):
+            center = next(r for r in rows if r["model"] == "gfs_seamless")
+            for i in (-2, -1, 1, 2):
+                t = END + i*H
+                rows.append(dict(center, interval_start=s.iso(t-H), valid_at=s.iso(t),
+                                 values=dict(precipitation_mm=7 if i == 2 else 0)))
+            return save(path, name, rows, requests, errors, decision, **opts)
+
+        with patch.object(fx.collect, "save", with_neighbors):
+            self.block.fx.snapshot(.1, ahead=4)
+        self.block.fx.observe(6)
+        self.block.archive()
+        v, _ = self.result(END + 1.5*H)
+        # O lote contém a previsão de t+2 mesmo antes de terminar a hora vizinha.
+        z = v["shadow"]["pilot"]["transfer"]
+        self.assertEqual(z["rain"]["n"], 1)
+        self.assertEqual(v["shadow"]["pilot"]["transfer_by_lead"]["1-3h"], z)
+        self.assertEqual(v["shadow"]["pilot"]["transfer_by_hour_utc"]["00-06"], z)
+        # Valores de retrospective.decision.probabilities no corte efa91b2.
+        # GFS na hora = 0,5 mm, máximo = 7 mm, WN3 médio = 6 mm e P90 = 12 mm.
+        rain, heavy = .936248955105286, .3598097038622022
+        self.assertAlmostEqual(z["rain"]["brier"]["combined"], (1-rain)**2)
+        self.assertAlmostEqual(z["heavy30"]["brier"]["combined"], (1-heavy)**2)
+        self.assertAlmostEqual(z["rain"]["brier"]["wn3"], (1-.8878682659470303)**2)
+        self.assertAlmostEqual(z["heavy30"]["brier"]["wn3"], (1-.28553427777745793)**2)
+        self.assertEqual(z["rain"]["vs_wn3"]["cutoff"], .46)
+        self.assertEqual(z["rain"]["vs_wn3"]["reference_cutoff"], .45)
 
     def test_verification_uses_exact_return_even_when_files_close_out_of_order(self):
         self.block.record(self.block.sig)

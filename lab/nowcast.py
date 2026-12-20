@@ -15,7 +15,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
-from . import agora, goes_rain, lightning, radar_br, shadow, sources as s
+from . import agora, goes_rain, lightning, radar_br, shadow, short_storm, sources as s
 from .collect import atomic, encode
 from .science.archive import numeric, utc
 from .science.metrics import Scores
@@ -294,12 +294,13 @@ def issue(folder, cache, *, clock=s.now, fetch=fetch_blu, goes=None, radar=radar
         for kind in ('immediate', 'combined'):
             row[kind+'_glm'] = {k: electrical_signal(mm, row['flashes']) for k, mm in row[kind].items()}
         rows[point] = row
+    strong = short_storm.issue(meta, rows, decision)
     closed = clock()
     if not entered <= decision <= closed <= min(start-MIN, immediate):
         return 'missed_deadline'
     shadow.seal(path, dict(name=NAME, panel=PANEL, decision=s.iso(decision),
                            sealed=s.iso(closed), start=s.iso(start), immediate=s.iso(immediate),
-                           sources=meta, rows=rows))
+                           sources=meta, rows=rows, short_storm=strong))
     return 'issued'
 
 
@@ -424,6 +425,8 @@ def report(folder, now, data=None):
     groups = {'blumenau': {m: comparisons() for m in DURATIONS}}
     if national is not None:
         groups['national'] = {m: comparisons() for m in (60, 120)}
+    strong = dict(model=short_storm.MODEL, issues=0, threshold_mm=short_storm.LEVEL,
+                  scores={area: short_storm.windows() for area in groups})
     status = {name: Counter() for name in ('blu', 'glm', 'goes', 'radar')}
     issues = 0
     first = latest = None
@@ -432,12 +435,27 @@ def report(folder, now, data=None):
         issues += 1
         first = first or start
         latest = doc
+        trial = doc.get('short_storm', {})
+        eligible = trial.get('model') == short_storm.MODEL
+        if eligible:
+            strong['issues'] += 1
         for name, counter in status.items():
             counter[doc['sources'][name]['status']] += 1
         for point, row in doc['rows'].items():
             local = point in NEIGHBORHOODS
             if not local and (national is None or start.minute):
                 continue
+            if eligible:
+                scores = strong['scores']['blumenau' if local else 'national']
+                for h in short_storm.HOURS:
+                    end = start + h*60*MIN
+                    if end <= now:
+                        value, previous = (
+                            blu_amount(municipal, point, t-60*MIN, 60) if local
+                            else shadow.observation(national, point, t)
+                            for t in (end, end-60*MIN))
+                        short_storm.add(scores[str(h)], trial['rows'][point][str(h)], value,
+                                        previous=previous)
             for m, scores in groups['blumenau' if local else 'national'].items():
                 if start+m*MIN > now:
                     continue
@@ -455,7 +473,7 @@ def report(folder, now, data=None):
     slots = ((last-first)//STEP)+1 if first else 0
     return dict(experiment=NAME, since=s.iso(begin), as_of=s.iso(now), publish_allowed=False,
                 first_start=s.iso(first) if first else None, slots=slots, missing_slots=slots-issues,
-                issues=issues, sources=status, scores=blocks, latest=latest)
+                issues=issues, sources=status, scores=blocks, latest=latest, short_storm=strong)
 
 
 def markdown(result):
@@ -523,6 +541,7 @@ def markdown(result):
                 lines.append(f"| {duration} | {labels[name]} | {item['measured']} / {item['closed']} "
                              f"| {item['available']} | {item['common']} | {pair('mae')} | {pair('hits')} "
                              f"| {pair('false_alarms')} | {pair('misses')} |")
+    lines += short_storm.markdown(result['short_storm'])
     lines += ['', 'As janelas se sobrepõem e os bairros são próximos. A contagem de pares não representa '
               'tempestades independentes. [Método e limites](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/IMEDIATO.md)', '']
     return '\n'.join(lines)
