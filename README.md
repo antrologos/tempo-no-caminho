@@ -4,9 +4,15 @@ Previsão do tempo ao longo de um trajeto. Você informa de onde sai, para onde 
 
 É um app de página única, que roda inteiro no navegador. Não tem servidor próprio nem cadastro.
 
-## [Abrir a versão 5.12](https://antrologos.github.io/tempo-no-caminho/)
+## [Abrir a versão 5.13](https://antrologos.github.io/tempo-no-caminho/)
 
 O aplicativo permanece experimental. Considere o trecho, o intervalo de validade, a fonte e a idade dos dados antes de decidir. Consulte também a Defesa Civil e o INMET. Alertas no celular dependem da tela ativa, das permissões, da rede e da cobertura dos serviços.
+
+### O que mudou na versão 5.13
+
+- Ao tocar no **lápis**, o mapa fica livre do traçado e dos marcadores da consulta anterior. Edite os campos, escolha **Nova consulta** para limpar os endereços ou **Voltar à rota** para recuperar o resultado anterior.
+- Ao abrir **WeatherNext 3**, a consulta de todos os pontos do planejamento começa automaticamente. O mapa, o resumo, o gráfico de chance e volume e a lista de trechos passam a mostrar o mesmo cenário experimental.
+- Em **Horas neste ponto**, veja as três horas antes e depois da passagem. Compare também sete horários de saída com a duração dos trechos mantida. A troca de medida, ponto e horário reutiliza os dados recebidos.
 
 ### O que mudou na versão 5.12
 
@@ -78,7 +84,7 @@ O aplicativo permanece experimental. Considere o trecho, o intervalo de validade
 ### Outros recursos
 
 - O **Resumo** destaca o que pode acontecer, onde e quando. Toque em um aviso para localizar o trecho. Em **Como chegamos a esta previsão?** você encontra a origem dos dados, as observações e as regras de cálculo.
-- Em **Gráfico** e em **Detalhes** no celular, alterne entre **Previsão da viagem** e **WeatherNext 3**. A escolha muda o gráfico e preserva o mapa e os avisos.
+- Em **Gráfico** e em **Detalhes** no celular, alterne entre **Previsão da viagem** e **WeatherNext 3**. A escolha muda as cores da rota, o resumo e os gráficos. Ao iniciar o acompanhamento, o app volta à previsão da viagem.
 - O **Radar de chuva** mostra a evolução observada. No trecho dos próximos 30 minutos, o aplicativo também procura atividade elétrica recente a até 20 km do caminho. A comparação opcional com aeroportos ficou mais restritiva na serra.
 - Durante o acompanhamento, o aplicativo corrige horários entre pontos, volta a consultar fontes interrompidas pela perda de GPS e descarta a situação do trânsito de outra hora. Um boletim incompleto de avisos oficiais fica identificado.
 - O [balanço por trimestre meteorológico](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/seasonal.md) compara previsões nas mesmas horas observadas. A avaliação exige diversidade de estações e dias antes de admitir uma mudança de peso.
@@ -107,15 +113,23 @@ Com a chave pessoal, os serviços habilitados, o mapa do Google ativo e dados di
 
 A avaliação do laboratório usa estações fixas. Os modelos abertos, a previsão com a chave pessoal e o resumo experimental não foram validados lado a lado nas mesmas viagens brasileiras. Acertar temperatura em uma região é uma tarefa diferente de detectar uma pancada forte em uma serra na hora de passagem. Antes de mudar a fonte principal, seriam necessárias previsões registradas antes dos eventos, observações comparáveis e ganhos repetidos para chuva, intensidade, eventos perdidos e falsos avisos.
 
-### Gráficos próprios do WeatherNext 3
+### WeatherNext 3 no planejamento
 
-1. No planejamento, abra **Gráfico** ou, no celular, **Detalhes**. Escolha **WeatherNext 3** no topo. A consulta é opcional e só ocorre após escolher uma das ações abaixo.
-2. Selecione um local e toque em **Ver por hora** para ver a hora da passagem e as três horas anteriores e posteriores. Em uma rota aberta, **Ver trajeto** amostra até 20 pontos. Em rota Google, **Comparar locais** usa a partida, as paradas informadas e a chegada. Só os locais escolhidos são enviados ao Open-Meteo. A chave pessoal e o traçado do Google ficam fora da requisição.
-3. Toque em **Chuva**, **Temperatura** ou **Vento** e explore cada coluna por toque ou pelas setas. Em **Ver números e horários**, confira a tabela, inclusive a mediana e os limites da faixa azul. Para voltar, toque em **Previsão da viagem**.
+1. Abra **Gráfico** ou **Detalhes** e toque em **WeatherNext 3**. A consulta usa todos os pontos amostrados, inclusive quando o Google calculou a rota. As cores mostram o volume médio por hora. Cinza indica ausência de volume.
+2. Arraste o marcador no gráfico ou toque no mapa. A régua mostra o ponto na hora em que você passará por ele. A parte superior mostra a faixa de chance de chuva. A referência é a mesma dos modelos abertos, 0,2 mm em uma hora. A parte inferior mostra o volume médio, a mediana e o percentil 90. A média inclui os cenários sem chuva.
+3. Em **Mais detalhes da previsão**, alterne entre **Trajeto inteiro** e **Horas neste ponto**. Consulte chuva, temperatura, vento e chance. Em **Chance**, compare a chuva em geral com os casos de chuva moderada ou mais e forte ou mais. Essa escolha só muda o gráfico de detalhes. **Ver números e horários** abre a tabela. A temperatura e o vento médio a dez metros do solo correspondem à hora cheia mais próxima da passagem. A precipitação é o acumulado na hora inteira que contém a passagem. Vários pontos podem descrever a mesma hora. Evite somar os volumes.
+4. Em **Detalhes**, compare saídas de três horas antes a três horas depois, em passos de uma hora. O app destaca a maior faixa de chance entre os pontos e o maior volume médio por hora. Esses máximos podem ocorrer em lugares diferentes. A duração dos trechos permanece fixa e o trânsito não é recalculado.
+5. Para voltar, toque em **Previsão da viagem** ou feche o WeatherNext 3 no mapa. Os dados experimentais não alimentam avisos, pesos, diário ou navegação. Ao ativar o GPS, o aplicativo volta automaticamente à previsão da viagem. A consulta experimental não fornece rajadas, visibilidade ou trovoadas.
 
-A chuva é o volume na hora inteira. Vários pontos podem descrever a mesma hora. Evite somar os valores da estrada. A temperatura e o vento correspondem à hora cheia mais próxima da passagem. O gráfico de vento mostra a velocidade a dez metros do solo. A faixa azul vai do percentil 10 ao 90 dos cenários. O limite de 90 é uma medida na unidade do gráfico, sem indicar a chance de chover.
+**Como interpretar a chance**
 
-A consulta pessoal usa `google_weathernext3_ensemble_mean` do [Open-Meteo](https://open-meteo.com/en/docs/google-weathernext3-api). O resumo por percentis não fornece a probabilidade de atingir um limiar de chuva. Os resultados do gráfico ficam em memória por até 30 minutos, são descartados ao iniciar o acompanhamento e não vão para o diário ou o laboratório. A consulta é destinada a estudo e não modifica a previsão principal, os pesos ou os avisos. Aplicam-se os [termos do DeepMind](https://storage.googleapis.com/weathernext-public/terms-of-use.pdf).
+A consulta pessoal usa `google_weathernext3_ensemble_mean` do [Open-Meteo](https://open-meteo.com/en/docs/google-weathernext3-api). O serviço oferece cinco percentis de precipitação (10, 25, 50, 75 e 90). Se o percentil 50 ficar abaixo do volume escolhido e o 75 ficar acima, por exemplo, a faixa aproximada é de 25% a 50%. Um percentil igual ao limite após arredondamento deixa a faixa mais ampla. Sem informação suficiente, a chance fica em aberto. A faixa estima a frequência entre cenários em um ponto e uma hora. Não se pode deduzir dela a probabilidade de chover ao menos uma vez durante a viagem.
+
+**Consulta e privacidade**
+
+O Open-Meteo recebe as células de uma grade de 0,05° em ordem geográfica e as datas da janela consultada. Isso permite inferir áreas aproximadas do percurso. O app mantém no aparelho a chave, o traçado exato, a ordem das visitas e os horários de passagem. Os trechos que compartilham uma célula reutilizam a consulta. A resolução efetiva do modelo depende da variável e pode ser mais grosseira que a grade consultada.
+
+O app usa lotes de até dez células, com 19 campos por célula. Na janela usual, dez células custam cerca de 19 unidades. Uma pausa pelo limite por minuto pode levar cerca de um minuto. Os pontos já recebidos aparecem durante a espera. Ao mudar o trajeto ou o horário, iniciar a edição ou o GPS, o app descarta a comparação. Os dados ficam em memória por até 30 minutos. Se a visualização continuar aberta e visível, a consulta se renova. Aplicam-se os [termos do DeepMind](https://storage.googleapis.com/weathernext-public/terms-of-use.pdf). Uso pessoal experimental, sem garantia de segurança para dirigir.
 
 Para pesquisa com os 64 cenários do DeepMind, consulte o [adaptador histórico](lab/direct/README.md). O acesso depende da aprovação da conta Google Cloud e é separado da Weather API. O comando padrão só valida o pedido. O acesso ao armazenamento do conjunto exige projeto com faturamento e opção explícita de cobrança. O GitHub Actions não usa essa conta. As consultas históricas públicas do laboratório são separadas da avaliação prospectiva.
 

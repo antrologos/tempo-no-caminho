@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-  <meta name="app-version" content="5.12">
+  <meta name="app-version" content="5.13">
 <title>Tempo no caminho</title>
 <meta name="description" content="Previsão do tempo ao longo de um trajeto: a chance e a força da chuva em cada trecho, na hora em que você passa por ele.">
 <meta name="theme-color" content="#F1F3F4" media="(prefers-color-scheme: light)">
@@ -189,6 +189,14 @@ input[type="date"].input,input[type="time"].input{font-variant-numeric:tabular-n
 .plan-brand .sign{width:22px;height:22px;margin:0 3px}
 .plan-brand .sign .ic{width:13px;height:13px}
 .plan-close{position:static;width:36px;height:36px}
+.plan-edit{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:15px}
+.plan-edit button{min-height:44px}
+#plan-new{padding:6px 14px;border:1px solid var(--line);border-radius:12px;background:var(--soft);color:var(--ink);font-weight:700}
+/* A rota e a previsão ficam guardadas para o cancelamento. Só o mapa de fundo
+   permanece no planejamento, inclusive com o formulário recolhido. */
+body.editing-route #layout > :not(#pin),body.editing-route #pin > :not(#mapwrap),
+body.editing-route :is(#layers,#fitall){display:none!important}
+@media(max-width:959px){body.editing-route #layout{display:none!important}}
 
 .saved{display:grid}
 .saved-list{display:flex;flex-wrap:wrap;gap:6px}
@@ -880,7 +888,24 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
 .live-deviation #verdict > :not(#live-btn):not(#live),
 .live-pending #verdict > :not(#live-btn):not(#live),
 .live-deviation :is(#ruler,#depart,#list){ display:none !important }
-/* Alternar o gráfico não altera a fonte da previsão de viagem. */
+#wn-depart .wnd-rows{
+  display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;
+  row-gap:2px;margin-top:10px;font-variant-numeric:tabular-nums
+}
+#wn-depart button{
+  display:grid;grid-column:1/-1;grid-template-columns:1fr 2fr 1fr;column-gap:8px;align-items:center;
+  min-height:42px;border:0;border-radius:8px;background:none;padding:6px 8px;
+  font-size:13px;text-align:left;font-weight:600
+}
+@supports (grid-template-columns:subgrid){#wn-depart button{grid-template-columns:subgrid}}
+#wn-depart button small{display:block;font-weight:500}
+#wn-depart button span:last-child{text-align:right}
+#wn-depart button[aria-pressed=true]{background:var(--soft);color:var(--focus);font-weight:800}
+#wn-depart button:disabled{cursor:default;color:var(--muted)}
+#wn-depart .wnd-track{position:relative;display:block;height:12px;border-radius:4px;background:var(--line)}
+#wn-depart .wnd-track i{position:absolute;top:0;bottom:0;background:var(--focus);border-radius:3px}
+#wn-depart .wnd-detail{font-size:14px;line-height:1.45;margin-top:10px}
+/* Alternar os dados mantém a posição selecionada no mesmo gráfico. */
 .chart-choice,.wn-choices,.wn-metrics,.wn-nav,.wn-top,.wn-key{display:flex;align-items:center;gap:6px}
 .chart-choice{border-radius:12px;background:var(--soft);padding:4px;margin-bottom:14px}
 .chart-choice button,.wn-choices button,.wn-nav button,.wn-metrics button{
@@ -894,12 +919,10 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
 #wn-chart-panel p{margin:7px 0}
 .wn-note{border-left:3px solid var(--yellow);padding:6px 10px;background:var(--bg);color:var(--ink);font-size:13px;border-radius:0 7px 7px 0}
 #wn-chart-controls{margin:15px 0 10px}
-#wn-chart-controls label{font-size:16px;display:block;font-weight:700;margin-bottom:5px}
-#wn-place{font-size:16px;color:var(--ink);font-family:inherit;padding:8px 10px;min-height:44px;width:100%;border-radius:9px;background:var(--surface);border:1px solid var(--line)}
-#wn-chart-controls p,.wn-explain,.wn-when,#wn-plot details p,#wn-about p{color:var(--muted)}
+.wn-explain,.wn-when,#wn-plot details p,#wn-about p{color:var(--muted)}
 .wn-choices{margin:12px 0 6px}
 .wn-choices button,.wn-nav button,.wn-metrics button{border-color:var(--line);color:var(--ink)}
-.wn-choices button:first-child{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.wn-choices button[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
 #wn-chart-panel button:disabled{opacity:.52}
 .wn-top{justify-content:space-between;margin-block:10px;font-size:14px}
 .wn-top .link{flex:none;font-size:13px;min-height:40px}
@@ -925,12 +948,26 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
 .wn-table table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
 .wn-table th,.wn-table td{text-align:right;white-space:nowrap;border-bottom:1px solid var(--line);padding:6px}
 .wn-table .selected{background:var(--soft)}
-.layout.view-wn #radar-panel,.layout.view-wn #depart{display:none}
+.layout.view-wn :is(#radar-panel,#depart,#models,#vehicle,#short-live,#data-age,#lightning,#lightning-detail,#airport-brief,#station-visibility,#alts,#alts-key){display:none}
+#wn-privacy{position:absolute;clip-path:inset(50%);overflow:hidden;width:1px;height:1px;white-space:nowrap;margin:0}
+#wn-summary{margin:-5px 0 12px;font-size:13px;color:var(--muted)}
+#wn-chart-status{margin:4px 0 6px}
+.wn-intensities{display:flex;gap:4px;padding:4px;border-radius:10px;background:var(--soft);margin-top:10px}
+.wn-intensities button{flex:1;border:0;border-radius:8px;padding:6px 3px;min-height:42px;color:var(--muted);font-size:13px;background:none}
+.wn-intensities button[aria-pressed="true"]{color:var(--ink);font-weight:700;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+#layer-options{display:flex;align-items:center;max-width:100%;min-width:0;gap:5px}
+#wn-map-back{pointer-events:auto;flex:none;font-size:13px;font-weight:700;border:1px solid var(--line);border-radius:999px;background:var(--yellow);color:#15191e;padding:0 10px;height:34px}
+.view-wn #ruler-cap span,.view-wn .ro-cond{white-space:normal}
+.view-wn .wn-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.view-wn .wn-metrics button{font-size:14px}
+@media (min-width:1170px){
+  .view-wn .wn-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
 @media (max-width:959px){
   .layout[data-sheet="half"]{overflow-y:auto;overscroll-behavior:contain}
   .layout[data-sheet="half"] #radar-panel{display:none}
   .layout[data-sheet="full"] .pin{margin-top:0}
-  .layout.view-wn[data-sheet="half"]{max-height:calc(100dvh - var(--pill-h,66px) - 12px)}
+  .layout.view-wn[data-sheet="half"]{max-height:min(74dvh,calc(100dvh - var(--pill-h,66px) - 12px))}
 }
 @media (max-width:370px){
   .chart-choice button,.wn-choices button{font-size:13px}
@@ -995,6 +1032,12 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
         <b>Tempo no caminho</b>
         <button type="button" class="inbtn brand-menu" data-menu aria-label="Abrir o menu"><svg class="ic"><use href="#i-menu"/></svg></button>
         <button type="button" class="inbtn plan-close" id="plan-close" aria-label="Fechar o formulário" hidden><svg class="ic"><use href="#i-close"/></svg></button>
+      </div>
+
+      <div class="plan-edit" id="plan-edit" hidden>
+        <button type="button" id="plan-new">Nova consulta</button>
+        <strong id="plan-new-label" hidden>Nova consulta</strong>
+        <button type="button" id="plan-back" class="linkbtn">Voltar à rota</button>
       </div>
 
       <div class="saved" id="saved" hidden>
@@ -1124,15 +1167,21 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
           <button type="button" role="menuitem" data-act="close">Fechar</button>
         </div>
         <div class="layers" id="layers" hidden>
-          <div class="layer-chips" id="layer-chips" role="radiogroup" aria-label="O que mostrar na rota"></div>
+          <div id="layer-options"><button type="button" id="wn-map-back" hidden aria-label="Sair do WeatherNext 3 e voltar à previsão da viagem">WeatherNext 3 ×</button>
+          <div class="layer-chips" id="layer-chips" role="radiogroup" aria-label="O que mostrar na rota"></div></div>
           <div class="layer-key" id="layer-key"></div>
         </div>
         <p class="mapnote" id="mapnote" hidden></p>
       </div>
       <div class="ruler" id="ruler" hidden>
-        <div class="chart-choice" id="chart-choice" role="group" aria-label="Escolher gráfico" hidden>
+        <div class="chart-choice" id="chart-choice" role="group" aria-label="Escolher previsão para o mapa e os gráficos" hidden>
           <button type="button" id="chart-main" aria-pressed="true" aria-controls="chart-primary">Previsão da viagem</button>
-          <button type="button" id="wn-chart-open" aria-pressed="false" aria-controls="wn-chart-panel">WeatherNext 3</button>
+          <button type="button" id="wn-chart-open" aria-pressed="false" aria-controls="chart-primary wn-chart-panel" aria-describedby="wn-privacy">WeatherNext 3</button>
+        </div>
+        <p id="wn-privacy" class="sr-only">Ao abrir o WeatherNext 3, o Open-Meteo recebe as áreas aproximadas do trajeto e as datas para uma consulta experimental.</p>
+        <div id="wn-summary" hidden>
+          <p id="wn-chart-status" role="status"></p>
+          <button class="linkbtn" type="button" id="wn-retry" hidden>Tentar de novo</button>
         </div>
         <div id="chart-primary">
           <div class="readout" id="readout"></div>
@@ -1148,22 +1197,21 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
           </details>
         </div>
         <section id="wn-chart-panel" aria-label="Gráficos experimentais do WeatherNext 3" hidden>
-          <p class="wn-note"><b>Para estudo.</b> O mapa e os avisos continuam usando a previsão da viagem. Não use estes gráficos para decidir se é seguro viajar.</p>
-          <div id="wn-chart-controls">
-            <label for="wn-place">Onde você quer comparar?</label>
-            <select id="wn-place"></select>
-            <p id="wn-chart-description"></p>
-            <p>Ao consultar, você envia os locais escolhidos ao Open-Meteo para uso pessoal conforme os <a href="https://storage.googleapis.com/weathernext-public/terms-of-use.pdf" target="_blank" rel="noopener noreferrer">termos do Google</a>.</p>
-            <div class="wn-choices">
-              <button type="button" id="wn-chart-one">Ver por hora</button>
-              <button type="button" id="wn-chart-trip">Ver trajeto</button>
+          <p class="wn-note"><b>Para estudo.</b> Não use o WeatherNext 3 para decidir se é seguro viajar. Ao iniciar o GPS, voltamos à previsão da viagem e aos avisos habituais.</p>
+          <div id="wn-chart-controls" hidden>
+            <h3>Mais detalhes da previsão</h3>
+            <div class="wn-choices" role="group" aria-label="Período do gráfico de cenários">
+              <button type="button" id="wn-chart-trip" aria-pressed="true">Trajeto inteiro</button>
+              <button type="button" id="wn-chart-one" aria-pressed="false">Horas neste ponto</button>
             </div>
           </div>
-          <p id="wn-chart-status" role="status"></p>
           <div id="wn-plot"></div>
           <details id="wn-about">
-            <summary>De onde vêm os dados?</summary>
-            <p>Seu navegador consulta o WeatherNext 3 do Google DeepMind pelo <a href="https://open-meteo.com/en/docs/google-weathernext3-api" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. A consulta é pessoal, fica na memória por até 30 minutos e não usa sua chave do Google. Não redistribua os dados em tempo real.</p>
+            <summary>Como estimamos a chance de chuva?</summary>
+            <p>Ao abrir esta visão, o Open-Meteo recebe as datas e as áreas aproximadas da viagem. Pontos próximos podem usar a mesma previsão. Os horários de passagem são calculados no aparelho.</p>
+            <p>Como nos modelos abertos, contamos chuva a partir de 0,2 mm em uma hora. A partir de 2 mm consideramos moderada e, de 6 mm em diante, forte. O volume vale para a hora que inclui sua passagem pelo ponto. A chuva pode durar só parte dessa hora.</p>
+            <p>O serviço divulga cinco valores que resumem os cenários, chamados percentis. Se a quantidade que define chuva fica entre os percentis 50 e 75, por exemplo, estimamos de 25% a 50% de chance naquele ponto. Trechos próximos podem cair na mesma faixa mesmo com volumes diferentes.</p>
+            <p>Seu navegador consulta o WeatherNext 3 do Google DeepMind pelo <a href="https://open-meteo.com/en/docs/google-weathernext3-api" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. A consulta é pessoal, fica na memória por até 30 minutos e não usa sua chave do Google. Não redistribua os dados em tempo real. Consulte os <a href="https://storage.googleapis.com/weathernext-public/terms-of-use.pdf" target="_blank" rel="noopener noreferrer">termos de uso</a>.</p>
             <p>Os gráficos mostram a previsão para a região do ponto. O tempo na estrada pode ser diferente. Os horários seguem o fuso do aparelho. O horário da consulta indica quando o app recebeu os dados. A previsão pode combinar cálculos de horários diferentes.</p>
             <p id="wn-run"></p>
           <small>Google DeepMind WeatherNext 3 via Open-Meteo. © 2024-6 Google LLC, whose machine learning models were used to create the experimental data made available under the following licence terms https://storage.googleapis.com/weathernext-public/terms-of-use.pdf. This data is intended for experimental modelling only and is not intended, validated, or approved for real world use.</small>
@@ -1248,6 +1296,7 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
       </div>
     </section>
 
+    <section class="depart" id="wn-depart" hidden></section>
     <section class="depart" id="depart" hidden>
       <h3>E se eu sair em outro horário?</h3>
       <p class="lede">Compare horários de saída no fuso do aparelho. Com o Google, cada barra indica a maior chance horária no trajeto. Com os modelos, indica a chance de chuva em algum trecho. Arraste o marcador ou toque numa barra.</p>
@@ -5856,7 +5905,7 @@ const modelP = p => p.per?.[S.source]?.p ?? null;
 /* o resultado principal (mapa, lista, leitura e gráfico) vem sempre das simulações */
 /* força da chuva mostrada no trecho: o volume, se há chance; zero (seco), se há previsão e a chance é baixa; nulo só quando
    nenhuma fonte cobre o trecho. Com a previsão toda do Google não há modelos, e a chance dele já é a previsão. */
-const srcVal = p => p.past || p.pop == null ? null : p.amtSource === 'Google' || p.klass ? p.amt : 0;
+const srcVal = p => p.wn ? p.amt : p.past || p.pop == null ? null : p.amtSource === 'Google' || p.klass ? p.amt : 0;
 const srcKlass = p => p.klass;
 /* para o gráfico de baixo: só o que os modelos detalhados dizem (em "Todos", a mediana deles) */
 const barVal = p => isAll() ? p.med : modelP(p);
@@ -5924,7 +5973,13 @@ function verdictSources(trip){
   return {lines, credits};
 }
 
+function displayTrip(){
+  return (typeof WNChart!=='undefined' && WNChart.trip?.()) || S.trip;
+}
+
 function renderVerdict(){
+  const trip=displayTrip();
+  if(trip?.wn) return WNChart.verdict(trip);
   const v = buildVerdict(S.trip), sources = verdictSources(S.trip);
   $('#v-head').textContent = v.head;
   $('#v-chips').innerHTML = v.chips.map(c => `<div class="chipstat"><b>${c.v}</b><span>${c.l}</span></div>`).join('');
@@ -5955,6 +6010,10 @@ function renderSources(){
 }
 
 function renderLegend(){
+  if(displayTrip()?.wn){
+    $('#legend').innerHTML='<p class="lg-note">No mapa, a cor indica o volume médio de precipitação em uma hora. Cinza indica que falta a média.</p>';
+    return;
+  }
   $('#legend').innerHTML =
     `<div class="lg-scale">${CATS.map(c => `<span><i style="background:var(${c.v})"></i>${c.label}</span>`).join('')}</div>` +
     `<p class="lg-note">No mapa, a cor indica o volume de ${precipName(S.trip)}. Quanto menor a chance, mais apagada a cor.</p>`;
@@ -5979,14 +6038,26 @@ const visText = v => v < 100 ? 'menos de 100 m' : v < 1000 ? `${nf(Math.round(v)
 function renderReadout(){
   if(typeof WNChart !== 'undefined') WNChart.sync();
   if(typeof Radar !== 'undefined') Radar.sync();
-  const i = S.scrub, p = S.trip.pts[i], s = S.samples[i], last = S.samples.length - 1;
+  const i = S.scrub, p = displayTrip().pts[i], s = S.samples[i], last = S.samples.length - 1;
   const v = srcVal(p), k = srcKlass(p), c = v == null ? -1 : (k ? Math.max(1, catOf(v)) : 0), km = nf(Math.round(p.km));
   const near = nearName(i);
   const name = sampleName(i) || (near ? `Perto de ${near}` : `Km ${km}`);
   const where = i === 0 ? 'Saída' : i === last ? `Chegada, km ${km}` : `km ${km}${s.road ? ' pela ' + s.road : ''}`;
-  const cond = rainSummary(p), side = '';
-  const facts = [], gg = !p.past && !S.demo ? Goog.at(i,p.t) : null;
-  if(!p.past){
+  const cond = p.wn ? (p.data ? WNChart.summary(p) : 'Sem dados neste ponto') : rainSummary(p), side = '';
+  const facts = [], gg = !p.wn && !p.past && !S.demo ? Goog.at(i,p.t) : null;
+  if(p.wn){
+    const d = p.data;
+    facts.push(['Hora',intervalText(p.from,p.to)]);
+    if(d){
+      facts.unshift(['Volume',WNChart.volume(p)]);
+      if(d.mm[1]!=null && d.mm[3]!=null) facts.push(['Cenários',nf(d.mm[1],1)+' a '+nf(d.mm[3],1)+' mm na faixa central']);
+      if(d.mm[2]!=null) facts.push(['Mediana',nf(d.mm[2],1)+' mm em uma hora']);
+      if(d.humidity!=null) facts.push(['Umidade',nf(d.humidity)+'% às '+hhmm(d.at)]);
+      if(d.clouds!=null) facts.push(['Nuvens',nf(d.clouds)+'% do céu às '+hhmm(d.at)]);
+      if(d.direction!=null && p.speed>0) facts.push(['Vento','de '+nf(d.direction)+'° às '+hhmm(d.at)]);
+      if(p.snow) facts.push(['Neve',nf(d.snow,1)+' cm em uma hora']);
+    }
+  }else if(!p.past){
     facts.push(['Hora', hhmm(p.from) + '–' + hhmm(p.to)]);
     if(p.pop != null) facts.push(['Fonte da chance',p.src === 'g' ? 'Google' : 'Open-Meteo']);
     if(p.partial) facts.unshift(['Cobertura','parcial']);
@@ -6073,17 +6144,27 @@ function legendRow(items, x, y, maxW){
   return g;
 }
 
+// A escala antiga começava sempre em 0–6 mm. Com chuva fraca, até
+// diferenças reais de 0,1 mm ficavam reduzidas a cerca de um pixel.
+function rainScale(...series){
+  const peak=Math.max(0,...series.flat().filter(Number.isFinite));
+  const step=peak===0?2:peak<=.4 ? .1 : peak<=.8 ? .2 : peak<=2 ? .5 : peak<=4?1:peak<=6?2:peak<=12?4:peak<=25?5:peak<=50?10:20;
+  const ticks=Math.max(3,Math.ceil(peak*1.04/step));
+  return {step,ticks,ymax:ticks*step};
+}
 function renderRuler(){
-  const el = $('#ruler-chart'), trip = S.trip, pts = trip.pts, n = pts.length, models = S.wx.list;
+  const trip = typeof displayTrip === 'function' ? displayTrip() : S.trip;
+  const el = $('#ruler-chart'), pts = trip.pts, n = pts.length, wn = !!trip.wn;
+  const ranges = wn ? pts.map(p => p.past ? null : p.data?.ranges?.[0]) : [];
   const W = Math.max(260, Math.floor(el.clientWidth || 320));
   const L = 52, R = 8, pw = W - L - R, small = W < 560;
-  const hasPop = pts.some(p => p.pop != null), nEns = (S.wx.ens && S.wx.ens.total) || 0, nDet = detMembers(S.wx).length;
+  const hasPop = wn || pts.some(p => p.pop != null);
+  const nEns = wn ? 0 : S.wx.ens?.total || 0, nDet = wn ? 0 : detMembers(S.wx).length;
 
   const LEG = 15;                                   /* altura da linha de legenda, logo abaixo de cada título */
   const titleA = 38, topA = hasPop ? 46 + LEG : 28, hA = hasPop ? (small ? 34 : 40) : 0, baseA = topA + hA;
   const titleB = baseA + (hasPop ? 28 : 10), top = titleB + 8 + LEG, ph = small ? 68 : 82, bot = top + ph;
   const rowH = 11, rowGap = 4, rows = [];
-  const compact = isMobile() && S.sheet === 'half';      /* na aba Gráfico do celular, as faixas por modelo ficam para a aba Detalhes */
   let y = bot + 10;
 
   /* a faixa da neblina fica sempre à vista quando alguma fonte disse algo sobre ela: vazia, quer dizer "sem neblina prevista" */
@@ -6112,15 +6193,14 @@ function renderRuler(){
   const xb = i => i<n-1 ? f1(X((pts[i].t+pts[i+1].t)/2) - gap/2) : L+pw;
   const bwid = i => Math.max(1, f1(xb(i) - xa(i)));
 
-  const FADEOP = [1, 0.45, 0.72, 1];
-  const vals = pts.map(p => p.conditional ?? null);
-  const tops = pts.map(p => p.ens?.wetQ90 ?? null);
-  const gVol = pts.map(p => p.gqpf ?? null);
-  const hasVol = gVol.some(v => v != null), hasConditional = vals.some(v => v != null);
-  const hasOpen = pts.some(p => p.src === 'app'), hasGoogle = pts.some(p => p.src === 'g');
-  const vmax = Math.max(4.2, ...tops.filter(v => v != null), ...vals.filter(v => v != null), ...gVol.filter(v => v != null));
-  const step = vmax <= 6 ? 2 : vmax <= 12 ? 4 : vmax <= 25 ? 5 : vmax <= 50 ? 10 : 20;
-  const ymax = Math.ceil(vmax * 1.04 / step) * step;
+  // No WeatherNext, os percentis incluem os cenários sem chuva.
+  const vals = pts.map(p => wn ? p.data?.mm[2] : p.conditional);
+  const tops = pts.map(p => wn ? p.data?.mm[3] : p.ens?.wetQ90);
+  const lineVol = pts.map(p => wn ? p.data?.mm[0] : p.gqpf);
+  const hasVol = lineVol.some(v => v != null), hasMedian = vals.some(v => v != null);
+  const hasOpen = !wn && pts.some(p => p.src === 'app'), hasGoogle = !wn && pts.some(p => p.src === 'g');
+  const hasUpper = wn && tops.some(v => v != null);
+  const {step,ticks,ymax} = rainScale(tops,vals,lineVol);
   const Y = v => f1(bot - Math.min(v, ymax) / ymax * ph);
   const none = cssVar('--none'), soft = cssVar('--soft'), r1 = cssVar('--r1'), r2 = cssVar('--r2'), r3 = cssVar('--r3');
   let g = '<defs><pattern id="wx-missing" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 5L5 0" stroke="' + none + '" stroke-width="1.5"/></pattern></defs>';
@@ -6134,23 +6214,30 @@ function renderRuler(){
     g += '<rect '+attrs+' y="'+top+'" height="'+ph+'"/>';
   }
 
-  /* gráfico de cima: em quantos simulações chove (claro), chove moderado ou mais (médio) e chove forte (escuro) */
+  /* Chance de precipitação. O WeatherNext permite estimar somente uma faixa por limiar. */
   if(hasPop){
     /* com o Google como fonte principal, as barras são a chance dele e a linha tracejada é a do conjunto de modelos */
     const gMode = hasGoogle;
-    const gLine = gMode ? pts.some(p => p.src === 'g' && p.popApp != null) : pts.some((p, i) => !p.past && Goog.at(i, p.t)?.pop != null);
+    const gLine = !wn && (gMode ? pts.some(p => p.src === 'g' && p.popApp != null) : pts.some((p, i) => !p.past && Goog.at(i, p.t)?.pop != null));
     const gDash = gMode ? ' stroke-dasharray="5 3"' : '';
-    g += `<text class="t" x="${L}" y="${titleA}">${(!gMode || hasOpen) && nEns && Calib.active() ? 'Chance ajustada' : 'Chance de ' + precipName(trip)}</text>`;
+    g += `<text class="t" x="${L}" y="${titleA}">${!wn && (!gMode || hasOpen) && nEns && Calib.active() ? 'Chance ajustada' : 'Chance de ' + precipName(trip)}</text>`;
     /* a linha do Google, explicada na ponta direita do título */
     if(gLine) g += `<line x1="${L + pw - (gMode ? 66 : 58)}" x2="${L + pw - (gMode ? 50 : 46)}" y1="${titleA - 4}" y2="${titleA - 4}" stroke="${cssVar('--ink')}" stroke-width="2"${gDash}/><text class="s" x="${L + pw}" y="${titleA}" text-anchor="end">${gMode ? 'modelos' : 'Google'}</text>`;
     [0, 0.5, 1].forEach(v => {
       const yy = Math.round(baseA - v * hA) + 0.5;
       g += `<line class="${v ? 'grid' : 'base'}" x1="${L}" x2="${L + pw}" y1="${yy}" y2="${yy}"/><text x="${L - 7}" y="${yy + 4}" text-anchor="end">${v * 100}%</text>`;
     });
-    g += legendRow(gMode ? [[r2, 'Google'], ...(hasOpen ? [[r1, 'Open-Meteo']] : [])] : [[r1, '≥0,2 mm'], [r2, '≥2 mm'], [r3, '≥6 mm']], L, titleA + LEG - 1, pw);
+    g += legendRow(wn ? [[r3, 'mínima'], [r1, 'máxima estimada']] : gMode ? [[r2, 'Google'], ...(hasOpen ? [[r1, 'Open-Meteo']] : [])] : [[r1, '≥0,2 mm'], [r2, '≥2 mm'], [r3, '≥6 mm']], L, titleA + LEG - 1, pw);
     const bar = (i, f, col) => f > 0.004 ? `<rect x="${xa(i)}" y="${f1(baseA - f * hA)}" width="${bwid(i)}" height="${f1(f * hA)}" fill="${col}"/>` : '';
     for(let i = 0; i < n; i++){
       const p = pts[i];
+      if(wn){
+        const bounds = ranges[i];
+        if(!bounds){ g += missing(i,topA,hA); continue; }
+        const [lo,hi] = bounds;
+        g += '<g class="wn-range"><title>' + lo + '–' + hi + '%</title>' + bar(i,hi/100,r1) + bar(i,lo/100,r3) + '</g>';
+        continue;
+      }
       if(p.pop == null){ g += missing(i,topA,hA); continue; }
       /* a chance do Google é uma série só: usa o azul médio, que se destaca do fundo nos dois temas; o azul pálido fica para "qualquer chuva" do conjunto */
       g += bar(i, p.pop, p.src === 'g' ? r2 : r1);
@@ -6158,7 +6245,7 @@ function renderRuler(){
     }
     /* a outra fonte, como linha por cima das barras: os modelos (tracejada) quando o Google é a principal; senão, o Google */
     let gd = '', pen = false;
-    pts.forEach((p, i) => {
+    if(gLine) pts.forEach((p, i) => {
       const lv = p.past ? null : gMode ? (p.src === 'g' ? p.popApp : null) : (q => q ? q.pop : null)(Goog.at(i, p.t));
       if(lv == null){ pen = false; return; }
       gd += (pen ? 'L' : 'M') + f1(clamp(X(p.t), L, L + pw)) + ' ' + f1(baseA - lv * hA);
@@ -6170,27 +6257,31 @@ function renderRuler(){
   /* Volumes de uma hora. Barras condicionadas do conjunto e série horária do Google são distintas. */
   g += `<text class="t" x="${L}" y="${titleB}">Volume em uma hora (mm)</text>`;
   const labels = [];
-  if(hasConditional) labels.push([catColor(2), 'valor central'], [catColor(2), '9 em 10', 0.3]);
-  if(hasVol) labels.push([cssVar('--ink'), 'Google', 'linha']);
+  if(wn){
+    if(hasMedian) labels.push([r2,'mediana']);
+    if(hasUpper) labels.push([r2,'9 em 10',0.3]);
+  } else if(hasMedian) labels.push([catColor(2), 'valor central'], [catColor(2), '9 em 10', 0.3]);
+  if(hasVol) labels.push([cssVar('--ink'), wn ? 'média' : 'Google', 'linha']);
   g += legendRow(labels, L, titleB + LEG - 1, pw);
-  for(let v = 0; v <= ymax; v += step){
+  for(let tick = 0; tick <= ticks; tick++){
+    const v = tick * step;
     const yy = Math.round(bot - v / ymax * ph) + 0.5;
-    g += `<line class="${v ? 'grid' : 'base'}" x1="${L}" x2="${L + pw}" y1="${yy}" y2="${yy}"/><text x="${L - 7}" y="${yy + 4}" text-anchor="end">${v}</text>`;
+    g += `<line class="${v ? 'grid' : 'base'}" x1="${L}" x2="${L + pw}" y1="${yy}" y2="${yy}"/><text x="${L - 7}" y="${yy + 4}" text-anchor="end">${step<1 && tick ? nf(v,1) : v}</text>`;
   }
   for(let i = 0; i < n; i++){
     const a = xa(i), w = bwid(i), v = vals[i], hi = tops[i];
     if(hi != null && hi >= 0.05 && (v == null || hi > v + 0.05)) g += `<rect x="${a}" y="${Y(hi)}" width="${w}" height="${f1(bot - Y(hi))}" fill="${catColor(Math.max(1, catOf(hi)))}" opacity=".3"/>`;
     if(v != null && v >= 0.05) g += `<rect x="${a}" y="${Math.min(Y(v), bot - 1.5)}" width="${w}" height="${Math.max(1.5, f1(bot - Y(v)))}" fill="${catColor(Math.max(1, catOf(v)))}"/>`;
-    if(v == null && gVol[i] == null && (pts[i].past || !pts[i].n || pts[i].klass)) g += missing(i,top,ph);
+    if(v == null && lineVol[i] == null && (wn ? hi == null : pts[i].past || !pts[i].n || pts[i].klass)) g += missing(i,top,ph);
   }
   { let gd = '', pen = false;
-    pts.forEach((p, i) => { if(gVol[i] == null){ pen = false; return; }
-      g += `<circle cx="${f1(X(p.t))}" cy="${Y(gVol[i])}" r="1.8" fill="${cssVar('--ink')}"/>`;
-      gd += (pen ? 'L' : 'M') + f1(clamp(X(p.t), L, L + pw)) + ' ' + Y(gVol[i]); pen = true; });
+    pts.forEach((p, i) => { if(lineVol[i] == null){ pen = false; return; }
+      g += `<circle cx="${f1(X(p.t))}" cy="${Y(lineVol[i])}" r="1.8" fill="${cssVar('--ink')}"/>`;
+      gd += (pen ? 'L' : 'M') + f1(clamp(X(p.t), L, L + pw)) + ' ' + Y(lineVol[i]); pen = true; });
     if(gd) g += `<path d="${gd}" fill="none" stroke="${cssVar('--surface')}" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/><path d="${gd}" fill="none" stroke="${cssVar('--ink')}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
   }
-  if(!hasVol && !hasConditional){
-    const message = trip.coverage.known < trip.coverage.total || pts.some(p => p.klass > 0) ? 'Volume indisponível' : 'Sem volume nos cenários de precipitação';
+  if(!hasVol && !hasMedian && !hasUpper){
+    const message = wn || trip.coverage.known < trip.coverage.total || pts.some(p => p.klass > 0) ? 'Volume indisponível' : 'Sem volume nos cenários de precipitação';
     g += `<text x="${f1(L + pw / 2)}" y="${f1(top + ph / 2 + 4)}" text-anchor="middle">${message}</text>`;
   }
 
@@ -6236,6 +6327,7 @@ function renderRuler(){
       if(pts[i].past && (r.k === 'cond' || r.k === 'wind')) continue;
       if((r.k === 'wind' && pts[i].windPeak == null) ||
         (r.flag === 'fog' && !pts[i].fogKnown) || (r.flag === 'lowVis' && pts[i].vis == null) ||
+        (wn && r.flag === 'snow' && pts[i].data?.snow == null) ||
         (r.flag === 'thunder' && !pts[i].thunderKnown) || (r.flag === 'heat' && pts[i].temp == null)){
         g += missing(i,r.y,hh); continue;
       }
@@ -6292,7 +6384,7 @@ function renderRuler(){
   const segs = hasPop ? [[22, 27], [topA, baseA], [top, stripBot + 2]] : [[22, 27], [top, stripBot + 2]];
   g += segs.map(q => `<line class="scrubline sl" y1="${q[0]}" y2="${q[1]}"/>`).join('') + `<circle class="scrubdot" id="scrub-dot" cy="17" r="5.5"/>`;
 
-  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Chance e volume de precipitação ao longo do trajeto, por hora e por lugar">${g}</svg>`;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${wn ? 'WeatherNext 3. Faixa de chance estimada' : 'Chance'} e volume de precipitação ao longo do trajeto, por hora e por lugar">${g}</svg>`;
   el.setAttribute('aria-valuemin',String(trip.first || 0));
   el.setAttribute('aria-valuemax', String(n - 1));
   RG = {L, pw, n, X};
@@ -6301,17 +6393,20 @@ function renderRuler(){
   const sw = (c, o) => `<i style="background:var(${c})${o ? ';opacity:' + o : ''}"></i>`;
   /* as cores das barras estão explicadas dentro do gráfico; aqui ficam só as faixas extras */
   $('#ruler-cap').innerHTML = (
-    (trip.first ? `<span>Trecho restante. Probabilidade disponível em ${trip.coverage.known} de ${trip.coverage.total} pontos. A área cinza já foi percorrida.</span>` : '') +
-    (trip.coverage.partial ? '<br><span>Cobertura parcial. As faixas hachuradas indicam dados ausentes.</span>' : '') +
+    (wn ? 'A parte azul-clara mostra a faixa em que a chance de chuva pode estar. Os volumes incluem os cenários sem chuva.' +
+      (trip.first ? '<br><span>A área cinza já foi percorrida.</span>' : '') +
+      (hasUpper ? '<br>Cerca de 9 em cada 10 cenários ficam até a altura da barra clara.' : '') : '') +
+    (!wn && trip.first ? `<span>Trecho restante. Probabilidade disponível em ${trip.coverage.known} de ${trip.coverage.total} pontos. A área cinza já foi percorrida.</span>` : '') +
+    (trip.coverage.partial || (wn && pts.some((p,i) => !p.past && !ranges[i])) ? '<br><span>Cobertura parcial. As faixas hachuradas indicam dados ausentes.</span>' : '') +
     (hasOpen && nEns ? `<br><span>Open-Meteo, até ${nEns} simulações e ${nDet} previsões detalhadas, incluindo rodadas anteriores.</span>` : '') +
     (hasGoogle && pts.some(p => p.src === 'g' && p.popApp != null) ? '<br><span>A linha tracejada mostra a chance dos modelos.</span>' : '') +
-    (!hasGoogle && pts.some((p,i) => !p.past && Goog.at(i,p.t)?.pop != null) ? '<br><span>A linha superior mostra a chance do Google.</span>' : '') +
-    (hasConditional ? '<br><span>Entre os cenários com precipitação, a barra escura mostra o valor do meio. A clara mostra o volume que cerca de 9 em cada 10 cenários não ultrapassam.</span>' : '') +
-    (hasVol ? '<br><span>A linha de volume mostra o acumulado horário previsto pelo Google.</span>' : '') +
+    (!wn && !hasGoogle && pts.some((p,i) => !p.past && Goog.at(i,p.t)?.pop != null) ? '<br><span>A linha superior mostra a chance do Google.</span>' : '') +
+    (!wn && hasMedian ? '<br><span>Entre os cenários com precipitação, a barra escura mostra o valor do meio. A clara mostra o volume que cerca de 9 em cada 10 cenários não ultrapassam.</span>' : '') +
+    (!wn && hasVol ? '<br><span>A linha de volume mostra o acumulado horário previsto pelo Google.</span>' : '') +
     (Traf.has() ? `<br><span>Trânsito:</span><span>${sw('--muted', 0.5)}livre</span><span>${sw('--a1')}lento</span><span>${sw('--a3')}congestionado</span>` :
       Traf.row() && (S.route.trafficUnavailable || S.route.gErr2) ? '<br><span>Trânsito sem confirmação para este horário.</span>' :
       Traf.row() ? '<br><span>O Google considerou o trânsito no tempo de viagem, sem detalhar a intensidade por trecho.</span>' : '') +
-    (windy ? `<br><span>Vento ou rajadas:</span><span>${sw('--a1')}35 km/h ou mais</span><span>${sw('--a2')}50</span><span>${sw('--a3')}70</span>` : '') +
+    (windy ? `<br><span>${wn ? 'Vento médio' : 'Vento ou rajadas'}:</span><span>${sw('--a1')}35 km/h ou mais</span><span>${sw('--a2')}50</span><span>${sw('--a3')}70</span>` : '') +
     (S.extra.road ? `<br><span>Pista:</span><span>${sw('--a2')}simples</span><span>${sw('--muted', 0.5)}dupla ou sentido único</span><span>${sw('--soft')}sem informação</span>` : '') +
     (RL ? `<br><span>Relevo: de ${nf(Math.round(RL.min / 10) * 10)} a ${nf(Math.round(RL.max / 10) * 10)} m${RL.src === 'terreno' ? `, com altitude lida a cada ${nf(RL.fine.step)} m` : RL.src === 'om' ? `, com altitude em ${nf(RL.pts.length)} pontos` : ''}.</span><span>${sw('--a1')}ondulado</span><span>${sw('--a2')}serra</span>` : '') +
     (pts.some(p => p.shower) ? '<br><span>Isolada: chuva que atinge alguns pontos, por pouco tempo; a hora e o lugar são menos certos.</span>' : '')
@@ -6322,7 +6417,7 @@ function renderRuler(){
 function renderModels(){
   /* previsão toda do Google: a comparação entre modelos e o teste dos modelos não têm o que mostrar */
   els.layout.classList.toggle('g-only', !!S.gOnly);
-  if(S.gOnly){ $('#models').hidden = true; return; }
+  if(S.gOnly || displayTrip()?.wn){ $('#models').hidden = true; return; }
   const box = $('#models'), el = $('#models-chart');
   if(!S.trip || !box) return;
   box.hidden = !S.wx.list.length || !S.trip.pts.some(p => !p.past && p.n);
@@ -6337,15 +6432,14 @@ function renderModels(){
   const xb = i => i<n-1 ? f1(X((pts[i].t+pts[i+1].t)/2) - gap/2) : L+pw;
   const bwid = i => Math.max(1, f1(xb(i) - xa(i)));
   const vals = pts.map(barVal), tops = pts.map(p => p.max);
-  const vmax = Math.max(4.2, ...tops.filter(v => v != null), ...vals.filter(v => v != null));
-  const step = vmax <= 6 ? 2 : vmax <= 12 ? 4 : vmax <= 25 ? 5 : vmax <= 50 ? 10 : 20;
-  const ymax = Math.ceil(vmax * 1.04 / step) * step;
+  const {step,ticks,ymax} = rainScale(tops,vals);
   const Y = v => f1(bot - Math.min(v, ymax) / ymax * ph);
   const none = cssVar('--none'), soft = cssVar('--soft');
   let g = `<text class="b" x="${L}" y="10">${hhmm(trip.dep)}</text><text class="b" x="${L + pw}" y="10" text-anchor="end">${hhmm(trip.arr)}</text>`;
-  for(let v = 0; v <= ymax; v += step){
+  for(let tick = 0; tick <= ticks; tick++){
+    const v = tick * step;
     const yy = Math.round(bot - v / ymax * ph) + 0.5;
-    g += `<line class="${v ? 'grid' : 'base'}" x1="${L}" x2="${L + pw}" y1="${yy}" y2="${yy}"/><text x="${L - 7}" y="${yy + 4}" text-anchor="end">${v}</text>`;
+    g += `<line class="${v ? 'grid' : 'base'}" x1="${L}" x2="${L + pw}" y1="${yy}" y2="${yy}"/><text x="${L - 7}" y="${yy + 4}" text-anchor="end">${step<1 && tick ? nf(v,1) : v}</text>`;
   }
   for(let i = 0; i < n; i++){
     const a = xa(i), w = bwid(i), v = vals[i], hi = tops[i];
@@ -6460,16 +6554,23 @@ function listIndices(){
   return [...idx].filter(i => i >= S.trip.first).sort((a, b) => a - b);
 }
 function renderList(){
-  const pts = S.trip.pts, last = pts.length - 1;
-  $('#rows').innerHTML = listIndices().map(i => {
+  const trip = displayTrip(), pts = trip.pts, last = pts.length - 1;
+  const indices=trip.wn ? pts.filter(p=>!p.past).map(p=>p.i) : listIndices();
+  $('#list h3').textContent=trip.wn?'Trecho a trecho · WeatherNext 3':'Trecho a trecho';
+  $('#rows').innerHTML = indices.map(i => {
     const p = pts[i], s = S.samples[i], v = srcVal(p), k = srcKlass(p), c = v == null ? -1 : (k ? Math.max(1, catOf(v)) : 0), km = nf(Math.round(p.km));
     const near = nearName(i);
     const name = sampleName(i) || (near ? `Perto de ${near}` : `Km ${km}`);
     const where = i === 0 ? 'saída' : i === last ? `chegada, km ${km}` : `km ${km}${s.road ? ' pela ' + s.road : ''}`;
     let main; const sub = [];
     main = p.pop == null ? 'sem previsão de chance' : pct(p.pop) + ' de chance';
+    if(p.wn){
+      main=p.data?WNChart.chance(p.data):'sem dados';
+      if(p.amt!=null) sub.push(WNChart.volume(p)+' em 1 h');
+      if(p.speed!=null) sub.push('vento de '+nf(p.speed)+' km/h');
+    }
     if(p.src) sub.push(p.src === 'g' ? 'Google' : 'Open-Meteo');
-    if(p.amt != null && (p.amtSource !== 'Google' || p.amt > 0)) sub.push(amountText(p.amt) + ' mm em 1 h' + (p.amtSource === 'Google' ? ' pelo Google' : ' se houver ' + precipName(p)));
+    if(!p.wn && p.amt != null && (p.amtSource !== 'Google' || p.amt > 0)) sub.push(amountText(p.amt) + ' mm em 1 h' + (p.amtSource === 'Google' ? ' pelo Google' : ' se houver ' + precipName(p)));
     if(p.partial) sub.push('dados parciais');
     for(const r of p.risks) if(r.kind !== 'rain') sub.push(r.label);
     if(p.temp != null && !p.heat) sub.push(Math.round(p.temp) + ' °C');
@@ -6485,7 +6586,7 @@ function renderList(){
 
 /* ---------- o que a linha do mapa mostra ---------- */
 function layerList(){
-  const pts = S.trip ? S.trip.pts : [], out = [['chuva', cap(precipName(S.trip))], ['vento', 'Vento']];
+  const trip = displayTrip(), pts = trip ? trip.pts : [], out = [['chuva', trip?.wn ? cap(precipName(trip)) : cap(precipName(S.trip))], ['vento', 'Vento']];
   if(pts.some(p => p.solar)) out.push(['noite', 'Claridade']);
   if(pts.some(p => p.fog || p.fogKnown)) out.push(['neblina', 'Neblina e visibilidade']);
   if(pts.some(p => p.thunder)) out.push(['trovoada', 'Trovoada']);
@@ -6510,8 +6611,15 @@ function renderLayers(){
     pista: k('--dry', 'dupla ou sentido único') + k('--a2', 'simples, mão dupla') + k('--none', 'tipo não confirmado'),
     transito: k('--dry', 'livre') + k('--a1', 'lento') + k('--a3', 'congestionado') + k('--none', 'sem informação')
   };
+  const trip=displayTrip();
+  if(trip.wn){
+    KEY.chuva=k('--dry','pouca ou nenhuma')+CATS.slice(1).map(c=>k(c.v,c.label)).join('');
+    KEY.vento=KEY.vento.replace('vento ou rajadas','vento médio');
+  }
+  const missing=trip.wn ? (S.layer==='chuva' && trip.pts.some(p=>!p.past && p.amt==null)) ||
+    (S.layer==='vento' && trip.pts.some(p=>!p.past && p.speed==null)) : trip.coverage.partial;
   $('#layer-key').innerHTML = (KEY[S.layer] || '') +
-    (S.trip.coverage.partial ? k('--none', 'dados parciais') : '') + (S.trip.first ? '<span>Trecho restante</span>' : '');
+    (missing ? k('--none', trip.wn?'sem dado':'dados parciais') : '') + (trip.first ? '<span>Trecho restante</span>' : '');
   box.hidden = false;
   MapCtl.credit();
 }
@@ -6544,8 +6652,8 @@ function renderAll(){
   MapCtl.paint();
   updatePill();
 }
-/* Consulta pessoal e temporária. Apenas o navegador pede os dados, sem chave
-   ou histórico. Os percentis da hora não identificam a chance de chuva. */
+/* Consulta pessoal e temporária. O resumo horário contém cinco percentis,
+   sem o número de cenários que ultrapassam cada limiar de precipitação. */
 const WeatherNext = (() => {
   const model = 'google_weathernext3_ensemble_mean';
   const base = 'https://ensemble-api.open-meteo.com/';
@@ -6554,8 +6662,24 @@ const WeatherNext = (() => {
     ['temperature_2m','°C',-100,65],
     ['wind_speed_10m','km/h',0,500]
   ];
-  const fields = [...variables.flatMap(([v]) => [v,v+'_p10',v+'_p50',v+'_p90']), 'dew_point_2m','cloud_cover'];
-
+  const fields = [...variables.flatMap(([v]) => [v,v+'_p10',v+'_p50',v+'_p90']), 'dew_point_2m','cloud_cover',
+    'precipitation_p25','precipitation_p75','relative_humidity_2m','wind_direction_10m','snowfall'];
+  const levels = [10,25,50,75,90];
+  function ordered(values){
+    const qs = values.filter(Number.isFinite);
+    return qs.every((v,k) => !k || v >= qs[k-1]);
+  }
+  // Ex.: P50 abaixo e P75 acima sugerem 25–50%. O provedor arredonda em
+  // décimos de mm. Um percentil igual ao limiar não restringe a faixa.
+  function band(qs,threshold){
+    let low=0, high=100;
+    qs.forEach((q,k)=>{
+      if(!Number.isFinite(q)) return;
+      if(q<threshold) high=Math.min(high,100-levels[k]);
+      if(q>threshold) low=Math.max(low,100-levels[k]);
+    });
+    return low===0 && high===100 ? null : [low,high];
+  }
   function read(j, time){
     const h = j?.hourly, units = j?.hourly_units;
     if(!Number.isFinite(time) || !Array.isArray(h?.time) || units?.time !== 'unixtime' ||
@@ -6567,202 +6691,460 @@ const WeatherNext = (() => {
       return idx >= 0 && Array.isArray(h[name]) && h[name].length===h.time.length &&
         units[name] === unit && Number.isFinite(v) && v >= lo && v <= hi ? v : null;
     };
+    const rain = levels.map(q=>val('precipitation_p'+q,'mm',end,0,Infinity));
+    if(!ordered(rain)) rain.fill(null);
+    const ranges = [0.2,2,6].map(threshold=>band(rain,threshold));
     const series = variables.map(([name, unit, lo, hi], i) => {
-      const values = ['','_p10','_p50','_p90'].map(s => val(name+s,unit,i ? instant : end,lo,hi));
-      const qs = values.slice(1).filter(Number.isFinite);
-      if(qs.some((x,k) => k && x < qs[k-1])) values.fill(null,1);
+      if(!i) return [val(name,unit,end,lo,hi),rain[0],rain[2],rain[4]];
+      const values = ['','_p10','_p50','_p90'].map(s => val(name+s,unit,instant,lo,hi));
+      if(!ordered(values.slice(1))) values.fill(null,1);
       return values;
     });
     const dew = val('dew_point_2m','°C',instant,-110,60), clouds = val('cloud_cover','%',instant,0,100);
-    if(!series.flat().some(Number.isFinite) && dew === null && clouds === null) return null;
-    return {start, at, mm:series[0], series, dew, clouds};
+    const humidity = val('relative_humidity_2m','%',instant,0,100);
+    const direction = val('wind_direction_10m','°',instant,0,360);
+    const snow = val('snowfall','cm',end,0,Infinity);
+    if(![...series.flat(),...rain,dew,clouds,humidity,direction,snow].some(Number.isFinite)) return null;
+    return {start, at, mm:series[0], series, ranges, dew, clouds, humidity, direction, snow};
   }
 
-  async function query(points, byHour, signal){
-    const radius = byHour ? 3 : 0;
+  function period(points,radius){
     const first = Math.min(...points.map(p => p.t)), last = Math.max(...points.map(p => p.t));
     const limit = Math.floor(Date.now()/DAY)*DAY+15*DAY;
     if(!Number.isFinite(first) || !Number.isFinite(last) || first+HOUR >= limit || last < Date.now()-HOUR)
       throw new AppError('Este horário está fora do período disponível. Escolha outra data.');
     const start = isoUTC(first-radius*HOUR), end = isoUTC(Math.min(limit-1,last+(radius+1)*HOUR));
-    const cost = n => Math.ceil(n*fields.length/10);
-    if(Budget.wait(cost(points.length))) throw new AppError('Limite de consultas atingido. Tente mais tarde.');
+    const days = 1+(Date.parse(end)-Date.parse(start))/DAY;
+    const cost = n => Math.ceil(n*fields.length/10*Math.max(1,days/14));
+    return {start,end,cost};
+  }
+  function cancelled(signal){
+    if(signal?.aborted) throw new DOMException('Consulta cancelada','AbortError');
+  }
+  function pause(ms,signal){
+    return new Promise((resolve,reject)=>{
+      const abort=()=>{ clearTimeout(timer); reject(new DOMException('Consulta cancelada','AbortError')); };
+      const timer=setTimeout(()=>{ signal?.removeEventListener('abort',abort); resolve(); },ms);
+      signal?.addEventListener('abort',abort,{once:true});
+    });
+  }
+  function limited(){
+    return Object.assign(new AppError('Limite de consultas atingido. Tente mais tarde.'),{status:429});
+  }
+  async function request(group,span,signal,grid=false){
+    cancelled(signal);
+    const coords=key=>group.map(p=>p[key].toFixed(grid?2:4)).join(',');
+    const q = new URLSearchParams({models:model,hourly:fields.join(','),latitude:coords('lat'),longitude:coords('lon'),
+      timeformat:'unixtime',timezone:'GMT',start_date:span.start,end_date:span.end});
+    if(grid) q.set('cell_selection','nearest');
+    const cost=span.cost(group.length);
+    if(Budget.wait(cost,true)) throw limited();
+    Budget.spend(cost);
+    const doc = await getJSON(base+'v1/ensemble?'+q,{signal,cache:'no-store'});
+    cancelled(signal);
+    const list = Array.isArray(doc) ? doc : [doc];
+    if(list.length !== group.length) throw Error('Locais divergentes');
+    return list;
+  }
+  function matches(item,point,index,grid=false){
+    if(!Number.isFinite(item?.latitude) || !Number.isFinite(item.longitude) || item.utc_offset_seconds!==0 ||
+       Math.abs(item.latitude)>90 || Math.abs(item.longitude)>180 ||
+       (item.location_id!=null && item.location_id!==index)) return false;
+    // A API devolve as coordenadas da grade de 0,05° em ponto flutuante.
+    // A consulta pontual antiga também aceita seleção de célula em terra.
+    return hav([item.longitude,item.latitude],[point.lon,point.lat])<=(grid ? 250 : 25000);
+  }
+  function windowRows(point,item,radius){
+    const values=[];
+    for(let d=-radius;d<=radius;d++){
+      const time=point.t+d*HOUR;
+      values.push({point,time,passage:d===0,data:item ? read(item,time) : null});
+    }
+    return values;
+  }
+  async function query(points, byHour, signal){
+    const radius = byHour ? 3 : 0, span=period(points,radius);
+    if(Budget.wait(span.cost(points.length),true)) throw limited();
     const values = [];
     for(let k=0;k<points.length;k+=10){
-      const group=points.slice(k,k+10), coords=key=>group.map(p=>p[key].toFixed(4)).join(',');
-      const q = new URLSearchParams({models:model,hourly:fields.join(','),latitude:coords('lat'),longitude:coords('lon'),
-        timeformat:'unixtime',timezone:'GMT',start_date:start,end_date:end});
-      Budget.spend(cost(group.length));
-      const doc = await getJSON(base+'v1/ensemble?'+q,{signal});
-      const list = Array.isArray(doc) ? doc : [doc];
-      if(list.length !== group.length) throw Error('Locais divergentes');
+      const group=points.slice(k,k+10);
+      const list=await request(group,span,signal);
       for(const [i,item] of list.entries()){
-        const point=group[i];
-        if(!Number.isFinite(item?.latitude) || !Number.isFinite(item?.longitude) || item.utc_offset_seconds!==0 ||
-           Math.abs(item.latitude)>90 || Math.abs(item.longitude)>180 ||
-           hav([item.longitude,item.latitude],[point.lon,point.lat])>25000 || (item.location_id!=null && item.location_id!==i))
-          throw Error('Grade incompatível');
-        for(let d=-radius;d<=radius;d++){
-          const time=point.t+d*HOUR;
-          values.push({point, time, passage:d===0, data:read(item,time)});
-        }
+        if(!matches(item,group[i],i)) throw Error('Grade incompatível');
+        values.push(...windowRows(group[i],item,radius));
       }
     }
     return values;
+  }
+
+  // Uma consulta por célula pública da grade de temperatura. Ordenação
+  // geográfica e datas comuns evitam transmitir a sequência e a hora de
+  // passagem. A posição dentro da viagem é recuperada apenas no aparelho.
+  function cells(points){
+    const byCell = new Map();
+    for(const [index,p] of points.entries()){
+      if(!Number.isFinite(p.lat) || Math.abs(p.lat)>90 || !Number.isFinite(p.lon) || Math.abs(p.lon)>180)
+        throw new AppError('Um local da viagem não tem coordenadas válidas.');
+      const lat=Math.round(p.lat*20)/20, x=Math.round(p.lon*20)/20;
+      const lon=x===180 ? -180 : x;
+      const key=lat+','+lon;
+      if(!byCell.has(key)) byCell.set(key,{lat,lon,indices:[]});
+      byCell.get(key).indices.push(index);
+    }
+    return [...byCell.values()].sort((a,b)=>a.lat-b.lat || a.lon-b.lon);
+  }
+  async function route(points,signal,onProgress,onPause){
+    cancelled(signal);
+    if(!points.length) return [];
+    const span=period(points,3), ordered=cells(points), total=points.length;
+    const docs=Array(total).fill(null);
+    const snapshot=()=>points.map((point,index)=>{
+      const hours=windowRows(point,docs[index],3);
+      return {point,time:point.t,data:hours[3].data,hours};
+    });
+    let done=0, waited=0, failure;
+    const progress=(waitMs=0)=>onProgress?.(done,total,waitMs);
+    progress();
+    for(let k=0;k<ordered.length;k+=10){
+      cancelled(signal);
+      const group=ordered.slice(k,k+10), cost=span.cost(group.length);
+      let wait;
+      while((wait=Budget.wait(cost,true))>0){
+        if(Budget.wait(cost)>0 || waited+wait>62000){ failure=limited(); break; }
+        waited+=wait;
+        progress(wait);
+        if(done && docs.some(Boolean)) onPause?.(snapshot());
+        cancelled(signal);
+        await pause(wait,signal);
+        progress();
+      }
+      if(failure?.status===429) break;
+      try{
+        const items=await request(group,span,signal,true);
+        for(const [i,cell] of group.entries()){
+          if(!matches(items[i],cell,i,true)){
+            failure=new AppError('O WeatherNext respondeu com um local diferente do solicitado.');
+            continue;
+          }
+          for(const index of cell.indices) docs[index]=items[i];
+        }
+      }catch(e){
+        cancelled(signal);
+        if(e.status===429){ failure=limited(); break; }
+        failure=new AppError('Não foi possível obter os dados do WeatherNext. Tente novamente.');
+      }
+      done+=group.reduce((n,cell)=>n+cell.indices.length,0);
+      progress();
+    }
+    cancelled(signal);
+    if(failure && !docs.some(Boolean)) throw failure;
+    return snapshot();
   }
   async function runInfo(signal){
     const meta=await getJSON(base+'data/'+model+'/static/meta.json',{signal,timeout:6000});
     const init=meta?.last_run_initialisation_time*1000, avail=meta?.last_run_availability_time*1000;
     return init>0 && init<=avail && avail<=Date.now() ? {init,avail} : null;
   }
-  return {read,query,runInfo};
+  return {read,query,route,runInfo};
 })();
-/* Dois modos de leitura. A seleção do gráfico nunca muda S.trip, o mapa,
-   os avisos ou o histórico. As coordenadas só saem no botão de consulta. */
+/* Desloca todos os horários de passagem juntos, sem repetir consultas.
+   A faixa do máximo usa os dois máximos, mesmo se vierem de pontos
+   distintos. Não estima a probabilidade de chuva na viagem inteira. */
+const WNDepart = (() => {
+  let previous, selected=3, timer;
+  function compare(all,k,threshold){
+    const dep=all[0].point.t+(k-3)*HOUR;
+    let low=0, high=0, bands=0, means=0, peak=null;
+    for(const {point,hours} of all){
+      const row=hours?.[k], range=row?.data?.ranges?.[threshold], mm=row?.data?.mm?.[0];
+      if(range){
+        low=Math.max(low,range[0]);
+        high=Math.max(high,range[1]);
+        bands++;
+      }
+      if(Number.isFinite(mm)){
+        if(!peak || mm>peak.mm) peak={mm,km:point.km,time:row.time};
+        means++;
+      }
+    }
+    const chance=bands ? low+'–'+high+'%' : 'Sem faixa';
+    const amount=!peak ? 'Sem estimativa de volume.' : peak.mm===0 ? 'Média de 0 mm em todos os pontos com dados.' :
+      'A maior média horária de precipitação é de '+(peak.mm<.1?'menos de 0,1':nf(peak.mm,1))+' mm no km '+nf(peak.km,1)+
+      ' (passagem em '+dayLabel(peak.time)+' às '+hhmm(peak.time)+').';
+    const partial=bands<all.length || means<all.length;
+    const coverage=partial ? ' Dados parciais. Chance em '+bands+' de '+all.length+' pontos e volume em '+means+' de '+all.length+'.' : '';
+    const label=dayLabel(dep)+' · '+hhmm(dep)+' '+utcLabel(dep)+(k===3?' · saída planejada':'');
+    return {dep,low,high,bands,means,chance,partial,label,detail:amount+coverage};
+  }
+  function render(all,threshold=0){
+    clearTimeout(timer);
+    const el=$('#wn-depart');
+    if(previous!==all) selected=3;
+    previous=all;
+    if(!all?.length){
+      el.hidden=true;
+      el.replaceChildren();
+      return;
+    }
+    const slots=Array.from({length:7},(_,k)=>compare(all,k,threshold));
+    const now=Date.now(), differentDays=isoLocal(slots[0].dep)!==isoLocal(slots[6].dep);
+    const changeZone=utcLabel(slots[0].dep)!==utcLabel(slots[6].dep);
+    const isPast=k=>k!==3 && slots[k].dep<now;
+    if(isPast(selected)) selected=3;
+    const rows=slots.map((s,k)=>{
+      const past=isPast(k), disabled=past || (!s.bands && !s.means && k!==3);
+      const date=differentDays ? isoLocal(s.dep).slice(5).split('-').reverse().join('/')+' ' : '';
+      const zone=changeZone ? '<small>'+utcLabel(s.dep)+'</small>' : '';
+      const value=past?'Passou':!s.bands && !s.means?'Sem dados':s.chance+(s.partial?' *':'');
+      const aria=s.label+'. '+(past?'Horário passado.':s.chance+'. '+s.detail);
+      return '<button type="button" data-slot="'+k+'" aria-pressed="'+(k===selected)+'" aria-label="'+esc(aria)+'"'+(disabled?' disabled':'')+'>'+
+        '<span>'+date+hhmm(s.dep)+zone+'</span><span class="wnd-track">'+
+        (!past && s.bands?'<i style="left:'+s.low+'%;width:'+(s.high-s.low)+'%"></i>':'')+
+        '</span><span>'+value+'</span></button>';
+    }).join('');
+    el.innerHTML='<h3>E se eu sair em outro horário?</h3>'+
+      '<p class="lede">WeatherNext 3 · Em cada saída, veja a maior chance de chuva entre os pontos da rota. As barras mostram as faixas estimadas, de 0 a 100%.</p>'+
+      '<div class="wnd-rows">'+rows+'</div><p class="wnd-detail" aria-live="polite"></p>'+
+      '<p class="cap">'+(slots.some((s,k)=>!isPast(k) && s.partial && (s.bands || s.means))?'* Dados parciais. ':'')+
+      'Toque para comparar sem mudar a saída. A duração dos trechos é a mesma, sem recalcular o trânsito.</p>';
+    const buttons=el.querySelectorAll('button'), detail=el.querySelector('.wnd-detail');
+    function show(k){
+      selected=k;
+      buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===k)));
+      const s=slots[k];
+      detail.textContent=s.label+' · '+s.chance+'. '+s.detail;
+    }
+    buttons.forEach((b,k)=>b.onclick=()=>{
+      if(k!==3 && slots[k].dep<Date.now()) render(all,threshold);
+      else show(k);
+    });
+    show(selected);
+    el.hidden=false;
+    const next=slots.find((s,k)=>k!==3 && !isPast(k));
+    if(next) timer=setTimeout(()=>render(all,threshold),Math.min(DAY,next.dep-now+1));
+  }
+  return {render};
+})();
+/* O cenário experimental pertence à visualização. A viagem usada para o GPS,
+   o diário e os alertas permanece independente. */
 const WNChart = (() => {
   const choice=$('#chart-choice'), main=$('#chart-main'), wn=$('#wn-chart-open');
   const primary=$('#chart-primary'), panel=$('#wn-chart-panel'), plot=$('#wn-plot');
-  const one=$('#wn-chart-one'), route=$('#wn-chart-trip'), place=$('#wn-place');
-  const note=$('#wn-chart-status'), info=$('#wn-chart-description'), run=$('#wn-run');
-  const controls=$('#wn-chart-controls');
+  const one=$('#wn-chart-one'), route=$('#wn-chart-trip');
+  const note=$('#wn-chart-status'), retry=$('#wn-retry'), run=$('#wn-run');
+  const controls=$('#wn-chart-controls'), back=$('#wn-map-back');
   const vars=[
-    {name:'Chuva', unit:'mm', help:'Chuva acumulada em uma hora. Um milímetro equivale a um litro de água por metro quadrado. A chance de chover é desconhecida nesta consulta.'},
-    {name:'Temperatura', unit:'°C', help:'Temperatura do ar na hora cheia mais próxima da passagem. A sensação térmica pode ser diferente.'},
-    {name:'Vento', unit:'km/h', help:'Velocidade do vento a 10 metros do solo, na hora cheia mais próxima. As rajadas podem ser mais fortes.'}
+    {name:'Chuva',unit:'mm',help:'Precipitação acumulada em uma hora. Um milímetro equivale a um litro de água por metro quadrado.'},
+    {name:'Temperatura',unit:'°C',help:'Temperatura do ar na hora cheia mais próxima da passagem. A sensação térmica pode ser diferente.'},
+    {name:'Vento',unit:'km/h',help:'Velocidade do vento a 10 metros do solo, na hora cheia mais próxima. As rajadas podem ser mais fortes.'},
+    {name:'Chance',unit:'%',help:'A faixa mostra a chance estimada de chover naquele lugar e horário. O serviço não fornece uma porcentagem exata.'}
   ];
-  let context='', points=[], active=false, cursor=-1, request, expiry, result, metric=0, index=0;
+  let context='', points=[], active=false, cursor=-1, request, expiry, result, view, metric=0, index=0, previousLayer;
+  // A mesma referência de chuva da previsão aberta. Só o gráfico
+  // complementar permite examinar separadamente as intensidades.
+  const levels=['Chuva','Moderada ou mais','Forte ou mais'];
+  let detailLevel=0;
   const amount=(v,unit)=>unit==='mm' && v>0 && v<.05 ? '< 0,1' : nf(v,1);
   const unitVal=(v,unit)=>Number.isFinite(v)?amount(v,unit)+' '+unit:'sem dado';
   const date=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
   const where=p=>p.label || 'Km '+nf(p.km,1);
-  function selection(list, size=20){
-    return list.length<=size ? list : Array.from({length:size},(_,i)=>list[Math.round(i*(list.length-1)/(size-1))]);
+  const band=(data,level=0)=>data?.ranges[level];
+  const chance=(data,level=0)=>band(data,level)?band(data,level).join('–')+'%':'sem estimativa';
+  function summary(p){
+    const range=band(p.data);
+    if(!range) return p.amt==null?'Chance e volume indisponíveis':'Chance indisponível';
+    const [lo,hi]=range;
+    const text=lo===0?'Até '+hi+'%':hi===100?'Pelo menos '+lo+'%':lo+'–'+hi+'%';
+    return text+' de chance de '+precipName(p);
   }
+  const volume=p=>p.amt==null?'sem volume':unitVal(p.amt,'mm')+' em média';
   function locations(){
-    const {trip,route:r,from,to}=S;
-    if(!r.google) return trip.pts.flatMap((p,i)=>p.past?[]:[{
-      lat:S.samples[i].lat,lon:S.samples[i].lon,t:p.t,km:p.km,i,local:p.med,
-      label:(i===0?'Partida':i===trip.pts.length-1?'Chegada':'') || ''
+    return S.trip.pts.flatMap((p,i)=>p.past?[]:[{
+      lat:S.samples[i].lat,lon:S.samples[i].lon,t:p.t,km:p.km,i,
+      label:i===0?'Partida':i===S.trip.pts.length-1?'Chegada':''
     }]);
-    // Rota Google: apenas locais informados pelo próprio usuário. Os horários
-    // estimados ficam no navegador. Não enviar a geometria da estrada.
-    const sites=[{...from,label:'Partida',t:trip.dep,km:0}];
-    (S.vias||[]).forEach((v,i)=>{
-      const d=S.viaDist?.[i];
-      if(!v.pass && Number.isFinite(d)) sites.push({...v,label:'Parada '+sites.length,km:d/1000,t:trip.dep+1000*trip.k*Traf.tAtDist(r,d)});
+  }
+  function buildView(rows){
+    const {dep,arr,k,first,sun}=S.trip;
+    const byPoint=new Map(rows.map(r=>[r.point.i,r.data]));
+    const pts=S.trip.pts.map(({i,t,km,w,past})=>{
+      const data=byPoint.get(i) || null, amt=data?.mm[0]??null, speed=data?.series[2][0]??null;
+      const from=passStart(t), solid=data?.snow>0;
+      const p={wn:true,i,t,km,w,past,data,amt,from,to:from+HOUR,pop:null,klass:catOf(amt)>0?3:0,
+        partial:amt==null || !band(data),risks:[],solid,snow:solid,
+        speed,windPeak:speed,speedSource:'WeatherNext 3',temp:data?.series[1][0]??null,
+        sky:data?.clouds==null?null:data.clouds<15?0:data.clouds<40?1:data.clouds<80?2:3};
+      Journey.annotate(p,S.samples[i],null);
+      return p;
     });
-    sites.push({...to,label:'Chegada',t:trip.arr,km:r.dist/1000});
-    return sites.filter(p=>Number.isFinite(p.lat) && Number.isFinite(p.lon) && Number.isFinite(p.t));
+    const total=points.length, known=pts.filter(p=>!p.past && !p.partial).length;
+    return {dep,arr,k,first,sun,wn:true,pts,episodes:[],solid:pts.some(p=>p.solid),coverage:{total,known,partial:known<total}};
+  }
+  function verdict(trip){
+    const ahead=trip.pts.filter(p=>!p.past);
+    const peak=ahead.reduce((a,p)=>p.amt!=null && (!a || p.amt>a.amt)?p:a,null);
+    const temps=ahead.map(p=>p.temp).filter(Number.isFinite), winds=ahead.map(p=>p.speed).filter(Number.isFinite);
+    const {known,total}=trip.coverage;
+    // Escolher um ponto real, sem combinar os extremos de duas faixas diferentes.
+    const best=ahead.reduce((a,p)=>{
+      const b=band(p.data), prev=band(a?.data);
+      return b && (!prev || b[0]>prev[0] || (b[0]===prev[0] && b[1]>prev[1])) ? p : a;
+    },null);
+    const same=best && ahead.every(p=>chance(p.data)===chance(best.data));
+    $('#v-head').textContent=!result?(request?'Consultando o WeatherNext 3…':'WeatherNext 3 indisponível'):
+      !best?'Chance de chuva indisponível':summary(best)+(same?' em cada trecho.':' '+perto(trip.pts,best.i)+', '+passageText(best.t)+'.');
+    $('#v-sub').textContent=peak?(peak.amt===0?'O volume médio é zero nos pontos com dados. Ainda pode chover.':
+      'A maior média é de '+unitVal(peak.amt,'mm')+' '+perto(trip.pts,peak.i)+', '+intervalText(peak.from,peak.to)+'.'):note.textContent;
+    const chips=[];
+    if(temps.length) chips.push([Math.round(Math.min(...temps))+' a '+Math.round(Math.max(...temps))+' °C','Temperatura']);
+    if(winds.length) chips.push([Math.round(Math.max(...winds))+' km/h','Maior vento médio']);
+    chips.push([known+' de '+total,'Volume e chance']);
+    $('#v-chips').innerHTML=chips.map(([v,l])=>'<div class="chipstat"><b>'+v+'</b><span>'+l+'</span></div>').join('');
+    $('#v-alerts').replaceChildren();
+    $('#v-notes').replaceChildren();
+    $('#v-details').replaceChildren();
+    $('#v-warnings').innerHTML='<li><span>WeatherNext 3 experimental. Para ver os avisos, volte à previsão da viagem. Ao iniciar o GPS, a troca é automática.</span></li>';
+    $('#v-credit').textContent='WeatherNext 3 · Google DeepMind via Open-Meteo · © 2024-6 Google LLC';
+    $('#v-facts').textContent=nf(S.route.dist/1000,1)+' km · '+hhmm(trip.dep)+'–'+hhmm(trip.arr)+' no aparelho.';
+    Journey.render(trip);
+    $('#route-coverage').textContent=known+' de '+total+' pontos com volume e faixa de chance. Os trechos sem dados permanecem sem previsão.';
+    $('#v-sources').textContent='Cada ponto usa a previsão regional para a hora de passagem. A faixa de chance é estimada a partir dos percentis de precipitação. Esta consulta não informa trovoadas, visibilidade ou rajadas.';
+    $$('.google-credit').forEach(el=>{el.hidden=true;});
   }
   function reset(){
     clearTimeout(expiry);
-    request?.abort(); request=null; result=null;
-    controls.hidden=false; plot.replaceChildren(); note.textContent=run.textContent='';
-    place.disabled=one.disabled=route.disabled=false;
+    request?.abort(); request=null; result=null; view=null;
+    plot.replaceChildren(); note.textContent=run.textContent='';
+    retry.hidden=true; metric=0; index=0; detailLevel=0;
   }
-  function show(useWN){
-    active=!!useWN && !choice.hidden;
+  function layout(){
     main.setAttribute('aria-pressed',String(!active));
     wn.setAttribute('aria-pressed',String(active));
-    primary.hidden=active; panel.hidden=!active;
+    primary.hidden=active && !result;
+    back.hidden=panel.hidden=$('#wn-summary').hidden=!active;
+    controls.hidden=!result;
     $('#layout').classList.toggle('view-wn',active);
-    if(!active && S.trip && primary.clientWidth){ renderRuler(); renderModels(); }
-    if(active && result && Date.now()>=result.until) expired();
+    WNDepart.render(active?result?.all:null);
+  }
+  function repaint(){
+    if(!S.trip || S.editing || S.draft) return;
+    renderLayers(); renderLegend(); renderTexts(); renderModels(); Live.render(); MapCtl.paint();
+  }
+  function leave(){
+    active=false;
+    if(previousLayer && S.route) S.layer=previousLayer;
+    previousLayer=null;
+    if(request) reset();
+    layout();
+  }
+  function show(useWN){
+    sync();
+    if(!useWN){
+      if(active){ leave(); repaint(); }
+      return;
+    }
+    if(choice.hidden || active) return;
+    active=true; previousLayer=S.layer; S.layer='chuva';
+    if(result){ select(false); layout(); repaint(); }
+    else load();
   }
   function sync(){
-    const trip=S.trip, p=trip?.pts[S.scrub];
-    const enabled=p && !p.past && !S.demo && !Live.on() && S.route;
-    // O trânsito pode deslocar uma passagem sem mudar partida, chegada ou ID.
-    const current=enabled ? locations().filter(q=>Number.isFinite(q.lat) && Math.abs(q.lat)<=90 &&
-      Number.isFinite(q.lon) && Math.abs(q.lon)<=180 && Number.isFinite(q.t)) : [];
-    const key=current.length ? JSON.stringify([deviceZone(),S.routeId,trip.dep,trip.arr,trip.first,
-      !!S.route.google,S.wx?.fetchedAt,current.map(q=>[q.i,q.t,q.lat,q.lon,q.km,q.local])]):'';
+    const trip=S.trip;
+    const enabled=trip && S.route && !S.demo && !S.draft && !S.editing && !Live.on();
+    const current=enabled?locations():[];
+    const key=current.length?JSON.stringify([deviceZone(),S.routeId,trip.dep,trip.arr,trip.first,
+      !!S.route.google,current.map(q=>[q.i,q.t,q.lat,q.lon,q.km])]):'';
     if(key!==context){
-      reset(); context=key; cursor=-1;
-      points=current;
+      const restore=active;
+      reset(); context=key; points=current; cursor=-1;
       choice.hidden=!points.length;
-      show(false);
-      if(!key) return;
-      place.replaceChildren(...points.map((point,i)=>{
-        const name=point.label ? point.label + (point.i==null?'':' · km '+nf(point.km,1)) : where(point);
-        return new Option(name+' · '+date(point.t)+' '+hhmm(point.t),String(i));
-      }));
-      route.textContent=S.route.google?'Comparar locais':'Ver trajeto';
-      route.hidden=points.length<2;
-      info.textContent=S.route.google
-        ? 'Por hora, veja o local escolhido. Para comparar, use partida, paradas e chegada. O traçado do Google não é enviado nesta consulta.'
-        : 'Por hora, veja as três horas antes e depois da passagem. No trajeto, compare até 20 pontos nos horários em que você passa.';
+      if(restore){ leave(); queueMicrotask(repaint); }
     }
     if(!key) return;
+    if(result && Date.now()>=result.until){ expired(); return; }
     if(cursor!==S.scrub){
       cursor=S.scrub;
-      const next=S.route.google ? points.reduce((best,x,i)=>Math.abs(x.km-p.km)<Math.abs(points[best].km-p.km)?i:best,0) : points.findIndex(q=>q.i===cursor);
-      if(next>=0 && place.selectedIndex!==next){
-        place.selectedIndex=next;
-        if(request || result?.byHour) reset();
-        else if(result){
-          index=result.rows.reduce((best,r,i)=>Math.abs(r.point.km-p.km)<Math.abs(result.rows[best].point.km-p.km)?i:best,0);
-          draw();
-        }
-      }
+      if(active && result) select(result.byHour);
     }
-    if(result && Date.now()>=result.until) expired();
   }
   function expired(){
-    reset(); note.textContent='A consulta expirou. Consulte novamente para ver os gráficos.';
-  }
-  function describeRun(meta){
-    const f=t=>date(t)+' às '+hhmm(t);
-    const old=meta && Date.now()-meta.init>DAY;
-    run.textContent=meta?'Último cálculo informado pelo serviço em '+f(meta.init)+', disponível em '+f(meta.avail)+'.':'O serviço não confirmou a hora do último cálculo.';
-    note.textContent=old?'O último cálculo informado tem mais de 24 horas. Os dados podem estar desatualizados.':
-      !meta?'O serviço não confirmou a hora do último cálculo.':'';
-  }
-  async function load(byHour){
-    sync();
-    if(!active || request || !points.length || place.selectedIndex<0) return;
-    const selected=points[place.selectedIndex];
-    const targets=byHour?[selected]:selection(points);
-    if(!targets.includes(selected)){
-      // Preservar os extremos e o local escolhido mesmo no limite de 20 pontos.
-      const j=clamp(Math.round(place.selectedIndex*(targets.length-1)/(points.length-1)),1,targets.length-2);
-      targets[j]=selected;
-    }
     reset();
-    const task=request=new AbortController(), started=context;
-    note.textContent='Buscando os gráficos…';
-    place.disabled=one.disabled=route.disabled=true;
+    if(!active) return;
+    if(!document.hidden){ load(); return; }
+    view=buildView([]); layout(); repaint();
+  }
+  function status(){
+    const {known,total,partial}=view.coverage;
+    const meta=result.meta, old=meta && Date.now()-meta.init>DAY;
+    const f=t=>date(t)+' às '+hhmm(t);
+    run.textContent=meta?'Último cálculo informado em '+f(meta.init)+', disponível em '+f(meta.avail)+'.':'O serviço não confirmou a hora do último cálculo.';
+    note.textContent='Experimental · '+known+' de '+total+' pontos com volume e chance'+
+      (old?' · cálculo desatualizado, há mais de 24 h':meta===null?' · cálculo sem horário confirmado':'');
+    retry.hidden=!partial || !!request;
+  }
+  async function load(){
+    if(!active || request || !points.length) return;
+    reset();
+    const task=request=new AbortController();
+    view=buildView([]);
+    note.textContent='Buscando o trajeto inteiro…';
+    layout(); repaint();
     const meta=WeatherNext.runInfo(task.signal).catch(()=>null);
+    function present(rows){
+      const byHour=result?.byHour, now=Date.now();
+      result={all:rows,at:now,until:now+30*MIN};
+      view=buildView(rows);
+      select(!!byHour);
+    }
     try{
-      const rows=await WeatherNext.query(targets,byHour,task.signal);
+      const rows=await WeatherNext.route(points,task.signal,(n,total,wait)=>{
+        if(task!==request) return;
+        note.textContent='Consultando '+n+' de '+total+' pontos…'+(wait?' Pausa de '+Math.ceil(wait/1000)+' s pelo limite de consultas.':'');
+      },partial=>{
+        if(task!==request || !partial.some(r=>r.data)) return;
+        // Se o limite por minuto exigir uma pausa, já mostrar os trechos recebidos.
+        present(partial); layout(); repaint();
+      });
       if(task!==request) return;
       sync();
-      if(task!==request || context!==started) return;
-      const firstMetric=vars.findIndex((_,i)=>rows.some(row=>row.data?.series[i].some(Number.isFinite)));
-      if(firstMetric<0){note.textContent='Sem dados para esse período. Confira outra hora ou volte à previsão da viagem.'; return;}
-      const now=Date.now();
-      const loaded=result={rows,byHour,at:now,until:now+30*MIN};
+      if(task!==request) return;
+      if(!rows.some(r=>r.hours.some(h=>h.data))){
+        note.textContent='Sem dados para esse período. Confira outra hora ou volte à previsão da viagem.';
+        retry.hidden=false; return;
+      }
+      present(rows);
+      const loaded=result;
       expiry=setTimeout(expired,30*MIN);
-      meta.then(m=>{ if(loaded===result) describeRun(m); });
-      index=byHour?3:targets.indexOf(selected);
-      metric=firstMetric; controls.hidden=true; note.textContent='';
-      draw();
+      meta.then(m=>{ if(loaded===result){ loaded.meta=m; status(); } });
     }catch(err){
       if(task!==request) return;
-      reset();
-      note.textContent=err instanceof AppError ? err.message : 'WeatherNext 3 indisponível agora. Tente de novo ou volte à previsão da viagem.';
+      note.textContent='WeatherNext 3 indisponível. '+(err instanceof AppError?err.message:'Tente novamente ou volte à previsão da viagem.');
+      retry.hidden=false;
     }finally{
-      if(task===request){
-        request=null; place.disabled=one.disabled=route.disabled=false;
-      }
+      if(task===request){ request=null; if(result) status(); layout(); repaint(); }
     }
   }
+  function select(byHour){
+    if(!result) return;
+    const i=Math.max(0,result.all.findIndex(r=>r.point.i===S.scrub));
+    result.rows=byHour?result.all[i].hours:result.all;
+    result.byHour=byHour; index=byHour?3:i;
+    one.setAttribute('aria-pressed',String(byHour)); route.setAttribute('aria-pressed',String(!byHour));
+    draw();
+  }
   main.addEventListener('click',()=>show(false));
-  wn.addEventListener('click',()=>{sync(); show(true);});
-  one.addEventListener('click',()=>load(true)); route.addEventListener('click',()=>load(false));
-  document.addEventListener('visibilitychange',()=>{ if(!document.hidden && (request || result)) sync(); });
+  back.addEventListener('click',()=>show(false));
+  wn.addEventListener('click',()=>show(true));
+  retry.addEventListener('click',load);
+  one.addEventListener('click',()=>select(true));
+  route.addEventListener('click',()=>select(false));
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden) return;
+    sync();
+    if(active && !result && !request && retry.hidden) load();
+  });
   function stamp(row){
-    return (metric ? Math.round : Math.floor)(row.time/HOUR)*HOUR;
+    return (metric===1 || metric===2 ? Math.round : Math.floor)(row.time/HOUR)*HOUR;
   }
   function interval(t){
     const end=t+HOUR;
@@ -6772,15 +7154,15 @@ const WNChart = (() => {
   }
   function axisText(row){
     if(result.byHour) return hhmm(stamp(row));
-    return S.route.google ? row.point.label : nf(row.point.km);
+    return nf(row.point.km);
   }
   function graphic(rows, values){
     const nums=values.flat().filter(Number.isFinite);
     if(!nums.length) return '<p>Sem dados para esta medida.</p>';
-    const high=Math.max(...nums), low=Math.min(...nums);
+    const high=metric===3?100:Math.max(...nums), low=Math.min(...nums);
     const span=Math.max(metric===1?2:.2,high-(metric===1?low:0));
     const unit=10**Math.floor(Math.log10(span/3));
-    const step=[1,2,2.5,5,10].map(x=>x*unit).find(x=>x>=span/3) || 10*unit;
+    const step=metric===3?25:[1,2,2.5,5,10].map(x=>x*unit).find(x=>x>=span/3) || 10*unit;
     const min=metric===1 ? Math.floor((low-.2)/step)*step : 0;
     const max=Math.max(min+2*step,Math.ceil(high/step)*step);
     const y=v=>131-111*(v-min)/(max-min);
@@ -6792,7 +7174,7 @@ const WNChart = (() => {
       const v=min+k*step, top=y(v);
       svg+='<path stroke="var(--line)" d="M37 '+top+'H328"/><text x="31" y="'+(top+4)+'" text-anchor="end">'+nf(v,tick)+'</text>';
     }
-    const gap=Math.ceil(rows.length/(S.route.google&&!result.byHour?3:5));
+    const gap=Math.ceil(rows.length/5);
     values.forEach(([mean,lo,med,hi],i)=>{
       const cx=x(i), color=i===index?'var(--focus)':'var(--r2)';
       const bar=Math.min(22,w*.64);
@@ -6805,7 +7187,7 @@ const WNChart = (() => {
         if(metric && i>0 && result.byHour && values[i-1][0]!=null)
           svg+='<path d="M'+x(i-1)+' '+y(values[i-1][0])+' L'+cx+' '+y(mean)+'" stroke="var(--focus)" stroke-width="1.8"/>';
         svg+='<circle cx="'+cx+'" cy="'+y(mean)+'" r="'+(i===index?5:3.5)+'" fill="var(--focus)" stroke="var(--surface)" stroke-width="1"/>';
-      }else svg+='<text x="'+cx+'" y="120" text-anchor="middle">×</text>';
+      }else if(metric!==3 || lo==null) svg+='<text x="'+cx+'" y="120" text-anchor="middle">×</text>';
       const last=rows.length-1;
       if(i===0 || i===last || (i%gap===0 && last-i>=gap*.8)){
         const anchor=i===0?'start':i===last?'end':'middle';
@@ -6817,42 +7199,54 @@ const WNChart = (() => {
   }
   function draw(){
     const {rows,byHour}=result, row=rows[index];
-    const values=rows.map(r=>r.data?.series[metric] || [null,null,null,null]);
+    const hasLevel=k=>rows.some(r=>band(r.data,k));
+    if(!hasLevel(detailLevel)) detailLevel=Math.max(0,levels.findIndex((_,k)=>hasLevel(k)));
+    const available=i=>i===3?hasLevel(detailLevel):rows.some(r=>r.data?.series[i].some(Number.isFinite));
+    if(!available(metric)){
+      const next=vars.findIndex((_,i)=>available(i));
+      if(next>=0) metric=next;
+    }
+    const chanceMode=metric===3, instant=metric===1 || metric===2;
+    const values=rows.map(r=>chanceMode?[null,band(r.data,detailLevel)?.[0],null,band(r.data,detailLevel)?.[1]]:r.data?.series[metric] || [null,null,null,null]);
     const v=vars[metric], [mean,low,,high]=values[index];
-    const when=stamp(row), clock=metric?hhmm(when):interval(when);
-    const count=values.filter(s=>s[0]!=null).length;
+    const when=stamp(row), clock=instant?hhmm(when):interval(when);
+    const count=values.filter(s=>s[chanceMode?1:0]!=null).length;
     const here=Journey.local(row.point,when);
-    const at=where(row.point)+' · '+date(when)+' · '+clock+(here?.delta?(metric?' · hora local ':' · início local ')+Journey.formatLocal(here,true):'');
+    const at=where(row.point)+' · '+date(when)+' · '+clock+(here?.delta?(instant?' · hora local ':' · início local ')+Journey.formatLocal(here,true):'');
     const passage=date(row.point.t)+' às '+hhmm(row.point.t);
-    const range=low==null || high==null ? 'Faixa indisponível.' :
+    const range=chanceMode?levels[detailLevel]+' · '+chance(row.data,detailLevel):low==null || high==null ? 'Faixa indisponível.' :
       (low===high?'Os dois limites da faixa coincidem em '+unitVal(high,v.unit)+'.':'De '+amount(low,v.unit)+' a '+unitVal(high,v.unit)+' na faixa central.');
     const heading='Passagem prevista em '+passage;
-    const extra=byHour?'Horas no fuso do aparelho':S.route.google?'Na hora de cada passagem':'Distância em km · uma coluna por local';
+    const extra=byHour?'Horas no fuso do aparelho':'Distância em km · uma coluna por ponto';
     const navLabel=byHour?'hora':'posição';
     const activeId=plot.contains(document.activeElement)?document.activeElement.id:'';
     const opened=plot.querySelector('.wn-table')?.open, help=plot.querySelector('.wn-help')?.open;
-    plot.innerHTML='<div class="wn-top"><b>'+esc(heading)+'</b><button class="link" id="wn-change" type="button">Outra consulta</button></div>'+
+    plot.innerHTML='<div class="wn-top"><b>'+esc(heading)+'</b></div>'+
       '<div class="wn-metrics" role="group" aria-label="O que mostrar no gráfico">'+
       vars.map(({name,unit},i)=>'<button type="button" id="wn-var-'+i+'" data-metric="'+i+'" aria-pressed="'+(metric===i)+'"'+
-        (rows.some(r=>r.data?.series[i].some(Number.isFinite))?'':' disabled')+'>'+name+'<b>'+esc(unitVal(row.data?.series[i][0],unit))+'</b>'+
-        '<span>'+(i?hhmm(Math.round(row.time/HOUR)*HOUR):interval(Math.floor(row.time/HOUR)*HOUR))+'</span></button>').join('')+'</div>'+
+        (available(i)?'':' disabled')+'>'+(i===3 && metric===3 && detailLevel?levels[detailLevel]:name)+'<b>'+esc(i===3?chance(row.data,metric===3?detailLevel:0):unitVal(row.data?.series[i][0],unit))+'</b>'+
+        '<span>'+(i===1 || i===2?hhmm(Math.round(row.time/HOUR)*HOUR):interval(Math.floor(row.time/HOUR)*HOUR))+'</span></button>').join('')+'</div>'+
+      (chanceMode?'<div class="wn-intensities" role="group" aria-label="Intensidade da chuva no gráfico de detalhes">'+
+        levels.map((label,k)=>'<button type="button" id="wn-level-'+k+'" data-level="'+k+'" aria-pressed="'+(detailLevel===k)+'"'+
+          (hasLevel(k)?'':' disabled')+'>'+label+'</button>').join('')+'</div>':'')+
       '<div class="wn-nav"><button id="wn-prev" aria-label="Ver '+navLabel+' anterior" type="button" '+(!index?'disabled':'')+'>‹</button>'+
       '<div aria-live="polite"><b>'+esc(at)+'</b><span>'+esc(range)+'</span></div>'+
       '<button id="wn-next" aria-label="Ver próxima '+navLabel+'" type="button" '+(index===rows.length-1?'disabled':'')+'>›</button></div>'+
       graphic(rows,values)+'<p class="wn-axis">'+extra+'</p>'+
-      '<p class="wn-key"><span>●</span> Média em '+v.unit+' &nbsp; <i></i> Faixa central'+(count<rows.length?' &nbsp; × Sem média':'')+'</p>'+
+      (chanceMode?'<p class="wn-key"><i></i> Faixa de chance estimada'+(count<rows.length?' · × Sem faixa':'')+'</p>':
+      '<p class="wn-key"><span>●</span> Média em '+v.unit+' &nbsp; <i></i> Faixa central'+(count<rows.length?' &nbsp; × Sem média':'')+'</p>')+
       '<p class="wn-explain">'+v.help+'</p>'+
       (metric===0 && mean===0?' <p class="wn-explain">Um valor arredondado para zero ainda permite chuva localizada.</p>':'')+
-      (count<rows.length?'<p class="wn-gap">Média disponível em '+count+' de '+rows.length+' pontos. Uma lacuna indica falta de dados.</p>':'')+
-      '<details class="wn-help" '+(help?'open':'')+'><summary>Como ler a faixa azul?</summary><p>O modelo calcula vários cenários. A faixa vai do percentil 10 ao 90 e mostra onde ficam os valores centrais. Quanto mais larga, mais os cenários diferem. Podem ocorrer valores fora dela.</p>'+
+      (count<rows.length?'<p class="wn-gap">Dados em '+count+' de '+rows.length+' pontos. Uma lacuna indica falta de dados.</p>':'')+
+      (chanceMode?'':'<details class="wn-help" '+(help?'open':'')+'><summary>Como ler a faixa azul?</summary><p>O modelo calcula vários cenários. A faixa vai do percentil 10 ao 90 e mostra onde ficam os valores centrais. Quanto mais larga, mais os cenários diferem. Podem ocorrer valores fora dela.</p>'+
       '<p>A média considera todos os cenários disponíveis. A mediana é o valor do meio quando colocamos os cenários em ordem. A faixa mostra a variação entre cenários, sem garantir o resultado.</p>'+
-      (metric===0?'<p>A quantidade vale para uma hora inteira em cada ponto. Vários trechos podem compartilhar a mesma hora. Evite somar os valores do caminho.</p>':'')+'</details>'+
-      '<details class="wn-table" '+(opened?'open':'')+'><summary>Ver números e horários</summary><div><table><caption>'+v.name+' em '+v.unit+'</caption><thead><tr><th>Local</th><th>'+(metric?'Hora':'Início')+'</th><th>Média</th><th>P10</th><th>Mediana</th><th>P90</th></tr></thead><tbody>'+
+      (metric===0?'<p>A quantidade vale para uma hora inteira em cada ponto. Vários trechos podem compartilhar a mesma hora. Evite somar os valores do caminho.</p>':'')+'</details>')+
+      '<details class="wn-table" '+(opened?'open':'')+'><summary>Ver números e horários</summary><div><table><caption>'+(chanceMode?'Chance de chuva · '+levels[detailLevel]:v.name+' em '+v.unit)+'</caption><thead><tr><th>Local</th><th>'+(instant?'Hora':'Início')+'</th>'+(chanceMode?'':'<th>Média</th><th>P10</th><th>Mediana</th><th>P90</th>')+(instant?'':'<th>Chance</th>')+'</tr></thead><tbody>'+
       rows.map((r,i)=>'<tr'+(i===index?' class="selected"':'')+'><th>'+esc(where(r.point))+'</th><td>'+date(stamp(r))+' '+hhmm(stamp(r))+'</td>'+
-        values[i].map(value=>'<td>'+(value==null?'—':esc(amount(value,v.unit)))+'</td>').join('')+'</tr>').join('')+
-      '</tbody></table></div><p>O traço indica falta de dados. P10 e P90 são os limites da faixa azul.</p>'+
+        (chanceMode?'':values[i].map(value=>'<td>'+(value==null?'—':esc(amount(value,v.unit)))+'</td>').join(''))+(instant?'':'<td>'+chance(r.data,chanceMode?detailLevel:0)+'</td>')+'</tr>').join('')+
+      '</tbody></table></div>'+(chanceMode?'':'<p>O traço indica falta de dados. P10 e P90 são os limites da faixa azul.</p>')+
       (row.data?'<p>Às '+hhmm(row.data.at)+', a temperatura do ponto de orvalho é '+unitVal(row.data.dew,'°C')+' e a cobertura de nuvens é '+unitVal(row.data.clouds,'%')+'. O ponto de orvalho é a temperatura em que pode começar a condensação.</p>':'')+
-      (!metric && row.passage && Number.isFinite(row.point.local)?'<p>No ponto e na hora da passagem, a mediana das previsões abertas detalhadas foi de '+unitVal(row.point.local,'mm')+'. Esse valor é uma referência separada.</p>':'')+'</details>'+
+      '</details>'+
       '<p class="wn-when">Consulta às '+hhmm(result.at)+' · horários do aparelho</p>';
     if(activeId){
       const b=$('#'+activeId,plot);
@@ -6864,15 +7258,19 @@ const WNChart = (() => {
     if(Date.now()>=result.until){ expired(); return; }
     const b=e.target.closest('[data-metric],[data-index],button');
     if(!b) return;
-    if(b.id==='wn-change'){ reset(); place.focus({preventScroll:true}); return; }
-    if(b.dataset.metric!=null) metric=+b.dataset.metric;
+    if(b.dataset.metric!=null){ metric=+b.dataset.metric; detailLevel=0; }
+    else if(b.dataset.level!=null) detailLevel=+b.dataset.level;
     else if(b.dataset.index!=null) index=+b.dataset.index;
     else if(b.id==='wn-prev' || b.id==='wn-next') index+=b.id==='wn-prev'?-1:1;
     index=clamp(index,0,result.rows.length-1);
+    if(!result.byHour && result.rows[index].point.i!==S.scrub){
+      setScrub(result.rows[index].point.i,{pan:true});
+      return;
+    }
     draw();
   });
 
-  return {sync,show,selection};
+  return {sync,show,verdict,chance,summary,volume,trip:()=>active?view:null};
 })();
 /* Comparação voluntária por local e hora. A chave, a geometria da rota e o
    histórico do aparelho não fazem parte do experimento. O laboratório público
@@ -8130,11 +8528,12 @@ const MapCtl = (() => {
   const parts = () => {
     if(pausedMap()) return [{coords:S.route.coords,color:cssVar('--none')}];
     const dry = cssVar('--dry'), none = cssVar('--none'), A = [dry, cssVar('--a1'), cssVar('--a2'), cssVar('--a3')];
-    const layer = S.trip ? S.layer : 'chuva';
-    if(layer === 'noite' && S.trip?.sun?.spans.length) return Journey.mapParts(S.trip);
+    const trip = displayTrip();
+    const layer = trip ? S.layer : 'chuva';
+    if(layer === 'noite' && trip?.sun?.spans.length) return Journey.mapParts(trip);
     if(layer === 'relevo' && S.extra.relief) return S.extra.relief.slices.map(q => ({coords: q.coords, color: A[q.cls || 0]}));
     return S.samples.map((s, i) => {
-      const p = S.trip ? S.trip.pts[i] : null;
+      const p = trip ? trip.pts[i] : null;
       let color = dry;
       if(!p || p.past) color = none;
       else if(layer === 'vento') color = p.windPeak == null ? none : A[ p.windPeak >= 70 ? 3 : p.windPeak >= 50 ? 2 : p.windPeak >= 35 ? 1 : 0];
@@ -8143,6 +8542,7 @@ const MapCtl = (() => {
       else if(layer === 'trovoada') color = p.thunder ? A[2] : p.thunderKnown ? dry : none;
       else if(layer === 'pista') color = s.pista === 'simples' ? A[2] : s.pista ? dry : none;
       else if(layer === 'transito'){ const tc = Traf.at(i); color = tc === 2 ? A[3] : tc === 1 ? A[1] : tc === 0 ? dry : none; }
+      else if(p.wn) color = p.amt==null ? none : cssVar(CATS[catOf(p.amt)].v);
       else { const v = srcVal(p), k = srcKlass(p); color = v == null || (p.partial && p.pop == null) ? none : k ? mix(dry, cssVar(CATS[Math.max(1, catOf(v))].v), FADE[k]) : dry; }
       return {coords: s.piece, color};
     });
@@ -8156,8 +8556,9 @@ const MapCtl = (() => {
   const hazards = () => {
     if(pausedMap()) return [];
     const out = [];
-    if(S.trip) for(const [fl, ic, label] of HAZ){
-      const runs = runsOf(S.trip.pts, p => !p.past && p[fl] && (fl !== 'lowVis' || !p.fog));
+    const trip = displayTrip();
+    if(trip) for(const [fl, ic, label] of HAZ){
+      const runs = runsOf(trip.pts, p => !p.past && p[fl] && (fl !== 'lowVis' || !p.fog));
       for(const [a, b] of runs) out.push({i:(a + b) >> 1, ic, label});
     }
     return out.sort((p, q) => p.i - q.i);
@@ -8224,6 +8625,10 @@ const MapCtl = (() => {
   }
   function pushGL(){
     if(!glReady || !gl.getSource('trip')) return;
+    if(S.editing){
+      for(const id of ['trip','alts']) gl.getSource(id)?.setData({type:'FeatureCollection',features:[]});
+      return;
+    }
     /* caminho traçado e ainda não confirmado: uma linha escura, sem as cores da previsão */
     const ps = draft ? [{coords: draft.alts[draft.i].route.coords, color: cssVar('--ink')}] : (S.samples ? parts() : []);
     gl.getSource('trip').setData({type: 'FeatureCollection', features: ps.map(q => ({type: 'Feature', properties: {color: q.color}, geometry: {type: 'LineString', coordinates: continuousLine(q.coords)}}))});
@@ -8303,8 +8708,8 @@ const MapCtl = (() => {
     altMk.forEach(m => place(m, 0));
   }
   function markersGL(){
-    if(!draft && !S.samples){
-      for(const marker of [...altMk, ...hazMk, ...viaMk, mk.a, mk.b, mk.you]) marker?.remove();
+    if(S.editing || (!draft && !S.samples)){
+      for(const marker of [...altMk, ...hazMk, ...viaMk, mk.a, mk.b, mk.you, mk.handle]) marker?.remove();
       altMk = []; hazMk = []; viaMk = [];
       return;
     }
@@ -8361,6 +8766,7 @@ const MapCtl = (() => {
     box.style.top = Math.round(y) + 'px';
   }
   function fitGL(animate = true){
+    if(S.editing) return;
     if(TripCamera.active() && glReady) gl.jumpTo({pitch:0,bearing:0});
     const R = draft ? draft.alts[draft.i].route : S.route;
     if(!glReady || !R) { needFit = true; return; }
@@ -8423,6 +8829,7 @@ const MapCtl = (() => {
       hideMenu();
       if(menuOpen && !picking) return;                      /* com o menu aberto, um toque em qualquer ponto só o fecha */
       if(picking){ const cb = picking; picking = null; cb({lat: e.lngLat.lat, lon: e.lngLat.lng}); return; }
+      if(S.editing){ showMenu(e.lngLat, e.point); return; }
       /* toque numa rota alternativa (em cinza), longe da rota atual: passa a usá-la */
       const box = [[e.point.x - 9, e.point.y - 9], [e.point.x + 9, e.point.y + 9]];
       let onMain = false, alt = null;
@@ -8438,7 +8845,7 @@ const MapCtl = (() => {
     /* computador: a rota escolhida pode ser puxada com o mouse para passar por outro caminho, como nos apps de mapa.
        Ao passar o mouse sobre ela, o cursor vira uma mão e aparece um ponto branco; arrastar e soltar cria a passagem. */
     let pull = null;
-    const canPull = () => !isMobile() && !picking && !S.busy && !S.demo && !!(draft || S.samples);
+    const canPull = () => !isMobile() && !picking && !S.busy && !S.demo && !S.editing && !!(draft || S.samples);
     const handle = () => { if(!mk.handle) mk.handle = new maplibregl.Marker({element: mkEl('mk-handle')}); return mk.handle; };
     gl.on('mousemove', 'trip-halo', e => { if(pull || !canPull()) return; gl.getCanvas().style.cursor = 'grab'; handle().setLngLat(e.lngLat).addTo(gl); });
     gl.on('mouseleave', 'trip-halo', () => { if(pull) return; gl.getCanvas().style.cursor = ''; if(mk.handle) mk.handle.remove(); });
@@ -8493,12 +8900,14 @@ const MapCtl = (() => {
 
   /* ----- esquema sem mapa de fundo (modo exemplo ou sem WebGL) ----- */
   function drawSketch(){
-    if(!S.samples){ el.innerHTML = ''; return; }
+    if(S.editing || (!draft && !S.samples)){ sketchPts=[]; el.innerHTML = ''; return; }
+    const preview = draft?.alts[draft.i].route;
+    const samples = preview ? sampleRoute(preview) : S.samples;
     const w = el.clientWidth || 320, h = el.clientHeight || 280, P0 = pad();
     const pd = {t: Math.max(44, P0.top + 10), r: 34, b: Math.max(44, P0.bottom + 6), l: 34};
-    const mx = lon => wrapLon(lon - S.samples[0].lon) * Math.PI / 180, my = lat => Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360));
+    const mx = lon => wrapLon(lon - samples[0].lon) * Math.PI / 180, my = lat => Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360));
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for(const s of S.samples) for(const p of s.piece){
+    for(const s of samples) for(const p of s.piece){
       const x = mx(p[0]), y = my(p[1]);
       if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y;
     }
@@ -8506,7 +8915,7 @@ const MapCtl = (() => {
     const sc = Math.min(iw / Math.max(1e-9, x1 - x0), ih / Math.max(1e-9, y1 - y0));
     const ox = pd.l + (iw - (x1 - x0) * sc) / 2, oy = pd.t + (ih - (y1 - y0) * sc) / 2;
     const P = (lon, lat) => [f1(ox + (mx(lon) - x0) * sc), f1(oy + (y1 - my(lat)) * sc)];
-    const ps = parts();
+    const ps = preview ? [{coords:preview.coords,color:cssVar('--ink')}] : parts();
     const poly = piece => {
       const st = Math.max(1, Math.ceil(piece.length / 50));
       return piece.filter((_, k) => k % st === 0 || k === piece.length - 1).map(p => P(p[0], p[1]).join(',')).join(' ');
@@ -8515,12 +8924,12 @@ const MapCtl = (() => {
     let g = '';
     lines.forEach(l => { g += `<polyline points="${l}" fill="none" stroke="${cssVar('--casing')}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>`; });
     lines.forEach((l, i) => { g += `<polyline points="${l}" fill="none" stroke="${ps[i].color}" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>`; });
-    sketchPts = S.samples.map(s => P(s.lon, s.lat));
+    sketchPts = samples.map(s => P(s.lon, s.lat));
 
     /* alguns nomes de lugar, sem sobrepor */
-    const n = S.samples.length, boxes = [], ink = cssVar('--ink'), halo = cssVar('--soft');
+    const n = samples.length, boxes = [], ink = cssVar('--ink'), halo = cssVar('--soft');
     const label = (i, bold) => {
-      const nm = sampleName(i); if(!nm) return;
+      const nm = preview ? (i===0 ? draft.from.label : i===n-1 ? draft.to.label : '') : sampleName(i); if(!nm) return;
       const tw = textW(nm, 12, bold ? 700 : 500), [x, y] = sketchPts[i];
       const nb = i === 0 ? sketchPts[1] : i === n - 1 ? sketchPts[n - 2] : null;
       const below = nb ? nb[1] <= y : i % 2 === 1;
@@ -8541,7 +8950,7 @@ const MapCtl = (() => {
     g += `<circle cx="${ax}" cy="${ay}" r="6" fill="${surf}" stroke="${ink}" stroke-width="3.5"/>`;
     g += `<circle cx="${bx}" cy="${by}" r="8.5" fill="${surf}" stroke="${ink}" stroke-width="1.5"/><circle cx="${bx}" cy="${by}" r="5" fill="${ink}"/>`;
     let prevH = -9, lift = 0;
-    hazards().forEach(hz => {
+    if(!preview) hazards().forEach(hz => {
       const [x, y] = sketchPts[hz.i], lab = hz.label, cw = textW(lab, 12, 700) + 32;
       lift = (hz.i - prevH <= 2) ? lift + 1 : 0; prevH = hz.i;
       const cx = clamp(x - cw / 2, 4, w - cw - 4), cy = y - 36 - lift * 28;
@@ -8549,8 +8958,10 @@ const MapCtl = (() => {
         `<use href="#i-${hz.ic}" x="7" y="5.5" width="13" height="13" fill="none" stroke="${ony}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` +
         `<text x="24" y="16.5" font-size="12" font-weight="700" fill="${ony}">${lab}</text></g>`;
     });
-    const [sx, sy] = sketchPts[S.scrub];
-    g += `<circle cx="${sx}" cy="${sy}" r="11.5" fill="#fff" opacity=".95"/><circle cx="${sx}" cy="${sy}" r="8.5" fill="${yel}" stroke="${ony}" stroke-width="2.5"/>`;
+    if(!preview){
+      const [sx, sy] = sketchPts[S.scrub];
+      g += `<circle cx="${sx}" cy="${sy}" r="11.5" fill="#fff" opacity=".95"/><circle cx="${sx}" cy="${sy}" r="8.5" fill="${yel}" stroke="${ony}" stroke-width="2.5"/>`;
+    }
     el.innerHTML = `<svg class="sketch" viewBox="0 0 ${w} ${h}" role="img" aria-label="Esquema da rota, colorida pela camada selecionada">${g}</svg>`;
   }
   function initSketch(msg){
@@ -8559,7 +8970,7 @@ const MapCtl = (() => {
     $('#recenter').hidden = $('#fitall').hidden = true;
     note(msg);
     el.addEventListener('click', e => {
-      if(kind !== 'sketch' || !S.samples) return;
+      if(kind !== 'sketch' || S.editing || draft || !S.samples) return;
       const r = el.getBoundingClientRect();
       const i = nearest(e.clientX - r.left, e.clientY - r.top, (s, k) => sketchPts[k] || [1e9, 1e9]);
       if(i >= 0) setScrub(i);
@@ -8594,7 +9005,14 @@ const MapCtl = (() => {
     _px(lon, lat){ if(kind !== 'gl' || !glReady) return null; const q = gl.project([lon, lat]), b = el.getBoundingClientRect(); return {x: b.left + q.x, y: b.top + q.y}; },
     /* mostra um caminho traçado e ainda não confirmado (ou volta ao normal, com null) */
     /* refit: consulta nova, enquadra o caminho inteiro; num ajuste, o mapa fica onde a pessoa deixou (ver holds) */
-    setDraft(d, refit){ draft = d; $('#fitall').hidden = kind !== 'gl' || !(d || S.route); if(kind !== 'gl' || !glReady) return; pushGL(); markersGL(); if(d && (refit || !holds(d.alts[d.i].route))){ userMoved = false; fitGL(true); } },
+    setDraft(d, refit){
+      draft = d;
+      $('#fitall').hidden = kind !== 'gl' || !(d || S.route);
+      if(kind === 'sketch'){ if(d) drawSketch(); return; }
+      if(kind !== 'gl' || !glReady) return;
+      pushGL(); markersGL();
+      if(d && (refit || !holds(d.alts[d.i].route))){ userMoved = false; fitGL(true); }
+    },
     pick(cb){ picking = cb; hideMenu(); },
     hideMenu,
     async goLive(){
@@ -8624,7 +9042,7 @@ const MapCtl = (() => {
       else if(kind === 'sketch') drawSketch();
     },
     scrub(pan){
-      if(!S.samples) return;
+      if(S.editing || !S.samples) return;
       const s = S.samples[S.scrub];
       if(kind === 'gl' && mk.you){
         mk.you.setLngLat([s.lon, s.lat]);
@@ -8791,7 +9209,7 @@ function setBusy(on, msg = ''){
   els.go.setAttribute('aria-busy', String(on));
   els.go.disabled = on;
   // Evita combinar um endereço digitado durante a consulta com a rota já solicitada.
-  for(const field of $$('#plan-body > :is(.od,.od-extra,.when,#repeat-hour,.seg,.saved)')) field.inert = on;
+  for(const field of $$('#plan-body > :is(.od,.od-extra,.when,#repeat-hour,.seg,.saved,.plan-edit)')) field.inert = on;
   els.status.textContent = on ? msg : '';
   els.layout.classList.toggle('is-loading', on && !!S.trip);
   if($('#vehicle').open) Vehicle.render();
@@ -8856,6 +9274,11 @@ function markNow(){
   els.date.max = isoLocal(nextDay(Date.now(), 14));
 }
 function syncNow(){ writeWhen(Date.now()); markNow(); }
+function stageNow(){
+  const old = S.when;
+  writeWhen(Date.now()); S.pendingWhen={when:S.when,now:true}; S.when=old;
+  markNow(); showPending();
+}
 /* A mudança de fuso mantém o instante escolhido e os dados da previsão. */
 function checkDeviceClock(){
   if(document.hidden || !S.when) return;
@@ -8889,7 +9312,7 @@ function clampWhen(){
   return true;
 }
 function canEditDeparture(){
-  if(!Live.on()) return true;
+  if(!Live.on() || S.editing) return true;
   writeWhen(S.liveDepart ?? S.departMs);
   showError(new AppError('O GPS está atualizando os horários da viagem. Pare o acompanhamento para planejar outra saída.'));
   return false;
@@ -8920,6 +9343,11 @@ function minPlan(on){
   requestAnimationFrame(syncChrome);
 }
 function updatePill(){
+  if(S.editing){
+    $('#pill-od').textContent = $('#plan-new-label').hidden ? 'Editando a viagem' : 'Nova consulta';
+    $('#pill-when').textContent = 'Toque para continuar';
+    return;
+  }
   const D = S.draft, F = D ? D.from : S.from, T = D ? D.to : S.to;
   if(!F || !T){ $('#pill-od').innerHTML = '<span>Planejar a viagem</span>'; $('#pill-when').textContent = 'Toque para dizer a partida e a chegada'; return; }
   $('#pill-od').innerHTML = `<span>${esc(F.label)}</span>${icon('arrow')}<span>${esc(T.label)}</span>`;
@@ -8951,7 +9379,6 @@ function setTab(t){
   if(S.trip && !isMobile()) requestAnimationFrame(() => { if(t === 'grafico'){ renderRuler(); renderModels(); renderDepart(); } });
 }
 function focusPoint(i){
-  WNChart.show(false);
   setScrub(i, {pan: true, force: true});
   if(isMobile()){ if(S.sheet !== 'half') setSheet('half'); }
   else if(els.layout.dataset.tab !== 'grafico') setTab('grafico');      /* a leitura do ponto fica na aba do gráfico */
@@ -8961,7 +9388,8 @@ function applyMode(){
   const mw = $('#mapwrap'), pin = $('#pin');
   if(isMobile()){ if(mw.parentElement !== document.body) document.body.insertBefore(mw, $('#app')); }
   else { if(mw.parentElement !== pin) pin.insertBefore(mw, pin.firstChild); }
-  if(S.route || S.draft || S.folded) minPlan(true); else els.plan.classList.remove('is-min');
+  if(S.editing) minPlan(S.folded);
+  else if(S.route || S.draft || S.folded) minPlan(true); else els.plan.classList.remove('is-min');
   requestAnimationFrame(() => { MapCtl.resized(); if(S.trip){ renderRuler(); renderDepart(); } });
 }
 
@@ -9341,7 +9769,7 @@ function recompute(opts = {}){
   if(S.draft && S.trip) return;
   Calib.touch();
   S.departMs = readDepart();
-  if(Number.isFinite(S.liveDepart)) writeWhen(S.departMs);
+  if(Number.isFinite(S.liveDepart) && !S.pendingWhen) writeWhen(S.departMs);
   S.trip = computeTrip(S.departMs);
   S.trip.settings = {mode:S.mode, slack:S.slack, now:S.nowMode};
   Journey.plan(S.trip);
@@ -9351,9 +9779,10 @@ function recompute(opts = {}){
     S.scrub = eps.length ? eps[0].peak : 0;
   }
   S.scrub = clamp(S.scrub, S.trip.first || 0, S.samples.length - 1);
+  WNChart.sync();
   renderAll();
   dataAge();
-  WNChart.sync(); Radar.sync();
+  Radar.sync();
 }
 
 function refineUrban(){
@@ -9440,7 +9869,7 @@ async function plan(opts = {}){
       S.nowMode = false;
     }
     S.pendingWhen=null;
-    if(locationsEdited()) setMode($('input[name="mode"]:checked').value,$('input[name="slack"]:checked').value);
+    if(locationsEdited() || S.editing) setMode($('input[name="mode"]:checked').value,$('input[name="slack"]:checked').value);
   }
   if(S.demo){ applyWhen(); showResult(); return; }
   if(!opts.live){ if(S.nowMode) syncNow(); else clampWhen(); }       /* "agora" é o momento da consulta, não o de quando a página abriu */
@@ -9541,8 +9970,11 @@ async function adopt(alts, i, ctx){
   S.liveWeatherPending=!!ctx.live;
   if(ctx.live){
     S.liveDepart=dep;
-    S.pick.from=ctx.from; els.from.value=HERE_LABEL;
-    Vias.set(ctx.vias); Pins.clear(); Pins.check(ctx.from,ctx.to);
+    if(!S.editing){
+      S.pick.from=ctx.from; els.from.value=HERE_LABEL;
+      Vias.set(ctx.vias);
+    }
+    Pins.clear(); Pins.check(ctx.from,ctx.to);
   }
   S.goog = null; S.fogAt = null; S.liveFrom = 0;
   Object.assign(S, {from: ctx.from, to: ctx.to, vias: ctx.vias || [], routeMode: ctx.profile, alts, alt: i, gOnly,
@@ -9561,11 +9993,14 @@ async function adopt(alts, i, ctx){
   /* a viagem que estava na tela foi calculada para os trechos do caminho antigo: ela sai de cena antes de o mapa ser
      redesenhado (senão os avisos antigos apontariam para trechos que o caminho novo não tem), e a nova é calculada logo abaixo */
   S.trip = null; S.scrub = 0;
+  if(!ctx.live && !S.openedDuringLoad) setEditing(false);
   endDraft(); showPending();
   if(ctx.live) Live.rebase();
   recompute({focusWorst: !ctx.live});
   MapCtl.setTrip(!(ctx.keep || ctx.hold));
-  if(!ctx.keep) showResult(); else minPlan(true);      /* consulta refeita a partir dos ajustes: a tela fica onde está */
+  if(!S.editing){
+    if(!ctx.keep) showResult(); else minPlan(true);      /* consulta refeita a partir dos ajustes: a tela fica onde está */
+  }
   namePlaces(id);
   loadExtras(id);
   if(gOnly) fogRefresh();
@@ -9605,9 +10040,10 @@ function renderDraft(){
   $('#draft-cancel').hidden = !S.trip;
 }
 function showDraft(d, keep){
+  if(!S.openedDuringLoad) setEditing(false);
   d.dep=readDepart(); d.settings={mode:S.mode,slack:S.slack,now:S.nowMode};
   d.edit = !!keep;                 /* caminho vindo de um ajuste (e não de uma consulta nova): o mapa fica onde está, também ao confirmar */
-  S.draft = d; showPending();
+  S.draft = d; WNChart.sync(); showPending();
   els.layout.classList.add('drafting'); document.body.classList.add('drafting');
   if(isMobile()) setSheet('peek'); else setTab('resumo');
   renderDraft();
@@ -9643,8 +10079,12 @@ function locationsEdited(){
   const p=S.draft || (S.trip && S);
   return !!p && !S.demo && (S.pick.from!==p.from || S.pick.to!==p.to || !Vias.matches(p.vias||[]));
 }
+// A edição da viagem confirmada não muda os parâmetros da previsão atual.
+function stageChanges(){ return locationsEdited() || (S.editing && !S.draft); }
 function showPending(){
-  $('#unsaved-route').hidden=!(locationsEdited() || S.pendingWhen);
+  const settingsChanged = S.editing && ($('input[name="mode"]:checked')?.value !== S.mode ||
+    +$('input[name="slack"]:checked')?.value !== S.slack);
+  $('#unsaved-route').hidden=!(locationsEdited() || S.pendingWhen || settingsChanged);
 }
 function resetFields(p){
   S.pendingWhen=null;
@@ -9657,12 +10097,50 @@ function resetFields(p){
   if(cfg && !Live.on()){
     setMode(cfg.mode,cfg.slack);
     S.nowMode=cfg.now; writeWhen(p.dep ?? p.trip.dep); markNow();
+  } else if(Live.on()){
+    setMode(S.mode,S.slack);
+    writeWhen(readDepart()); markNow();
   }
   hideError(); showPending();
 }
+function setEditing(on){
+  if(!!S.editing === on) return;
+  S.editing = on;
+  if(on) WNChart.sync();
+  document.body.classList.toggle('editing-route', on);
+  $('#plan-edit').hidden = !on;
+  $('#plan-new-label').hidden = true;
+  $('#plan-new').hidden = false;
+  MapCtl.hideMenu();
+  if(on) MapCtl.paint();
+}
+function newQuery(){
+  if(S.busy || !S.editing) return;
+  hideError();
+  for(const key of ['from','to']){
+    S.pick[key] = null;
+    els[key].value = '';
+  }
+  Vias.set([]);
+  Pins.clear();
+  stageNow();
+  $('#plan-new').hidden = true;
+  $('#plan-new-label').hidden = false;
+  els.from.focus();
+}
 function closeEditor(){
   if(S.busy) return;
-  if((S.draft || S.trip) && !S.demo && (locationsEdited() || S.pendingWhen || !els.time.validity.valid || !els.date.validity.valid)) resetFields(S.draft || S);
+  if(S.editing){
+    const p = S.draft || S;
+    setEditing(false);
+    resetFields(p);
+    Pins.check(p.from,p.to);
+    Pins.list = (p.pins || []).slice();
+    Pins.ref = S.draft ? p.alts[p.i].route : p.route;
+    WNChart.sync();
+    // O gráfico pode ter sido redimensionado ou a comparação encerrada durante a edição.
+    if(S.trip && !S.draft) renderAll(); else MapCtl.paint();
+  } else if((S.draft || S.trip) && !S.demo && (locationsEdited() || S.pendingWhen || !els.time.validity.valid || !els.date.validity.valid)) resetFields(S.draft || S);
   S.folded=true; minPlan(true);
 }
 function cancelDraft(){
@@ -9746,7 +10224,7 @@ async function pickPoint(which, lat, lon){
 /* Faz a rota passar por um ponto, mudando só aquele trecho. o.from é de onde a rota foi puxada (quando foi arrastada). */
 function passAt(lat, lon, o = {}){
   if(S.demo || S.busy) return;
-  const D = S.draft, R = D ? D.alts[D.i].route : S.route;
+  const D = S.draft, R = S.editing ? null : D ? D.alts[D.i].route : S.route;
   if(!R){ pickPoint('via', lat, lon); return; }
   hideError();
   const place = {label: 'Ponto no mapa', detail: '', lat, lon, pass: true};
@@ -9966,7 +10444,7 @@ function initUI(){
   /* mexer no dia ou na hora sai do "agora"; um horário que já passou volta para agora */
   const whenEdited = e => {
     if(!canEditDeparture()) return;
-    if(locationsEdited()){
+    if(stageChanges()){
       const old=S.when;
       const valid=commitWhen(e.target.id==='occurrence');
       S.pendingWhen=valid ? {when:S.when,now:false} : null;
@@ -9989,24 +10467,20 @@ function initUI(){
   $('#now-btn').addEventListener('click', () => {
     if(S.demo || !canEditDeparture()) return;
     hideError();
-    if(locationsEdited()){
-      const old=S.when;
-      writeWhen(Date.now()); S.pendingWhen={when:S.when,now:true}; S.when=old;
-      markNow(); showPending(); return;
-    }
+    if(stageChanges()){ stageNow(); return; }
     S.pendingWhen=null; S.nowMode = true; syncNow();
     if(S.draft) plan(); else if(S.route) applyWhen();
   });
 
   $$('input[name="mode"]').forEach(r => r.addEventListener('change', () => {
-    if(locationsEdited()){ showPending(); return; }
+    if(stageChanges()){ showPending(); return; }
     const prev = MODES[S.mode].profile;
     S.mode = r.value;
     if(S.draft && !S.demo){ plan(); return; }
     if(!S.route) return;
     if(S.demo || MODES[S.mode].profile === prev){ recompute(); if(!S.demo) writeHash(); } else plan();
   }));
-  $$('input[name="slack"]').forEach(r => r.addEventListener('change', () => { if(locationsEdited()){ showPending(); return; } S.slack = +r.value; if(S.draft){ S.draft.settings.slack=S.slack; renderDraft(); return; } if(S.route){ recompute(); if(!S.demo) writeHash(); } }));
+  $$('input[name="slack"]').forEach(r => r.addEventListener('change', () => { if(stageChanges()){ showPending(); return; } S.slack = +r.value; if(S.draft){ S.draft.settings.slack=S.slack; renderDraft(); return; } if(S.route){ recompute(); if(!S.demo) writeHash(); } }));
 
   els.swap.addEventListener('click', () => {
     const v = els.from.value; els.from.value = els.to.value; els.to.value = v;
@@ -10017,9 +10491,16 @@ function initUI(){
   els.locate.addEventListener('click', () => { hideError(); setHere('from'); if(!els.to.value.trim()) els.to.focus(); });
 
   /* barra de viagem e painel (celular) */
-  $('#pill').addEventListener('click', () => { S.openedDuringLoad=!!S.busy; S.folded = false; minPlan(false); });
+  $('#pill').addEventListener('click', () => {
+    S.openedDuringLoad=!!S.busy; S.folded=false;
+    if(!S.demo && (S.trip || S.draft)) setEditing(true);
+    minPlan(false);
+    els.plan.scrollTop=0;
+  });
+  $('#plan-new').addEventListener('click', newQuery);
+  $('#plan-back').addEventListener('click', closeEditor);
   $('#plan-close').addEventListener('click', closeEditor);
-  $('#plan-fold').addEventListener('click', closeEditor);
+  $('#plan-fold').addEventListener('click', () => { S.folded=true; minPlan(true); });
   /* painel em três níveis: os botões dizem o que há em cada um; deslizar para cima ou para baixo também funciona */
   const bar = $('#sheetbar'); let gy = null, swiped = false;
   bar.addEventListener('pointerdown', e => { gy = e.clientY; swiped = false; });
@@ -10138,6 +10619,7 @@ function initUI(){
         newRouteId();
         Object.assign(S, {route:null, samples:null, alts:null, trip:null, slots:null, places:[], goog:null, gOnly:false, wx:null, scrub:0});
         S.extra = {relief:null, road:false};
+        setEditing(false);
         endDraft();
         ['#verdict','#ruler','#depart','#list','#srcsel','#layers','#conf'].forEach(k => $(k).hidden = true);
         $('#empty').hidden = false;
@@ -10731,6 +11213,7 @@ const Live = (() => {
   function setClock(ms){
     const d = new Date(ms);
     S.liveDepart = ms;
+    if(S.pendingWhen) return;
     els.date.value = isoLocal(ms); els.time.value = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
     S.when = {ms, date:els.date.value, time:els.time.value};
   }
@@ -11052,6 +11535,7 @@ const Live = (() => {
   }
   function start(){
     if(on() || !S.trip || S.demo) return;
+    if(typeof WNChart!=='undefined') WNChart.show(false);
     if(!navigator.geolocation || window.isSecureContext === false){
       msg = 'O GPS exige um navegador compatível e uma conexão segura (https).'; render(); return;
     }

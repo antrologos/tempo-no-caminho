@@ -265,7 +265,7 @@ const modelP = p => p.per?.[S.source]?.p ?? null;
 /* o resultado principal (mapa, lista, leitura e gráfico) vem sempre das simulações */
 /* força da chuva mostrada no trecho: o volume, se há chance; zero (seco), se há previsão e a chance é baixa; nulo só quando
    nenhuma fonte cobre o trecho. Com a previsão toda do Google não há modelos, e a chance dele já é a previsão. */
-const srcVal = p => p.past || p.pop == null ? null : p.amtSource === 'Google' || p.klass ? p.amt : 0;
+const srcVal = p => p.wn ? p.amt : p.past || p.pop == null ? null : p.amtSource === 'Google' || p.klass ? p.amt : 0;
 const srcKlass = p => p.klass;
 /* para o gráfico de baixo: só o que os modelos detalhados dizem (em "Todos", a mediana deles) */
 const barVal = p => isAll() ? p.med : modelP(p);
@@ -333,7 +333,13 @@ function verdictSources(trip){
   return {lines, credits};
 }
 
+function displayTrip(){
+  return (typeof WNChart!=='undefined' && WNChart.trip?.()) || S.trip;
+}
+
 function renderVerdict(){
+  const trip=displayTrip();
+  if(trip?.wn) return WNChart.verdict(trip);
   const v = buildVerdict(S.trip), sources = verdictSources(S.trip);
   $('#v-head').textContent = v.head;
   $('#v-chips').innerHTML = v.chips.map(c => `<div class="chipstat"><b>${c.v}</b><span>${c.l}</span></div>`).join('');
@@ -364,6 +370,10 @@ function renderSources(){
 }
 
 function renderLegend(){
+  if(displayTrip()?.wn){
+    $('#legend').innerHTML='<p class="lg-note">No mapa, a cor indica o volume médio de precipitação em uma hora. Cinza indica que falta a média.</p>';
+    return;
+  }
   $('#legend').innerHTML =
     `<div class="lg-scale">${CATS.map(c => `<span><i style="background:var(${c.v})"></i>${c.label}</span>`).join('')}</div>` +
     `<p class="lg-note">No mapa, a cor indica o volume de ${precipName(S.trip)}. Quanto menor a chance, mais apagada a cor.</p>`;
@@ -388,14 +398,26 @@ const visText = v => v < 100 ? 'menos de 100 m' : v < 1000 ? `${nf(Math.round(v)
 function renderReadout(){
   if(typeof WNChart !== 'undefined') WNChart.sync();
   if(typeof Radar !== 'undefined') Radar.sync();
-  const i = S.scrub, p = S.trip.pts[i], s = S.samples[i], last = S.samples.length - 1;
+  const i = S.scrub, p = displayTrip().pts[i], s = S.samples[i], last = S.samples.length - 1;
   const v = srcVal(p), k = srcKlass(p), c = v == null ? -1 : (k ? Math.max(1, catOf(v)) : 0), km = nf(Math.round(p.km));
   const near = nearName(i);
   const name = sampleName(i) || (near ? `Perto de ${near}` : `Km ${km}`);
   const where = i === 0 ? 'Saída' : i === last ? `Chegada, km ${km}` : `km ${km}${s.road ? ' pela ' + s.road : ''}`;
-  const cond = rainSummary(p), side = '';
-  const facts = [], gg = !p.past && !S.demo ? Goog.at(i,p.t) : null;
-  if(!p.past){
+  const cond = p.wn ? (p.data ? WNChart.summary(p) : 'Sem dados neste ponto') : rainSummary(p), side = '';
+  const facts = [], gg = !p.wn && !p.past && !S.demo ? Goog.at(i,p.t) : null;
+  if(p.wn){
+    const d = p.data;
+    facts.push(['Hora',intervalText(p.from,p.to)]);
+    if(d){
+      facts.unshift(['Volume',WNChart.volume(p)]);
+      if(d.mm[1]!=null && d.mm[3]!=null) facts.push(['Cenários',nf(d.mm[1],1)+' a '+nf(d.mm[3],1)+' mm na faixa central']);
+      if(d.mm[2]!=null) facts.push(['Mediana',nf(d.mm[2],1)+' mm em uma hora']);
+      if(d.humidity!=null) facts.push(['Umidade',nf(d.humidity)+'% às '+hhmm(d.at)]);
+      if(d.clouds!=null) facts.push(['Nuvens',nf(d.clouds)+'% do céu às '+hhmm(d.at)]);
+      if(d.direction!=null && p.speed>0) facts.push(['Vento','de '+nf(d.direction)+'° às '+hhmm(d.at)]);
+      if(p.snow) facts.push(['Neve',nf(d.snow,1)+' cm em uma hora']);
+    }
+  }else if(!p.past){
     facts.push(['Hora', hhmm(p.from) + '–' + hhmm(p.to)]);
     if(p.pop != null) facts.push(['Fonte da chance',p.src === 'g' ? 'Google' : 'Open-Meteo']);
     if(p.partial) facts.unshift(['Cobertura','parcial']);
@@ -482,17 +504,27 @@ function legendRow(items, x, y, maxW){
   return g;
 }
 
+// A escala antiga começava sempre em 0–6 mm. Com chuva fraca, até
+// diferenças reais de 0,1 mm ficavam reduzidas a cerca de um pixel.
+function rainScale(...series){
+  const peak=Math.max(0,...series.flat().filter(Number.isFinite));
+  const step=peak===0?2:peak<=.4 ? .1 : peak<=.8 ? .2 : peak<=2 ? .5 : peak<=4?1:peak<=6?2:peak<=12?4:peak<=25?5:peak<=50?10:20;
+  const ticks=Math.max(3,Math.ceil(peak*1.04/step));
+  return {step,ticks,ymax:ticks*step};
+}
 function renderRuler(){
-  const el = $('#ruler-chart'), trip = S.trip, pts = trip.pts, n = pts.length, models = S.wx.list;
+  const trip = typeof displayTrip === 'function' ? displayTrip() : S.trip;
+  const el = $('#ruler-chart'), pts = trip.pts, n = pts.length, wn = !!trip.wn;
+  const ranges = wn ? pts.map(p => p.past ? null : p.data?.ranges?.[0]) : [];
   const W = Math.max(260, Math.floor(el.clientWidth || 320));
   const L = 52, R = 8, pw = W - L - R, small = W < 560;
-  const hasPop = pts.some(p => p.pop != null), nEns = (S.wx.ens && S.wx.ens.total) || 0, nDet = detMembers(S.wx).length;
+  const hasPop = wn || pts.some(p => p.pop != null);
+  const nEns = wn ? 0 : S.wx.ens?.total || 0, nDet = wn ? 0 : detMembers(S.wx).length;
 
   const LEG = 15;                                   /* altura da linha de legenda, logo abaixo de cada título */
   const titleA = 38, topA = hasPop ? 46 + LEG : 28, hA = hasPop ? (small ? 34 : 40) : 0, baseA = topA + hA;
   const titleB = baseA + (hasPop ? 28 : 10), top = titleB + 8 + LEG, ph = small ? 68 : 82, bot = top + ph;
   const rowH = 11, rowGap = 4, rows = [];
-  const compact = isMobile() && S.sheet === 'half';      /* na aba Gráfico do celular, as faixas por modelo ficam para a aba Detalhes */
   let y = bot + 10;
 
   /* a faixa da neblina fica sempre à vista quando alguma fonte disse algo sobre ela: vazia, quer dizer "sem neblina prevista" */
@@ -521,15 +553,14 @@ function renderRuler(){
   const xb = i => i<n-1 ? f1(X((pts[i].t+pts[i+1].t)/2) - gap/2) : L+pw;
   const bwid = i => Math.max(1, f1(xb(i) - xa(i)));
 
-  const FADEOP = [1, 0.45, 0.72, 1];
-  const vals = pts.map(p => p.conditional ?? null);
-  const tops = pts.map(p => p.ens?.wetQ90 ?? null);
-  const gVol = pts.map(p => p.gqpf ?? null);
-  const hasVol = gVol.some(v => v != null), hasConditional = vals.some(v => v != null);
-  const hasOpen = pts.some(p => p.src === 'app'), hasGoogle = pts.some(p => p.src === 'g');
-  const vmax = Math.max(4.2, ...tops.filter(v => v != null), ...vals.filter(v => v != null), ...gVol.filter(v => v != null));
-  const step = vmax <= 6 ? 2 : vmax <= 12 ? 4 : vmax <= 25 ? 5 : vmax <= 50 ? 10 : 20;
-  const ymax = Math.ceil(vmax * 1.04 / step) * step;
+  // No WeatherNext, os percentis incluem os cenários sem chuva.
+  const vals = pts.map(p => wn ? p.data?.mm[2] : p.conditional);
+  const tops = pts.map(p => wn ? p.data?.mm[3] : p.ens?.wetQ90);
+  const lineVol = pts.map(p => wn ? p.data?.mm[0] : p.gqpf);
+  const hasVol = lineVol.some(v => v != null), hasMedian = vals.some(v => v != null);
+  const hasOpen = !wn && pts.some(p => p.src === 'app'), hasGoogle = !wn && pts.some(p => p.src === 'g');
+  const hasUpper = wn && tops.some(v => v != null);
+  const {step,ticks,ymax} = rainScale(tops,vals,lineVol);
   const Y = v => f1(bot - Math.min(v, ymax) / ymax * ph);
   const none = cssVar('--none'), soft = cssVar('--soft'), r1 = cssVar('--r1'), r2 = cssVar('--r2'), r3 = cssVar('--r3');
   let g = '<defs><pattern id="wx-missing" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 5L5 0" stroke="' + none + '" stroke-width="1.5"/></pattern></defs>';
@@ -543,23 +574,30 @@ function renderRuler(){
     g += '<rect '+attrs+' y="'+top+'" height="'+ph+'"/>';
   }
 
-  /* gráfico de cima: em quantos simulações chove (claro), chove moderado ou mais (médio) e chove forte (escuro) */
+  /* Chance de precipitação. O WeatherNext permite estimar somente uma faixa por limiar. */
   if(hasPop){
     /* com o Google como fonte principal, as barras são a chance dele e a linha tracejada é a do conjunto de modelos */
     const gMode = hasGoogle;
-    const gLine = gMode ? pts.some(p => p.src === 'g' && p.popApp != null) : pts.some((p, i) => !p.past && Goog.at(i, p.t)?.pop != null);
+    const gLine = !wn && (gMode ? pts.some(p => p.src === 'g' && p.popApp != null) : pts.some((p, i) => !p.past && Goog.at(i, p.t)?.pop != null));
     const gDash = gMode ? ' stroke-dasharray="5 3"' : '';
-    g += `<text class="t" x="${L}" y="${titleA}">${(!gMode || hasOpen) && nEns && Calib.active() ? 'Chance ajustada' : 'Chance de ' + precipName(trip)}</text>`;
+    g += `<text class="t" x="${L}" y="${titleA}">${!wn && (!gMode || hasOpen) && nEns && Calib.active() ? 'Chance ajustada' : 'Chance de ' + precipName(trip)}</text>`;
     /* a linha do Google, explicada na ponta direita do título */
     if(gLine) g += `<line x1="${L + pw - (gMode ? 66 : 58)}" x2="${L + pw - (gMode ? 50 : 46)}" y1="${titleA - 4}" y2="${titleA - 4}" stroke="${cssVar('--ink')}" stroke-width="2"${gDash}/><text class="s" x="${L + pw}" y="${titleA}" text-anchor="end">${gMode ? 'modelos' : 'Google'}</text>`;
     [0, 0.5, 1].forEach(v => {
       const yy = Math.round(baseA - v * hA) + 0.5;
       g += `<line class="${v ? 'grid' : 'base'}" x1="${L}" x2="${L + pw}" y1="${yy}" y2="${yy}"/><text x="${L - 7}" y="${yy + 4}" text-anchor="end">${v * 100}%</text>`;
     });
-    g += legendRow(gMode ? [[r2, 'Google'], ...(hasOpen ? [[r1, 'Open-Meteo']] : [])] : [[r1, '≥0,2 mm'], [r2, '≥2 mm'], [r3, '≥6 mm']], L, titleA + LEG - 1, pw);
+    g += legendRow(wn ? [[r3, 'mínima'], [r1, 'máxima estimada']] : gMode ? [[r2, 'Google'], ...(hasOpen ? [[r1, 'Open-Meteo']] : [])] : [[r1, '≥0,2 mm'], [r2, '≥2 mm'], [r3, '≥6 mm']], L, titleA + LEG - 1, pw);
     const bar = (i, f, col) => f > 0.004 ? `<rect x="${xa(i)}" y="${f1(baseA - f * hA)}" width="${bwid(i)}" height="${f1(f * hA)}" fill="${col}"/>` : '';
     for(let i = 0; i < n; i++){
       const p = pts[i];
+      if(wn){
+        const bounds = ranges[i];
+        if(!bounds){ g += missing(i,topA,hA); continue; }
+        const [lo,hi] = bounds;
+        g += '<g class="wn-range"><title>' + lo + '–' + hi + '%</title>' + bar(i,hi/100,r1) + bar(i,lo/100,r3) + '</g>';
+        continue;
+      }
       if(p.pop == null){ g += missing(i,topA,hA); continue; }
       /* a chance do Google é uma série só: usa o azul médio, que se destaca do fundo nos dois temas; o azul pálido fica para "qualquer chuva" do conjunto */
       g += bar(i, p.pop, p.src === 'g' ? r2 : r1);
@@ -567,7 +605,7 @@ function renderRuler(){
     }
     /* a outra fonte, como linha por cima das barras: os modelos (tracejada) quando o Google é a principal; senão, o Google */
     let gd = '', pen = false;
-    pts.forEach((p, i) => {
+    if(gLine) pts.forEach((p, i) => {
       const lv = p.past ? null : gMode ? (p.src === 'g' ? p.popApp : null) : (q => q ? q.pop : null)(Goog.at(i, p.t));
       if(lv == null){ pen = false; return; }
       gd += (pen ? 'L' : 'M') + f1(clamp(X(p.t), L, L + pw)) + ' ' + f1(baseA - lv * hA);
@@ -579,27 +617,31 @@ function renderRuler(){
   /* Volumes de uma hora. Barras condicionadas do conjunto e série horária do Google são distintas. */
   g += `<text class="t" x="${L}" y="${titleB}">Volume em uma hora (mm)</text>`;
   const labels = [];
-  if(hasConditional) labels.push([catColor(2), 'valor central'], [catColor(2), '9 em 10', 0.3]);
-  if(hasVol) labels.push([cssVar('--ink'), 'Google', 'linha']);
+  if(wn){
+    if(hasMedian) labels.push([r2,'mediana']);
+    if(hasUpper) labels.push([r2,'9 em 10',0.3]);
+  } else if(hasMedian) labels.push([catColor(2), 'valor central'], [catColor(2), '9 em 10', 0.3]);
+  if(hasVol) labels.push([cssVar('--ink'), wn ? 'média' : 'Google', 'linha']);
   g += legendRow(labels, L, titleB + LEG - 1, pw);
-  for(let v = 0; v <= ymax; v += step){
+  for(let tick = 0; tick <= ticks; tick++){
+    const v = tick * step;
     const yy = Math.round(bot - v / ymax * ph) + 0.5;
-    g += `<line class="${v ? 'grid' : 'base'}" x1="${L}" x2="${L + pw}" y1="${yy}" y2="${yy}"/><text x="${L - 7}" y="${yy + 4}" text-anchor="end">${v}</text>`;
+    g += `<line class="${v ? 'grid' : 'base'}" x1="${L}" x2="${L + pw}" y1="${yy}" y2="${yy}"/><text x="${L - 7}" y="${yy + 4}" text-anchor="end">${step<1 && tick ? nf(v,1) : v}</text>`;
   }
   for(let i = 0; i < n; i++){
     const a = xa(i), w = bwid(i), v = vals[i], hi = tops[i];
     if(hi != null && hi >= 0.05 && (v == null || hi > v + 0.05)) g += `<rect x="${a}" y="${Y(hi)}" width="${w}" height="${f1(bot - Y(hi))}" fill="${catColor(Math.max(1, catOf(hi)))}" opacity=".3"/>`;
     if(v != null && v >= 0.05) g += `<rect x="${a}" y="${Math.min(Y(v), bot - 1.5)}" width="${w}" height="${Math.max(1.5, f1(bot - Y(v)))}" fill="${catColor(Math.max(1, catOf(v)))}"/>`;
-    if(v == null && gVol[i] == null && (pts[i].past || !pts[i].n || pts[i].klass)) g += missing(i,top,ph);
+    if(v == null && lineVol[i] == null && (wn ? hi == null : pts[i].past || !pts[i].n || pts[i].klass)) g += missing(i,top,ph);
   }
   { let gd = '', pen = false;
-    pts.forEach((p, i) => { if(gVol[i] == null){ pen = false; return; }
-      g += `<circle cx="${f1(X(p.t))}" cy="${Y(gVol[i])}" r="1.8" fill="${cssVar('--ink')}"/>`;
-      gd += (pen ? 'L' : 'M') + f1(clamp(X(p.t), L, L + pw)) + ' ' + Y(gVol[i]); pen = true; });
+    pts.forEach((p, i) => { if(lineVol[i] == null){ pen = false; return; }
+      g += `<circle cx="${f1(X(p.t))}" cy="${Y(lineVol[i])}" r="1.8" fill="${cssVar('--ink')}"/>`;
+      gd += (pen ? 'L' : 'M') + f1(clamp(X(p.t), L, L + pw)) + ' ' + Y(lineVol[i]); pen = true; });
     if(gd) g += `<path d="${gd}" fill="none" stroke="${cssVar('--surface')}" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/><path d="${gd}" fill="none" stroke="${cssVar('--ink')}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
   }
-  if(!hasVol && !hasConditional){
-    const message = trip.coverage.known < trip.coverage.total || pts.some(p => p.klass > 0) ? 'Volume indisponível' : 'Sem volume nos cenários de precipitação';
+  if(!hasVol && !hasMedian && !hasUpper){
+    const message = wn || trip.coverage.known < trip.coverage.total || pts.some(p => p.klass > 0) ? 'Volume indisponível' : 'Sem volume nos cenários de precipitação';
     g += `<text x="${f1(L + pw / 2)}" y="${f1(top + ph / 2 + 4)}" text-anchor="middle">${message}</text>`;
   }
 
@@ -645,6 +687,7 @@ function renderRuler(){
       if(pts[i].past && (r.k === 'cond' || r.k === 'wind')) continue;
       if((r.k === 'wind' && pts[i].windPeak == null) ||
         (r.flag === 'fog' && !pts[i].fogKnown) || (r.flag === 'lowVis' && pts[i].vis == null) ||
+        (wn && r.flag === 'snow' && pts[i].data?.snow == null) ||
         (r.flag === 'thunder' && !pts[i].thunderKnown) || (r.flag === 'heat' && pts[i].temp == null)){
         g += missing(i,r.y,hh); continue;
       }
@@ -701,7 +744,7 @@ function renderRuler(){
   const segs = hasPop ? [[22, 27], [topA, baseA], [top, stripBot + 2]] : [[22, 27], [top, stripBot + 2]];
   g += segs.map(q => `<line class="scrubline sl" y1="${q[0]}" y2="${q[1]}"/>`).join('') + `<circle class="scrubdot" id="scrub-dot" cy="17" r="5.5"/>`;
 
-  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Chance e volume de precipitação ao longo do trajeto, por hora e por lugar">${g}</svg>`;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${wn ? 'WeatherNext 3. Faixa de chance estimada' : 'Chance'} e volume de precipitação ao longo do trajeto, por hora e por lugar">${g}</svg>`;
   el.setAttribute('aria-valuemin',String(trip.first || 0));
   el.setAttribute('aria-valuemax', String(n - 1));
   RG = {L, pw, n, X};
@@ -710,17 +753,20 @@ function renderRuler(){
   const sw = (c, o) => `<i style="background:var(${c})${o ? ';opacity:' + o : ''}"></i>`;
   /* as cores das barras estão explicadas dentro do gráfico; aqui ficam só as faixas extras */
   $('#ruler-cap').innerHTML = (
-    (trip.first ? `<span>Trecho restante. Probabilidade disponível em ${trip.coverage.known} de ${trip.coverage.total} pontos. A área cinza já foi percorrida.</span>` : '') +
-    (trip.coverage.partial ? '<br><span>Cobertura parcial. As faixas hachuradas indicam dados ausentes.</span>' : '') +
+    (wn ? 'A parte azul-clara mostra a faixa em que a chance de chuva pode estar. Os volumes incluem os cenários sem chuva.' +
+      (trip.first ? '<br><span>A área cinza já foi percorrida.</span>' : '') +
+      (hasUpper ? '<br>Cerca de 9 em cada 10 cenários ficam até a altura da barra clara.' : '') : '') +
+    (!wn && trip.first ? `<span>Trecho restante. Probabilidade disponível em ${trip.coverage.known} de ${trip.coverage.total} pontos. A área cinza já foi percorrida.</span>` : '') +
+    (trip.coverage.partial || (wn && pts.some((p,i) => !p.past && !ranges[i])) ? '<br><span>Cobertura parcial. As faixas hachuradas indicam dados ausentes.</span>' : '') +
     (hasOpen && nEns ? `<br><span>Open-Meteo, até ${nEns} simulações e ${nDet} previsões detalhadas, incluindo rodadas anteriores.</span>` : '') +
     (hasGoogle && pts.some(p => p.src === 'g' && p.popApp != null) ? '<br><span>A linha tracejada mostra a chance dos modelos.</span>' : '') +
-    (!hasGoogle && pts.some((p,i) => !p.past && Goog.at(i,p.t)?.pop != null) ? '<br><span>A linha superior mostra a chance do Google.</span>' : '') +
-    (hasConditional ? '<br><span>Entre os cenários com precipitação, a barra escura mostra o valor do meio. A clara mostra o volume que cerca de 9 em cada 10 cenários não ultrapassam.</span>' : '') +
-    (hasVol ? '<br><span>A linha de volume mostra o acumulado horário previsto pelo Google.</span>' : '') +
+    (!wn && !hasGoogle && pts.some((p,i) => !p.past && Goog.at(i,p.t)?.pop != null) ? '<br><span>A linha superior mostra a chance do Google.</span>' : '') +
+    (!wn && hasMedian ? '<br><span>Entre os cenários com precipitação, a barra escura mostra o valor do meio. A clara mostra o volume que cerca de 9 em cada 10 cenários não ultrapassam.</span>' : '') +
+    (!wn && hasVol ? '<br><span>A linha de volume mostra o acumulado horário previsto pelo Google.</span>' : '') +
     (Traf.has() ? `<br><span>Trânsito:</span><span>${sw('--muted', 0.5)}livre</span><span>${sw('--a1')}lento</span><span>${sw('--a3')}congestionado</span>` :
       Traf.row() && (S.route.trafficUnavailable || S.route.gErr2) ? '<br><span>Trânsito sem confirmação para este horário.</span>' :
       Traf.row() ? '<br><span>O Google considerou o trânsito no tempo de viagem, sem detalhar a intensidade por trecho.</span>' : '') +
-    (windy ? `<br><span>Vento ou rajadas:</span><span>${sw('--a1')}35 km/h ou mais</span><span>${sw('--a2')}50</span><span>${sw('--a3')}70</span>` : '') +
+    (windy ? `<br><span>${wn ? 'Vento médio' : 'Vento ou rajadas'}:</span><span>${sw('--a1')}35 km/h ou mais</span><span>${sw('--a2')}50</span><span>${sw('--a3')}70</span>` : '') +
     (S.extra.road ? `<br><span>Pista:</span><span>${sw('--a2')}simples</span><span>${sw('--muted', 0.5)}dupla ou sentido único</span><span>${sw('--soft')}sem informação</span>` : '') +
     (RL ? `<br><span>Relevo: de ${nf(Math.round(RL.min / 10) * 10)} a ${nf(Math.round(RL.max / 10) * 10)} m${RL.src === 'terreno' ? `, com altitude lida a cada ${nf(RL.fine.step)} m` : RL.src === 'om' ? `, com altitude em ${nf(RL.pts.length)} pontos` : ''}.</span><span>${sw('--a1')}ondulado</span><span>${sw('--a2')}serra</span>` : '') +
     (pts.some(p => p.shower) ? '<br><span>Isolada: chuva que atinge alguns pontos, por pouco tempo; a hora e o lugar são menos certos.</span>' : '')
@@ -731,7 +777,7 @@ function renderRuler(){
 function renderModels(){
   /* previsão toda do Google: a comparação entre modelos e o teste dos modelos não têm o que mostrar */
   els.layout.classList.toggle('g-only', !!S.gOnly);
-  if(S.gOnly){ $('#models').hidden = true; return; }
+  if(S.gOnly || displayTrip()?.wn){ $('#models').hidden = true; return; }
   const box = $('#models'), el = $('#models-chart');
   if(!S.trip || !box) return;
   box.hidden = !S.wx.list.length || !S.trip.pts.some(p => !p.past && p.n);
@@ -746,15 +792,14 @@ function renderModels(){
   const xb = i => i<n-1 ? f1(X((pts[i].t+pts[i+1].t)/2) - gap/2) : L+pw;
   const bwid = i => Math.max(1, f1(xb(i) - xa(i)));
   const vals = pts.map(barVal), tops = pts.map(p => p.max);
-  const vmax = Math.max(4.2, ...tops.filter(v => v != null), ...vals.filter(v => v != null));
-  const step = vmax <= 6 ? 2 : vmax <= 12 ? 4 : vmax <= 25 ? 5 : vmax <= 50 ? 10 : 20;
-  const ymax = Math.ceil(vmax * 1.04 / step) * step;
+  const {step,ticks,ymax} = rainScale(tops,vals);
   const Y = v => f1(bot - Math.min(v, ymax) / ymax * ph);
   const none = cssVar('--none'), soft = cssVar('--soft');
   let g = `<text class="b" x="${L}" y="10">${hhmm(trip.dep)}</text><text class="b" x="${L + pw}" y="10" text-anchor="end">${hhmm(trip.arr)}</text>`;
-  for(let v = 0; v <= ymax; v += step){
+  for(let tick = 0; tick <= ticks; tick++){
+    const v = tick * step;
     const yy = Math.round(bot - v / ymax * ph) + 0.5;
-    g += `<line class="${v ? 'grid' : 'base'}" x1="${L}" x2="${L + pw}" y1="${yy}" y2="${yy}"/><text x="${L - 7}" y="${yy + 4}" text-anchor="end">${v}</text>`;
+    g += `<line class="${v ? 'grid' : 'base'}" x1="${L}" x2="${L + pw}" y1="${yy}" y2="${yy}"/><text x="${L - 7}" y="${yy + 4}" text-anchor="end">${step<1 && tick ? nf(v,1) : v}</text>`;
   }
   for(let i = 0; i < n; i++){
     const a = xa(i), w = bwid(i), v = vals[i], hi = tops[i];
@@ -869,16 +914,23 @@ function listIndices(){
   return [...idx].filter(i => i >= S.trip.first).sort((a, b) => a - b);
 }
 function renderList(){
-  const pts = S.trip.pts, last = pts.length - 1;
-  $('#rows').innerHTML = listIndices().map(i => {
+  const trip = displayTrip(), pts = trip.pts, last = pts.length - 1;
+  const indices=trip.wn ? pts.filter(p=>!p.past).map(p=>p.i) : listIndices();
+  $('#list h3').textContent=trip.wn?'Trecho a trecho · WeatherNext 3':'Trecho a trecho';
+  $('#rows').innerHTML = indices.map(i => {
     const p = pts[i], s = S.samples[i], v = srcVal(p), k = srcKlass(p), c = v == null ? -1 : (k ? Math.max(1, catOf(v)) : 0), km = nf(Math.round(p.km));
     const near = nearName(i);
     const name = sampleName(i) || (near ? `Perto de ${near}` : `Km ${km}`);
     const where = i === 0 ? 'saída' : i === last ? `chegada, km ${km}` : `km ${km}${s.road ? ' pela ' + s.road : ''}`;
     let main; const sub = [];
     main = p.pop == null ? 'sem previsão de chance' : pct(p.pop) + ' de chance';
+    if(p.wn){
+      main=p.data?WNChart.chance(p.data):'sem dados';
+      if(p.amt!=null) sub.push(WNChart.volume(p)+' em 1 h');
+      if(p.speed!=null) sub.push('vento de '+nf(p.speed)+' km/h');
+    }
     if(p.src) sub.push(p.src === 'g' ? 'Google' : 'Open-Meteo');
-    if(p.amt != null && (p.amtSource !== 'Google' || p.amt > 0)) sub.push(amountText(p.amt) + ' mm em 1 h' + (p.amtSource === 'Google' ? ' pelo Google' : ' se houver ' + precipName(p)));
+    if(!p.wn && p.amt != null && (p.amtSource !== 'Google' || p.amt > 0)) sub.push(amountText(p.amt) + ' mm em 1 h' + (p.amtSource === 'Google' ? ' pelo Google' : ' se houver ' + precipName(p)));
     if(p.partial) sub.push('dados parciais');
     for(const r of p.risks) if(r.kind !== 'rain') sub.push(r.label);
     if(p.temp != null && !p.heat) sub.push(Math.round(p.temp) + ' °C');
@@ -894,7 +946,7 @@ function renderList(){
 
 /* ---------- o que a linha do mapa mostra ---------- */
 function layerList(){
-  const pts = S.trip ? S.trip.pts : [], out = [['chuva', cap(precipName(S.trip))], ['vento', 'Vento']];
+  const trip = displayTrip(), pts = trip ? trip.pts : [], out = [['chuva', trip?.wn ? cap(precipName(trip)) : cap(precipName(S.trip))], ['vento', 'Vento']];
   if(pts.some(p => p.solar)) out.push(['noite', 'Claridade']);
   if(pts.some(p => p.fog || p.fogKnown)) out.push(['neblina', 'Neblina e visibilidade']);
   if(pts.some(p => p.thunder)) out.push(['trovoada', 'Trovoada']);
@@ -919,8 +971,15 @@ function renderLayers(){
     pista: k('--dry', 'dupla ou sentido único') + k('--a2', 'simples, mão dupla') + k('--none', 'tipo não confirmado'),
     transito: k('--dry', 'livre') + k('--a1', 'lento') + k('--a3', 'congestionado') + k('--none', 'sem informação')
   };
+  const trip=displayTrip();
+  if(trip.wn){
+    KEY.chuva=k('--dry','pouca ou nenhuma')+CATS.slice(1).map(c=>k(c.v,c.label)).join('');
+    KEY.vento=KEY.vento.replace('vento ou rajadas','vento médio');
+  }
+  const missing=trip.wn ? (S.layer==='chuva' && trip.pts.some(p=>!p.past && p.amt==null)) ||
+    (S.layer==='vento' && trip.pts.some(p=>!p.past && p.speed==null)) : trip.coverage.partial;
   $('#layer-key').innerHTML = (KEY[S.layer] || '') +
-    (S.trip.coverage.partial ? k('--none', 'dados parciais') : '') + (S.trip.first ? '<span>Trecho restante</span>' : '');
+    (missing ? k('--none', trip.wn?'sem dado':'dados parciais') : '') + (trip.first ? '<span>Trecho restante</span>' : '');
   box.hidden = false;
   MapCtl.credit();
 }

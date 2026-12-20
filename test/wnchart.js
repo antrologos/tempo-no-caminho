@@ -1,139 +1,222 @@
+/* A aba WeatherNext deve trocar a leitura da viagem toda já no primeiro toque. */
 const {open,planTrip}=require('./harness2');
 const assert=require('node:assert/strict');
 const live=process.env.TNC_WN_LIVE==='1';
 (async()=>{
   const {page,browser,log}=await open({viewport:{width:390,height:844},touch:true});
+  let release, pause;
   try{
-    let mode='valid', resume, started;
-    const paused=new Promise(done=>{started=done;});
-    const release=new Promise(done=>{resume=done;});
+    const q=id=>page.locator('#'+id), rows=page.locator('#wn-plot tbody tr');
+    let mode='valid';
     const requests=[];
-    await page.route(/ensemble-api\.open-meteo\.com.*weathernext/,async r=>{
-      const q=new URL(r.request().url()).searchParams;
-      if(r.request().url().includes('meta.json')) return r.fulfill({json:{}});
-      requests.push(q);
+    const api=/ensemble-api\.open-meteo\.com.*weathernext/;
+    await page.route(api,async r=>{
+      const u=new URL(r.request().url()), params=u.searchParams;
+      if(u.pathname.includes('meta.json')) return r.fulfill({json:{}});
+      requests.push(params);
       if(live) return r.continue();
-      const lats=q.get('latitude').split(','), lons=q.get('longitude').split(',');
-      const hour=Date.parse(q.get('start_date')+'T00:00:00Z')/1000;
-      const data=lats.map((lat,k)=>({latitude:mode==='far'?1:+lat,longitude:+lons[k],utc_offset_seconds:0,location_id:k,
-        hourly_units:{time:'unixtime',temperature_2m:'°C',wind_speed_10m:'km/h',precipitation:'mm',precipitation_p10:'mm',precipitation_p50:'mm',precipitation_p90:'mm'},
-        hourly:{time:Array.from({length:72},(_,i)=>hour+i*3600),precipitation:Array(72).fill(k?2.8:0),
-          temperature_2m:Array(72).fill(-2),wind_speed_10m:Array(72).fill(13),precipitation_p10:Array(72).fill(0),precipitation_p50:Array(72).fill(k?1.8:0),precipitation_p90:Array(72).fill(k?5.1:0)}}));
-      if(mode==='gap'){
-        for(const item of data) for(const field of Object.keys(item.hourly)) if(field!=='time') item.hourly[field].fill(null);
-      }
-      if(mode==='wait'){started(); await release;}
+      const lats=params.get('latitude').split(','), lons=params.get('longitude').split(',');
+      const hour=Date.parse(params.get('start_date')+'T00:00:00Z')/1000;
+      const n=24+(Date.parse(params.get('end_date')+'T00:00:00Z')/1000-hour)/3600;
+      const data=lats.map((lat,k)=>{
+        // A ordem das células na rede não é a ordem da viagem. Chuva no Rio e zero em São Paulo.
+        const wet=+lons[k]>-45;
+        const values={temperature_2m:-2,wind_speed_10m:13,precipitation:wet?2.8:0,
+          precipitation_p10:0,precipitation_p25:0,precipitation_p50:wet?1.8:0,
+          precipitation_p75:wet?3.4:0,precipitation_p90:wet?5.1:0};
+        const hourly_units={time:'unixtime',temperature_2m:'°C',wind_speed_10m:'km/h'};
+        const hourly={time:Array.from({length:n},(_,i)=>hour+i*3600)};
+        for(const [key,value] of Object.entries(values)){
+          hourly_units[key]??='mm';
+          hourly[key]=Array(n).fill(mode==='gap'?null:value);
+        }
+        return {latitude:mode==='far'?1:+lat,longitude:+lons[k],utc_offset_seconds:0,location_id:k,hourly_units,hourly};
+      });
+      if(mode==='wait') await pause;
       return r.fulfill({json:data.length===1?data[0]:data});
     });
     await planTrip(page);
+    // O relevo e a pista chegam de forma assíncrona. Compare as duas
+    // visualizações só depois de incorporar essas camadas ao gráfico.
+    await page.waitForFunction(()=>{
+      const {extra,busy}=window.__tempoNoCaminho.S;
+      return !busy && extra?.road && extra.relief;
+    });
+    // O planejamento usa dados simulados. Conservar apenas o consumo da própria comparação.
+    await page.evaluate(()=>localStorage.removeItem('tnc-peso-v1'));
     await page.locator('#sheetbar button[data-sheet=full]').click();
     if(!live){
       await page.evaluate(()=>{
         const {S}=window.__tempoNoCaminho;
         Object.assign(S.trip.pts[0],{per:null,n:0,med:null,max:null});
       });
-      await page.locator('#models > summary').click({timeout:8000});
-      await page.waitForSelector('#models-chart svg',{timeout:5000});
-      assert.match(await page.locator('#models-chart').textContent(),/Sem dado do modelo/);
+      await page.locator('#models > summary').click();
+      await page.waitForSelector('#models-chart svg');
+      assert.match(await q('models-chart').textContent(),/Sem dado do modelo/);
       await page.locator('#models > summary').click();
     }
-    await page.locator('#sheetbar button[data-sheet=half]').click();
-    await page.locator('#wn-chart-open').click({timeout:8000});
-    assert.equal(await page.locator('#layout').getAttribute('data-sheet'),'half');
-    assert(await page.locator('#wn-chart-panel').isVisible());
-    assert(await page.locator('#ruler-chart').isHidden());
-    const state=()=>page.evaluate(()=>JSON.stringify(window.__tempoNoCaminho.S.trip.pts.map(p=>[p.pop,p.gqpf,p.risks])));
-    const before=await state();
+    await page.locator('#sheetbar button[data-sheet=half]').tap();
+    await q('ruler-chart').press('Home');
+    const state=()=>page.evaluate(()=>window.__tempoNoCaminho.S.trip.pts.map(p=>[p.t,p.pop,p.gqpf,p.amt,p.med,p.risks]));
+    const before=await state(), count=before.length;
+    assert(count>20,'a viagem precisa ultrapassar o antigo limite de vinte pontos');
+    const original=await q('ruler-chart').textContent();
     assert.equal(requests.length,0);
-    const click=async sel=>{
-      await page.locator(sel).click({timeout:8000});
-      await page.waitForFunction(()=>!document.querySelector('#wn-chart-one').disabled,null,{timeout:40000});
+    const openTrip=async()=>{
+      await q('wn-chart-open').tap();
+      await rows.nth(count-1).waitFor({state:'attached'});
+      assert.equal(await rows.count(),count);
+      assert(await page.locator('#layout.view-wn #chart-primary #ruler-chart svg').isVisible());
+      assert(await q('readout').isVisible());
+      assert(await q('wn-chart-panel').isVisible());
+      assert.equal(await q('wn-chart-open').getAttribute('aria-pressed'),'true');
     };
-    await click('#wn-chart-one');
-    const rows=page.locator('#wn-plot tbody tr');
-    assert.equal(await rows.count(),7,await page.locator('#wn-chart-status').innerText());
-    assert.equal(requests.length,1);
-    assert.equal(requests[0].get('latitude').split(',').length,1);
-    for(let i=0;i<3;i++){
-      await page.locator('#wn-var-'+i).click({timeout:9000});
-      assert.equal(await page.locator('#wn-var-'+i).getAttribute('aria-pressed'),'true');
-      assert(await page.locator('#wn-plot svg').isVisible());
-      if(!live && i===1) assert.match(await page.locator('#wn-var-1').textContent(),/-2,0 °C/);
-      if(!live && i===2) assert.match(await page.locator('#wn-var-2').textContent(),/13,0 km/);
+    await openTrip();
+    if(process.env.TNC_SHOTS){
+      await q('ruler-chart').scrollIntoViewIfNeeded();
+      await page.screenshot({path:'/tmp/tnc53/chart-mobile.png'});
     }
-    await page.locator('#wn-prev').click();
-    const label=await page.locator('.wn-nav b').innerText();
-    await page.locator('#wn-next').click();
-    assert.notEqual(await page.locator('.wn-nav b').innerText(),label);
-    await page.locator('#chart-main').click();
-    assert(await page.locator('#ruler-chart').isVisible());
-    await page.locator('#wn-chart-open').click();
-    assert.equal(requests.length,1);
-    assert.equal(await rows.count(),7);
-    await page.locator('#wn-change').click();
-    await click('#wn-chart-trip');
-    assert.equal(await rows.count(),20,await page.locator('#wn-chart-status').innerText());
-    assert.equal(requests.length,3);
-    assert.equal(await state(),before);
-    assert(requests.every(q=>q.get('models')==='google_weathernext3_ensemble_mean' && !q.has('key')));
-    if(process.env.TNC_SHOTS) await page.screenshot({path:'/tmp/tnc53/mobile.png'});
-    await page.locator('#wn-plot .wn-table > summary').click();
+    assert.equal(await q('layout').getAttribute('data-sheet'),'half');
+    const batches=requests.length;
+    assert(batches>1);
+    for(const params of requests){
+      assert.equal(params.get('models'),'google_weathernext3_ensemble_mean');
+      assert(!params.has('key'));
+      assert(params.get('latitude').split(',').length<=10);
+      const fields=params.get('hourly').split(',');
+      for(const p of [10,25,50,75,90]) assert(fields.includes('precipitation_p'+p));
+    }
+    assert.notEqual(await q('ruler-chart').textContent(),original);
+    const range=/50\s*%?\s*(?:–|-|a|e)\s*75\s*%/i;
+    const bands=page.locator('#ruler-chart .wn-range title');
     if(!live){
-      assert.match(await rows.first().innerText(),/0,0/);
-      assert.match(await rows.nth(1).innerText(),/5,1/);
+      const graph=await q('ruler-chart').textContent();
+      assert.match(graph,/mediana.*9 em 10.*média/);
+      assert.doesNotMatch(graph,/Google|Open-Meteo/);
+      assert.equal(await bands.count(),count);
+      assert.equal(await bands.first().textContent(),'50–75%');
+      assert.equal(await bands.last().textContent(),'0–10%');
+      assert.match(await q('readout').innerText(),range);
+      assert.match(await q('readout').innerText(),/2,8\s*mm/);
+      assert.match(await page.locator('#rows .row').first().textContent(),range);
+      assert.match(await rows.first().textContent(),/5,1/);
+      assert.match(await rows.last().textContent(),/0,0/);
     }
+    for(let i=0;i<4;i++){
+      await q('wn-var-'+i).tap();
+      assert.equal(await q('wn-var-'+i).getAttribute('aria-pressed'),'true');
+      if(!live && i===1) assert.match(await q('wn-var-1').textContent(),/-2,0 °C/);
+      if(!live && i===2) assert.match(await q('wn-var-2').textContent(),/13,0 km/);
+    }
+    if(!live){
+      assert.match(await q('wn-var-3').textContent(),range);
+      const medium=/25\s*%?\s*(?:–|-|a|e)\s*50\s*%/i;
+      assert.equal(await q('wn-threshold').count(),0);
+      assert.match(await q('ruler-chart').textContent(),/Chance de chuva/);
+      await q('wn-level-1').tap();
+      assert.match(await q('wn-var-3').textContent(),medium);
+      // Os níveis mais intensos só alteram a comparação detalhada.
+      assert.equal(await bands.first().textContent(),'50–75%');
+      assert.match(await q('readout').innerText(),range);
+      assert.match(await page.locator('#rows .row').first().textContent(),range);
+      await q('wn-level-2').tap();
+      assert.match(await q('wn-var-3').textContent(),/\b10\s*%/);
+      await q('wn-level-0').tap();
+    }
+    await q('wn-chart-one').tap();
+    assert.equal(await rows.count(),7);
+    await q('wn-var-3').tap();
+    if(!live) assert.match(await q('wn-var-3').textContent(),range);
+    assert(await page.locator('#wn-plot svg').isVisible());
+    await q('wn-prev').tap();
+    const label=await page.locator('.wn-nav b').innerText();
+    await q('wn-next').tap();
+    assert.notEqual(await page.locator('.wn-nav b').innerText(),label);
+    await q('wn-chart-trip').tap();
+    assert.equal(await rows.count(),count);
+    assert.equal(requests.length,batches,'a troca de métrica e as sete horas devem usar a consulta já realizada');
+
+    await page.locator('#sheetbar button[data-sheet=full]').tap();
+    await page.locator('#rows .row').last().tap();
+    assert.equal(await q('ruler-chart').getAttribute('aria-valuenow'),String(count-1));
+    assert(await page.locator('#layout.view-wn #wn-chart-panel').isVisible());
+    if(!live) assert.doesNotMatch(await q('readout').innerText(),/2,8\s*mm/);
+    await q('ruler-chart').press('Home');
+    await q('chart-main').tap();
+    assert(await q('wn-chart-panel').isHidden());
+    assert.equal(await bands.count(),0);
+    assert.equal(await q('ruler-chart').textContent(),original);
+    await openTrip();
+    assert.equal(requests.length,batches,'reabrir a comparação ainda válida não deve consumir cota');
+    assert.deepEqual(await state(),before);
+    if(process.env.TNC_SHOTS) await page.screenshot({path:'/tmp/tnc53/mobile.png'});
+    await page.locator('#wn-plot .wn-table > summary').tap();
     for(const width of [320,390,768,1440]){
       await page.setViewportSize({width,height:844});
       if(width>=900) await page.locator('#dtabs [data-tab=grafico]').click();
       await page.waitForTimeout(300);
-      assert(await page.locator('#wn-chart-panel').isVisible());
+      assert(await q('wn-chart-panel').isVisible());
+      assert(await q('ruler-chart').isVisible());
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'largura '+width);
       if(process.env.TNC_SHOTS) await page.screenshot({path:'/tmp/tnc53/wn-'+width+'.png'});
     }
     await page.setViewportSize({width:390,height:844});
     if(!live){
-      await page.locator('#wn-change').click();mode='far';await click('#wn-chart-one');
+      // O lápis interrompe a comparação. Voltar à rota deve repor o gráfico
+      // principal, inclusive se o painel estava aberto no WeatherNext.
+      await q('pill').tap();
+      assert(await q('wn-map-back').isHidden());
+      assert(await q('layout').isHidden());
+      await q('plan-back').tap();
+      await q('ruler-chart').waitFor();
+      assert.equal(await q('chart-main').getAttribute('aria-pressed'),'true');
+      assert(await q('wn-chart-open').isVisible());
+      assert(await q('wn-chart-panel').isHidden());
+      assert.equal(await bands.count(),0);
+      assert.doesNotMatch(await q('v-head').textContent(),/WeatherNext/);
+      assert.equal(requests.length,batches);
+      assert.deepEqual(await state(),before);
+      const change=async kind=>page.evaluate(kind=>{
+        const {S,Live,WNChart}=window.__tempoNoCaminho;
+        if(kind==='live') Live.on=()=>true;
+        else S.routeId=kind;
+        WNChart.sync();
+      },kind);
+      await change('segunda');
+      mode='far';
+      await q('wn-chart-open').tap();
+      await q('wn-retry').waitFor();
       assert.equal(await rows.count(),0);
-      assert.match(await page.locator('#wn-chart-status').innerText(),/indisponível/);
-    }
-    if(!live){
+      assert.match(await q('wn-chart-status').innerText(),/indisponível|local diferente/i);
       mode='gap';
-      await click('#wn-chart-one');
-      assert.match(await page.locator('#wn-chart-status').innerText(),/Sem dados/);
+      await q('wn-retry').tap();
+      await page.locator('#wn-chart-status',{hasText:/sem dados/i}).waitFor();
       assert.equal(await rows.count(),0);
-      mode='wait';
-      await page.locator('#wn-chart-one').click();
-      await paused;
-      await page.evaluate(()=>{
-        const {S,WNChart}=window.__tempoNoCaminho;
-        S.routeId='outra'; WNChart.sync();
-      });
-      resume();
-      await page.waitForTimeout(300);
-      assert(await page.locator('#ruler-chart').isVisible());
-      assert.equal(await rows.count(),0);
-      await page.locator('#wn-chart-open').click();
-      mode='valid';
-      await click('#wn-chart-one');
-      assert.equal(await rows.count(),7);
-    }
-    await page.evaluate(()=>{
-      const {S,WNChart}=window.__tempoNoCaminho;
-      S.route.google=true;WNChart.sync();
-    });
-    assert(await page.locator('#wn-chart-panel').isHidden());
-    assert.equal(await rows.count(),0);
-    if(!live){
-      await page.evaluate(()=>{
-        const {Live}=window.__tempoNoCaminho;
-        Live.on=()=>true;
-        window.__tempoNoCaminho.WNChart.sync();
-      });
-      assert(await page.locator('#wn-chart-panel').isHidden());
-      assert(await page.locator('#wn-chart-open').isHidden());
-      assert(await page.locator('#chart-primary').isVisible());
+
+      // O pedido anterior termina depois da troca de rota ou do início da navegação.
+      for(const kind of ['terceira','live']){
+        mode='wait';
+        pause=new Promise(done=>{release=done;});
+        const pending=page.waitForRequest(r=>api.test(r.url()) && !r.url().includes('meta.json'));
+        await q(kind==='terceira'?'wn-retry':'wn-chart-open').tap();
+        await pending;
+        await change(kind);
+        resume();
+        await page.waitForTimeout(250);
+        assert(await q('wn-chart-panel').isHidden());
+        assert(await q('chart-primary').isVisible());
+        assert.equal(await rows.count(),0);
+        if(kind==='terceira'){
+          mode='valid';
+          await openTrip();
+          await change('quarta');
+        }
+      }
+      assert(await q('wn-chart-open').isHidden());
+      assert.deepEqual(await state(),before);
     }
     assert.deepEqual(log.errors.filter(e=>e.startsWith('pageerror')),[]);
-    console.log('OK · gráfico WeatherNext, ponto, trajeto aberto, limites e ausência de efeito nos riscos.',live?'API real':'simulado');
-  } finally {await browser.close();}
+    console.log('OK · WeatherNext automático no trajeto, leitura por hora, troca de fonte, erros e cancelamento.',live?'API real':'simulado');
+  } finally {resume(); await browser.close();}
+  function resume(){if(release){release();release=null;}}
 })().catch(e=>{console.error(e);process.exitCode=1;});

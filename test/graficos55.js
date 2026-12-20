@@ -1,4 +1,4 @@
-/* Regressões de horário, ponto e invalidação, com rede e relógio simulados. */
+/* Regressões de horário, ponto e invalidação, com rede simulada. */
 const {open,planTrip}=require('./harness2');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -7,7 +7,7 @@ const WN=Function('HOUR',fs.readFileSync(require.resolve('../src/weathernext.js'
 (async()=>{
   const {page,browser,log}=await open({viewport:{width:320,height:700},touch:true});
   try{
-    const q=name=>page.locator('#'+name);
+    const q=name=>page.locator('#'+name), rows=page.locator('#wn-plot tbody tr');
     let mode='valid';
     await page.route(/ensemble-api\.open-meteo\.com.*weathernext/,async r=>{
       const url=new URL(r.request().url()), params=url.searchParams;
@@ -16,33 +16,56 @@ const WN=Function('HOUR',fs.readFileSync(require.resolve('../src/weathernext.js'
       const docs=params.get('latitude').split(',').map((lat,i)=>({
         latitude:+lat,longitude:+lon[i],location_id:i,utc_offset_seconds:0,
         hourly_units:{time:'unixtime',precipitation:'mm',temperature_2m:'°C'},
-        hourly:{time:Array.from({length:96},(_,i)=>h+i*3600),precipitation:Array(96).fill(.02),temperature_2m:Array(96).fill(14)}
+        hourly:{time:Array.from({length:96},(_,i)=>h+i*3600),precipitation:Array(96).fill(+lon[i]>-43.5?null:.02),temperature_2m:Array(96).fill(14)}
       }));
       if(mode==='duplicate') for(const row of docs) row.hourly.time.fill(h);
       return r.fulfill({json:docs.length===1?docs[0]:docs});
     });
-    await planTrip(page);
-    await page.locator('#sheetbar button[data-sheet=full]').click();
-    await q('wn-chart-open').click();
-    await q('wn-place').selectOption({index:await page.locator('#wn-place option').count()-1});
-    await q('wn-chart-trip').click();
-    await page.waitForSelector('#wn-plot svg',{timeout:8000});
+    await planTrip(page,{time:'23:30'});
+    const [start,end,count]=await page.evaluate(()=>{
+      // O planejamento é simulado, descontar só as consultas em teste.
+      localStorage.removeItem('tnc-peso-v1');
+      const {trip}=window.__tempoNoCaminho.S;
+      const ddmm=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
+      return [ddmm(trip.dep),ddmm(trip.arr),trip.pts.length];
+    });
+    assert.notEqual(start,end);
+    await page.locator('#sheetbar button[data-sheet=full]').tap();
+    await q('ruler-chart').press('End');
+    await q('wn-chart-open').tap();
+    await rows.nth(count-1).waitFor({state:'attached'});
+    await page.locator('#wn-chart-status',{hasText:/desatualizad/i}).waitFor();
     assert.match(await page.locator('.wn-nav b').innerText(),/Chegada/);
     assert.match(await q('wn-var-0').innerText(),/< 0,1/);
-    assert.match(await q('wn-chart-status').innerText(),/desatualizad/);
+    assert((await rows.first().textContent()).includes(start));
+    assert((await rows.last().textContent()).includes(end));
+    assert.match(await rows.first().textContent(),/—/);
+    assert.match(await rows.last().textContent(),/< 0,1/);
+    assert.equal(await page.locator('#ruler-chart .wn-range').count(),0);
+    assert(await page.locator('#ruler-chart [fill="url(#wx-missing)"]').count()>count,'faltam todas as chances e um trecho do volume');
+    assert(await q('wn-var-3').isDisabled(),'média em mm sem percentis não dá uma probabilidade');
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await q('ruler-chart').press('Home');
+    assert.match(await q('wn-var-0').innerText(),/sem dado/i);
+    assert.doesNotMatch(await q('readout').innerText(),/seco|sem chuva|\b0\s*mm|\b0\s*%/i);
+    assert.match(await q('wn-var-1').innerText(),/14,0/);
+    await q('wn-chart-one').tap();
+    assert.equal(await rows.count(),7);
+    assert((await rows.first().textContent()).includes(start));
+    assert((await rows.last().textContent()).includes(end));
     await page.evaluate(()=>{
       const {S,WNChart}=window.__tempoNoCaminho;
       S.trip.pts[1].t+=3600000;
       WNChart.sync();
     });
-    assert.equal(await page.locator('#wn-plot svg').count(),0);
-    await q('wn-chart-open').click();
+    assert.equal(await rows.count(),0);
+    assert(await q('wn-chart-panel').isHidden());
     mode='duplicate';
-    await q('wn-chart-one').click();
-    await page.waitForFunction(()=>!document.querySelector('#wn-chart-one').disabled);
-    assert.equal(await page.locator('#wn-plot svg').count(),0);
-    await q('chart-main').click();
+    await q('wn-chart-open').tap();
+    await q('wn-retry').waitFor();
+    assert.equal(await rows.count(),0);
+    assert.match(await q('wn-chart-status').innerText(),/sem dados|indisponível/i);
+    await q('chart-main').tap();
     const projection=await page.evaluate(()=>{
       const {Radar}=window.__tempoNoCaminho;
       const geo=Radar.region({lat:0,lon:179});
@@ -56,5 +79,5 @@ const WN=Function('HOUR',fs.readFileSync(require.resolve('../src/weathernext.js'
   j.hourly.time[2]=7200;
   j.hourly.precipitation=[1,2];
   assert.equal(WN.read(j,0),null);
-  console.log('OK · WeatherNext com chuva fraca, origem antiga, passagem alterada e horários ambíguos. Radar no antimeridiano.');
+  console.log('OK · WeatherNext com chuva fraca, lacunas, meia-noite, origem antiga e horários alterados ou ambíguos. Radar no antimeridiano.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

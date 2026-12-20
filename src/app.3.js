@@ -16,11 +16,12 @@ const MapCtl = (() => {
   const parts = () => {
     if(pausedMap()) return [{coords:S.route.coords,color:cssVar('--none')}];
     const dry = cssVar('--dry'), none = cssVar('--none'), A = [dry, cssVar('--a1'), cssVar('--a2'), cssVar('--a3')];
-    const layer = S.trip ? S.layer : 'chuva';
-    if(layer === 'noite' && S.trip?.sun?.spans.length) return Journey.mapParts(S.trip);
+    const trip = displayTrip();
+    const layer = trip ? S.layer : 'chuva';
+    if(layer === 'noite' && trip?.sun?.spans.length) return Journey.mapParts(trip);
     if(layer === 'relevo' && S.extra.relief) return S.extra.relief.slices.map(q => ({coords: q.coords, color: A[q.cls || 0]}));
     return S.samples.map((s, i) => {
-      const p = S.trip ? S.trip.pts[i] : null;
+      const p = trip ? trip.pts[i] : null;
       let color = dry;
       if(!p || p.past) color = none;
       else if(layer === 'vento') color = p.windPeak == null ? none : A[ p.windPeak >= 70 ? 3 : p.windPeak >= 50 ? 2 : p.windPeak >= 35 ? 1 : 0];
@@ -29,6 +30,7 @@ const MapCtl = (() => {
       else if(layer === 'trovoada') color = p.thunder ? A[2] : p.thunderKnown ? dry : none;
       else if(layer === 'pista') color = s.pista === 'simples' ? A[2] : s.pista ? dry : none;
       else if(layer === 'transito'){ const tc = Traf.at(i); color = tc === 2 ? A[3] : tc === 1 ? A[1] : tc === 0 ? dry : none; }
+      else if(p.wn) color = p.amt==null ? none : cssVar(CATS[catOf(p.amt)].v);
       else { const v = srcVal(p), k = srcKlass(p); color = v == null || (p.partial && p.pop == null) ? none : k ? mix(dry, cssVar(CATS[Math.max(1, catOf(v))].v), FADE[k]) : dry; }
       return {coords: s.piece, color};
     });
@@ -42,8 +44,9 @@ const MapCtl = (() => {
   const hazards = () => {
     if(pausedMap()) return [];
     const out = [];
-    if(S.trip) for(const [fl, ic, label] of HAZ){
-      const runs = runsOf(S.trip.pts, p => !p.past && p[fl] && (fl !== 'lowVis' || !p.fog));
+    const trip = displayTrip();
+    if(trip) for(const [fl, ic, label] of HAZ){
+      const runs = runsOf(trip.pts, p => !p.past && p[fl] && (fl !== 'lowVis' || !p.fog));
       for(const [a, b] of runs) out.push({i:(a + b) >> 1, ic, label});
     }
     return out.sort((p, q) => p.i - q.i);
@@ -110,6 +113,10 @@ const MapCtl = (() => {
   }
   function pushGL(){
     if(!glReady || !gl.getSource('trip')) return;
+    if(S.editing){
+      for(const id of ['trip','alts']) gl.getSource(id)?.setData({type:'FeatureCollection',features:[]});
+      return;
+    }
     /* caminho traçado e ainda não confirmado: uma linha escura, sem as cores da previsão */
     const ps = draft ? [{coords: draft.alts[draft.i].route.coords, color: cssVar('--ink')}] : (S.samples ? parts() : []);
     gl.getSource('trip').setData({type: 'FeatureCollection', features: ps.map(q => ({type: 'Feature', properties: {color: q.color}, geometry: {type: 'LineString', coordinates: continuousLine(q.coords)}}))});
@@ -189,8 +196,8 @@ const MapCtl = (() => {
     altMk.forEach(m => place(m, 0));
   }
   function markersGL(){
-    if(!draft && !S.samples){
-      for(const marker of [...altMk, ...hazMk, ...viaMk, mk.a, mk.b, mk.you]) marker?.remove();
+    if(S.editing || (!draft && !S.samples)){
+      for(const marker of [...altMk, ...hazMk, ...viaMk, mk.a, mk.b, mk.you, mk.handle]) marker?.remove();
       altMk = []; hazMk = []; viaMk = [];
       return;
     }
@@ -247,6 +254,7 @@ const MapCtl = (() => {
     box.style.top = Math.round(y) + 'px';
   }
   function fitGL(animate = true){
+    if(S.editing) return;
     if(TripCamera.active() && glReady) gl.jumpTo({pitch:0,bearing:0});
     const R = draft ? draft.alts[draft.i].route : S.route;
     if(!glReady || !R) { needFit = true; return; }
@@ -309,6 +317,7 @@ const MapCtl = (() => {
       hideMenu();
       if(menuOpen && !picking) return;                      /* com o menu aberto, um toque em qualquer ponto só o fecha */
       if(picking){ const cb = picking; picking = null; cb({lat: e.lngLat.lat, lon: e.lngLat.lng}); return; }
+      if(S.editing){ showMenu(e.lngLat, e.point); return; }
       /* toque numa rota alternativa (em cinza), longe da rota atual: passa a usá-la */
       const box = [[e.point.x - 9, e.point.y - 9], [e.point.x + 9, e.point.y + 9]];
       let onMain = false, alt = null;
@@ -324,7 +333,7 @@ const MapCtl = (() => {
     /* computador: a rota escolhida pode ser puxada com o mouse para passar por outro caminho, como nos apps de mapa.
        Ao passar o mouse sobre ela, o cursor vira uma mão e aparece um ponto branco; arrastar e soltar cria a passagem. */
     let pull = null;
-    const canPull = () => !isMobile() && !picking && !S.busy && !S.demo && !!(draft || S.samples);
+    const canPull = () => !isMobile() && !picking && !S.busy && !S.demo && !S.editing && !!(draft || S.samples);
     const handle = () => { if(!mk.handle) mk.handle = new maplibregl.Marker({element: mkEl('mk-handle')}); return mk.handle; };
     gl.on('mousemove', 'trip-halo', e => { if(pull || !canPull()) return; gl.getCanvas().style.cursor = 'grab'; handle().setLngLat(e.lngLat).addTo(gl); });
     gl.on('mouseleave', 'trip-halo', () => { if(pull) return; gl.getCanvas().style.cursor = ''; if(mk.handle) mk.handle.remove(); });
@@ -379,12 +388,14 @@ const MapCtl = (() => {
 
   /* ----- esquema sem mapa de fundo (modo exemplo ou sem WebGL) ----- */
   function drawSketch(){
-    if(!S.samples){ el.innerHTML = ''; return; }
+    if(S.editing || (!draft && !S.samples)){ sketchPts=[]; el.innerHTML = ''; return; }
+    const preview = draft?.alts[draft.i].route;
+    const samples = preview ? sampleRoute(preview) : S.samples;
     const w = el.clientWidth || 320, h = el.clientHeight || 280, P0 = pad();
     const pd = {t: Math.max(44, P0.top + 10), r: 34, b: Math.max(44, P0.bottom + 6), l: 34};
-    const mx = lon => wrapLon(lon - S.samples[0].lon) * Math.PI / 180, my = lat => Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360));
+    const mx = lon => wrapLon(lon - samples[0].lon) * Math.PI / 180, my = lat => Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360));
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for(const s of S.samples) for(const p of s.piece){
+    for(const s of samples) for(const p of s.piece){
       const x = mx(p[0]), y = my(p[1]);
       if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y;
     }
@@ -392,7 +403,7 @@ const MapCtl = (() => {
     const sc = Math.min(iw / Math.max(1e-9, x1 - x0), ih / Math.max(1e-9, y1 - y0));
     const ox = pd.l + (iw - (x1 - x0) * sc) / 2, oy = pd.t + (ih - (y1 - y0) * sc) / 2;
     const P = (lon, lat) => [f1(ox + (mx(lon) - x0) * sc), f1(oy + (y1 - my(lat)) * sc)];
-    const ps = parts();
+    const ps = preview ? [{coords:preview.coords,color:cssVar('--ink')}] : parts();
     const poly = piece => {
       const st = Math.max(1, Math.ceil(piece.length / 50));
       return piece.filter((_, k) => k % st === 0 || k === piece.length - 1).map(p => P(p[0], p[1]).join(',')).join(' ');
@@ -401,12 +412,12 @@ const MapCtl = (() => {
     let g = '';
     lines.forEach(l => { g += `<polyline points="${l}" fill="none" stroke="${cssVar('--casing')}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>`; });
     lines.forEach((l, i) => { g += `<polyline points="${l}" fill="none" stroke="${ps[i].color}" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>`; });
-    sketchPts = S.samples.map(s => P(s.lon, s.lat));
+    sketchPts = samples.map(s => P(s.lon, s.lat));
 
     /* alguns nomes de lugar, sem sobrepor */
-    const n = S.samples.length, boxes = [], ink = cssVar('--ink'), halo = cssVar('--soft');
+    const n = samples.length, boxes = [], ink = cssVar('--ink'), halo = cssVar('--soft');
     const label = (i, bold) => {
-      const nm = sampleName(i); if(!nm) return;
+      const nm = preview ? (i===0 ? draft.from.label : i===n-1 ? draft.to.label : '') : sampleName(i); if(!nm) return;
       const tw = textW(nm, 12, bold ? 700 : 500), [x, y] = sketchPts[i];
       const nb = i === 0 ? sketchPts[1] : i === n - 1 ? sketchPts[n - 2] : null;
       const below = nb ? nb[1] <= y : i % 2 === 1;
@@ -427,7 +438,7 @@ const MapCtl = (() => {
     g += `<circle cx="${ax}" cy="${ay}" r="6" fill="${surf}" stroke="${ink}" stroke-width="3.5"/>`;
     g += `<circle cx="${bx}" cy="${by}" r="8.5" fill="${surf}" stroke="${ink}" stroke-width="1.5"/><circle cx="${bx}" cy="${by}" r="5" fill="${ink}"/>`;
     let prevH = -9, lift = 0;
-    hazards().forEach(hz => {
+    if(!preview) hazards().forEach(hz => {
       const [x, y] = sketchPts[hz.i], lab = hz.label, cw = textW(lab, 12, 700) + 32;
       lift = (hz.i - prevH <= 2) ? lift + 1 : 0; prevH = hz.i;
       const cx = clamp(x - cw / 2, 4, w - cw - 4), cy = y - 36 - lift * 28;
@@ -435,8 +446,10 @@ const MapCtl = (() => {
         `<use href="#i-${hz.ic}" x="7" y="5.5" width="13" height="13" fill="none" stroke="${ony}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` +
         `<text x="24" y="16.5" font-size="12" font-weight="700" fill="${ony}">${lab}</text></g>`;
     });
-    const [sx, sy] = sketchPts[S.scrub];
-    g += `<circle cx="${sx}" cy="${sy}" r="11.5" fill="#fff" opacity=".95"/><circle cx="${sx}" cy="${sy}" r="8.5" fill="${yel}" stroke="${ony}" stroke-width="2.5"/>`;
+    if(!preview){
+      const [sx, sy] = sketchPts[S.scrub];
+      g += `<circle cx="${sx}" cy="${sy}" r="11.5" fill="#fff" opacity=".95"/><circle cx="${sx}" cy="${sy}" r="8.5" fill="${yel}" stroke="${ony}" stroke-width="2.5"/>`;
+    }
     el.innerHTML = `<svg class="sketch" viewBox="0 0 ${w} ${h}" role="img" aria-label="Esquema da rota, colorida pela camada selecionada">${g}</svg>`;
   }
   function initSketch(msg){
@@ -445,7 +458,7 @@ const MapCtl = (() => {
     $('#recenter').hidden = $('#fitall').hidden = true;
     note(msg);
     el.addEventListener('click', e => {
-      if(kind !== 'sketch' || !S.samples) return;
+      if(kind !== 'sketch' || S.editing || draft || !S.samples) return;
       const r = el.getBoundingClientRect();
       const i = nearest(e.clientX - r.left, e.clientY - r.top, (s, k) => sketchPts[k] || [1e9, 1e9]);
       if(i >= 0) setScrub(i);
@@ -480,7 +493,14 @@ const MapCtl = (() => {
     _px(lon, lat){ if(kind !== 'gl' || !glReady) return null; const q = gl.project([lon, lat]), b = el.getBoundingClientRect(); return {x: b.left + q.x, y: b.top + q.y}; },
     /* mostra um caminho traçado e ainda não confirmado (ou volta ao normal, com null) */
     /* refit: consulta nova, enquadra o caminho inteiro; num ajuste, o mapa fica onde a pessoa deixou (ver holds) */
-    setDraft(d, refit){ draft = d; $('#fitall').hidden = kind !== 'gl' || !(d || S.route); if(kind !== 'gl' || !glReady) return; pushGL(); markersGL(); if(d && (refit || !holds(d.alts[d.i].route))){ userMoved = false; fitGL(true); } },
+    setDraft(d, refit){
+      draft = d;
+      $('#fitall').hidden = kind !== 'gl' || !(d || S.route);
+      if(kind === 'sketch'){ if(d) drawSketch(); return; }
+      if(kind !== 'gl' || !glReady) return;
+      pushGL(); markersGL();
+      if(d && (refit || !holds(d.alts[d.i].route))){ userMoved = false; fitGL(true); }
+    },
     pick(cb){ picking = cb; hideMenu(); },
     hideMenu,
     async goLive(){
@@ -510,7 +530,7 @@ const MapCtl = (() => {
       else if(kind === 'sketch') drawSketch();
     },
     scrub(pan){
-      if(!S.samples) return;
+      if(S.editing || !S.samples) return;
       const s = S.samples[S.scrub];
       if(kind === 'gl' && mk.you){
         mk.you.setLngLat([s.lon, s.lat]);
@@ -677,7 +697,7 @@ function setBusy(on, msg = ''){
   els.go.setAttribute('aria-busy', String(on));
   els.go.disabled = on;
   // Evita combinar um endereço digitado durante a consulta com a rota já solicitada.
-  for(const field of $$('#plan-body > :is(.od,.od-extra,.when,#repeat-hour,.seg,.saved)')) field.inert = on;
+  for(const field of $$('#plan-body > :is(.od,.od-extra,.when,#repeat-hour,.seg,.saved,.plan-edit)')) field.inert = on;
   els.status.textContent = on ? msg : '';
   els.layout.classList.toggle('is-loading', on && !!S.trip);
   if($('#vehicle').open) Vehicle.render();
@@ -742,6 +762,11 @@ function markNow(){
   els.date.max = isoLocal(nextDay(Date.now(), 14));
 }
 function syncNow(){ writeWhen(Date.now()); markNow(); }
+function stageNow(){
+  const old = S.when;
+  writeWhen(Date.now()); S.pendingWhen={when:S.when,now:true}; S.when=old;
+  markNow(); showPending();
+}
 /* A mudança de fuso mantém o instante escolhido e os dados da previsão. */
 function checkDeviceClock(){
   if(document.hidden || !S.when) return;
@@ -775,7 +800,7 @@ function clampWhen(){
   return true;
 }
 function canEditDeparture(){
-  if(!Live.on()) return true;
+  if(!Live.on() || S.editing) return true;
   writeWhen(S.liveDepart ?? S.departMs);
   showError(new AppError('O GPS está atualizando os horários da viagem. Pare o acompanhamento para planejar outra saída.'));
   return false;
@@ -806,6 +831,11 @@ function minPlan(on){
   requestAnimationFrame(syncChrome);
 }
 function updatePill(){
+  if(S.editing){
+    $('#pill-od').textContent = $('#plan-new-label').hidden ? 'Editando a viagem' : 'Nova consulta';
+    $('#pill-when').textContent = 'Toque para continuar';
+    return;
+  }
   const D = S.draft, F = D ? D.from : S.from, T = D ? D.to : S.to;
   if(!F || !T){ $('#pill-od').innerHTML = '<span>Planejar a viagem</span>'; $('#pill-when').textContent = 'Toque para dizer a partida e a chegada'; return; }
   $('#pill-od').innerHTML = `<span>${esc(F.label)}</span>${icon('arrow')}<span>${esc(T.label)}</span>`;
@@ -837,7 +867,6 @@ function setTab(t){
   if(S.trip && !isMobile()) requestAnimationFrame(() => { if(t === 'grafico'){ renderRuler(); renderModels(); renderDepart(); } });
 }
 function focusPoint(i){
-  WNChart.show(false);
   setScrub(i, {pan: true, force: true});
   if(isMobile()){ if(S.sheet !== 'half') setSheet('half'); }
   else if(els.layout.dataset.tab !== 'grafico') setTab('grafico');      /* a leitura do ponto fica na aba do gráfico */
@@ -847,7 +876,8 @@ function applyMode(){
   const mw = $('#mapwrap'), pin = $('#pin');
   if(isMobile()){ if(mw.parentElement !== document.body) document.body.insertBefore(mw, $('#app')); }
   else { if(mw.parentElement !== pin) pin.insertBefore(mw, pin.firstChild); }
-  if(S.route || S.draft || S.folded) minPlan(true); else els.plan.classList.remove('is-min');
+  if(S.editing) minPlan(S.folded);
+  else if(S.route || S.draft || S.folded) minPlan(true); else els.plan.classList.remove('is-min');
   requestAnimationFrame(() => { MapCtl.resized(); if(S.trip){ renderRuler(); renderDepart(); } });
 }
 
@@ -1227,7 +1257,7 @@ function recompute(opts = {}){
   if(S.draft && S.trip) return;
   Calib.touch();
   S.departMs = readDepart();
-  if(Number.isFinite(S.liveDepart)) writeWhen(S.departMs);
+  if(Number.isFinite(S.liveDepart) && !S.pendingWhen) writeWhen(S.departMs);
   S.trip = computeTrip(S.departMs);
   S.trip.settings = {mode:S.mode, slack:S.slack, now:S.nowMode};
   Journey.plan(S.trip);
@@ -1237,9 +1267,10 @@ function recompute(opts = {}){
     S.scrub = eps.length ? eps[0].peak : 0;
   }
   S.scrub = clamp(S.scrub, S.trip.first || 0, S.samples.length - 1);
+  WNChart.sync();
   renderAll();
   dataAge();
-  WNChart.sync(); Radar.sync();
+  Radar.sync();
 }
 
 function refineUrban(){
@@ -1326,7 +1357,7 @@ async function plan(opts = {}){
       S.nowMode = false;
     }
     S.pendingWhen=null;
-    if(locationsEdited()) setMode($('input[name="mode"]:checked').value,$('input[name="slack"]:checked').value);
+    if(locationsEdited() || S.editing) setMode($('input[name="mode"]:checked').value,$('input[name="slack"]:checked').value);
   }
   if(S.demo){ applyWhen(); showResult(); return; }
   if(!opts.live){ if(S.nowMode) syncNow(); else clampWhen(); }       /* "agora" é o momento da consulta, não o de quando a página abriu */
@@ -1427,8 +1458,11 @@ async function adopt(alts, i, ctx){
   S.liveWeatherPending=!!ctx.live;
   if(ctx.live){
     S.liveDepart=dep;
-    S.pick.from=ctx.from; els.from.value=HERE_LABEL;
-    Vias.set(ctx.vias); Pins.clear(); Pins.check(ctx.from,ctx.to);
+    if(!S.editing){
+      S.pick.from=ctx.from; els.from.value=HERE_LABEL;
+      Vias.set(ctx.vias);
+    }
+    Pins.clear(); Pins.check(ctx.from,ctx.to);
   }
   S.goog = null; S.fogAt = null; S.liveFrom = 0;
   Object.assign(S, {from: ctx.from, to: ctx.to, vias: ctx.vias || [], routeMode: ctx.profile, alts, alt: i, gOnly,
@@ -1447,11 +1481,14 @@ async function adopt(alts, i, ctx){
   /* a viagem que estava na tela foi calculada para os trechos do caminho antigo: ela sai de cena antes de o mapa ser
      redesenhado (senão os avisos antigos apontariam para trechos que o caminho novo não tem), e a nova é calculada logo abaixo */
   S.trip = null; S.scrub = 0;
+  if(!ctx.live && !S.openedDuringLoad) setEditing(false);
   endDraft(); showPending();
   if(ctx.live) Live.rebase();
   recompute({focusWorst: !ctx.live});
   MapCtl.setTrip(!(ctx.keep || ctx.hold));
-  if(!ctx.keep) showResult(); else minPlan(true);      /* consulta refeita a partir dos ajustes: a tela fica onde está */
+  if(!S.editing){
+    if(!ctx.keep) showResult(); else minPlan(true);      /* consulta refeita a partir dos ajustes: a tela fica onde está */
+  }
   namePlaces(id);
   loadExtras(id);
   if(gOnly) fogRefresh();
@@ -1491,9 +1528,10 @@ function renderDraft(){
   $('#draft-cancel').hidden = !S.trip;
 }
 function showDraft(d, keep){
+  if(!S.openedDuringLoad) setEditing(false);
   d.dep=readDepart(); d.settings={mode:S.mode,slack:S.slack,now:S.nowMode};
   d.edit = !!keep;                 /* caminho vindo de um ajuste (e não de uma consulta nova): o mapa fica onde está, também ao confirmar */
-  S.draft = d; showPending();
+  S.draft = d; WNChart.sync(); showPending();
   els.layout.classList.add('drafting'); document.body.classList.add('drafting');
   if(isMobile()) setSheet('peek'); else setTab('resumo');
   renderDraft();
@@ -1529,8 +1567,12 @@ function locationsEdited(){
   const p=S.draft || (S.trip && S);
   return !!p && !S.demo && (S.pick.from!==p.from || S.pick.to!==p.to || !Vias.matches(p.vias||[]));
 }
+// A edição da viagem confirmada não muda os parâmetros da previsão atual.
+function stageChanges(){ return locationsEdited() || (S.editing && !S.draft); }
 function showPending(){
-  $('#unsaved-route').hidden=!(locationsEdited() || S.pendingWhen);
+  const settingsChanged = S.editing && ($('input[name="mode"]:checked')?.value !== S.mode ||
+    +$('input[name="slack"]:checked')?.value !== S.slack);
+  $('#unsaved-route').hidden=!(locationsEdited() || S.pendingWhen || settingsChanged);
 }
 function resetFields(p){
   S.pendingWhen=null;
@@ -1543,12 +1585,50 @@ function resetFields(p){
   if(cfg && !Live.on()){
     setMode(cfg.mode,cfg.slack);
     S.nowMode=cfg.now; writeWhen(p.dep ?? p.trip.dep); markNow();
+  } else if(Live.on()){
+    setMode(S.mode,S.slack);
+    writeWhen(readDepart()); markNow();
   }
   hideError(); showPending();
 }
+function setEditing(on){
+  if(!!S.editing === on) return;
+  S.editing = on;
+  if(on) WNChart.sync();
+  document.body.classList.toggle('editing-route', on);
+  $('#plan-edit').hidden = !on;
+  $('#plan-new-label').hidden = true;
+  $('#plan-new').hidden = false;
+  MapCtl.hideMenu();
+  if(on) MapCtl.paint();
+}
+function newQuery(){
+  if(S.busy || !S.editing) return;
+  hideError();
+  for(const key of ['from','to']){
+    S.pick[key] = null;
+    els[key].value = '';
+  }
+  Vias.set([]);
+  Pins.clear();
+  stageNow();
+  $('#plan-new').hidden = true;
+  $('#plan-new-label').hidden = false;
+  els.from.focus();
+}
 function closeEditor(){
   if(S.busy) return;
-  if((S.draft || S.trip) && !S.demo && (locationsEdited() || S.pendingWhen || !els.time.validity.valid || !els.date.validity.valid)) resetFields(S.draft || S);
+  if(S.editing){
+    const p = S.draft || S;
+    setEditing(false);
+    resetFields(p);
+    Pins.check(p.from,p.to);
+    Pins.list = (p.pins || []).slice();
+    Pins.ref = S.draft ? p.alts[p.i].route : p.route;
+    WNChart.sync();
+    // O gráfico pode ter sido redimensionado ou a comparação encerrada durante a edição.
+    if(S.trip && !S.draft) renderAll(); else MapCtl.paint();
+  } else if((S.draft || S.trip) && !S.demo && (locationsEdited() || S.pendingWhen || !els.time.validity.valid || !els.date.validity.valid)) resetFields(S.draft || S);
   S.folded=true; minPlan(true);
 }
 function cancelDraft(){
@@ -1632,7 +1712,7 @@ async function pickPoint(which, lat, lon){
 /* Faz a rota passar por um ponto, mudando só aquele trecho. o.from é de onde a rota foi puxada (quando foi arrastada). */
 function passAt(lat, lon, o = {}){
   if(S.demo || S.busy) return;
-  const D = S.draft, R = D ? D.alts[D.i].route : S.route;
+  const D = S.draft, R = S.editing ? null : D ? D.alts[D.i].route : S.route;
   if(!R){ pickPoint('via', lat, lon); return; }
   hideError();
   const place = {label: 'Ponto no mapa', detail: '', lat, lon, pass: true};
@@ -1852,7 +1932,7 @@ function initUI(){
   /* mexer no dia ou na hora sai do "agora"; um horário que já passou volta para agora */
   const whenEdited = e => {
     if(!canEditDeparture()) return;
-    if(locationsEdited()){
+    if(stageChanges()){
       const old=S.when;
       const valid=commitWhen(e.target.id==='occurrence');
       S.pendingWhen=valid ? {when:S.when,now:false} : null;
@@ -1875,24 +1955,20 @@ function initUI(){
   $('#now-btn').addEventListener('click', () => {
     if(S.demo || !canEditDeparture()) return;
     hideError();
-    if(locationsEdited()){
-      const old=S.when;
-      writeWhen(Date.now()); S.pendingWhen={when:S.when,now:true}; S.when=old;
-      markNow(); showPending(); return;
-    }
+    if(stageChanges()){ stageNow(); return; }
     S.pendingWhen=null; S.nowMode = true; syncNow();
     if(S.draft) plan(); else if(S.route) applyWhen();
   });
 
   $$('input[name="mode"]').forEach(r => r.addEventListener('change', () => {
-    if(locationsEdited()){ showPending(); return; }
+    if(stageChanges()){ showPending(); return; }
     const prev = MODES[S.mode].profile;
     S.mode = r.value;
     if(S.draft && !S.demo){ plan(); return; }
     if(!S.route) return;
     if(S.demo || MODES[S.mode].profile === prev){ recompute(); if(!S.demo) writeHash(); } else plan();
   }));
-  $$('input[name="slack"]').forEach(r => r.addEventListener('change', () => { if(locationsEdited()){ showPending(); return; } S.slack = +r.value; if(S.draft){ S.draft.settings.slack=S.slack; renderDraft(); return; } if(S.route){ recompute(); if(!S.demo) writeHash(); } }));
+  $$('input[name="slack"]').forEach(r => r.addEventListener('change', () => { if(stageChanges()){ showPending(); return; } S.slack = +r.value; if(S.draft){ S.draft.settings.slack=S.slack; renderDraft(); return; } if(S.route){ recompute(); if(!S.demo) writeHash(); } }));
 
   els.swap.addEventListener('click', () => {
     const v = els.from.value; els.from.value = els.to.value; els.to.value = v;
@@ -1903,9 +1979,16 @@ function initUI(){
   els.locate.addEventListener('click', () => { hideError(); setHere('from'); if(!els.to.value.trim()) els.to.focus(); });
 
   /* barra de viagem e painel (celular) */
-  $('#pill').addEventListener('click', () => { S.openedDuringLoad=!!S.busy; S.folded = false; minPlan(false); });
+  $('#pill').addEventListener('click', () => {
+    S.openedDuringLoad=!!S.busy; S.folded=false;
+    if(!S.demo && (S.trip || S.draft)) setEditing(true);
+    minPlan(false);
+    els.plan.scrollTop=0;
+  });
+  $('#plan-new').addEventListener('click', newQuery);
+  $('#plan-back').addEventListener('click', closeEditor);
   $('#plan-close').addEventListener('click', closeEditor);
-  $('#plan-fold').addEventListener('click', closeEditor);
+  $('#plan-fold').addEventListener('click', () => { S.folded=true; minPlan(true); });
   /* painel em três níveis: os botões dizem o que há em cada um; deslizar para cima ou para baixo também funciona */
   const bar = $('#sheetbar'); let gy = null, swiped = false;
   bar.addEventListener('pointerdown', e => { gy = e.clientY; swiped = false; });
@@ -2024,6 +2107,7 @@ function initUI(){
         newRouteId();
         Object.assign(S, {route:null, samples:null, alts:null, trip:null, slots:null, places:[], goog:null, gOnly:false, wx:null, scrub:0});
         S.extra = {relief:null, road:false};
+        setEditing(false);
         endDraft();
         ['#verdict','#ruler','#depart','#list','#srcsel','#layers','#conf'].forEach(k => $(k).hidden = true);
         $('#empty').hidden = false;
@@ -2617,6 +2701,7 @@ const Live = (() => {
   function setClock(ms){
     const d = new Date(ms);
     S.liveDepart = ms;
+    if(S.pendingWhen) return;
     els.date.value = isoLocal(ms); els.time.value = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
     S.when = {ms, date:els.date.value, time:els.time.value};
   }
@@ -2938,6 +3023,7 @@ const Live = (() => {
   }
   function start(){
     if(on() || !S.trip || S.demo) return;
+    if(typeof WNChart!=='undefined') WNChart.show(false);
     if(!navigator.geolocation || window.isSecureContext === false){
       msg = 'O GPS exige um navegador compatível e uma conexão segura (https).'; render(); return;
     }

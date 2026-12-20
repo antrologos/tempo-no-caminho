@@ -1,4 +1,4 @@
-/* Alternar o gráfico não altera a fonte da previsão de viagem. */
+/* Alternar os dados mantém a posição selecionada no mesmo gráfico. */
 .chart-choice,.wn-choices,.wn-metrics,.wn-nav,.wn-top,.wn-key{display:flex;align-items:center;gap:6px}
 .chart-choice{border-radius:12px;background:var(--soft);padding:4px;margin-bottom:14px}
 .chart-choice button,.wn-choices button,.wn-nav button,.wn-metrics button{
@@ -12,12 +12,10 @@
 #wn-chart-panel p{margin:7px 0}
 .wn-note{border-left:3px solid var(--yellow);padding:6px 10px;background:var(--bg);color:var(--ink);font-size:13px;border-radius:0 7px 7px 0}
 #wn-chart-controls{margin:15px 0 10px}
-#wn-chart-controls label{font-size:16px;display:block;font-weight:700;margin-bottom:5px}
-#wn-place{font-size:16px;color:var(--ink);font-family:inherit;padding:8px 10px;min-height:44px;width:100%;border-radius:9px;background:var(--surface);border:1px solid var(--line)}
-#wn-chart-controls p,.wn-explain,.wn-when,#wn-plot details p,#wn-about p{color:var(--muted)}
+.wn-explain,.wn-when,#wn-plot details p,#wn-about p{color:var(--muted)}
 .wn-choices{margin:12px 0 6px}
 .wn-choices button,.wn-nav button,.wn-metrics button{border-color:var(--line);color:var(--ink)}
-.wn-choices button:first-child{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.wn-choices button[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
 #wn-chart-panel button:disabled{opacity:.52}
 .wn-top{justify-content:space-between;margin-block:10px;font-size:14px}
 .wn-top .link{flex:none;font-size:13px;min-height:40px}
@@ -43,12 +41,26 @@
 .wn-table table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
 .wn-table th,.wn-table td{text-align:right;white-space:nowrap;border-bottom:1px solid var(--line);padding:6px}
 .wn-table .selected{background:var(--soft)}
-.layout.view-wn #radar-panel,.layout.view-wn #depart{display:none}
+.layout.view-wn :is(#radar-panel,#depart,#models,#vehicle,#short-live,#data-age,#lightning,#lightning-detail,#airport-brief,#station-visibility,#alts,#alts-key){display:none}
+#wn-privacy{position:absolute;clip-path:inset(50%);overflow:hidden;width:1px;height:1px;white-space:nowrap;margin:0}
+#wn-summary{margin:-5px 0 12px;font-size:13px;color:var(--muted)}
+#wn-chart-status{margin:4px 0 6px}
+.wn-intensities{display:flex;gap:4px;padding:4px;border-radius:10px;background:var(--soft);margin-top:10px}
+.wn-intensities button{flex:1;border:0;border-radius:8px;padding:6px 3px;min-height:42px;color:var(--muted);font-size:13px;background:none}
+.wn-intensities button[aria-pressed="true"]{color:var(--ink);font-weight:700;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+#layer-options{display:flex;align-items:center;max-width:100%;min-width:0;gap:5px}
+#wn-map-back{pointer-events:auto;flex:none;font-size:13px;font-weight:700;border:1px solid var(--line);border-radius:999px;background:var(--yellow);color:#15191e;padding:0 10px;height:34px}
+.view-wn #ruler-cap span,.view-wn .ro-cond{white-space:normal}
+.view-wn .wn-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.view-wn .wn-metrics button{font-size:14px}
+@media (min-width:1170px){
+  .view-wn .wn-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
 @media (max-width:959px){
   .layout[data-sheet="half"]{overflow-y:auto;overscroll-behavior:contain}
   .layout[data-sheet="half"] #radar-panel{display:none}
   .layout[data-sheet="full"] .pin{margin-top:0}
-  .layout.view-wn[data-sheet="half"]{max-height:calc(100dvh - var(--pill-h,66px) - 12px)}
+  .layout.view-wn[data-sheet="half"]{max-height:min(74dvh,calc(100dvh - var(--pill-h,66px) - 12px))}
 }
 @media (max-width:370px){
   .chart-choice button,.wn-choices button{font-size:13px}

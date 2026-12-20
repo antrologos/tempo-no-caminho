@@ -171,6 +171,14 @@ input[type="date"].input,input[type="time"].input{font-variant-numeric:tabular-n
 .plan-brand .sign{width:22px;height:22px;margin:0 3px}
 .plan-brand .sign .ic{width:13px;height:13px}
 .plan-close{position:static;width:36px;height:36px}
+.plan-edit{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:15px}
+.plan-edit button{min-height:44px}
+#plan-new{padding:6px 14px;border:1px solid var(--line);border-radius:12px;background:var(--soft);color:var(--ink);font-weight:700}
+/* A rota e a previsão ficam guardadas para o cancelamento. Só o mapa de fundo
+   permanece no planejamento, inclusive com o formulário recolhido. */
+body.editing-route #layout > :not(#pin),body.editing-route #pin > :not(#mapwrap),
+body.editing-route :is(#layers,#fitall){display:none!important}
+@media(max-width:959px){body.editing-route #layout{display:none!important}}
 
 .saved{display:grid}
 .saved-list{display:flex;flex-wrap:wrap;gap:6px}
