@@ -9,7 +9,7 @@ from urllib.error import HTTPError
 
 from . import inmet_live as live
 from . import sources as s
-from .collect import read
+from .collect import read, save
 
 END = datetime(2026, 12, 19, 4, tzinfo=timezone.utc)
 NOW = END + timedelta(minutes=35)
@@ -133,6 +133,47 @@ class StationTests(unittest.TestCase):
             self.assertEqual(m["errors"], [])
             row, = read(next(root.rglob("*.jsonl.gz")))
             self.assertEqual(row["values"]["precipitation_mm"], .2)
+
+    def test_recovery_reuses_overlap_and_prioritizes_missing_files(self):
+        # Leitura de 04h incompleta e de 03h ainda não publicada. Preservar
+        # as revisões recentes e nunca substituir zero ou ignorar um veto.
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            def report(hour, **changes):
+                return live.parse(bulletin(hour=hour, **changes), SITE,
+                                  END.replace(hour=hour), NOW)
+            rain = "totalPrecipitationOrTotalWaterEquivalent"
+            rows = [report(0, **{rain: 0}), report(1, qualityInformationAwsData=1),
+                    report(2, **{rain: None}), report(4, **{rain: None})]
+            requests = [dict(wmo_id=SITE["wmo_id"], valid_at=s.iso(END.replace(hour=h)),
+                             records=int(h != 3)) for h in range(5)]
+            requests[3]["status"] = 404
+            save(root/"2026/12/19/inmet-wis2-04.json", "inmet", rows, requests, [], NOW,
+                 panel=s.STATIONS)
+
+            def at(hour):
+                return NOW.replace(hour=hour)
+
+            def fetch(link):
+                hour = int(link.split("T")[-1][:2])
+                data = bulletin(hour=hour)
+                return data, s.digest(data), at(10)
+            live.capture(root, [SITE], hours=5, fetch=fetch, clock=lambda: at(10))
+            def later(link):
+                hour = int(link.split("T")[-1][:2])
+                data = bulletin(hour=hour)
+                return data, s.digest(data), at(11)
+            result = live.capture(root, [SITE], hours=5, fetch=later, clock=lambda: at(11))
+            self.assertEqual(result["errors"], [])
+            self.assertEqual(result["records"], 5)
+            reqs = result["requests"]
+            self.assertEqual([req["valid_at"] for req in reqs],
+                             [s.iso(END.replace(hour=h)) for h in (11, 10, 3, 2, 4)])
+            self.assertEqual(sum(req.get("recovery", False) for req in reqs), 3)
+            series = list(read(root/"2026/12/19/inmet-wis2-11.jsonl.gz"))
+            self.assertTrue(all(r["values"]["precipitation_mm"] == .2 for r in series))
+            self.assertEqual(live._jobs(root, [SITE], 5, END.replace(hour=12), at(12)),
+                             [(SITE, END.replace(hour=h)) for h in (12, 11, 10, 9, 8)])
 
     def test_throttling(self):
         def refuse(url):

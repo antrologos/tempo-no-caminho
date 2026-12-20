@@ -20,6 +20,28 @@ const Journey = (() => {
         date:day+'/'+month,clock:hour+':'+minute,offset:utcLabel(t,east)};
     }catch(_){ return null; } // O navegador pode desconhecer uma zona mais recente que a sua base.
   }
+  // Só os rótulos mudam. A previsão e as distâncias usam o instante UTC.
+  // O relógio pode recuar meia hora (Lord Howe) ou uma hora (Nova York).
+  function occurrence(t){
+    if(new Date(t-DAY).getTimezoneOffset() === new Date(t+DAY).getTimezoneOffset()) return 0;
+    const choices=localInstants(isoLocal(t),hhmm(t));
+    return choices.length<2 ? 0 : choices.indexOf(Math.floor(t/MIN)*MIN)+1;
+  }
+  function axisTime(t){
+    return hhmm(t)+(['','¹','²'][occurrence(t)] || '');
+  }
+  const repeatKey='Na hora repetida, ¹ indica a primeira vez e ² a segunda.';
+  function deviceTime(t,reference,showOffset=false){
+    const d=new Date(t);
+    const day=Number.isFinite(reference) && isoLocal(reference)!==isoLocal(t)
+      ? ' de '+pad2(d.getDate())+'/'+pad2(d.getMonth()+1) : '';
+    return hhmm(t)+day+(showOffset || occurrence(t)?' ('+utcLabel(t)+')':'');
+  }
+  function arrival(t,now,destination){
+    const device=deviceTime(t,now);
+    if(!destination?.delta) return device+(destination?'':' no aparelho');
+    return destination.clock+' de '+destination.date+' no destino ('+destination.offset+') · '+device+' no aparelho';
+  }
   const rounded=t=>Math.round(t/MIN)*MIN;
   const names={sunrise:'Nascer do sol',sunset:'Pôr do sol',civilDawn:'Início da claridade',civilDusk:'Fim do crepúsculo civil'};
   const phase=sun=>sun?.phase==='day'?'Dia':sun?.phase==='civil'?(sun.rising?'Amanhecer':'Entardecer'):sun?'Noite':'Sem informação';
@@ -76,13 +98,13 @@ const Journey = (() => {
     const across=ahead.find(p=>p.local?.delta);
     if(across){
       const here=last.local?.delta ? last : across;
-      notes.push({ic:'clock',warning:true,html:esc('Horários do aparelho. '+(here===last?'Chegada':'Passagem no km '+nf(here.km))+' às '+hhmm(here.t)+' no aparelho e às '+here.local.clock+' de '+here.local.date+' no local ('+here.local.offset+').')});
+      notes.push({ic:'clock',warning:true,html:esc('Horários do aparelho. '+(here===last?'Chegada':'Passagem no km '+nf(here.km))+' às '+deviceTime(here.t,trip.dep)+' no aparelho e às '+here.local.clock+' de '+here.local.date+' no local ('+here.local.offset+').')});
     }
     const keyEvent=events.find(e=>e.kind==='sunrise'||e.kind==='sunset')||events[0];
     if(keyEvent){
       const e=keyEvent;
       alerts.push({ic:e.kind==='sunrise'||e.kind==='civilDawn'?'sun':'moon',i:e.i,
-        text:names[e.kind]+' por volta de '+hhmm(rounded(e.t)),location:'Perto do km '+nf(e.km,1),at:e.t});
+        text:names[e.kind]+' por volta de '+deviceTime(rounded(e.t),trip.dep),location:'Perto do km '+nf(e.km,1),at:e.t});
     } else if(spans.length && spans.every(s=>s.key==='night')){
       notes.push({ic:'moon',html:'Todo o trecho à frente é à noite.'});
     } else if(spans.length && spans.every(s=>s.key==='civil')){
@@ -132,7 +154,7 @@ const Journey = (() => {
       const l=e.local;
       const info=e.p?daylight(S.samples[e.i],e.t):'';
       return '<div class="sun-stop"><b>'+esc(e.name||names[e.kind])+' · km '+nf(e.km,1)+'</b><span>'+
-        esc(hhmm(e.p?e.t:rounded(e.t))+' no aparelho'+(l?.delta?' · '+formatLocal(l,true)+' no local':''))+'</span>'+
+        esc(deviceTime(e.p?e.t:rounded(e.t),trip.dep)+' no aparelho'+(l?.delta?' · '+formatLocal(l,true)+' no local':''))+'</span>'+
         (e.p?'<small>'+esc(l?l.country+' · '+l.zone.replace(/_/g,' ')+' · '+l.offset:'Fuso local não confirmado')+'</small>':'')+
         (info?'<small>'+esc((l?'Hora local · ':'')+info)+'</small>':'')+'</div>';
     }).join('');
@@ -153,5 +175,6 @@ const Journey = (() => {
     }
     cover.innerHTML=coverage.join('')+'<p>Países estimados pelos fusos das amostras. O radar depende da região. Para raios e visibilidade, confira se há boletim recente e estação próxima. Falta de observação não indica tempo seguro.</p>';
   }
-  return {local,phase,plan,annotate,brief,render,pointInfo,mapParts,formatLocal,daylight};
+  return {local,phase,plan,annotate,brief,render,pointInfo,mapParts,formatLocal,daylight,
+    occurrence,axisTime,repeatKey,deviceTime,arrival};
 })();

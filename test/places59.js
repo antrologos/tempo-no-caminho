@@ -39,6 +39,20 @@ const local={label:'Rua das Flores, 321',detail:'Bela Vista, São Paulo, SP, 012
   number:'321',postcode:'01234-560',street:'Rua das Flores',city:'São Paulo',uf:'SP',...sp};
 async function address(){
   const f=build(), {P}=f;
+  const g=build();
+  g.saved.push({to:{label:'Meu consultório',detail:'Rua das Flores, 321, Belo Horizonte, MG, 30123-456',...sp}});
+  for(const q of ['30123-456','30123456','30123 456','Rua das Flores, 321, minas gerais','Rua das Flores mg']){
+    assert.equal(g.P.rank(q,'to')[0]?.badge,'Salvo',q);
+  }
+  assert.equal(g.P.rank('30123','to')[0]?.badge,'Completar');
+  assert.equal(g.P.rank('30123-457','to').length,0);
+  g.features=[feature('Rua RJ',sp)];
+  assert.equal((await g.P.search('Rua rj','to')).length,0);
+  g.features=[feature('Praça da Sé',sp)];
+  assert.equal((await g.P.search('Praça da Sé','to'))[0]?.place.uf,'SP');
+  g.features=[feature('Boston',{lat:42,lon:-71},{city:'Boston',countrycode:'US',state:'Massachusetts',country:'USA'})];
+  assert.equal((await g.P.search('Boston, MA','to'))[0]?.approx,true);
+  assert.equal(await g.P.resolve('Boston, MA','to'),undefined);
   f.features=[
     feature('Avenida Paulista, 1578',sp,{type:'house',street:'Avenida Paulista',housenumber:'1600',postcode:'01311-200'}),
     feature('Museu de Arte de São Paulo',sp,{type:'house',street:'Av. Paulista',housenumber:'1578',postcode:'01310-200'}),

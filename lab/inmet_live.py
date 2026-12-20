@@ -15,7 +15,7 @@ from time import monotonic, sleep
 from urllib.error import HTTPError
 
 from . import sources as s
-from .collect import save, verify
+from .collect import read, save, verify
 
 BASE = ("https://wis2globalcache.s3.us-east-1.amazonaws.com/data/br-inmet/"
         "data/core/weather/surface-based-observations/synop/")
@@ -178,6 +178,62 @@ def _retrieve(fetch, link, pause, stopped, deadline):
             raise OSError("coleta suspensa")
 
 
+def _jobs(root, pts, hours, last, started):
+    """Redistribui apenas revisitas de boletins completos dentro do mesmo orçamento."""
+    regular = [(point, last - i * HOUR) for i in range(hours) for point in pts]
+    if not 2 < hours < 24:
+        return regular
+    panel = s.digest(s.STATIONS.read_bytes())
+    first = s.iso(started - 24 * HOUR)
+    # O cache público dura cerca de um dia. Não insistir em erros de qualidade
+    # nem confundir uma observação vazia com ausência do arquivo (HTTP 404).
+    seen, tried = {}, {}
+    for day in (started - 24 * HOUR, started):
+        for path in sorted((root / day.strftime("%Y/%m/%d")).glob("inmet-wis2-??.json")):
+            info = verify(path)
+            at = info["decision_at"]
+            if info["panel_sha256"] != panel or info["data_type"] != "inmet" or at > s.iso(started):
+                continue
+            for req in info["requests"]:
+                if req["valid_at"] >= first:
+                    tried[req["wmo_id"], req["valid_at"]] = at
+            for row in read(path.with_suffix(".jsonl.gz")):
+                if row["valid_at"] >= first:
+                    seen[row["wmo_id"], row["valid_at"]] = row
+    if not tried:
+        return regular
+    # Dar prioridade a arquivos ausentes, depois a horários sem chuva medida.
+    # Reservar as duas horas mais recentes e a última já coletada para revisões.
+    latest = max(stamp for _, stamp in tried)
+    before = s.iso(started - 4 * HOUR)
+    gaps = {}
+    for point in pts:
+        code = _station(point)
+        candidates = []
+        for i in range(hours, 24):
+            end = last - i * HOUR
+            key = code, s.iso(end)
+            if key not in tried or tried[key] > before:
+                continue
+            row = seen.get(key)
+            if row and (row["quality"] not in {"missing", "partial"}
+                        or row["values"].get("precipitation_mm") is not None
+                        or any(row.get("quality_flags", {}).values())):
+                continue
+            candidates.append((row is not None, tried[key], end))
+        gaps[code] = sorted(candidates, reverse=True)
+    jobs, recovery = [], []
+    for point, end in regular:
+        code, stamp = _station(point), s.iso(end)
+        prior = seen.get((code, stamp))
+        if (gaps[code] and end <= last - 2 * HOUR and stamp < latest
+                and prior and prior["quality"] == "ok" and not any(prior.get("quality_flags", {}).values())):
+            recovery.append((point, gaps[code].pop()[2]))
+        else:
+            jobs.append((point, end))
+    return jobs + recovery
+
+
 def capture(root, pts, hours=8, *, fetch=s.download, clock=s.now, pause=sleep):
     """Uma execução por hora UTC. Baixa em lotes pequenos e decodifica em série."""
     import eccodes as ec
@@ -194,7 +250,7 @@ def capture(root, pts, hours=8, *, fetch=s.download, clock=s.now, pause=sleep):
     # A publicação costuma levar cerca de 20 minutos. Sobrepor as últimas
     # horas na próxima execução permite recuperar atrasos e acompanhar revisões.
     last = (started - timedelta(minutes=25)).replace(minute=0, second=0, microsecond=0)
-    jobs = [(point, last - i * HOUR) for i in range(hours) for point in pts]
+    jobs = _jobs(root, pts, hours, last, started)
     rows, requests, errors = [], [], []
     stopped = Event()
     with ThreadPoolExecutor(max_workers=WORKERS) as pool:
@@ -208,6 +264,8 @@ def capture(root, pts, hours=8, *, fetch=s.download, clock=s.now, pause=sleep):
                      for point, end in group]
             for point, end, task in batch:
                 req = {"url": url(point, end), "wmo_id": _station(point), "valid_at": s.iso(end)}
+                if end <= last - hours * HOUR:
+                    req["recovery"] = True
                 try:
                     (payload, sha, received), attempts = task.result()
                     if attempts > 1:

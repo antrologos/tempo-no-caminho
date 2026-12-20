@@ -4,7 +4,7 @@ Previsão do tempo ao longo de um trajeto. Você informa de onde sai, para onde 
 
 É um app de página única, que roda inteiro no navegador. Não tem servidor próprio nem cadastro.
 
-## [Tempo no Caminho 5.14.2](https://antrologos.github.io/tempo-no-caminho/) · [Tempo no Ponto](https://antrologos.github.io/tempo-no-ponto/)
+## [Tempo no Caminho 5.15.0](https://antrologos.github.io/tempo-no-caminho/) · [Tempo no Ponto](https://antrologos.github.io/tempo-no-ponto/)
 
 São dois aplicativos instaláveis, com ícones, identificadores e caches próprios. O navegador pode aproveitar a permissão de localização e a chave do Google no mesmo perfil. Viagens, favoritos, consultas, preferências e dados offline de cada aplicativo ficam separados.
 
@@ -15,6 +15,14 @@ São dois aplicativos instaláveis, com ícones, identificadores e caches própr
 3. Se o Android abrir links no Caminho antigo, você também pode entrar em **Configurações → Aplicativos → No caminho → Abrir por padrão** e desativar **Abrir links compatíveis**, quando essa opção existir. Isso afeta também links do Caminho. Não é necessário limpar os dados do site.
 
 Para outros navegadores, [abra o instalador](https://antrologos.github.io/tempo-no-ponto/instalar.html). No iPhone, use **Safari → Compartilhar → Adicionar à Tela de Início**.
+
+### O que mudou na versão 5.15.0
+
+- **Mapa.** Alterne entre a chance de chover e o volume previsto na hora. A opção **Riscos**, na previsão principal, colore o trecho pelo aviso mais grave. A ficha detalha os perigos simultâneos. Cinza indica falta de informação. No WeatherNext 3, a camada de chance usa o limite superior da faixa estimada.
+- **Acompanhamento.** O recálculo conserva paradas pendentes. A volta da conexão permite retomar consultas interrompidas, respeitando os limites de cada fonte. Previsões abertas que atingem seis horas de idade saem do cálculo. Um perigo novo pode disparar um aviso sonoro mesmo durante outro alerta.
+- **Horários e controles.** A chegada identifica o relógio do destino. As horas repetidas na mudança do horário de verão ganham indicação de fuso. Rolar um gráfico para cima ou para baixo preserva a escolha. A busca distingue melhor CEP, número, estado e endereço de favoritos antigos.
+- **Avaliação.** Acompanhe a [cobertura por versão](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/operational.md) e os [dez percursos simulados](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/routes.md). Os estudos de pesos ficam separados do cálculo em viagem.
+- **Verificação dos dois aplicativos.** A rotina diária de paridade testa as mesmas entradas de chuva, horário, luz solar e WeatherNext 3 nos dois repositórios. Para repetir com uma cópia local use `PONTO_ROOT=../tempo-no-ponto node test/paridade.js`.
 
 ### O que mudou na versão 5.14.2
 

@@ -16,13 +16,15 @@ from ..ghcnh import STATIONS as FIRST_GHCNH, DIAGNOSTIC_ONLY
 
 RAIN_CUTS = (0.2, 2, 6, 15)
 WMO_CODES = {0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73,
-             75, 77, 80, 81, 82, 85, 86, 95, 96, 99}
+             75, 77, 80, 81, 82, 85, 86, 95, 96, 97, 99}
 # Famílias predefinidas. Nunca misturar o mesmo centro nas versões determinística
 # e ensemble nem usar o agregador best_match na calibração de pesos.
 # O painel de 30 locais veio sem visibilidade do ICON. Mantê-lo no relatório
 # individual mas evitar excluir todos os casos completos dos demais centros.
-PANELS = {"visibility_lt_1000m": VISIBILITY,
-          "rain_ge_0.2mm": CORE, "ensemble_ge_0.2mm": ENSEMBLES}
+AIRPORT_TARGETS = ("visibility_lt_1000m", "fog", "thunder")
+PANELS = {"visibility_lt_1000m": VISIBILITY, "fog": CORE, "thunder": CORE,
+          "rain_ge_0.2mm": CORE, "ensemble_ge_0.2mm": ENSEMBLES,
+          "rain_ge_6mm": CORE, "ensemble_ge_6mm": ENSEMBLES, "gust_ge_60kmh": CORE}
 
 
 def horizon(hours):
@@ -76,7 +78,10 @@ def labels(f, obs, source, model, kind="hour"):
             p = numeric(f.get("provider_probability"), 0)
             if p is not None and p > 1:
                 p = None
-            yield POINT_PROBABILITY, p, None if y is None else int(y > 0.1), 0.30
+            event = None if y is None else int(y > 0.1)
+            yield POINT_PROBABILITY, p, event, 0.30
+            if x == 0 and p is not None and p >= 0.5:
+                yield "provider_high_zero", p, event, 0.50
         for amount in RAIN_CUTS:
             yield f"rain_ge_{amount}mm", exceed(x, amount), exceed(y, amount), 0.30
         if source != "INMET":
@@ -104,9 +109,9 @@ def labels(f, obs, source, model, kind="hour"):
         code = None
     # RA é tempo presente. Códigos de trovoada não dizem se há chuva no ponto.
     rain = obs.get("rain")
-    rain_pred = None if code in (None, 95, 96, 99) else int(code in (61, 63, 65, 66, 67, 80, 81, 82))
+    rain_pred = None if code in (None, 95, 96, 97, 99) else int(code in (61, 63, 65, 66, 67, 80, 81, 82))
     yield "rain_present_wmo", rain_pred, rain if isinstance(rain, bool) else None, 0.30
-    for name, codes in (("fog", (45, 48)), ("thunder", (95, 96, 99))):
+    for name, codes in (("fog", (45, 48)), ("thunder", (95, 96, 97, 99))):
         pred = None if code is None else int(code in codes)
         truth = obs.get(name)
         yield name, pred, truth if isinstance(truth, bool) else None, 0.30
@@ -259,7 +264,10 @@ def training_examples(frozen, args, counts, training):
     match = eligible(frozen, point, source, end, decision)
     if not match:
         return
-    targets = ("visibility_lt_1000m",) if source == "NOAA-AWC" else ("rain_ge_0.2mm", "ensemble_ge_0.2mm")
+    targets = AIRPORT_TARGETS if source == "NOAA-AWC" else (
+        "rain_ge_0.2mm", "ensemble_ge_0.2mm", "rain_ge_6mm", "ensemble_ge_6mm")
+    if source == "INMET":
+        targets += ("gust_ge_60kmh",)
     for target in targets:
         names = PANELS[target]
         x = []
@@ -280,7 +288,7 @@ def training_examples(frozen, args, counts, training):
                                                road, lead, tuple(x), y, point, match.station, base))
 
 
-def evaluate_archive(data, cutoff, train=False, holdout=None, days=None):
+def evaluate_archive(data, cutoff, train=False, holdout=None, days=None, *, regions=False):
     """O corte é exclusivo. Os pontos sentinela não são a viagem inteira."""
     if cutoff.utcoffset() is None:
         raise ValueError("Corte sem fuso")
@@ -331,8 +339,16 @@ def evaluate_archive(data, cutoff, train=False, holdout=None, days=None):
     if train:
         report["experiments"] = {}
         for target, names in PANELS.items():
-            for source in (("NOAA-AWC",) if target.startswith("visibility") else gauges):
+            sources = (("NOAA-AWC",) if target in AIRPORT_TARGETS else
+                       ("INMET",) if target.startswith("gust") else gauges)
+            for source in sources:
                 key = target if source in ("NOAA-AWC", "INMET") else f"{source}/{target}"
-                trial = experiment(training.pop((source, target), []), names, cutoff, holdout)
+                rows = training.pop((source, target), [])
+                trial = experiment(rows, names, cutoff, holdout)
+                if regions:
+                    trial["outside_region"] = {
+                        region: experiment(rows, names, cutoff, region=region)
+                        for region in ("Norte", "Nordeste", "Centro-Oeste", "Sudeste", "Sul")
+                    }
                 report["experiments"][key] = dict(source=source, target=target, **trial)
     return report

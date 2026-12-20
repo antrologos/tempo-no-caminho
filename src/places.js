@@ -45,6 +45,19 @@ const Places = (() => {
   const abbr={r:'rua',av:'avenida',avda:'avenida',rod:'rodovia',estr:'estrada',pca:'praca',
     tv:'travessa',trav:'travessa',dr:'doutor',dra:'doutora',prof:'professor',sta:'santa',sto:'santo'};
   const codes=new Set(Object.values(UF).map(s=>s.toLowerCase()));
+  const stateNames=new Map(Object.entries(UF).map(([name,uf])=>[fold(name),uf]));
+  function qualify(q){
+    // São Paulo e Rio de Janeiro também são cidades. Não ampliar a busca para todo o estado.
+    return q.replace(/([,/])([^,/]+)$/, (part,sep,suffix)=>{
+      const uf=stateNames.get(fold(suffix));
+      return uf && uf!=='SP' && uf!=='RJ' ? sep+' '+uf : part;
+    });
+  }
+  function hasUF(q){
+    // Uma sigla é diferente de uma sílaba acentuada como em "Praça da Sé".
+    const last=q.trim().match(/[\s,/-]([a-z]{2})$/i)?.[1];
+    return !!last && codes.has(last.toLowerCase()) && !/\bda\s+se$/i.test(q.trim());
+  }
   const brIndex=brazilPlaces(fold,distance);
   const words=s=>fold(s).replace(/\b(?:numero|n|nº) (?=\d)/g,'').split(' ').filter(t=>t && !/^(da|das|de|do|dos|e|cep)$/.test(t))
     .map(t=>Object.hasOwn(abbr,t) ? abbr[t] : t);
@@ -68,7 +81,7 @@ const Places = (() => {
     const street=str(p.street), number=str(p.housenumber);
     const address=[street,number].filter(Boolean).join(', ');
     const br=str(p.countrycode).toUpperCase()==='BR', state=str(p.state);
-    const uf=br && Object.hasOwn(UF,state) ? UF[state] : state;
+    const uf=br ? stateNames.get(fold(state)) || state : state;
     const town=str(p.city || p.town || p.village);
     const city=br ? brIndex.localName(town,uf) : town;
     const postcode=str(p.postcode);
@@ -90,7 +103,8 @@ const Places = (() => {
   function enabled(){
     try{ return !!Store && Store.getItem(OFF)!=='1'; }catch(_){return false;}
   }
-  const numberOf=p=>fold(p.number) || (p.label.match(/,\s*(\d+[a-z]?)$/i)?.[1] || '').toLowerCase();
+  const numberOf=p=>fold(p.number) || fold(p.label.match(/,\s*(\d+[a-z]?)$/i)?.[1] ||
+    p.detail?.match(/^[^,]+,\s*(\d{1,7}[a-z]?)(?=\s*[,·]|$)/i)?.[1]);
   function same(a,b){
     if(fold(a.label)!==fold(b.label) || numberOf(a)!==numberOf(b)) return false;
     const metres=distance(a,b);
@@ -195,27 +209,26 @@ const Places = (() => {
   // Antes de contar hábitos, exigir compatibilidade com o texto digitado.
   // Os pesos são heurísticos. Só a ordem das sugestões é afetada.
   function match(p,q,terms,remote,known){
-    const name=words(p.label), street=words(p.street || (roadTypes.has(name[0]) ? p.label : p.detail.split(',')[0]));
+    const name=words(p.label), first=words(p.detail.split(',')[0]);
+    const street=p.street ? words(p.street) : roadTypes.has(first[0]) || !roadTypes.has(name[0]) ? first : name;
     const display=[...name,...words(p.detail)];
-    const addr=[...street,...words(p.city)];
-    // Nunca usar o nome completo do estado como se fosse a cidade.
-    const state=fold(p.uf) || words(p.detail).reverse().find(t=>codes.has(t));
-    const hay=display.concat(addr,words(p.postcode));
+    // Favoritos antigos têm só o texto do endereço. A UF fica no fim, antes do CEP.
+    const state=fold(p.uf || p.detail.match(/(?:^|,\s*)([A-Z]{2})(?:,\s*\d{5}[- ]?\d{3})?$/i)?.[1]);
+    const cep=fold(p.postcode) || words(p.detail).find(t=>/^\d{8}$/.test(t));
     const number=numberOf(p);
+    const hay=display.concat(street,words(p.city),words(p.postcode),number,state);
     const last=terms.at(-1);
-    const explicitUF=terms.length>1 && codes.has(last) &&
-      (q.endsWith(' '+last.toUpperCase()) || /[,/\-]\s*[a-z]{2}$/i.test(q));
+    const explicitUF=terms.length>1 && hasUF(q);
     if(explicitUF && state && last!==state) return null;
     const nums=terms.filter(digits);
     let completion=false;
     for(const n of nums){
       if(n.length===8){
-        const cep=fold(p.postcode) || words(p.detail).find(t=>/^\d{8}$/.test(t));
         if(n!==cep) return null;
       }else if(!hay.includes(n) || (number && n!==number && !street.includes(n))){
         // Permitir tocar em 321 ao digitar 32, sem jamais assumir que o
         // número está incompleto durante a resolução automática da rota.
-        if(n!==last || !(number.startsWith(n) || (n.length>=4 && fold(p.postcode).startsWith(n)))) return null;
+        if(n!==last || !(number.startsWith(n) || (n.length>=4 && cep?.startsWith(n)))) return null;
         completion=true;
       }
     }
@@ -226,6 +239,9 @@ const Places = (() => {
     const wrongRoad=roadQuery && (street[0]!==terms[0] ||
       !street.slice(1).some(t=>t.startsWith(terms[1])));
     if(!terms.length || wrongRoad || !terms.every(fits)){
+      // Uma sigla também pode ser estrangeira, como em Boston, MA.
+      if(remote && explicitUF && !state && !wrongRoad && !nums.length && terms.slice(0,-1).every(fits))
+        return {score:-40,approx:true};
       // O provedor também entende grafias alternativas. Não oferecer uma
       // sugestão imprecisa do histórico ou usá-la ao traçar sem escolher.
       if(!remote || nums.length || explicitUF || q.includes(',')) return null;
@@ -255,6 +271,7 @@ const Places = (() => {
     return {score,approx:false};
   }
   function rank(q,role,remote=[]){
+    q=qualify(q);
     const centre=anchor(role), terms=words(q), out=[], current=slot(role);
     const school=q && brIndex.university(q);
     const other=role==='from' ? S.pick.to : S.pick.from;
@@ -322,7 +339,7 @@ const Places = (() => {
     // Respeitar consultas qualificadas. Um viés forte em outra cidade
     // pode remover todos os candidatos antes de recebermos a resposta.
     const qualified=/[,/]\s*\p{L}/u.test(q) || words(q).length>=4 ||
-      /\b\d{5}-?\d{3}\b/.test(q) || codes.has(fold(q).split(' ').at(-1));
+      /\b\d{5}[- ]?\d{3}\b/.test(q) || hasUF(q);
     const b=qualified ? null : ref || (/^pt-BR$/i.test(navigator.language || '') ? {lat:-15.8,lon:-47.9} : null);
     if(b){
       u.searchParams.set('lat',b.lat.toFixed(2));u.searchParams.set('lon',b.lon.toFixed(2));

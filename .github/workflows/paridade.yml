@@ -1,0 +1,41 @@
+name: Paridade meteorológica dos aplicativos
+on:
+  schedule:
+    - cron: '23 9 * * *'
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'test/**'
+      - 'docs/index.html'
+      - '.github/workflows/paridade.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: paridade-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  comparar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Obter Tempo no Caminho
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          path: caminho
+          persist-credentials: false
+      - name: Obter Tempo no Ponto
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          repository: antrologos/tempo-no-ponto
+          ref: main
+          path: ponto
+          persist-credentials: false
+      - name: Comparar fontes e sites com respostas simuladas
+        env:
+          PONTO_ROOT: ${{ github.workspace }}/ponto
+        run: node caminho/test/paridade.js

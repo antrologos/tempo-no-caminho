@@ -165,6 +165,53 @@ class Network(TestCase):
             self.assertEqual(c.recovery_hours(self.root, lambda: NOW),5)
             self.assertEqual(c.recovery_hours(self.root, lambda: NOW+10*HOUR),15)
 
+    def test_delayed_only_does_not_expand_next_poll(self):
+        self.batch("inmet-wis2-01.json", [(0, 1, {})])
+        self.batch("inmet-wis2-02.json", [(20, 0, {})])
+        late = {"valid_at": s.iso(END-20*HOUR), "records": 1, "recovery": True}
+        regular = {"valid_at": s.iso(END), "records": 1}
+        with patch("lab.collect.verify", side_effect=[
+                {"errors": [], "records": 1, "requests": [late]},
+                {"errors": [], "records": 1, "requests": [regular]}]):
+            self.assertEqual(c.recovery_hours(self.root, lambda: NOW), 5)
+
+    def test_forecast_retry_charges_both_attempts_and_preserves_the_round(self):
+        from urllib.error import URLError
+        def fake(product, batch, result, received):
+            for p in batch:
+                yield dict(point_id=p["point_id"], quality="ok", model=product,
+                           valid_at=s.iso(NOW+HOUR), retrieved_at=s.iso(received))
+        calls = []
+        def intermittent(url):
+            calls.append(url)
+            if len(calls) in (3, 5):
+                raise URLError("network")
+            return {}, "sha", NOW
+        quota = c.quota
+        def charged(directory, cost, now):
+            quota(directory, cost, now, pause=lambda seconds: None)
+        with patch("lab.collect.quota",charged), patch("lab.sources.om_records", fake), patch("lab.collect.time.sleep"), \
+             patch("lab.sources.now", return_value=NOW):
+            result = c.collect(self.root, "forecasts", 72, fetch=intermittent, clock=lambda: NOW)
+        self.assertEqual(len(calls), 7)
+        self.assertEqual(calls[2], calls[3])
+        self.assertEqual(result["requests"][2]["retry_after"], "URLError")
+        self.assertEqual(len(result["errors"]), 1)
+        path = self.root / NOW.strftime("%Y/%m/%d/quota.json")
+        self.assertEqual(sum(r["cost"] for r in json.loads(path.read_bytes())), 4*45 + 3*122)
+        c.atomic(path,c.encode([{"time":NOW.timestamp()-7200,"cost":7000}]))
+        self.assertFalse(c.retry_room(self.root,NOW,s.POINTS,"forecast",0))
+
+    def test_forecast_never_retries_429(self):
+        from urllib.error import HTTPError
+        calls = []
+        def denied(url):
+            calls.append(url)
+            raise HTTPError(url, 429, "limit", {}, None)
+        result = c.collect(self.root,"forecasts",72,fetch=denied,clock=lambda:NOW)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(result["errors"][0]["reason"], "HTTP 429")
+
     def test_horizons_kept_for_new_points(self):
         def fake(product,batch,result,received):
             for p in batch:

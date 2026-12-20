@@ -111,6 +111,22 @@ class TestFill(TestCase):
         self.assertEqual([req["year"] for req in info["requests"]], [2026, 2027])
         self.assertEqual(info["records"], 2)
 
+    def test_no_extra_yearly_downloads_in_january(self):
+        monday = datetime(2027, 1, 11, 1, tzinfo=s.UTC)
+        info = self.run_capture([row()], monday)
+        self.assertEqual([r["year"] for r in info["requests"]], [2026, 2027])
+        tuesday = self.run_capture([row(DATE="2027-01-01T00:00:00")], monday+24*H)
+        self.assertEqual([r["year"] for r in tuesday["requests"]], [2027])
+        self.assertEqual(tuesday["records"], 1)
+
+    def test_global_failure_stops_after_one_group(self):
+        for status in (429, 503):
+            def refuse(url):
+                raise HTTPError(url, status, "unavailable", {}, None)
+            sites = [p for p in s.stations() if p.get("archive_id")]
+            info = fill.capture(self.root / str(status), sites, fetch=refuse, clock=lambda: NOW)
+            self.assertEqual(len(info["errors"]), fill.WORKERS)
+
     def test_partial_failure_is_registered(self):
         def throttled(url):
             raise HTTPError(url, 429, "throttled", {}, None)

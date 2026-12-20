@@ -369,6 +369,14 @@ class TrainingTests(TestCase):
         second = experiment(changed, names, CUTOFF, "B")
         self.assertEqual(second["posterior"], trial["posterior"])
         self.assertEqual(second["calibration"], trial["calibration"])
+        self.assertEqual(second["convex_weights"], trial["convex_weights"])
+        self.assertGreater(trial["convex_weights"]["a"], trial["convex_weights"]["b"])
+        self.assertIn("R1_equal_raw", trial["scores"])
+        self.assertIn("paired_R4_vs_weighted", trial)
+        region_test = experiment(rows, names, CUTOFF, region="Norte")
+        self.assertEqual(set(region_test["windows"]["test"]["hours_by_region"]), {"Norte"})
+        self.assertEqual(set(region_test["windows"]["fit"]["hours_by_region"]), {"Sul"})
+        self.assertEqual(region_test["status"], "insufficient_support")
         self.assertNotEqual(second["scores"], trial["scores"])
 
     def test_single_station_and_regional_balance(self):

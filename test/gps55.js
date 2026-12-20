@@ -4,7 +4,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname,'../src/app.3.js'),'utf8');
 const core = fs.readFileSync(path.join(__dirname,'../src/app.1.js'),'utf8');
+const meteo = fs.readFileSync(path.join(__dirname,'../src/app.1b.js'),'utf8');
 const live = fs.readFileSync(path.join(__dirname,'../src/deviation.js'),'utf8') + core.slice(core.indexOf('function wrapLon('),core.indexOf('const measureCtx')) +
+  meteo.slice(meteo.indexOf('function weatherAge('),meteo.indexOf('function locationsOf(')) +
+  meteo.slice(meteo.indexOf('const emptyWx ='),meteo.indexOf('async function loadWeather(')) +
   source.slice(source.indexOf('const Live ='), source.indexOf('/* acesso para testes'));
 const MIN=60000, HOUR=60*MIN, t0=Date.UTC(2026,4,5,13), noop=()=>{};
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
@@ -18,9 +21,10 @@ function setup(){
   const S={routeId:1,mode:'car',routeMode:'car',slack:0,departMs:time,samples,
     wxAt:time,wx:{},pick:{},route:{dist:20000,dur:1200,coords:[[0,0],[.2,0]],cumDist:[0,20000],cumDur:[0,1200]},
     trip:{first:0,arr:time+20*MIN,pts:samples.map(s=>({t:time+s.t*1000,pop:0,risks:[]}))}};
+  const events = {};
   const ctx={AbortController,S,$,MIN,HOUR,Date:class extends Date{static now(){return time;}},
     navigator:{geolocation:{watchPosition(f,e){fix=f;fail=e;return 1;},clearWatch:noop}},
-    document:{visibilityState:'visible',addEventListener:noop},window:{},
+    document:{visibilityState:'visible',addEventListener:noop},window:{addEventListener:(k,fn)=>events[k]=fn},
     setInterval(fn){tick=fn;return 1;},clearInterval:noop, isMobile:()=>false,
     Prefs:{get:()=>({})},Stats:{each:noop}, MapCtl:{me:noop,meOff:noop},Traf:{at:()=>null},
     Short:{render:noop,stop:noop,refresh:noop,alerts:()=>[],formatAlert:String},
@@ -31,7 +35,7 @@ function setup(){
     els:{date:{},time:{},from:{}}, Vias:{set:noop},Pins:{},hereObj:()=>({}),HERE_LABEL:'aqui',fogBusy:null};
   vm.runInNewContext(live+'\nthis.L=Live;',ctx);
   const pos=(lat=0,at=time,longitude=0)=>fix({timestamp:at,coords:{latitude:lat,longitude,accuracy:10}});
-  return {ctx,S,L:ctx.L,pos,lose:()=>fail({code:2}),advance:n=>{time+=n;},tick:()=>tick(),
+  return {ctx,S,L:ctx.L,pos,online:()=>events.online(),lose:()=>fail({code:2}),advance:n=>{time+=n;},tick:()=>tick(),
     compact:()=>$('#live-mini').innerHTML, panel:()=>$('#live').innerHTML};
 }
 {
@@ -133,8 +137,123 @@ async function rebase(){
   advance(30000);pos();S.routeId++;L.rebase();
   assert.equal(S.departMs,t0+30000,'o tempo gasto no recálculo deve ser considerado na chegada');L.stop();
 }
+async function keepStops(){
+  const {ctx,S,L,pos,advance,online}=setup();
+  const attempts=[];
+  S.viaDist=[25,160,300];
+  S.vias=S.viaDist.map(d=>({label:'via '+d}));
+  S.pins=S.viaDist.map(d=>({d}));
+  ctx.plan=async options=>{ attempts.push(options); };
+  L.start();pos(0,t0,.0004); // 40 m efetivamente percorridos na rota.
+  for(const m of [60,120,180]){
+    advance(4000);
+    pos(m/110540,undefined,(m+40)/100000);
+  }
+  await flush();
+  assert.equal(attempts.length,1);
+  assert.equal(Math.round(S.liveDistance),40);
+  assert.deepEqual(attempts[0].vias.map(v=>v.label),['via 160','via 300']);
+  assert.deepEqual(attempts[0].pins.map(p=>p.d),[160,300]);
+  advance(1000);online();await flush();
+  assert.equal(attempts.length,2,'a rede volta durante o recuo de um desvio confirmado');
+  assert.deepEqual(attempts[1].vias,attempts[0].vias);
+  L.stop();online();await flush();
+  assert.equal(attempts.length,2);
+}
+async function reconnect(){
+  const {ctx,S,L,pos,online,tick,lose,advance}=setup();
+  let calls=0,fail;
+  S.wx.cached=true;
+  ctx.refreshWeather=async()=>{
+    calls++;
+    if(calls===1) return new Promise((_,reject)=>fail=reject);
+    if(calls===2) throw Error('sem conexão');
+    S.wx.cached=false;
+    return true;
+  };
+  L.start();pos();
+  assert.equal(calls,1,'renova cópia em cache mesmo com menos de 3 horas');
+  online();online();
+  assert.equal(calls,1,'não sobrepor consultas');
+  fail(Error('offline'));await flush();await tick();
+  assert.equal(calls,2,'a reconexão durante a consulta não pode ser perdida');
+  await tick();
+  assert.equal(calls,2,'um só novo pedido por reconexão');
+  lose();online();await tick();
+  assert.equal(calls,2,'aguardar sinal do GPS');
+  advance(1000);pos();await flush();
+  assert.equal(calls,3);
+  online();await tick();
+  assert.equal(calls,3,'não renovar um produto atualizado');
+  L.stop();
+}
+async function quotas(){
+  const {ctx,S,L,pos,online,tick}=setup();
+  let calls=0, google=0;
+  S.wxAt=t0-4*HOUR;
+  ctx.refreshWeather=async()=>{calls++;throw Object.assign(Error('limite'),{retryAfterMs:MIN});};
+  ctx.Goog={getKey:()=>true,allowed:()=>true,load:async()=>{google++;throw Error('HTTP 429');}};
+  L.start();pos();await flush();online();await flush();await tick();
+  assert.equal(calls,1);assert.equal(google,1);
+  L.stop();
+}
+async function fallbackNetwork(){
+  for(const limited of [false,true]){
+    const {ctx,S,L,pos,online,tick}=setup();
+    S.gOnly=true;
+    S.goog={pop:[[1]],routeId:1,when:t0};
+    ctx.Goog.covers=()=>false;
+    ctx.readDepart=()=>t0;
+    let reserve=0,fog=0;
+    ctx.loadWeather=async()=>{ reserve++;throw limited ? Object.assign(Error('cota'),{retryAfterMs:MIN}) : Error('offline'); };
+    ctx.loadFog=async()=>{ fog++;throw limited ? Object.assign(Error('limite'),{status:429}) : Error('offline'); };
+    vm.runInNewContext(source.slice(source.indexOf('async function fogRefresh('),source.indexOf('const wxOk ='))+
+      source.slice(source.indexOf('async function needModels('),source.indexOf('async function refreshWeather(')),ctx);
+    L.start();pos();await flush();online();await flush();await tick();
+    assert.equal(reserve,limited?1:2,'a reconexão respeita a cota da reserva');
+    assert.equal(fog,limited?1:2,'a reconexão respeita a cota da previsão de neblina');
+    assert.ok(S.goog.pop);
+    L.stop();
+  }
+}
+async function expire(){
+  const {ctx,S,L,pos,advance,tick,panel}=setup();
+  const old=t0-6*HOUR+1;
+  const mark=at=>({fetchedAt:at,m:10});
+  S.wxAt=old;
+  S.wx={fetchedAt:old, models:{a:mark(old),b:mark(t0)},list:[{id:'a'},{id:'b'}],
+    det:[{id:'a'}],extra:{list:[{id:'c'}],data:{c:mark(old)}},
+    lag:{data:{a:mark(old)},n:1},ens:{list:[{id:'a'},{id:'b'}],data:{a:mark(old),b:mark(t0)},total:20}};
+  const google = S.goog = {pop:[[1]],routeId:1,when:t0};
+  const sync = ctx.recompute;
+  ctx.recompute=()=>{
+    sync();
+    const risks=[{kind:'wind',level:2,label:'Vento atual'}];
+    if(S.wx.models.a) risks.push({kind:'thunder',level:3,label:'Trovoada antiga'});
+    S.trip.pts[1].risks=risks;
+  };
+  ctx.refreshWeather=async()=>false;
+  L.start();pos();await flush();
+  assert.match(panel(),/Trovoada antiga/);
+  advance(1);await tick();
+  assert.doesNotMatch(panel(),/Trovoada antiga/);
+  assert.match(panel(),/Vento atual/);
+  assert.equal(S.goog,google);
+  assert.equal(S.wxAt,t0);
+  assert.deepEqual(Object.keys(S.wx.models),['b']);
+  assert.equal(S.wx.extra.list.length,0);assert.equal(S.wx.lag.n,0);assert.equal(S.wx.ens.total,10);
+  assert.ok(!S.wx.det,'recalcular membros detalhados sem os vencidos');
+  S.wxAt=old;S.wx.fetchedAt=old;S.wx.models.b.fetchedAt=old;S.wx.ens.data.b.fetchedAt=old;
+  await tick();
+  assert.equal(S.wx.none,true);assert.equal(S.wxAt,null);
+  assert.equal(S.goog,google);
+  S.gOnly=true;S.wx.fog={fetchedAt:old,models:{a:mark(old)},list:[{id:'a'}]};S.fogAt=old;
+  L.render();
+  assert.ok(!S.wx.fog);assert.equal(S.fogAt,null);assert.equal(S.goog,google);
+  L.stop();
+}
 (async()=>{
-  for(const run of [interrupted,replay,retry,rollback,reserve,recalculate,rebase]){
+  for(const run of [interrupted,replay,retry,rollback,reserve,recalculate,rebase,keepStops,reconnect,quotas,fallbackNetwork,expire]){
     try{await run();console.log(run.name,'OK');}
     catch(e){console.error(run.name,e.message); process.exitCode=1;}
   }

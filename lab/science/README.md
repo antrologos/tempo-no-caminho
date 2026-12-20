@@ -26,7 +26,7 @@ Ao gravar `latest.json` sem treino, o comando também gera `point.md` no mesmo d
 * Para a chuva, use acumulados de 60 minutos do INMET (SYNOP via WIS2 ou importação local autorizada) e NOAA GHCNh com início e fim alinhados à previsão. As duas redes podem retransmitir a mesma estação. O campo `source` identifica a rede em cada avaliação, inclusive retrospectiva. Os experimentos de chuva do GHCNh têm prefixo `NOAA-GHCNh/`. O treino dá prioridade à chuva disponível do INMET quando coincidem códigos de estação, WMO ou ponto e hora. Uma reprovação de qualidade no instrumento impede usar sua retransmissão. Nunca some as amostras das redes como observações independentes. Os vínculos antigos BRM00086705/CO2A e BRM00086734/CO1C ficam excluídos mesmo se um arquivo anterior os considerar válidos.
 * O INMET permite avaliar a rajada máxima da hora. No painel de estações, temperatura e ponto de orvalho se referem ao instante do boletim. O vento médio dos dez minutos finais é uma comparação aproximada com o vento previsto para a hora cheia. Exige janela ainda não iniciada e indicação explícita da média de dez minutos.
 * O Cemaden tem dois painéis provisórios. Os 40 locais originais usam previsões com conjuntos. Nos 60 de `extra.csv` comparamos apenas as saídas determinísticas, em rodada de até 72 h no máximo uma vez por 24 h. A falta de conjuntos nesse grupo é prevista pelo protocolo. A ausência de cota oficial é aceita apenas no Cemaden, com coordenadas coincidentes e distância zero. Nenhum dos dois grupos treina pesos.
-* A menção RA em METAR é instantânea. O indicador indireto `rain_present_wmo` compara RA aos códigos 61, 63, 65, 66, 67, 80, 81 e 82. Trovoadas 95, 96 e 99 ficam indeterminadas para esse indicador. Ele nunca entra na calibração horária. Temperatura, ponto de orvalho, vento e visibilidade usam METAR/SPECI. A censura de visibilidade só resolve limiares inequívocos. Neblina e trovoada por código WMO contra boletim de aeroporto são indicadores indiretos, insuficientes para certificar alertas de raio, rajadas ou duração de um episódio.
+* A menção RA em METAR é instantânea. O indicador indireto `rain_present_wmo` compara RA aos códigos 61, 63, 65, 66, 67, 80, 81 e 82. Trovoadas 95, 96, 97 e 99 ficam indeterminadas para esse indicador. Ele nunca entra na calibração horária. Temperatura, ponto de orvalho, vento e visibilidade usam METAR/SPECI. A censura de visibilidade só resolve limiares inequívocos. Neblina e trovoada por código WMO contra boletim de aeroporto são indicadores indiretos, insuficientes para certificar alertas de raio, rajadas ou duração de um episódio.
 
 ## Leitura das métricas
 
@@ -58,11 +58,18 @@ A janela móvel de 30 dias é sempre parcial. O fluxo mensal de 240 dias grava t
 
 ## Ensaios de calibração
 
-As comparações em `experiments` usam as mesmas oportunidades com todas as famílias disponíveis para cada painel. As tabelas gerais em `scores` podem ter coberturas distintas e não sustentam rankings diretos. Há três tipos de ensaio, repetidos por fonte de observação elegível.
+As comparações em `experiments` usam as mesmas oportunidades com todas as famílias disponíveis para cada painel. As tabelas gerais em `scores` podem ter coberturas distintas e não sustentam rankings diretos. Há oito painéis, repetidos por fonte de observação elegível.
 
 1. Chuva ≥ 0,2 mm nas quatro saídas determinísticas de ECMWF, GFS, ICON e UKMO.
 2. Mesmo alvo com os três conjuntos de membros de ECMWF, GFS e ICON.
 3. Visibilidade < 1 km em ECMWF, GFS e UKMO. O painel piloto não recebeu visibilidade do ICON. O inventário permite acompanhar essa ausência.
+4. Chuva ≥ 6 mm na hora nas quatro saídas determinísticas.
+5. Chuva ≥ 6 mm na hora nos três conjuntos.
+6. Rajadas ≥ 60 km/h nas quatro saídas determinísticas, com referência do INMET.
+7. Indicação de trovoada nas quatro saídas determinísticas contra boletins de aeroporto.
+8. Indicação de nevoeiro nas quatro saídas determinísticas contra boletins de aeroporto.
+
+O fluxo mensal roda `python3 -m lab.science --train --regions` com o diretório de dados e a saída configurados. O campo `outside_region` reserva cada uma das cinco macrorregiões para o teste final, em rodadas independentes. As estações reservadas não entram no ajuste nem no cálculo dos pesos. O teste fora da região avalia a transferência dos parâmetros nacionais. Se faltarem exemplos, cada rodada registra as janelas insuficientes.
 
 Na chuva, o treino compara as janelas comuns aos painéis de corredores e estações do INMET, com fins de intervalo de 1 a 12, 19 a 24, 43 a 48 e 67 a 72 horas após a hora UTC de referência. A hora já iniciada continua excluída. O diagnóstico individual mantém todas as horas coletadas, com os painéis separados.
 
@@ -77,12 +84,14 @@ A partir do corte, reservam-se 120 dias para ajuste, depois 60 para combinação
 | Referência | Método |
 |---|---|
 | R0 | Frequência conjunta e frequência por local e hora UTC suavizada com 30 observações equivalentes à média geral, ainda sem ciclo anual |
-| R1 | Cada família como recebida, com os eventos definidos acima |
+| R1 | Cada família como recebida e a média bruta das famílias no mesmo painel |
 | R2 | Média das probabilidades após calibração logística individual, repetida retirando uma família por vez |
-| R3 | Regressão logística aplicada à média dos valores brutos |
+| R3 | Regressão logística da média bruta e, em separado, média ponderada dos valores calibrados |
 | R4 | Combinação hierárquica bayesiana experimental das probabilidades calibradas |
 
-R2 e R3 usam regressões univariadas com penalização L2 de intensidade 2. O ajuste distribui massa por região, estação e hora, dividindo a massa de uma mesma hora entre seus horizontes. Estações com menos de 60 horas têm massa reduzida proporcionalmente. O teste mostra o Brier bruto e o balanceado (`balanced_brier`). Ambos são necessários para identificar ganhos concentrados onde a instrumentação é mais densa.
+A alternativa `R3_weighted` minimiza o Brier balanceado na janela de combinação com pesos não negativos de soma um. A penalização é 0,01 vezes a soma dos desvios quadráticos dos pesos em relação à média uniforme. O relatório guarda os pesos em `convex_weights` e compara R4 à média bruta e à ponderada nos mesmos blocos de teste. Nenhum resultado ativa pesos no aplicativo.
+
+A calibração de R2 e a variante logística de R3 usam regressões univariadas com penalização L2 de intensidade 2. O ajuste distribui massa por região, estação e hora, dividindo a massa de uma mesma hora entre seus horizontes. Estações com menos de 60 horas têm massa reduzida proporcionalmente. O teste mostra o Brier bruto e o balanceado (`balanced_brier`). Ambos são necessários para identificar ganhos concentrados onde a instrumentação é mais densa.
 
 A calibração individual de R2 e R4 permite um ajuste por região e horizonte com penalização L2 de intensidade 20 em torno do ajuste global. Para prever um caso fora dos contextos aprovados no ajuste, usa-se a calibração global. Os pesos de R4 também exigem esse suporte na janela de combinação, com retorno à média nacional quando insuficiente. `regional_test_support` indica o suporte de cada recorte no teste e quais ajustes foram usados.
 

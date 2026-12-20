@@ -40,7 +40,14 @@ const Radar = (() => {
   const ctx = $('#radar-canvas').getContext('2d');
   let key = '', route = '', frames = [], job, playing, timer, wanted = false, next = 0;
   let attempts = [];
-  const date = t => new Date(t).toLocaleString('pt-BR', {day:'2-digit',month:'2-digit',hour:'2-digit', minute:'2-digit'});
+  // Uma imagem histórica pode ter outro deslocamento UTC que a mais recente.
+  // O ponto do mosaico permanece o mesmo até a próxima consulta.
+  function stamp(point,t){
+    const local = Journey.local(point,t);
+    if(local) return {label:Journey.formatLocal(local,true),basis:'no local'};
+    const d = new Date(t);
+    return {label:pad2(d.getDate())+'/'+pad2(d.getMonth()+1)+' · '+Journey.deviceTime(t,null,true),basis:'no aparelho'};
+  }
   const age = t => Math.floor((Date.now() - t) / MIN);
   const fresh = t => Number.isFinite(t) && Date.now() >= t && Date.now() - t <= MAX_AGE;
 
@@ -71,7 +78,7 @@ const Radar = (() => {
     const rad = Math.PI / 180, world = 512 * (2 ** 7);
     const y = v => Math.asinh(Math.tan(v * rad));
     const project = p => [256 + (((p.lon - lon + 540)%360)-180) * world / 360, 256 + (y(lat) - y(p.lat)) * world / (2 * Math.PI)];
-    return {center:project(point), project, scale:world/(40075 * Math.cos(point.lat * rad)),
+    return {point, center:project(point), project, scale:world/(40075 * Math.cos(point.lat * rad)),
       path:'/512/7/' + lat.toFixed(1) + '/' + lon.toFixed(1)};
   }
 
@@ -104,7 +111,7 @@ const Radar = (() => {
         if(!Number.isFinite(p.timestamp) || Math.abs(Date.now()-p.timestamp) > 5000 ||
            !Number.isFinite(p.coords.accuracy) || p.coords.accuracy < 0 ||
            p.coords.accuracy > 100) return reject(Error('GPS'));
-        resolve({lat:p.coords.latitude, lon:p.coords.longitude, name:'Posição obtida às '+date(p.timestamp)});
+        resolve({lat:p.coords.latitude, lon:p.coords.longitude, name:'Posição obtida às '+Journey.deviceTime(p.timestamp,Date.now())+' no aparelho'});
       },reject,{maximumAge:0,timeout:12000});
     });
     if(focus.value === 'scrub' && !S.route.google){
@@ -141,11 +148,12 @@ const Radar = (() => {
     ctx.beginPath(); ctx.arc(x,y,10,0,Math.PI*2);
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 8; ctx.stroke();
     ctx.strokeStyle = '#152335'; ctx.lineWidth = 4; ctx.stroke();
-    $('#radar-time').textContent = date(frame.at);
-    $('#radar-frame').textContent = 'Quadro de '+date(frame.at)+' · há '+age(frame.at)+' min'+
+    const {label,basis} = stamp(geo.point,frame.at);
+    $('#radar-time').textContent = label;
+    $('#radar-frame').textContent = 'Quadro de '+label+' '+basis+' · há '+age(frame.at)+' min'+
       (frame === frames.at(-1) ? ' · mais recente disponível' : ' · histórico');
     slider.value = frames.indexOf(frame);
-    slider.setAttribute('aria-valuetext',date(frame.at));
+    slider.setAttribute('aria-valuetext',label+' '+basis);
   }
 
   function stop(){

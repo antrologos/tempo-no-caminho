@@ -79,6 +79,13 @@ jobs:
         run: |
           python3 -m lab.operational --data "$DATABASE/data" --output "$DATABASE/reports"
           head -n 24 "$DATABASE/reports/operational.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Comparar passagens simuladas com as medições nos corredores
+        id: routes
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          python3 -m lab.route_eval --data "$DATABASE/data" --output "$DATABASE/reports"
+          head -n 15 "$DATABASE/reports/routes.md" >> "$GITHUB_STEP_SUMMARY"
       - name: Verificar lacunas simultâneas e disponibilidade por rede, região, UF e instrumento
         id: coverage
         continue-on-error: true
@@ -106,14 +113,13 @@ jobs:
         timeout-minutes: 6
         run: python3 -m lab.point_obs --data "$DATABASE/data" --output "$DATABASE/reports/point-observations.json"
       - name: Reavaliar candidatos uma vez por mês
-        if: steps.rotation.outputs.capture == 'true'
         id: training
         continue-on-error: true
         timeout-minutes: 65
         run: |
-          if [ "$(date -u +%d)" = 01 ] && [ "$(date -u +%H)" -ge 7 ] &&
+          if [ ! -s "$DATABASE/reports/training.json" ] ||
              [ "$(cat "$DATABASE/reports/training-month.txt" 2>/dev/null || true)" != "$(date -u +%Y-%m)" ]; then
-            python3 -m lab.science --data "$DATABASE/data" --train --output "$DATABASE/reports/training.json" --seasonal-output "$DATABASE/reports/seasonal-history.md"
+            python3 -m lab.science --data "$DATABASE/data" --train --regions --output "$DATABASE/reports/training.json" --seasonal-output "$DATABASE/reports/seasonal-history.md"
             date -u +%Y-%m > "$DATABASE/reports/training-month.txt"
           fi
       - name: Guardar fotografias, falhas e métricas experimentais
@@ -132,7 +138,7 @@ jobs:
           if [ -d world ]; then
             git add -- 'world/20??/??/??/*.json.gz'
           fi
-          for file in operational.json operational.md seasonal.md seasonal-history.md latest.json coverage.md coverage.json world.md world.json point-observations.json point.md training.json training-month.txt; do
+          for file in routes.md routes.json operational.json operational.md seasonal.md seasonal-history.md latest.json coverage.md coverage.json world.md world.json point-observations.json point.md training.json training-month.txt; do
             if [ -f "reports/$file" ]; then git add -- "reports/$file"; fi
           done
           if ! git diff --cached --quiet; then
@@ -143,11 +149,13 @@ jobs:
         if: >-
           steps.recovery.outcome == 'failure' || steps.score.outcome == 'failure' ||
           steps.capture.outcome == 'failure' || steps.coverage.outcome == 'failure' ||
+          steps.routes.outcome == 'failure' ||
           steps.training.outcome == 'failure' || steps.operational.outcome == 'failure' ||
           steps.world.outcome == 'failure' || steps.point_obs.outcome == 'failure'
         env:
           CAPTURE: ${{ steps.capture.outcome }}
           RECOVERY: ${{ steps.recovery.outcome }}
+          ROUTES: ${{ steps.routes.outcome }}
           OPERATIONAL: ${{ steps.operational.outcome }}
           COVERAGE: ${{ steps.coverage.outcome }}
           SCORE: ${{ steps.score.outcome }}
@@ -155,7 +163,7 @@ jobs:
           WORLD: ${{ steps.world.outcome }}
           POINT_OBS: ${{ steps.point_obs.outcome }}
         run: |
-          for stage in CAPTURE RECOVERY OPERATIONAL COVERAGE SCORE TRAINING WORLD POINT_OBS; do
+          for stage in CAPTURE RECOVERY ROUTES OPERATIONAL COVERAGE SCORE TRAINING WORLD POINT_OBS; do
             if [ "${!stage}" = failure ]; then
               echo "::error::Falha na etapa $stage. Consulte o registro dessa etapa."
             fi

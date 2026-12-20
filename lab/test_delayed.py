@@ -21,7 +21,7 @@ class DelayedTests(TestCase):
         self.site = next(p for p in s.stations() if p["point_id"] == "IN81609")
 
     @skipUnless(find_spec("duckdb"), "requer DuckDB para Parquet")
-    def test_first_batch_of_week_rechecks_late_reports_even_after_skipped_monday(self):
+    def test_daily_recheck_of_old_reports_without_more_requests_or_duplicates(self):
         def capture(at, rows):
             data = parquet(rows)
             return fill.capture(self.data, [SITE], clock=lambda: at,
@@ -30,11 +30,18 @@ class DelayedTests(TestCase):
         # Sábado. No domingo o arquivo já contém a hora antiga, fora dos 7 dias.
         capture(NOW, [row(0, None)])
         sunday = capture(NOW + DAY, [row(10*24)])
-        self.assertEqual(sunday["records"], 0)
+        self.assertEqual(len(sunday["requests"]), 1)
+        self.assertEqual(sunday["records"], 1)
+        self.assertEqual(sunday["requests"][0]["window_first_end"], s.iso(END+DAY-719*H))
         tuesday = capture(NOW + 3*DAY, [row(10*24), row(28*24)])
         self.assertEqual(len(tuesday["requests"]), 1)
-        self.assertEqual(tuesday["records"], 1)  # 13 dias de atraso, o de 31 fica fora.
-        self.assertEqual(fill._window(self.data, NOW + 4*DAY)[0], END + 4*DAY - 167*H)
+        self.assertEqual(tuesday["records"], 0)  # 13 dias já recuperado, o de 31 fica fora.
+        self.assertEqual(tuesday["requests"][0]["availability"]["unchanged_archive"], 1)
+        wednesday = capture(NOW + 4*DAY, [row(10*24, 0)])
+        self.assertEqual(wednesday["records"], 1)  # correção explícita para zero
+        self.assertEqual(capture(NOW + 5*DAY, [row(10*24, 0)])["records"], 0)
+        self.assertEqual(capture(NOW + 6*DAY, [row(10*24)])["records"], 1)
+        self.assertEqual(fill._window(self.data, NOW + 7*DAY)[0], END + 7*DAY - 167*H)
 
     def test_latest_wis2_revision_controls_block(self):
         folder = self.data / "2026/12/19"

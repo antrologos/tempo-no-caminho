@@ -132,6 +132,27 @@ def keep_hours(rows, selected):
     return kept
 
 
+def retry_room(root, now, panel, product, index):
+    """Custear nova tentativa sem consumir o restante da rodada em curso."""
+    panels = (s.EXTRA,) if panel == s.EXTRA else (s.POINTS, s.STATIONS, s.CEMADEN)
+    sizes = {p: (len(s.read_panel(p))+9)//10 for p in panels}
+    reserve = sum(sizes.values()) * COST["history"]
+    products = ("forecast",) if panel == s.EXTRA else PRODUCTS["forecasts"]
+    for p in panels[panels.index(panel):]:
+        for k in products:
+            if p == panel and products.index(k) < products.index(product):
+                continue
+            # Inclui o próprio lote interrompido. A primeira tentativa já foi debitada.
+            reserve += (sizes[p] - (index if (p, k) == (panel, product) else 0)) * COST[k]
+    ledger = []
+    for day in (now, now-24*HOUR):
+        path = root / day.strftime("%Y/%m/%d/quota.json")
+        if path.exists():
+            ledger.extend(json.loads(path.read_bytes()))
+    return all(reserve+sum(a["cost"] for a in ledger if now.timestamp()-a["time"] < span) <= cap
+               for span, cap in ((3600, 4700), (86400, BUDGET)))
+
+
 def collect(root, name, hours, fetch=s.get, clock=s.now, compact=False, *, panel=s.POINTS):
     """Uma fotografia por produto e hora UTC. Não substituir a primeira observação."""
     started = clock()
@@ -147,11 +168,11 @@ def collect(root, name, hours, fetch=s.get, clock=s.now, compact=False, *, panel
     target = started.replace(minute=0, second=0, microsecond=0)
     selected = {s.iso(target + h * HOUR) for h in ENDS}
     rows, requests, errors = [], [], []
-    throttled = False
+    throttled = retried = False
     products = ("forecast",) if panel == s.EXTRA and name == "forecasts" else PRODUCTS[name]
     for product in products:
         batches = [pts] if product == "awc" else [pts[i:i + 10] for i in range(0, len(pts), 10)]
-        for batch in batches:
+        for index, batch in enumerate(batches):
             if throttled:
                 break
             url = s.url_for(product, batch, hours)
@@ -159,7 +180,21 @@ def collect(root, name, hours, fetch=s.get, clock=s.now, compact=False, *, panel
             quota(root / check.strftime("%Y/%m/%d"), COST[product], check)
             requested = clock()
             try:
-                result, sha, received = fetch(url)
+                retry = None
+                try:
+                    result, sha, received = fetch(url)
+                except (URLError, TimeoutError, ConnectionError) as exc:
+                    code = getattr(exc, "code", None)
+                    if (name != "forecasts" or retried or
+                            (code is not None and code not in (408, 500, 502, 503, 504)) or
+                            not retry_room(root, clock(), panel, product, index)):
+                        raise
+                    retried = True
+                    retry = f"HTTP {code}" if code else type(exc).__name__
+                    time.sleep(3)
+                    check = clock()
+                    quota(root / check.strftime("%Y/%m/%d"), COST[product], check)
+                    result, sha, received = fetch(url)
                 if product == "awc":
                     part = list(s.awc_records(batch, result, received))
                     if compact:
@@ -171,6 +206,8 @@ def collect(root, name, hours, fetch=s.get, clock=s.now, compact=False, *, panel
                 if not part:
                     raise ValueError("sem registros")
                 requests.append({"url": url, "sha256": sha, "retrieved_at": s.iso(received), "records": len(part)})
+                if retry:
+                    requests[-1]["retry_after"] = retry
                 rows.extend(part)
             except (HTTPError, URLError, OSError, KeyError, TypeError, IndexError, ValueError) as exc:
                 status = getattr(exc, "code", None)
@@ -197,8 +234,13 @@ def recovery_hours(root, clock=s.now):
             manifest = verify(file)
             if manifest["errors"] or not manifest["records"]:
                 continue
-            last = max(datetime.fromisoformat(item["valid_at"].replace("Z", "+00:00"))
-                       for item in manifest["requests"] if item.get("records"))
+            # Se só a busca tardia teve sucesso, ela não deve deslocar para
+            # trás o último horário da coleta regular e inflar a próxima janela.
+            recent = [item["valid_at"] for item in manifest["requests"]
+                      if item.get("records") and not item.get("recovery")]
+            if not recent:
+                continue
+            last = datetime.fromisoformat(max(recent).replace("Z", "+00:00"))
             return min(26, max(3, int((now-last)/HOUR)+3))
     return 26
 

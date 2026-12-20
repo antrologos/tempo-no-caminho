@@ -12,6 +12,7 @@ VARIABLES = {
 }
 ALARMS = {
     POINT_PROBABILITY: "Chance ≥ 30%",
+    "provider_high_zero": "0 mm com chance ≥ 50%",
     "rain_ge_6mm": "Volume ≥ 6 mm",
     "gust_ge_45kmh": "Rajada ≥ 45 km/h",
 }
@@ -58,6 +59,9 @@ def section(rows):
     alarms = [r for r in rows if r["target"] in ALARMS]
     if alarms:
         lines += ["### Testes de alarme", "",
+                  "O recorte de 0 mm com chance ≥ 50% está incluído na série de chance. "
+                  "Nele contamos em quantas horas pareadas choveu mais de 0,1 mm. "
+                  "Como todas já têm aviso, só os acertos e falsos alarmes são informativos.", "",
                   "| Região | Antecedência | Critério | Pares | Acertos | Falsos alarmes | "
                   "Perdas | Negativos corretos | Detecção (%) | Falsos entre avisos (%) |",
                   "|---|---|---|---:|---:|---:|---:|---:|---:|---:|"]

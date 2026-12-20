@@ -260,12 +260,52 @@ def split_context(rows):
     return result
 
 
-def experiment(rows, names, cutoff, holdout=None, threshold=0.30):
+def convex_stack(rows, features, penalty=0.01):
+    """Minimizar Brier balanceado com penalização fixa para pesos iguais.
+
+    Resume as equações antes de projetar cada passo sobre o simplex.
+    Nenhum dado da janela de teste entra no ajuste.
+    """
+    n = len(rows[0].x)
+    gram = [[0.] * n for _ in range(n)]
+    xy = [0.] * n
+    mass = balance(rows)
+    total = sum(mass)
+    for r, w in zip(rows, mass, strict=True):
+        x = features(r)
+        for j, v in enumerate(x):
+            a = w * v / total
+            xy[j] += a * r.y
+            for k, u in enumerate(x):
+                gram[j][k] += a * u
+    for i in range(n):
+        gram[i][i] += penalty
+        xy[i] += penalty/n
+    step = 1 / max(map(sum, gram))
+    weights = [1/n] * n
+    for _ in range(5000):
+        z = [w - step*(dot(g, weights) - b)
+             for w, g, b in zip(weights, gram, xy, strict=True)]
+        ordered = sorted(z, reverse=True)
+        shift = max((sum(ordered[:i])-1)/i for i in range(1, n+1))
+        updated = [max(0., v-shift) for v in z]
+        if max(abs(a-b) for a,b in zip(updated, weights)) < 1e-10:
+            return updated
+        weights = updated
+    raise ValueError("O ajuste dos pesos não convergiu")
+
+
+def experiment(rows, names, cutoff, holdout=None, threshold=0.30, *, region=None):
     """Reservar o futuro, purgar janelas sobrepostas e bloquear corredores opcionais."""
     windows = {}
     meta = {}
     enough = True
-    reserved = {r.site for r in rows if r.corridor == holdout} if holdout else set()
+    if holdout and region:
+        raise ValueError("Escolha uma região ou um corredor para reservar")
+    def withheld(row):
+        return row.region == region if region else row.corridor == holdout
+    blocked = bool(holdout or region)
+    reserved = {r.site for r in rows if withheld(r)} if blocked else set()
     for name, days_back, span in (("fit", 240, 120), ("stack", 120, 60), ("test", 60, 60)):
         start = cutoff - timedelta(days=days_back)
         end = start + timedelta(days=span)
@@ -273,11 +313,11 @@ def experiment(rows, names, cutoff, holdout=None, threshold=0.30):
         sample = [r for r in rows
                   if start <= r.decision < r.valid <= r.known < end
                   and r.valid < end - timedelta(days=2)
-                  and (not holdout or (r.corridor == holdout if test else r.site not in reserved))]
+                  and (not blocked or (withheld(r) if test else r.site not in reserved))]
         windows[name] = sample
-        meta[name] = window_support(sample, start, span, bool(holdout and test))
+        meta[name] = window_support(sample, start, span, blocked and test)
         enough &= meta[name]["eligible"]
-    out = dict(status="insufficient_support", windows=meta, families=names, holdout=holdout)
+    out = dict(status="insufficient_support", windows=meta, families=names, holdout=holdout, reserved_region=region)
     if not enough:
         return out
 
@@ -312,6 +352,7 @@ def experiment(rows, names, cutoff, holdout=None, threshold=0.30):
         return tuple(predict(c, x) for c, x in zip(params, row.x, strict=True))
 
     posterior = hierarchical_stack(stack, features)
+    convex = convex_stack(stack, features)
 
     def bayes(row):
         w = posterior["contexts"].get("/".join(row.context), posterior["national"])
@@ -326,7 +367,9 @@ def experiment(rows, names, cutoff, holdout=None, threshold=0.30):
     pred = {
         "R0_climatology": [base_rate]*len(test),
         "R0_site_hour": [climate.get((r.site, r.valid.hour), base_rate) for r in test],
+        "R1_equal_raw": [mean(r.x) for r in test],
         "R2_equal_calibrated": [mean(features(r)) for r in test],
+        "R3_weighted": [dot(convex, features(r)) for r in test],
         "R3_logistic": [predict(pooled, mean(r.x)) for r in test],
         "R4_hierarchical": [bayes(r) for r in test],
     }
@@ -349,7 +392,7 @@ def experiment(rows, names, cutoff, holdout=None, threshold=0.30):
     # best_match pode faltar. Exigir suporte novamente na interseção efetiva.
     selection = [i for i, r in enumerate(test) if r.best_match is not None]
     paired_rows = [test[i] for i in selection]
-    auto = window_support(paired_rows, cutoff - timedelta(days=60), 60, bool(holdout))
+    auto = window_support(paired_rows, cutoff - timedelta(days=60), 60, blocked)
     if auto["eligible"]:
         ref_values = [r.best_match for r in paired_rows]
         predictions = [pred["R4_hierarchical"][i] for i in selection]
@@ -359,7 +402,7 @@ def experiment(rows, names, cutoff, holdout=None, threshold=0.30):
     regions = defaultdict(dict)
     for i, row in enumerate(test):
         context = "/".join(row.context)
-        for name in ("R2_equal_calibrated", "R3_logistic", "R4_hierarchical"):
+        for name in ("R1_equal_raw", "R2_equal_calibrated", "R3_weighted", "R3_logistic", "R4_hierarchical"):
             group = regions[context]
             if name not in group:
                 group[name] = Scores(threshold)
@@ -370,5 +413,8 @@ def experiment(rows, names, cutoff, holdout=None, threshold=0.30):
              for k, subset in split_context(test).items()}
     return dict(out, status="exploratory_only", scores=scores, posterior=posterior,
                 paired_by_region_horizon=paired, regional_test_support=flags,
+                convex_weights=dict(zip(names,convex,strict=True)),
+                paired_R4_vs_raw=paired_blocks(test, pred["R1_equal_raw"], pred["R4_hierarchical"], threshold),
+                paired_R4_vs_weighted=paired_blocks(test, pred["R3_weighted"], pred["R4_hierarchical"], threshold),
                 paired_R4_vs_R2=ci, paired_balanced_R4_vs_R2=balanced_ci,
                 paired_R4_vs_best_match=auto, calibration=coef, pooled=pooled, local_calibration=local)

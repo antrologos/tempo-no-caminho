@@ -50,10 +50,10 @@ def _stations(pts):
 
 
 def _window(root, now):
-    """Rever 30 dias na estreia, no primeiro lote semanal UTC e após falhas."""
+    """Escolher os arquivos anuais a baixar, inclusive o anterior na virada do ano."""
     end = now.replace(minute=0, second=0, microsecond=0)
-    # Uma sequência sem falhas de transporte não garante que o GHCNh já
-    # publicou a medição. Repassar o Parquet anual mesmo após a primeira semana.
+    # Após a primeira semana de janeiro, buscar o ano anterior só na revisão
+    # semanal ou na recuperação de falhas, preservando o limite de downloads.
     monday = end.replace(hour=0) - timedelta(days=end.weekday())
     previous = max(root.glob(f"*/*/*/{FILENAME}"), default=None)
     if previous is not None:
@@ -99,6 +99,34 @@ def _wis2(root, start, now):
             else:
                 blocked.pop(key, None)
     return blocked
+
+
+def _reading(row):
+    return (row["values"]["precipitation_mm"], row["station_lat"], row["station_lon"],
+            row["station_altitude_m"])
+
+
+def _previous(root, start, now):
+    """Última leitura arquivada por instrumento e hora. Manter as revisões reais."""
+    panel = s.digest(s.STATIONS.read_bytes())
+    previous = {}
+    first = s.iso(start)
+    for path in sorted(root.glob(f"*/*/*/{FILENAME}")):
+        if "/".join(path.parts[-4:-1]) < start.strftime("%Y/%m/%d"):
+            continue
+        info = verify(path)
+        if info["panel_sha256"] != panel or info["decision_at"] > s.iso(now):
+            continue
+        if info["data_type"] != "ghcnh":
+            raise ValueError("manifesto incompatível com GHCNh")
+        for row in read(path.with_suffix(".jsonl.gz")):
+            if (row["source"] != "NOAA-GHCNh" or row["model"] != "GHCNh"
+                    or row["duration_minutes"] != 60 or row["decision_at"] != info["decision_at"]
+                    or row["retrieved_at"] > info["decision_at"]):
+                raise ValueError("proveniência GHCNh inconsistente")
+            if row["valid_at"] >= first and row["quality"] == "ok":
+                previous[row["station_id"], row["point_id"], row["valid_at"]] = _reading(row)
+    return previous
 
 
 @contextmanager
@@ -161,8 +189,12 @@ def capture(root, pts, *, fetch=s.download, clock=s.now):
     if path.exists():
         return verify(path)
     stations = _stations(pts)
-    start, end = _window(root, now)
+    window, end = _window(root, now)
+    # O arquivo já vem inteiro. Projetar até 30 dias em cada leitura diária
+    # recupera publicações tardias sem pedir outro Parquet nem repetir medições.
+    start = max(end - (ghcnh.HOURS - 1) * HOUR, window.replace(month=1, day=1, hour=0))
     blocked = _wis2(root, start, now)
+    previous = _previous(root, start, now)
     jobs = []
     for code, point in stations.items():
         for year in range(start.year, end.year + 1):
@@ -174,6 +206,7 @@ def capture(root, pts, *, fetch=s.download, clock=s.now):
     with _reader() as reader, ThreadPoolExecutor(max_workers=WORKERS) as workers:
         for i in range(0, len(jobs), WORKERS):
             group = [(p, req, workers.submit(fetch, req["url"])) for p, req in jobs[i:i+WORKERS]]
+            transient = 0
             for point, request, task in group:
                 try:
                     payload, sha, received = task.result()
@@ -181,18 +214,25 @@ def capture(root, pts, *, fetch=s.download, clock=s.now):
                     dec31 = jan1.replace(month=12, day=31, hour=23)
                     part, stats = _fill(reader, payload, point, max(start, jan1), min(end, dec31),
                                         received, blocked)
-                    rows.extend(part)
+                    additions = [r for r in part if previous.get(
+                        (r["station_id"], r["point_id"], r["valid_at"])) != _reading(r)]
+                    if len(additions) != len(part):
+                        stats["unchanged_archive"] += len(part) - len(additions)
+                    rows.extend(additions)
                     requests.append({**request, "sha256": sha, "retrieved_at": s.iso(received),
-                                     "records": len(part), "availability": stats})
+                                     "records": len(additions), "availability": stats})
                 except HTTPError as exc:
+                    exc.close()
+                    transient += exc.code in (500, 502, 503, 504)
                     if exc.code == 404 and request["year"] == now.year and now.month == 1:
                         requests.append({**request, "status": 404, "records": 0})
                     else:
                         errors.append({**request, "reason": f"HTTP {exc.code}"})
                         stop |= exc.code in (401, 403, 429)
                 except (OSError, ValueError, TypeError, KeyError, csv.Error, duckdb.Error) as exc:
+                    transient += isinstance(exc, OSError)
                     errors.append({**request, "reason": type(exc).__name__})
-            if stop:
+            if stop or transient == len(group):
                 break
     return save(path, "ghcnh", rows, requests, errors, clock(), panel=s.STATIONS)
 

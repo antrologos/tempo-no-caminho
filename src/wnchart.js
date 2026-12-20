@@ -78,7 +78,9 @@ const WNChart = (() => {
     $('#v-details').replaceChildren();
     $('#v-warnings').innerHTML='<li><span>WeatherNext 3 experimental. Para ver os avisos, volte à previsão da viagem. Ao iniciar o GPS, a troca é automática.</span></li>';
     $('#v-credit').textContent='WeatherNext 3 · Google DeepMind via Open-Meteo · © 2024-6 Google LLC';
-    $('#v-facts').textContent=nf(S.route.dist/1000,1)+' km · '+hhmm(trip.dep)+'–'+hhmm(trip.arr)+' no aparelho.';
+    $('#v-facts').textContent=nf(S.route.dist/1000,1)+' km · '+date(trip.dep)+' '+Journey.deviceTime(trip.dep)+
+      '–'+Journey.deviceTime(trip.arr,trip.dep)+' no aparelho.'+
+      (trip.pts.at(-1)?.local?.delta?' Chegada no destino · '+Journey.formatLocal(trip.pts.at(-1).local,true)+'.':'');
     Journey.render(trip);
     $('#route-coverage').textContent=known+' de '+total+' pontos com volume e faixa de chance. Os trechos sem dados permanecem sem previsão.';
     $('#v-sources').textContent='Cada ponto usa a previsão regional para a hora de passagem. A faixa de chance é estimada a partir dos percentis de precipitação. Esta consulta não informa trovoadas, visibilidade ou rajadas.';
@@ -149,7 +151,7 @@ const WNChart = (() => {
   function status(){
     const {known,total,partial}=view.coverage;
     const meta=result.meta, old=meta && Date.now()-meta.init>DAY;
-    const f=t=>date(t)+' às '+hhmm(t);
+    const f=t=>date(t)+' às '+Journey.deviceTime(t);
     run.textContent=meta?'Último cálculo informado em '+f(meta.init)+', disponível em '+f(meta.avail)+'.':'O serviço não confirmou a hora do último cálculo.';
     note.textContent='Experimental · '+known+' de '+total+' pontos com volume e chance'+
       (old?' · cálculo desatualizado, há mais de 24 h':meta===null?' · cálculo sem horário confirmado':'');
@@ -222,11 +224,11 @@ const WNChart = (() => {
   function interval(t){
     const end=t+HOUR;
     const zone=new Date(t).getTimezoneOffset()!==new Date(end).getTimezoneOffset();
-    return hhmm(t)+(zone?' '+utcLabel(t):'')+'–'+(date(t)!==date(end)?date(end)+' ':'')+
-      hhmm(end)+(zone?' '+utcLabel(end):'');
+    return Journey.deviceTime(t,null,zone)+'–'+(date(t)!==date(end)?date(end)+' ':'')+
+      Journey.deviceTime(end,null,zone);
   }
   function axisText(row){
-    if(result.byHour) return hhmm(stamp(row));
+    if(result.byHour) return Journey.axisTime(stamp(row));
     return nf(row.point.km);
   }
   function graphic(rows, values){
@@ -282,16 +284,19 @@ const WNChart = (() => {
     const chanceMode=metric===3, instant=metric===1 || metric===2;
     const values=rows.map(r=>chanceMode?[null,band(r.data,detailLevel)?.[0],null,band(r.data,detailLevel)?.[1]]:r.data?.series[metric] || [null,null,null,null]);
     const v=vars[metric], [mean,low,,high]=values[index];
-    const when=stamp(row), clock=instant?hhmm(when):interval(when);
+    const when=stamp(row), clock=instant?Journey.deviceTime(when):interval(when);
     const count=values.filter(s=>s[chanceMode?1:0]!=null).length;
     const here=Journey.local(row.point,when);
     const at=where(row.point)+' · '+date(when)+' · '+clock+(here?.delta?(instant?' · hora local ':' · início local ')+Journey.formatLocal(here,true):'');
-    const passage=date(row.point.t)+' às '+hhmm(row.point.t);
+    const passLocal=Journey.local(row.point,row.point.t);
+    const passage=date(row.point.t)+' às '+Journey.deviceTime(row.point.t)+
+      (passLocal?.delta?' no aparelho · '+Journey.formatLocal(passLocal,true)+' no local':'');
     const range=chanceMode?levels[detailLevel]+' · '+chance(row.data,detailLevel):low==null || high==null ? 'Faixa indisponível.' :
       (low===high?'Os dois limites da faixa coincidem em '+unitVal(high,v.unit)+'.':'De '+amount(low,v.unit)+' a '+unitVal(high,v.unit)+' na faixa central.');
     const heading='Passagem prevista em '+passage;
     const strength=metric===0 && mean!=null?rainIntensity({amt:mean,wn:true,solid:row.data.snow>0})+' · ':'';
-    const extra=byHour?'Horas no fuso do aparelho':'Distância em km · uma coluna por ponto';
+    const extra=byHour?'Horas no fuso do aparelho'+
+      (rows.some(r=>Journey.occurrence(stamp(r)))?' · '+Journey.repeatKey:''):'Distância em km · uma coluna por ponto';
     const navLabel=byHour?'hora':'posição';
     const activeId=plot.contains(document.activeElement)?document.activeElement.id:'';
     const opened=plot.querySelector('.wn-table')?.open, help=plot.querySelector('.wn-help')?.open;
@@ -299,7 +304,7 @@ const WNChart = (() => {
       '<div class="wn-metrics" role="group" aria-label="O que mostrar no gráfico">'+
       vars.map(({name,unit},i)=>'<button type="button" id="wn-var-'+i+'" data-metric="'+i+'" aria-pressed="'+(metric===i)+'"'+
         (available(i)?'':' disabled')+'>'+(i===3 && metric===3 && detailLevel?levels[detailLevel]:name)+'<b>'+esc(i===3?chance(row.data,metric===3?detailLevel:0):unitVal(row.data?.series[i][0],unit))+'</b>'+
-        '<span>'+(i===1 || i===2?hhmm(Math.round(row.time/HOUR)*HOUR):interval(Math.floor(row.time/HOUR)*HOUR))+'</span></button>').join('')+'</div>'+
+        '<span>'+(i===1 || i===2?Journey.deviceTime(Math.round(row.time/HOUR)*HOUR,row.point.t):interval(Math.floor(row.time/HOUR)*HOUR))+'</span></button>').join('')+'</div>'+
       (chanceMode?'<div class="wn-intensities" role="group" aria-label="Intensidade da chuva no gráfico de detalhes">'+
         levels.map((label,k)=>'<button type="button" id="wn-level-'+k+'" data-level="'+k+'" aria-pressed="'+(detailLevel===k)+'"'+
           (hasLevel(k)?'':' disabled')+'>'+label+'</button>').join('')+'</div>':'')+
@@ -316,12 +321,12 @@ const WNChart = (() => {
       '<p>A média considera todos os cenários disponíveis. A mediana é o valor do meio quando colocamos os cenários em ordem. A faixa mostra a variação entre cenários, sem garantir o resultado.</p>'+
       (metric===0?'<p>A quantidade vale para uma hora inteira em cada ponto. Vários trechos podem compartilhar a mesma hora. Evite somar os valores do caminho.</p>':'')+'</details>')+
       '<details class="wn-table" '+(opened?'open':'')+'><summary>Ver números e horários</summary><div><table><caption>'+(chanceMode?'Chance de chuva · '+levels[detailLevel]:v.name+' em '+v.unit)+'</caption><thead><tr><th>Local</th><th>'+(instant?'Hora':'Início')+'</th>'+(chanceMode?'':'<th>Média</th><th>P10</th><th>Mediana</th><th>P90</th>')+(instant?'':'<th>Chance</th>')+'</tr></thead><tbody>'+
-      rows.map((r,i)=>'<tr'+(i===index?' class="selected"':'')+'><th>'+esc(where(r.point))+'</th><td>'+date(stamp(r))+' '+hhmm(stamp(r))+'</td>'+
+      rows.map((r,i)=>'<tr'+(i===index?' class="selected"':'')+'><th>'+esc(where(r.point))+'</th><td>'+date(stamp(r))+' '+Journey.deviceTime(stamp(r))+'</td>'+
         (chanceMode?'':values[i].map(value=>'<td>'+(value==null?'—':esc(amount(value,v.unit)))+'</td>').join(''))+(instant?'':'<td>'+chance(r.data,chanceMode?detailLevel:0)+'</td>')+'</tr>').join('')+
       '</tbody></table></div>'+(chanceMode?'':'<p>O traço indica falta de dados. P10 e P90 são os limites da faixa azul.</p>')+
-      (row.data?'<p>Às '+hhmm(row.data.at)+', a temperatura do ponto de orvalho é '+unitVal(row.data.dew,'°C')+' e a cobertura de nuvens é '+unitVal(row.data.clouds,'%')+'. O ponto de orvalho é a temperatura em que pode começar a condensação.</p>':'')+
+      (row.data?'<p>Às '+Journey.deviceTime(row.data.at,row.point.t)+', a temperatura do ponto de orvalho é '+unitVal(row.data.dew,'°C')+' e a cobertura de nuvens é '+unitVal(row.data.clouds,'%')+'. O ponto de orvalho é a temperatura em que pode começar a condensação.</p>':'')+
       '</details>'+
-      '<p class="wn-when">Consulta às '+hhmm(result.at)+' · horários do aparelho</p>';
+      '<p class="wn-when">Consulta às '+Journey.deviceTime(result.at,Date.now())+' · horários do aparelho</p>';
     if(activeId){
       const b=$('#'+activeId,plot);
       if(b) (b.disabled ? $(activeId==='wn-prev'?'#wn-next':'#wn-prev',plot) : b).focus({preventScroll:true});

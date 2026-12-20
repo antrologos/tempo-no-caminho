@@ -256,8 +256,12 @@ def evaluate(data, archive, clock=s.now, days=30):
     obs = observations(files, panels, sites, since, cutoff, counts)
     wn = historical(files["hindcasts"], counts)
     groups = defaultdict(Group)
+    versions = defaultdict(Counter)
+    versions[engine['release'],engine['engine']]  # incluir versão sem coletas
     seen = defaultdict(set)
     for meta, path in reversed(snapshots):
+        state = versions[meta["release"],meta["engine"]]
+        state["batches"] += 1
         original, generated = map(utc,(meta["decision_at"],meta["generated_at"]))
         source = NETWORK[meta["panel"]]
         total = 0
@@ -265,9 +269,11 @@ def evaluate(data, archive, clock=s.now, days=30):
             del seen[end]
         for row in read(path):
             total += 1
+            state["captured"] += 1
             end = utc(row["end"])
             start = end-HOUR
             if end >= cutoff:
+                state["pending"] += 1
                 counts["pending"] += 1
                 continue
             if original > start or generated < original:
@@ -280,6 +286,7 @@ def evaluate(data, archive, clock=s.now, days=30):
             point = row["point"]
             key = source,point,lead,phase
             if key in seen[end]:
+                state["overlap"] += 1
                 counts["overlap"] += 1
                 continue
             seen[end].add(key)
@@ -294,12 +301,15 @@ def evaluate(data, archive, clock=s.now, days=30):
                         mm, via_ghcnh = value, True
             group = groups[(phase,meta["release"],meta["engine"],source,row["region"],lead)]
             group.add(row,end,mm,wn.get((point,end)),via_ghcnh)
+            state["unmeasured" if mm is None else phase] += 1
         if total != meta["records"]:
             raise ValueError("contagem inválida no arquivo operacional")
     rows = [dict(phase=phase,release=release,engine=code,source=src,region=region,lead=lead,
                  provisional=src=="CEMADEN",**group.result())
             for (phase,release,code,src,region,lead),group in sorted(groups.items())]
     return dict(schema=1,as_of=s.iso(cutoff),since=s.iso(since),counts=counts,
+                current=engine, versions=[dict(release=v, engine=k, **stats)
+                                          for (v,k),stats in versions.items()],
                 snapshots=len(snapshots),groups=rows, status="descriptive_only",publish_allowed=False)
 
 
@@ -324,6 +334,18 @@ def markdown(report):
            "Ela informa quantos pares há e os erros absolutos médios da mediana dos quatro modelos "
            "e do P50 do WeatherNext 3. O horário de emissão do WN3 é desconhecido. "
            "Os percentis não entram no Brier.", ""]
+    lines += ["## Cobertura por versão", "",
+              "Cada previsão é de um ponto para uma hora. A versão atual está marcada com ★. "
+              "Uma hora futura fica pendente. Depois, a falta de medição ainda pode ser resolvida "
+              "por uma coleta posterior. Duplicatas ficam fora do placar.", "",
+              "| Versão e motor | Lotes | Registradas | Pendentes | Sem medição | Duplicatas | Avaliadas antecipadamente | Reconstituídas com medição |",
+              "|---|---:|---:|---:|---:|---:|---:|---:|"]
+    for v in report["versions"]:
+        mark = " ★" if all(v[k] == report["current"][k] for k in ("release","engine")) else ""
+        values = " | ".join(str(v.get(f,0)) for f in
+                           ("batches","captured","pending","unmeasured","overlap","prospective","replay"))
+        lines.append(f'| {v["release"]} · {v["engine"][:8]}{mark} | {values} |')
+    lines.append("")
     def fmt(x):
         return "—" if x is None else f"{x:.3f}".replace(".",",")
     for mode,title in (("prospective","Calculado antes da hora avaliada"),

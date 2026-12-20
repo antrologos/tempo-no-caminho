@@ -67,6 +67,10 @@ class OperationalTests(TestCase):
         self.assertEqual(history["volume_mm"]["app_median"]["mae"],1)
         self.assertEqual(history["wn3_pinball"][50]["loss_mm"],.25)
         self.assertIn("Calculado antes",op.markdown(result))
+        self.assertEqual(sum(v.get("pending",0) for v in early["versions"]), 1)
+        self.assertEqual(sum(v.get("prospective",0) for v in result["versions"]), 1)
+        self.assertIn("Cobertura por versão", op.markdown(result))
+        self.assertIn("★", op.markdown(result))
         next(self.archive.rglob("*.gz")).write_bytes(b"changed")
         with self.assertRaises(ValueError):
             self.score()
