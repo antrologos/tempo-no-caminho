@@ -6,7 +6,7 @@
 
 [Placar sazonal e critérios mínimos](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/seasonal.md) · [Seleção e ampliação da rede](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/REDE.md)
 
-[Dez percursos simulados nas cinco regiões](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/routes.md) · [Como interpretá-los](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/ROTA.md)
+[24 percursos simulados nas cinco regiões](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/routes.md) · [Como interpretá-los](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/ROTA.md)
 
 [Previsão do Tempo no Ponto](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/point.md) · [Experimentos mensais por região](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/training.json)
 
@@ -17,10 +17,12 @@ O laboratório acompanha **180 pontos fixos** nas cinco regiões. O relatório d
 | Grupo | Pontos | Previsões programadas |
 |---|---:|---|
 | Corredores | 30 | Até 72 h, com conjuntos, a cada seis horas |
-| INMET e Cemaden do painel original | 50 + 40 | Horizontes de 1–12, 19–24, 43–48 e 67–72 h, com conjuntos, a cada seis horas |
+| INMET e Cemaden do painel original | 50 + 40 | Fins de intervalo de 1–24, 43–48 e 67–72 h, com conjuntos, a cada seis horas |
 | Cemaden complementar | 60 | Até 72 h, somente séries determinísticas, no máximo uma rodada por 24 h |
 
 O placar do aplicativo usa os 90 instrumentos do painel original. A avaliação científica descreve os 60 novos locais separadamente. Para avaliar chuva, a decisão precisa anteceder o início da hora observada.
+
+Nos 90 instrumentos originais, cada lote novo conserva até 36 das 72 horas já consultadas. As horas 13 a 18, contadas desde a hora cheia UTC em que a coleta começou, ficam reservadas à avaliação operacional. Isso permite avaliar mais partidas quando uma rodada atrasa ou falha. A ampliação não recupera previsões descartadas no passado. Com cinco séries determinísticas e três conjuntos, são até 25.920 registros de previsão por rodada nesses instrumentos, acréscimo de 4.320 registros por rodada e até 17.280 por dia nas quatro rodadas previstas. O número de consultas e o orçamento são os mesmos.
 
 Ensaio não comercial de avaliação do software. O painel v1 fixa 30 pontos públicos de dez corredores nas cinco regiões brasileiras. Cada corredor tem uma referência de aeródromo, um contraste geográfico e uma aproximação ao destino. São pontos sentinela e não uma reprodução geométrica de uma viagem. Não inferir o risco da rota inteira por três locais. Não há trajetos de usuários, GPS pessoal, Google Maps Platform, chaves ou alterações de pesos do app neste fluxo.
 

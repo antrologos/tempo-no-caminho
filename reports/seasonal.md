@@ -1,8 +1,8 @@
 # Avaliação por trimestre meteorológico
 
-Previsões coletadas desde 2026-11-20T11:11:12.599346+00:00 até 2026-12-20T11:11:12.599346+00:00 (corte exclusivo).
+Previsões coletadas desde 2026-11-20T12:36:41.745459+00:00 até 2026-12-20T12:36:41.745459+00:00 (corte exclusivo).
 
-**0 de 619 grupos** com suporte para comparação descritiva. Os demais continuam em observação. Não há mudança automática de pesos.
+**0 de 629 grupos** com suporte para comparação descritiva. Os demais continuam em observação. Não há mudança automática de pesos.
 
 DJF reúne dezembro, janeiro e fevereiro, com o ano de fevereiro. MAM, JJA e SON são os demais trimestres. Esses recortes não definem a estação chuvosa de cada localidade.
 
@@ -14,11 +14,11 @@ Cada linha usa as mesmas horas para as famílias e referências. A média dá pe
 
 | Trimestre | Rede | Região | Grupos com pares | Com suporte |
 |---|---|---|---:|---:|
-| DJF 2027 | CEMADEN | Centro-Oeste | 26/26 | 0 |
-| DJF 2027 | CEMADEN | Nordeste | 26/26 | 0 |
-| DJF 2027 | CEMADEN | Norte | 26/26 | 0 |
-| DJF 2027 | CEMADEN | Sudeste | 26/26 | 0 |
-| DJF 2027 | CEMADEN | Sul | 26/26 | 0 |
+| DJF 2027 | CEMADEN | Centro-Oeste | 26/28 | 0 |
+| DJF 2027 | CEMADEN | Nordeste | 26/28 | 0 |
+| DJF 2027 | CEMADEN | Norte | 26/28 | 0 |
+| DJF 2027 | CEMADEN | Sudeste | 26/28 | 0 |
+| DJF 2027 | CEMADEN | Sul | 26/28 | 0 |
 | DJF 2027 | INMET | Centro-Oeste | 25/55 | 0 |
 | DJF 2027 | INMET | Nordeste | 25/55 | 0 |
 | DJF 2027 | INMET | Norte | 25/55 | 0 |
