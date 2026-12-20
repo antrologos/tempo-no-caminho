@@ -1,0 +1,41 @@
+# Chuva em 15, 30, 60 e 120 minutos
+
+Ensaio experimental sem uso nos aplicativos. Horários em UTC.
+
+De 2026-12-13T17:42:04Z até 2026-12-20T17:42:04Z. Emissões registradas · 1.
+
+Rodadas com dados disponíveis para o ensaio, antes de validar cada ponto.
+
+- AlertaBlu · 0
+- GOES-19 RRQPE · 0
+- GOES-19 GLM · 1
+- Radar · 0
+- RRQPE · catálogo sem quadros elegíveis · 1
+
+Última emissão concluída em 2026-12-20T17:42:04Z. Janelas imediatas a partir de 2026-12-20T17:44:00Z. Janelas para verificação a partir de 2026-12-20T17:45:00Z.
+
+Os acumulados imediatos estão no campo `latest.rows[ponto].immediate` do [JSON](nowcast.json), com a duração em minutos. Confira as datas antes de interpretar os dados.
+
+| Janela | Previsões imediatas / pontos | Movimento validado para a janela de verificação |
+|---:|---:|---:|
+| 15 min | 0 / 98 | 0 |
+| 30 min | 0 / 98 | 0 |
+| 60 min | 0 / 98 | 0 |
+| 120 min | 0 / 98 | 0 |
+
+A comparação usa janelas completas iniciadas em quartos de hora. Chuva significa pelo menos 0,2 mm no intervalo. Comparamos cada teste à sua referência nos mesmos pares. Os números de cada dupla mostram primeiro o teste e depois a referência. Uma lacuna não equivale a tempo seco.
+
+O movimento de cada campo compete com a taxa inicial mantida. O teste com GLM compara sinais binários com e sem flashes próximos. Sem valor em mm para esse teste.
+
+## Blumenau · oito bairros
+
+Referência da combinação · persistência dos últimos 15 minutos do pluviômetro. As imagens usam o centroide do bairro, com erro de localização possível.
+
+| Min | Teste | Medidos / encerrados | Previsões | Pares | Erro absoluto médio (mm) | Acertos de chuva | Falsos sinais | Perdas |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|
+| 15 | Combinação | 0 / 0 | 0 | 0 | — | — | — | — |
+| 30 | Combinação | 0 / 0 | 0 | 0 | — | — | — | — |
+| 60 | Combinação | 0 / 0 | 0 | 0 | — | — | — | — |
+| 120 | Combinação | 0 / 0 | 0 | 0 | — | — | — | — |
+
+As janelas se sobrepõem e os bairros são próximos. A contagem de pares não representa tempestades independentes. [Método e limites](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/IMEDIATO.md)
