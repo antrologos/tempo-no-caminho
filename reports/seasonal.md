@@ -1,6 +1,6 @@
 # Avaliação por trimestre meteorológico
 
-Previsões coletadas desde 2026-11-20T01:16:24.180057+00:00 até 2026-12-20T01:16:24.180057+00:00 (corte exclusivo).
+Previsões coletadas desde 2026-11-20T02:22:35.724436+00:00 até 2026-12-20T02:22:35.724436+00:00 (corte exclusivo).
 
 **0 de 565 grupos** com suporte para comparação descritiva. Os demais continuam em observação. Não há mudança automática de pesos.
 
@@ -14,11 +14,11 @@ Cada linha usa as mesmas horas para as famílias e referências. A média dá pe
 
 | Trimestre | Rede | Região | Grupos com pares | Com suporte |
 |---|---|---|---:|---:|
-| DJF 2027 | CEMADEN | Centro-Oeste | 16/24 | 0 |
-| DJF 2027 | CEMADEN | Nordeste | 16/24 | 0 |
-| DJF 2027 | CEMADEN | Norte | 16/24 | 0 |
-| DJF 2027 | CEMADEN | Sudeste | 16/24 | 0 |
-| DJF 2027 | CEMADEN | Sul | 16/24 | 0 |
+| DJF 2027 | CEMADEN | Centro-Oeste | 22/24 | 0 |
+| DJF 2027 | CEMADEN | Nordeste | 22/24 | 0 |
+| DJF 2027 | CEMADEN | Norte | 22/24 | 0 |
+| DJF 2027 | CEMADEN | Sudeste | 22/24 | 0 |
+| DJF 2027 | CEMADEN | Sul | 22/24 | 0 |
 | DJF 2027 | INMET | Centro-Oeste | 25/50 | 0 |
 | DJF 2027 | INMET | Nordeste | 25/50 | 0 |
 | DJF 2027 | INMET | Norte | 25/50 | 0 |
