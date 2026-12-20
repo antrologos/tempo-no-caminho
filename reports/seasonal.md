@@ -1,6 +1,6 @@
 # Avaliação por trimestre meteorológico
 
-Previsões coletadas desde 2026-11-20T14:13:45.347573+00:00 até 2026-12-20T14:13:45.347573+00:00 (corte exclusivo).
+Previsões coletadas desde 2026-11-20T14:45:00.145536+00:00 até 2026-12-20T14:45:00.145536+00:00 (corte exclusivo).
 
 **0 de 629 grupos** com suporte para comparação descritiva. Os demais continuam em observação. Não há mudança automática de pesos.
 
@@ -9,6 +9,8 @@ DJF reúne dezembro, janeiro e fevereiro, com o ano de fevereiro. MAM, JJA e SON
 Cada linha usa as mesmas horas para as famílias e referências. A média dá pesos iguais às famílias dentro do grupo. O best_match é classificado pelo limiar físico. O corte experimental para emitir aviso é de 30%. Brier menor indica menor erro. O Cemaden é provisório. Os painéis compartilham horas, estações e eventos. Nunca some linhas para inferir número de tempestades ou horas independentes.
 
 [Resultados por família e amostras insuficientes](latest.json) · [Método e limites](https://github.com/antrologos/tempo-no-caminho/tree/main/lab/science)
+
+A janela de 30 dias sempre fica abaixo do mínimo de 14 dias em cada um dos três meses. Para acompanhar o trimestre, consulte o [histórico de 240 dias](seasonal-history.md), atualizado mensalmente.
 
 ## Cobertura das comparações
 
