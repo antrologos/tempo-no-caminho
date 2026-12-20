@@ -160,9 +160,15 @@ def _applications(data, files, panels, sites, slots, since, cut, counts):
             yield key, (path, value)
 
 
-def assess(data, history, sites, urls, since, cut, counts):
+def assess(data, history, sites, urls, since, cut, counts, *, valid_until=None):
     """Usar os mesmos recibos e o mesmo primeiro retorno nos dois placares."""
-    selected = _select(_issues(data, history, since, cut), urls, since, counts)
+    issues = _issues(data, history, since, cut)
+    if valid_until is not None:
+        # A semana de espera pode confirmar previsões, sem acrescentar tentativas.
+        issues = [b for b in issues if since <= b[0] < valid_until]
+    selected = _select(issues, urls, since, counts)
+    if valid_until is not None:
+        selected = {k:v for k,v in selected.items() if k[1]-HOUR < valid_until}
     ready = {key: value for key, value in selected.items() if key[1]+HOUR < cut}
     issued = {key: value for key, value in ready.items() if value[1] is not None}
     first, latest = _first(history, sites, issued, since) if issued else ({}, {})

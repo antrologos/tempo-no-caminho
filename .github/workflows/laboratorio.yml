@@ -228,6 +228,8 @@ jobs:
             exit 0
           fi
           python3 -m lab.nowcast --data "$DATABASE/data" --output "$DATABASE/reports" --store "$NOWCAST/experiments/imediato-v1"
+          python3 -m lab.immediate_skill --store "$NOWCAST/experiments/imediato-v1" --data "$DATABASE/data" --output "$DATABASE/reports"
+          head -n 12 "$DATABASE/reports/immediate_skill.md" >> "$GITHUB_STEP_SUMMARY"
           sed '/^A comparação usa janelas completas/,$d' "$DATABASE/reports/nowcast.md" >> "$GITHUB_STEP_SUMMARY"
       - name: Comparar os ajustes por região, antecedência e tipo de chuva
         id: calibration
@@ -250,6 +252,27 @@ jobs:
         run: |
           python3 -m lab.live_replay --data "$DATABASE/data" --output "$DATABASE/reports"
           head -n 17 "$DATABASE/reports/live_replay.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Comparar falsos avisos e perdas por viagem completa
+        id: journeys
+        continue-on-error: true
+        timeout-minutes: 20
+        run: |
+          python3 -m lab.journey_skill --data "$DATABASE/data" --output "$DATABASE/reports"
+          head -n 14 "$DATABASE/reports/journey-skill.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Verificar calibração cronológica de temperatura, umidade, orvalho e vento
+        id: emos
+        continue-on-error: true
+        timeout-minutes: 20
+        run: |
+          python3 -m lab.science.surface_emos --data "$DATABASE/data" --output "$DATABASE/reports"
+          head -n 14 "$DATABASE/reports/surface-emos.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Testar as decisões de chuva e reservar a leitura da prova comum
+        id: joint
+        continue-on-error: true
+        timeout-minutes: 60
+        run: |
+          python3 -m lab.rain_trial --data "$DATABASE/data" --output "$DATABASE/reports"
+          head -n 14 "$DATABASE/reports/rain-trial.md" >> "$GITHUB_STEP_SUMMARY"
       - name: Reservar no máximo uma avaliação Google por faixa de seis horas UTC
         id: google
         env:
@@ -283,7 +306,7 @@ jobs:
           if [ -d experiments/google-minutes-v1 ]; then
             git add -- 'experiments/google-minutes-v1/????-??-??-??.json'
           fi
-          for file in storm.md storm.json nowcast.md nowcast.json calibration.md calibration.json wn_skill.md wn_skill.json live_replay.md live_replay.json external.md external.json shadow.md near-term.md simplicity.md simplicity.json paired.md paired.json sources.md sources.json routes.md routes.json routes-audit.csv routes-hourly.csv.gz extremes.md extremes.json operational.json operational.md seasonal.md seasonal-history.md latest.json coverage.md coverage.json world.md world.json point-observations.json point.md training.json training-month.txt; do
+          for file in rain-trial-lock.json rain-trial.json rain-trial.md journey-skill.json journey-skill.md surface-emos.json surface-emos.md immediate_skill.json immediate_skill.md storm.md storm.json nowcast.md nowcast.json calibration.md calibration.json wn_skill.md wn_skill.json live_replay.md live_replay.json external.md external.json shadow.md near-term.md simplicity.md simplicity.json paired.md paired.json sources.md sources.json routes.md routes.json routes-audit.csv routes-hourly.csv.gz extremes.md extremes.json operational.json operational.md seasonal.md seasonal-history.md latest.json coverage.md coverage.json world.md world.json point-observations.json point.md training.json training-month.txt; do
             if [ -f "reports/$file" ]; then git add -- "reports/$file"; fi
           done
           if ! git diff --cached --quiet; then
@@ -315,6 +338,7 @@ jobs:
           git push origin HEAD:refs/heads/lab-open-data
       - name: Sinalizar interrupções e lacunas
         if: >-
+          steps.emos.outcome == 'failure' || steps.joint.outcome == 'failure' || steps.journeys.outcome == 'failure' ||
           steps.recovery.outcome == 'failure' || steps.score.outcome == 'failure' ||
           steps.capture.outcome == 'failure' || steps.coverage.outcome == 'failure' ||
           steps.storm.outcome == 'failure' || steps.nowcast.outcome == 'failure' ||
@@ -326,6 +350,9 @@ jobs:
           steps.training.outcome == 'failure' || steps.operational.outcome == 'failure' ||
           steps.world.outcome == 'failure' || steps.point_obs.outcome == 'failure'
         env:
+          EMOS: ${{ steps.emos.outcome }}
+          JOINT: ${{ steps.joint.outcome }}
+          JOURNEYS: ${{ steps.journeys.outcome }}
           STORM: ${{ steps.storm.outcome }}
           NOWCAST: ${{ steps.nowcast.outcome }}
           CALIBRATION: ${{ steps.calibration.outcome }}
@@ -348,7 +375,7 @@ jobs:
           WORLD: ${{ steps.world.outcome }}
           POINT_OBS: ${{ steps.point_obs.outcome }}
         run: |
-          for stage in STORM NOWCAST CALIBRATION WN_SKILL LIVE_REPLAY CAPTURE RECOVERY EXTREMES SHADOW NEAR EXTERNAL SIMPLICITY PAIRED SOURCES ROUTES OPERATIONAL COVERAGE SCORE TRAINING WORLD POINT_OBS; do
+          for stage in EMOS JOINT JOURNEYS STORM NOWCAST CALIBRATION WN_SKILL LIVE_REPLAY CAPTURE RECOVERY EXTREMES SHADOW NEAR EXTERNAL SIMPLICITY PAIRED SOURCES ROUTES OPERATIONAL COVERAGE SCORE TRAINING WORLD POINT_OBS; do
             if [ "${!stage}" = failure ]; then
               echo "::error::Falha na etapa $stage. Consulte o registro dessa etapa."
             fi
