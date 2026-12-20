@@ -83,7 +83,7 @@ def batches(root, since, cutoff, counts):
     return found, panels
 
 
-def read_batch(batch, counts):
+def read_batch(batch, counts, *, keep_rejected_metar=False):
     decision, path, info = batch
     kind = info["data_type"]
     signature = sha256()
@@ -106,7 +106,12 @@ def read_batch(batch, counts):
                 (row.get("station_id"), row.get("point_id")) in ghcnh.DIAGNOSTIC_ONLY):
             counts["diagnostic_station"] += 1
             continue
-        if source in ("INMET", "CEMADEN") and (
+        if keep_rejected_metar and source == "NOAA-AWC" and row.get("quality") == "suspect":
+            # A revisão do aeródromo retira o boletim anterior do extrato público.
+            row["quality"] = "rejected"
+            row["values"] = {}
+            counts["rejected_metar"] += 1
+        elif source in ("INMET", "CEMADEN") and (
                 row.get("quality") == "suspect" or any((row.get("quality_flags") or {}).values())):
             # Um instrumento reprovado deve bloquear retransmissões da mesma hora.
             row["quality"] = "rejected"

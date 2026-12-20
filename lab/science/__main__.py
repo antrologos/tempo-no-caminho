@@ -6,7 +6,7 @@ from pathlib import Path
 
 from .report import UTC, evaluate_archive, utc
 from ..collect import atomic
-from .seasonal import markdown
+from . import point, seasonal
 
 
 def main():
@@ -19,10 +19,14 @@ def main():
     cli.add_argument("--train", action="store_true", help="ensaio em janelas temporais separadas")
     cli.add_argument("--holdout-corridor", help="corredor reservado só para o teste temporal")
     args = cli.parse_args()
+    point_output = (args.output.with_name("point.md")
+                    if not args.train and args.output.name == "latest.json" else None)
     if args.seasonal_output and (args.seasonal_output.resolve().parent != args.output.resolve().parent
                                  or args.seasonal_output.suffix != ".md"
                                  or args.seasonal_output.resolve() == args.output.resolve()):
         cli.error("informe um .md distinto ao lado do relatório JSON")
+    if point_output and args.seasonal_output and point_output.resolve() == args.seasonal_output.resolve():
+        cli.error("point.md é reservado ao diagnóstico do Tempo no Ponto")
     if args.holdout_corridor and not args.train:
         cli.error("--holdout-corridor exige --train")
     if args.days is not None and (args.days < 0 or args.train and 0 < args.days < 240):
@@ -32,7 +36,9 @@ def main():
     atomic(args.output, json.dumps(report, ensure_ascii=False, allow_nan=False,
                                    separators=(",", ":")).encode("utf-8"))
     if args.seasonal_output:
-        atomic(args.seasonal_output, markdown(report, args.output.name).encode("utf-8"))
+        atomic(args.seasonal_output, seasonal.markdown(report, args.output.name).encode("utf-8"))
+    if point_output:
+        atomic(point_output, point.markdown(report, args.output.name).encode("utf-8"))
     print(f"{len(report['scores'])} grupos. Relatório experimental salvo em {args.output}.")
 
 

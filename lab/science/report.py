@@ -7,6 +7,7 @@ from sys import intern
 
 from .metrics import Scores, crps, pinball
 from .models import Example, experiment
+from .point import POINT_PROBABILITY
 from .seasonal import Seasonal, TARGETS, VISIBILITY
 from .archive import (CORE, ENSEMBLES, GAUGES, HOUR, MEMBERS, MODELS, UTC,
                       batches, hour_matches, load_observations, numeric, read_batch, utc)
@@ -68,6 +69,14 @@ def labels(f, obs, source, model, kind="hour"):
             return
         x = numeric(f.get("precipitation_mm"), 0)
         yield "rain_mm", x, y, None
+        if model == "best_match" and kind == "hour":
+            # Open-Meteo define precipitation_probability para MAIS de
+            # 0,1 mm em 60 minutos. sources.measure já dividiu por 100.
+            # Não substituir a probabilidade pelo volume, nem vice-versa.
+            p = numeric(f.get("provider_probability"), 0)
+            if p is not None and p > 1:
+                p = None
+            yield POINT_PROBABILITY, p, None if y is None else int(y > 0.1), 0.30
         for amount in RAIN_CUTS:
             yield f"rain_ge_{amount}mm", exceed(x, amount), exceed(y, amount), 0.30
         if source != "INMET":

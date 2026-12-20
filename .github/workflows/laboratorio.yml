@@ -100,6 +100,11 @@ jobs:
         run: |
           python3 -m lab.world --root "$DATABASE"
           head -n 16 "$DATABASE/reports/world.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Preparar as medições brasileiras do Tempo no Ponto
+        id: point_obs
+        continue-on-error: true
+        timeout-minutes: 6
+        run: python3 -m lab.point_obs --data "$DATABASE/data" --output "$DATABASE/reports/point-observations.json"
       - name: Reavaliar candidatos uma vez por mês
         if: steps.rotation.outputs.capture == 'true'
         id: training
@@ -127,7 +132,7 @@ jobs:
           if [ -d world ]; then
             git add -- 'world/20??/??/??/*.json.gz'
           fi
-          for file in operational.json operational.md seasonal.md seasonal-history.md latest.json coverage.md coverage.json world.md world.json training.json training-month.txt; do
+          for file in operational.json operational.md seasonal.md seasonal-history.md latest.json coverage.md coverage.json world.md world.json point-observations.json point.md training.json training-month.txt; do
             if [ -f "reports/$file" ]; then git add -- "reports/$file"; fi
           done
           if ! git diff --cached --quiet; then
@@ -139,7 +144,7 @@ jobs:
           steps.recovery.outcome == 'failure' || steps.score.outcome == 'failure' ||
           steps.capture.outcome == 'failure' || steps.coverage.outcome == 'failure' ||
           steps.training.outcome == 'failure' || steps.operational.outcome == 'failure' ||
-          steps.world.outcome == 'failure'
+          steps.world.outcome == 'failure' || steps.point_obs.outcome == 'failure'
         env:
           CAPTURE: ${{ steps.capture.outcome }}
           RECOVERY: ${{ steps.recovery.outcome }}
@@ -148,8 +153,9 @@ jobs:
           SCORE: ${{ steps.score.outcome }}
           TRAINING: ${{ steps.training.outcome }}
           WORLD: ${{ steps.world.outcome }}
+          POINT_OBS: ${{ steps.point_obs.outcome }}
         run: |
-          for stage in CAPTURE RECOVERY OPERATIONAL COVERAGE SCORE TRAINING WORLD; do
+          for stage in CAPTURE RECOVERY OPERATIONAL COVERAGE SCORE TRAINING WORLD POINT_OBS; do
             if [ "${!stage}" = failure ]; then
               echo "::error::Falha na etapa $stage. Consulte o registro dessa etapa."
             fi

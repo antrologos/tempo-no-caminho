@@ -31,6 +31,7 @@ python3 -m pip install -r lab/requirements.txt
 python3 -m unittest discover -s lab -t .
 python3 -m lab.collect network --expanded
 python3 -m lab.coverage
+python3 -m lab.point_obs
 python3 -m lab.collect verify
 python3 -m lab.operational
 python3 -m lab.science --data lab/data --output lab/reports/latest.json --seasonal-output lab/reports/seasonal.md
@@ -50,6 +51,18 @@ Na automação, só uma falha transitória de transporte do histórico do Weathe
 Nos 120 pontos originais, a consulta histórica normalmente busca as últimas seis horas encerradas há pelo menos uma hora. Se o agendamento atrasar, a consulta pode abranger até 24 horas para cobrir o intervalo desde o último lote do painel. O horário da requisição e o tamanho da janela ficam registrados nos erros mesmo quando a resposta cruza a hora cheia. Para ser pontuado, um valor histórico ainda depende de observação disponível. Esses dados não entram na avaliação prospectiva.
 
 Uma rodada inicial não tem previsões vencidas a pontuar. O relatório sai vazio até haver pares elegíveis.
+
+## Medições do Tempo no Ponto
+
+O fluxo prepara `reports/point-observations.json` no ramo `lab-open-data` a partir das coletas existentes. Para reproduzir, execute `python3 -m lab.point_obs --data caminho/data --output caminho/reports/point-observations.json`. Se houver lotes em `caminho/world`, o extrato inclui as observações brasileiras desses arquivos. O programa não consulta serviços externos. Se o arquivo estiver vazio ou ultrapassar 3 MB em JSON ou 1 MB com gzip, a publicação anterior fica preservada.
+
+O extrato reúne até 720 horas por variável nas estações brasileiras com medições válidas. O app baixa o mesmo arquivo público para qualquer ponto do Brasil e o mantém em memória por até 30 minutos. No aparelho, escolhe para cada hora e variável a estação mais próxima em um raio de 5 km. Quando a altitude do ponto está disponível, admite até 100 m de desnível. Para o Cemaden, usa a cota estimada do terreno. Chuva, relevo e outras condições locais podem variar mesmo dentro desses limites.
+
+No esquema 1, `generated_at` indica a geração do arquivo em UTC. Cada item de `stations` identifica a estação, fonte, coordenadas e altitude em metros. Cada vetor de `series` começa pelo número de horas desde 1970-01-01 00 UTC. Seguem as medições em ordem horária, com `null` nas lacunas internas e zero apenas quando medido. O início e o fim podem variar entre campos.
+
+- `rain` é o volume em mm e `gust` a rajada máxima em km/h na hora **iniciada** no horário indicado. A chuva vem do INMET, de retransmissões elegíveis pelo NOAA/GHCNh ou dos pluviômetros provisórios do Cemaden. Só o INMET fornece a rajada horária.
+- `temp` e `dew` são temperatura do ar e ponto de orvalho em °C. Essas leituras e `humid` em % correspondem ao instante do boletim. `wind` em km/h é o vento sustentado, com média de dez minutos no INMET.
+- Dos aeroportos NOAA/AWC entram temperatura e vento na hora UTC exata e, nos corredores, ponto de orvalho. A duração da média do vento depende da rede. Os aeródromos adicionais do lote mundial têm no máximo duas coletas diárias. A indicação de chuva no METAR não informa o volume da hora.
 
 ## Fontes, permissões e escalas
 

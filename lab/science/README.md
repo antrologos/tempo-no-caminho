@@ -15,6 +15,8 @@ python3 -m lab.science --data lab/data --train --as-of 2026-12-01T00:00:00Z \
 
 Por padrão o relatório usa os últimos 30 dias de decisões e o treino usa 240. A opção `--days` altera esse alcance, com mínimo de 240 dias para treinar. Use `--days 0` para reavaliar todo o arquivo. O corte é exclusivo e aceita ISO 8601 com fuso. Sem corte explícito vale o instante de execução. Para reproduzir uma análise guarde a versão do código, os mesmos lotes, o painel, o corte e a escolha do corredor. O parâmetro `--train` é opcional. Sem `--holdout-corridor`, o teste é temporal em todos os corredores. Repita em cortes sucessivos e reserve cada corredor por vez para testar transferência geográfica. Testes sobrepostos compartilham evidência.
 
+Ao gravar `latest.json` sem treino, o comando também gera `point.md` no mesmo diretório. O [diagnóstico do Tempo no Ponto](../PONTO.md) acompanha a previsão principal por rede, painel, região e antecedência.
+
 ## Integridade, tempo e cobertura
 
 * Cada lote tem JSONL comprimido, manifesto, tipo, contagem e SHA-256 do conteúdo e do painel. O SHA-256 seleciona o painel, inclusive nos manifestos antigos sem nome do CSV. Divergências interrompem a análise. A contagem e o conteúdo são conferidos para os lotes dentro da janela escolhida. Um arquivo sem manifesto é contado e ignorado. A lista de fontes permite apenas os produtos previstos de Open-Meteo, NOAA-AWC, NOAA-GHCNh, INMET e Cemaden. Mantenha material do Google Maps Platform, incluindo Weather API, fora deste arquivo e do treino.
@@ -36,7 +38,7 @@ Por padrão o relatório usa os últimos 30 dias de decisões e o treino usa 240
 | CRPS | Perda da distribuição empírica de membros completos, em mm. Menor é melhor. O tamanho do conjunto influencia a estimativa. A variante twCRPS aplica piso de 6 mm a cada membro e observação, incluindo horas secas para penalizar falsos extremos |
 | Pinball | Perda de cada quantil disponível, em mm. Restrita neste piloto ao diagnóstico retrospectivo |
 
-Cortes de chuva de 0,2, 2, 6 e 15 mm na hora, visibilidade abaixo de 1 e 2 km e rajadas de pelo menos 35, 45 e 60 km/h. Para os conjuntos completos calcula-se a fração dos membros que alcança cada limiar. A probabilidade avulsa do fornecedor usa outra definição e fica de fora. Para uma previsão determinística, 0 e 1 indicam simples classificação. O corte experimental de aviso é 30%. Todos esses cortes são hipóteses pré-fixadas para teste. O aplicativo não recebe nenhuma configuração deste módulo.
+Cortes de chuva de 0,2, 2, 6 e 15 mm na hora, visibilidade abaixo de 1 e 2 km e rajadas de pelo menos 35, 45 e 60 km/h. Para os conjuntos completos calcula-se a fração dos membros que alcança cada limiar. A chance do fornecedor tem avaliação própria em `scores`, exclusivamente para `best_match` no alvo `provider_gt_0.1mm` (mais de 0,1 mm na hora). Ela fica fora dos demais alvos, do treino e da comparação trimestral. Para uma previsão determinística, 0 e 1 indicam simples classificação. O corte experimental de aviso é 30%. Todos esses cortes são hipóteses pré-fixadas para teste. O aplicativo não recebe nenhuma configuração deste módulo.
 
 ## Comparação por trimestre meteorológico
 

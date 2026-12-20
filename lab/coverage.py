@@ -48,7 +48,8 @@ def readings(root, points, end, cutoff, counts):
                 stamp = utc(row["valid_at"])
                 if not begin < stamp <= end:
                     continue
-                if not hour_matches(row, stamp, required=True) or stamp > utc(row["retrieved_at"]):
+                if (not hour_matches(row, stamp, required=True) or stamp > utc(row["retrieved_at"])
+                        or stamp != utc(row["observed_at"])):
                     counts["invalid_interval"] += 1
                     continue
                 station = {"inmet": site.get("inmet_id") or site.get("wmo_id"),
@@ -60,7 +61,10 @@ def readings(root, points, end, cutoff, counts):
                 records = archive if kind == "ghcnh" else direct
                 if key in records:
                     counts["revisions"] += 1
-                records[key] = (row["quality"], row["values"])
+                values = row["values"]
+                if row.get("wind_average_minutes") != 10:
+                    values.pop("wind_speed_kmh", None)
+                records[key] = (row["quality"], values)
     data = defaultdict(dict)
     for key in direct.keys() | archive.keys():
         pid, stamp = key
