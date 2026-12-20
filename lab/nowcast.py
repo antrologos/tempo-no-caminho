@@ -547,6 +547,16 @@ def markdown(result):
     return '\n'.join(lines)
 
 
+def capture(folder, cache, *, clock=s.now, pause=sleep, **kwargs):
+    """O coletor automático pode chegar no minuto em que a emissão já fechou."""
+    now = clock()
+    remaining = next_slot(now) - now
+    if remaining <= MIN:
+        # Nenhuma fonte foi consultada. Recalcular tudo na janela seguinte.
+        pause(remaining.total_seconds())
+    return issue(folder, cache, clock=clock, **kwargs)
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--store', type=Path, required=True)
@@ -559,7 +569,7 @@ def main():
     if args.freeze:
         if args.cache is None:
             cli.error('Informe --cache para a captura')
-        print(issue(args.store, args.cache, goes=goes_rain.frames if args.goes else None))
+        print(capture(args.store, args.cache, goes=goes_rain.frames if args.goes else None))
     if args.output:
         result = report(args.store, s.now(), args.data)
         atomic(args.output/'nowcast.json', encode(result))

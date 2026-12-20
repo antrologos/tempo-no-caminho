@@ -140,6 +140,29 @@ class ImmediateTests(TestCase):
         self.assertEqual((result['issues'], result['slots'], result['missing_slots']), (2, 3, 1))
         self.assertEqual(n.report(self.folder, NOW+60*M)['missing_slots'], 2)
 
+    def test_capture_in_closed_minute_waits_before_requesting_inputs(self):
+        now = [START + 14*M + n.timedelta(seconds=43)]
+        steps = []
+
+        def wait(seconds):
+            steps.append(seconds)
+            now[0] += n.timedelta(seconds=seconds)
+
+        def read():
+            steps.append('fetch')
+            return page(reading=now[0])
+
+        status = n.capture(self.folder, self.folder, clock=lambda: now[0], pause=wait,
+                           fetch=read, radar=None)
+        self.assertEqual(steps, [17, 'fetch'])
+        self.assertEqual(status, 'issued')
+        self.assertFalse(n.filename(self.folder, START+15*M).exists())
+        doc, = list(n.issued(self.folder, START, START+30*M))
+        self.assertEqual(n.utc(doc['start']), START+30*M)
+        self.assertEqual(n.utc(doc['decision']), START+15*M)
+        self.assertEqual(n.capture(self.folder, self.folder, clock=lambda: now[0], pause=self.fail,
+                                   fetch=self.fail), 'already_issued')
+
     def test_deadline_and_corrupt_record(self):
         self.assertEqual(self.issue(START+14*M), 'outside_window')
         times = iter([NOW, NOW, NOW, NOW, START+15*M])
