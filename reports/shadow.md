@@ -1,10 +1,10 @@
 # As correções melhoram as próximas previsões?
 
-Corte de 2026-12-20T14:44:50Z · Horários em UTC · Ensaio br-rain-v1.
+Corte de 2026-12-20T16:24:08Z · Horários em UTC · Ensaio br-rain-v1.
 
 **Os aplicativos continuam com as previsões originais.** As alternativas ficam registradas antes de cada hora. Um candidato só entra na comparação se houver medição correspondente.
 
-Há **2790** combinações de estação e hora aguardando o fim do intervalo. Uma estação pode contribuir em várias horas. Reedições da mesma hora não multiplicam os acertos.
+Há **4500** combinações de estação e hora aguardando o fim do intervalo. Uma estação pode contribuir em várias horas. Reedições da mesma hora não multiplicam os acertos.
 
 O treino usa somente informações anteriores à emissão. As linhas de treino nunca contam como acertos do ajuste que as usou.
 
