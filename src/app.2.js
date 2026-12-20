@@ -78,7 +78,7 @@ const intervalText = (a,b) => {
 const precipName = p => p?.solid ? 'precipitação' : 'chuva';
 // A chance de uma chuva forte é uma estimativa do conjunto, não um teto físico.
 function heavyReading(p){
-  if(p.past || p.solid) return '';
+  if(p.past || p.solid || p.googleRain) return '';
   if(p.wn){
     const range = p.data?.ranges?.[2];
     return range ? range.join('–') + '% de chance de pelo menos 6 mm em uma hora.' : '';
@@ -195,15 +195,17 @@ function buildVerdict(trip){
     S.pAnyNow = gt.pMax; S.pAnyLabel = 'maior chance em um trecho';
   } else if(et){
     chips.push({v:pct(et.pAny), l:'de chance de ' + precip + (firstIdx ? ' adiante' : ' na viagem') + ' nos cenários completos'});
-    chips.push({v:pct(et.pMod), l:'de chance de '+precip+' moderada ou mais forte (a partir de 2 mm em uma hora) nos cenários completos'});
+    // Mesmo que o Google omita todas as chances, seus volumes podem estar disponíveis.
+    const openIntensity = !ahead.some(p => p.googleRain);
+    if(openIntensity) chips.push({v:pct(et.pMod), l:'de chance de '+precip+' moderada ou mais forte (a partir de 2 mm em uma hora) nos cenários completos'});
     S.pAnyNow = et.pAny; S.pAnyLabel = precip + ' nos cenários completos';
     if(max && et.pAny < max.pop && pct(et.pAny) !== pct(max.pop)){
       sub += ' A chance local pode incluir cenários parciais e horários ou trechos próximos. O cálculo da viagem usa apenas cenários completos nas horas de passagem.';
     }
-    if(et.pHeavy >= 0.05) notes.push({ic:'rain-heavy', sign:true, html:'Há ' + pct(et.pHeavy) + ' de chance de '+precip+' forte ou muito forte (6 mm ou mais em uma hora) em algum trecho.'});
+    if(openIntensity && et.pHeavy >= 0.05) notes.push({ic:'rain-heavy', sign:true, html:'Há ' + pct(et.pHeavy) + ' de chance de '+precip+' forte ou muito forte (6 mm ou mais em uma hora) em algum trecho.'});
   }
 
-  const weakTail = ahead.find(p => !p.solid && p.src === 'app' && p.pop >= .3 && p.ens?.p6 === 0 &&
+  const weakTail = ahead.find(p => !p.googleRain && !p.solid && p.src === 'app' && p.pop >= .3 && p.ens?.p6 === 0 &&
     (p.regime === 'pancada' || p.thunder || p.pop >= .5));
   const strong = ahead.find(p => p.risks?.some(r => r.kind === 'rain' && r.level >= 3));
   if(strong && (!max || max.pop < .3)){
@@ -236,8 +238,9 @@ function buildVerdict(trip){
 
   if(ahead.some(p=>p.internalConflict))
     notes.push({ic:'info',sign:true,warning:true,html:'A chance e a intensidade informadas pelo Google divergem. Confira o volume e os avisos.'});
-  const dis = ahead.find(p => p.disagreement);
-  if(dis) notes.push({ic:'info', sign:true, warning:true, html:'As previsões divergem ' + esc(perto(pts,dis.i)) + ', ' + porVolta(dis.t) + '. Mantivemos os avisos de ambas as fontes.'});
+  if(ahead.some(p => p.rainFallback)) notes.push({ic:'info', warning:true, html:'O Open-Meteo completou a previsão onde o Google deixou de informar a chance ou o volume de chuva. Confira a fonte em cada trecho.'});
+  const dis = ahead.find(p => p.disagreement && !p.googleRain);
+  if(dis) notes.push({ic:'info', sign:true, warning:true, html:'As previsões divergem ' + esc(perto(pts,dis.i)) + ', ' + porVolta(dis.t) + '. Confira as fontes no trecho.'});
   if(S.goog?.partial && S.goog.routeId === S.routeId) notes.push({ic:'info', warning:true, html:'Faltaram horários na resposta do Google. Confira a fonte de cada trecho.'});
   if(S.goog && S.goog.routeId === S.routeId && S.goog.error) notes.push({ic:'info', html:'A consulta ao Google falhou. Consulte a cobertura e a fonte em cada trecho.'});
   if(S.goog && S.goog.routeId === S.routeId && S.goog.skip === 'longe') notes.push({ic:'info', html:'A previsão do Google só entra para viagens nos próximos ' + Goog.DAYS + ' dias.'});
@@ -353,7 +356,16 @@ function factsText(trip){
   /* de onde vieram os dados desta consulta */
   const G = S.goog && S.goog.routeId === S.routeId ? S.goog : null;
   const stops = S.demo ? '' : viaText(S.vias);
-  const src = S.demo ? '' : S.gOnly && !G?.pop ? ' Previsão principal sem cobertura. Aguardando os modelos abertos.' : S.gOnly ? `${stops} Rota: ${r.google ? 'Google Maps' : 'OpenStreetMap'}. Previsão: inclui dados meteorológicos do Google${S.wx.fog ? '; riscos complementares pelos modelos do Open-Meteo' : ''}.` : `${stops} Rota: ${r.google ? 'Google Maps' : 'OpenStreetMap'}. Previsão: Open-Meteo` + (G && G.pop ? '; inclui dados meteorológicos do Google.' : !Goog.getKey() ? '. Google desligado: não há chave guardada neste navegador.' : !Goog.allowed() ? '. Modo aberto em uso. O Google requer o mapa Google ativo.' : G && G.skip ? '. Google fora desta consulta.' : G && G.error ? '. Google sem resposta.' : '; aguardando o Google.');
+  const route = r.google ? 'Google Maps' : 'OpenStreetMap';
+  let src = '';
+  if(!S.demo){
+    if(S.gOnly && !G?.pop) src = ' Previsão principal sem cobertura. Aguardando os modelos abertos.';
+    else if(trip.prim === 'g')
+      src = stops + ' Rota pelo ' + route + '. Chance de ' + precipName(trip) + ' pelo Google' +
+        (S.wx.fog || S.wx.list.length ? ', com riscos complementares pelos modelos do Open-Meteo.' : '.');
+    else if(trip.prim === 'mix') src = stops + ' Rota pelo ' + route + '. Chance de ' + precipName(trip) + ' pelo Google ou Open-Meteo conforme o trecho.';
+    else src = stops + ' Rota pelo ' + route + '. Previsão do Open-Meteo' + (G?.pop ? ', com dados complementares do Google.' : !Goog.getKey() ? '. Google desligado. Não há chave guardada neste navegador.' : !Goog.allowed() ? '. O Google requer o mapa Google ativo.' : G?.skip ? '. Google fora desta consulta.' : G?.error ? '. Google sem resposta.' : '. Aguardando o Google.');
+  }
   return `${kmText(r.dist)} em ${durText(r.dur * trip.k)}${slack}. Saída ${dayLabel(trip.dep)} às ${hhmm(trip.dep)}, ${arr}. Fuso do aparelho · ${deviceZone()}.${src}`;
 }
 
@@ -421,7 +433,7 @@ function verdictSources(trip){
     lines.push('Dados recebidos do Open-Meteo — ' + parts.join(' · ') + '. A cobertura varia por hora e por trecho.');
   }
   if(open){
-    lines.push('O aplicativo combina as fontes disponíveis. Os testes do laboratório ainda não demonstraram que mudar os pesos melhora a previsão. A comparação com o WeatherNext 3 não muda o resultado.');
+    lines.push('A previsão aberta combina modelos com pesos fixos para cada antecedência. O teste entre a Weather API e o WeatherNext 3 não altera esses pesos.');
     lines.push(`A chance de ${precipName(trip)} vem das previsões abertas em ${open} de ${ahead.length} trechos. O volume estimado é o valor central entre os cenários com ${precipName(trip)}.`);
     if(trip.et) lines.push(`A estimativa da viagem considera apenas cenários que cobrem todo o percurso, nos pontos e horas de passagem. Entraram ${trip.et.n} simulações e ${trip.et.nDet} previsões detalhadas. O peso de cada previsão detalhada depende da antecedência até a saída. Como a seleção e os pesos podem mudar por trecho no cálculo local, a estimativa da viagem pode ser menor que a maior chance local.`);
     if(ahead.some(p => p.src === 'app' && p.ens)){
@@ -573,15 +585,14 @@ function renderReadout(){
   }else if(!p.past){
     if(p.partial) facts.unshift(['Cobertura','parcial']);
     if(p.gqpf != null && p.amtSource!=='Google') facts.push(['Google', amountText(p.gqpf) + ' mm ' + intervalText(p.googleFrom,p.googleTo)+' ('+rainIntensity(p,p.gqpf).toLowerCase()+')']);
-    if((p.conditional != null || p.ens) && p.from!==passStart(p.t)) facts.push(['Hora dos modelos',intervalText(passStart(p.t),passStart(p.t)+HOUR)]);
-    if(p.conditional != null) facts.push(['Modelos', 'Em metade dos cenários com ' + precipName(p) + ', até ' + amountText(p.conditional) + ' mm em uma hora.' + (p.ens?.wetQ90 != null ? ' Em 9 de cada 10, até ' + amountText(p.ens.wetQ90) + ' mm.' : '')]);
-    if(p.src === 'g' && p.popApp != null) facts.push(['Modelos',openChanceText(p)+' '+intervalText(passStart(p.t),passStart(p.t)+HOUR)]);
+    if(!p.googleRain && (p.conditional != null || p.ens) && p.from!==passStart(p.t)) facts.push(['Hora dos modelos',intervalText(passStart(p.t),passStart(p.t)+HOUR)]);
+    if(!p.googleRain && p.conditional != null) facts.push(['Modelos', 'Em metade dos cenários com ' + precipName(p) + ', até ' + amountText(p.conditional) + ' mm em uma hora.' + (p.ens?.wetQ90 != null ? ' Em 9 de cada 10, até ' + amountText(p.ens.wetQ90) + ' mm.' : '')]);
     if(p.src !== 'g' && gg && gg.pop != null) facts.push(['Google',pct(gg.pop) + ' de chance de ' + precipName(p)+' '+intervalText(p.googleFrom,p.googleTo)]);
     if(p.th != null) facts.push(['Trovoada',nf(p.th) + '% pelo Google']);
     if(p.lowVis) facts.unshift(['Atenção','visibilidade de ' + visText(p.vis) + ' (' + p.visSource + ')']);
     if(p.internalConflict) facts.push(['Atenção','a chance e a intensidade do Google divergem']);
     else if(rainConflict(p)) facts.push(['Atenção','há indicação de chuva, apesar da probabilidade zero.']);
-    if(p.disagreement) facts.push(['Fontes','há divergência entre as previsões']);
+    if(p.disagreement && !p.googleRain) facts.push(['Fontes','há divergência entre as previsões']);
   }
   if(k >= 2 && p.regime === 'pancada'){
     const rw = riskWindow(i, p.t);
@@ -666,6 +677,13 @@ function rainScale(...series){
   const ticks=Math.max(3,Math.ceil(peak*1.04/step));
   return {step,ticks,ymax:ticks*step};
 }
+// Valor central, percentil 90 e linha de referência para a vista selecionada.
+function chartVolumes(p, wn){
+  if(p.past) return [null, null, null];
+  if(wn) return [p.data?.mm[2], p.data?.mm[3], p.data?.mm[0]];
+  if(p.googleRain) return [null, null, p.gqpf];
+  return [p.conditional, p.ens?.wetQ90, p.gqpf];
+}
 function renderRuler(){
   const trip = typeof displayTrip === 'function' ? displayTrip() : S.trip;
   const el = $('#ruler-chart'), pts = trip.pts, n = pts.length, wn = !!trip.wn;
@@ -707,14 +725,12 @@ function renderRuler(){
   const xb = i => i<n-1 ? f1(X((pts[i].t+pts[i+1].t)/2) - gap/2) : L+pw;
   const bwid = i => Math.max(1, f1(xb(i) - xa(i)));
 
-  // No WeatherNext, os percentis incluem os cenários sem chuva.
-  const vals = pts.map(p => p.past ? null : wn ? p.data?.mm[2] : p.conditional);
-  const tops = pts.map(p => p.past ? null : wn ? p.data?.mm[3] : p.ens?.wetQ90);
-  const lineVol = pts.map(p => p.past ? null : wn ? p.data?.mm[0] : p.gqpf);
+  const columns = pts.map(p => chartVolumes(p, wn));
+  const vals = columns.map(c => c[0]), tops = columns.map(c => c[1]), lineVol = columns.map(c => c[2]);
   const hasVol = lineVol.some(v => v != null), hasMedian = vals.some(v => v != null);
   const hasOpen = !wn && pts.some(p => p.src === 'app'), hasGoogle = !wn && pts.some(p => p.src === 'g');
   const hasUpper = tops.some(v => v != null);
-  const byStrength = !wn && !hasGoogle && pts.some(p=>!p.past && p.ens);
+  const byStrength = !wn && !hasGoogle && !pts.some(p=>p.googleRain) && pts.some(p=>!p.past && p.ens);
   const noVolume = (p,i)=>vals[i]==null && lineVol[i]==null && tops[i]==null && !noWetCase(p);
   const {step,ticks,ymax} = rainScale(tops,vals,lineVol);
   const Y = v => f1(bot - Math.min(v, ymax) / ymax * ph);
@@ -734,13 +750,12 @@ function renderRuler(){
 
   /* Chance de precipitação. O WeatherNext permite estimar somente uma faixa por limiar. */
   {
-    /* com o Google como fonte principal, as barras são a chance dele e a linha tracejada é a do conjunto de modelos */
+    /* Com o Google como fonte principal, a segunda fonte fica em Comparar previsões. */
     const gMode = hasGoogle;
-    const gLine = !wn && (gMode ? pts.some(p => p.src === 'g' && !loneOpen(p) && p.popApp != null) : pts.some((p, i) => !p.past && Goog.at(i, p.t)?.pop != null));
-    const gDash = gMode ? ' stroke-dasharray="5 3"' : '';
+    const gLine = !wn && !gMode && pts.some((p, i) => !p.past && Goog.at(i, p.t)?.pop != null);
     g += title(1,titleA,'Chance de '+precipName(trip)+' (%)');
     /* a linha do Google, explicada na ponta direita do título */
-    if(gLine) g += `<line x1="${L + pw - (gMode ? 66 : 58)}" x2="${L + pw - (gMode ? 50 : 46)}" y1="${titleA - 4}" y2="${titleA - 4}" stroke="${cssVar('--ink')}" stroke-width="2"${gDash}/><text class="s" x="${L + pw}" y="${titleA}" text-anchor="end">${gMode ? 'modelos' : 'Google'}</text>`;
+    if(gLine) g += `<line x1="${L + pw - 58}" x2="${L + pw - 46}" y1="${titleA - 4}" y2="${titleA - 4}" stroke="${cssVar('--ink')}" stroke-width="2"/><text class="s" x="${L + pw}" y="${titleA}" text-anchor="end">Google</text>`;
     [0, 0.5, 1].forEach(v => {
       const yy = Math.round(baseA - v * hA) + 0.5;
       g += `<line class="${v ? 'grid' : 'base'}" x1="${L}" x2="${L + pw}" y1="${yy}" y2="${yy}"/><text x="${L - 7}" y="${yy + 4}" text-anchor="end">${v * 100}%</text>`;
@@ -761,18 +776,18 @@ function renderRuler(){
       if(p.past || p.pop == null){ g += missing(i,topA,hA); continue; }
       /* a chance do Google é uma série só: usa o azul médio, que se destaca do fundo nos dois temas; o azul pálido fica para "qualquer chuva" do conjunto */
       g += bar(i, p.pop, p.src === 'g' ? r2 : r1);
-      if(p.ens && !gMode) g += bar(i, p.ens.p2, r2) + bar(i, p.ens.p6, r3);
+      if(p.ens && byStrength) g += bar(i, p.ens.p2, r2) + bar(i, p.ens.p6, r3);
     }
     if(!hasPop) g+=empty('Chance indisponível',topA+hA/2);
-    /* a outra fonte, como linha por cima das barras: os modelos (tracejada) quando o Google é a principal; senão, o Google */
+    /* Na previsão aberta, a linha opcional do Google permanece identificada. */
     let gd = '', pen = false;
     if(gLine) pts.forEach((p, i) => {
-      const lv = p.past ? null : gMode ? (p.src === 'g' && !loneOpen(p) ? p.popApp : null) : (q => q ? q.pop : null)(Goog.at(i, p.t));
+      const lv = p.past ? null : Goog.at(i, p.t)?.pop;
       if(lv == null){ pen = false; return; }
       gd += (pen ? 'L' : 'M') + f1(clamp(X(p.t), L, L + pw)) + ' ' + f1(baseA - lv * hA);
       pen = true;
     });
-    if(gd) g += `<path d="${gd}" fill="none" stroke="${cssVar('--surface')}" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/><path d="${gd}" fill="none" stroke="${cssVar('--ink')}" stroke-width="${gMode ? 1.6 : 2}"${gDash} stroke-linejoin="round" stroke-linecap="round"/>`;
+    if(gd) g += `<path d="${gd}" fill="none" stroke="${cssVar('--surface')}" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/><path d="${gd}" fill="none" stroke="${cssVar('--ink')}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
   }
 
   /* Volumes de uma hora. Barras condicionadas do conjunto e série horária do Google são distintas. */
@@ -919,7 +934,6 @@ function renderRuler(){
   const chances=wn ? 'O azul claro indica a faixa de chance estimada. Por exemplo, de 50% a 75%. O modelo não informa uma porcentagem exata.' :
     (byStrength ? 'A altura total é a chance de chover. As partes mais escuras indicam a chance de chuva pelo menos moderada (2 mm ou mais) e pelo menos forte (6 mm ou mais). Essas chances já estão incluídas no total. Mesmo que nenhum cenário mostre chuva forte, uma pancada pode superar os volumes previstos.' :
     'Cada barra indica a chance naquele ponto e horário.')+
-    (hasGoogle && pts.some(p=>p.src==='g' && p.popApp!=null)?' A linha tracejada mostra a chance dos modelos abertos.':'')+
     (!hasGoogle && pts.some((p,i)=>!p.past && Goog.at(i,p.t)?.pop!=null)?' A linha mostra a chance do Google.':'')+
     (hasOpen && nEns && Calib.active()?' A chance dos modelos abertos inclui o ajuste experimental.':'');
   $('#rain-chance-key').innerHTML='<b>1 · Chance (%)</b> '+chances+

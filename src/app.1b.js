@@ -535,9 +535,9 @@ function pointRisks(p){
   if(p.lowVis) add('visibility', p.vis <= 1000 ? 3 : 2, 'Visibilidade reduzida (' + visText(p.vis) + ')', p.visSource, p.vis);
   if(p.fog) add('fog', 2, 'Neblina possível', p.fogBy.m ? 'Open-Meteo' : 'Google', p.fogBy);
   if(p.heat) add('heat', 2, 'Calor de ' + nf(Math.round(p.temp)) + ' °C', p.tempSource, p.temp);
-  // Exibir o sinal mais grave disponível. Um acumulado moderado de uma fonte
-  // não elimina o risco forte da outra. Não somar volumes ou probabilidades.
-  const openLevel = p.ens ? (p.ens.p6 >= 0.3 ? 3 : p.ens.p2 >= 0.3 ? 2 : 0) :
+  // Um volume válido do Google, inclusive zero, tem prioridade sobre a
+  // distribuição aberta nesse período. Os outros riscos continuam independentes.
+  const openLevel = p.googleRain ? 0 : p.ens ? (p.ens.p6 >= 0.3 ? 3 : p.ens.p2 >= 0.3 ? 2 : 0) :
     p.popApp >= 0.3 && p.conditional >= 2 ? (p.conditional >= 6 ? 3 : 2) : 0;
   const googleLevel = p.gqpf >= 6 ? 3 : p.gqpf >= 2 ? 2 : 0;
   if(googleLevel && googleLevel >= openLevel) add('rain', googleLevel, nf(p.gqpf, 1) + ' mm previstos em uma hora', 'Google', p.gqpf);
@@ -649,6 +649,10 @@ function computeTrip(dep){
     const usePop = !!(useG && gq && validPop(gq.pop));
     const pop = usePop ? gq.pop : (popApp ?? (gq && validPop(gq.pop) ? gq.pop : null));
     const gqpf = gq && Number.isFinite(gq.qpf) && gq.qpf >= 0 ? gq.qpf : null;
+    const googleRain = useG && gqpf != null;
+    // A consulta complementar de neblina também traz códigos de chuva.
+    // O código forte do próprio Google continua válido mesmo com poucos mm.
+    if(googleRain) heavySignal = null;
     const th = gq && Number.isFinite(gq.th) && gq.th >= 0 && gq.th <= 100 ? gq.th : null;
     const thunderG = !!(gq && (th >= 40 || /THUNDER/.test(gq.type || '')));
     const thunderSource = thunderG ? 'Google' : 'Open-Meteo';
@@ -675,14 +679,14 @@ function computeTrip(dep){
     const hi = googleAmount ? gqpf : (ens ? ens.wetQ90 : (wetHR.length ? Math.max(...wetHR) : null));
     const amtSource = amt == null ? null : googleAmount ? 'Google' : open;
     /* os modelos principais ainda podem destoar do conjunto: 2 = pico mais forte; 1 = chuva onde o conjunto dá pouca chance */
-    const hrMore = (!ens || !n) ? 0 : (klass >= 2 && max >= WET && hi != null && catOf(max) > catOf(hi)) ? 2 : (!gq && klass < 2 && wetHR.length * 2 >= n) ? 1 : 0;
+    const hrMore = (googleRain || !ens || !n) ? 0 : (klass >= 2 && max >= WET && hi != null && catOf(max) > catOf(hi)) ? 2 : (!gq && klass < 2 && wetHR.length * 2 >= n) ? 1 : 0;
     /* tipo de chuva: pancada (convectiva, localizada) ou contínua (de frente, espalhada).
        Vem da parte da chuva que os modelos atribuem a pancadas e, na falta dela, da energia para tempestades (CAPE). */
     let regime = null;
     if(klass >= 1 && !solid){
-      if(sumP > 0){ const fc = sumS / sumP; regime = fc >= 0.6 ? 'pancada' : fc <= 0.3 ? 'continua' : 'mista'; }
-      else if(cape != null && cape >= 800) regime = 'pancada';
-      /* sem os modelos, o tipo de chuva vem da descrição do Google: pancadas e trovoadas são chuva isolada */
+      if(!googleRain && sumP > 0){ const fc = sumS / sumP; regime = fc >= 0.6 ? 'pancada' : fc <= 0.3 ? 'continua' : 'mista'; }
+      else if(!googleRain && cape != null && cape >= 800) regime = 'pancada';
+      /* No modo Google, a descrição de pancadas vem da mesma fonte do volume. */
       if(!regime && gq && gq.type) regime = /SHOWER|THUNDER/.test(gq.type) ? 'pancada' : /RAIN/.test(gq.type) ? 'continua' : null;
     }
 
@@ -700,6 +704,7 @@ function computeTrip(dep){
       ...phase, solid, speed, speedSource, windPeak, speedAlert: speed >= md.gust, gustAlert: gust >= md.gust,
       wind: windPeak >= md.gust, heat: md.heat != null && temp != null && temp >= md.heat,
       ens, pop, popApp, src: pop == null ? null : (usePop || popApp == null) ? 'g' : 'app', gqpf, klass, amt, amtSource, conditional,
+      googleRain, rainFallback: useG && ((!usePop && popApp != null) || (!googleRain && conditional != null)),
       catIf: catOf(amt), hi, hrMore, regime, shower: regime === 'pancada' && klass >= 2,
       googleFrom, googleTo, thunderCode: thunder || null,
       googleAt: gq && gq.when, modelsAt: S.wx.fetchedAt || S.wx.fog?.fetchedAt || S.wxAt,

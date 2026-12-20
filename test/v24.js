@@ -25,6 +25,27 @@ const st = p => p.evaluate(() => { const { S } = window.__tempoNoCaminho; const 
     await p.evaluate(() => { document.querySelector('#drawer').hidden = false; }); await p.selectOption('#pref-prim', 'app'); await p.waitForTimeout(5000); await p.evaluate(() => { document.querySelector('#drawer').hidden = true; });
     await p.waitForFunction(() => window.__tempoNoCaminho.S.trip.prim === 'app', null, {timeout:10000});
     const s2 = await st(p); assert.equal(s2.prim, 'app'); console.log('PEDI OS MODELOS', JSON.stringify({ gOnly: s2.gOnly, prim: s2.prim, chips: s2.chips, modelosOculto: s2.modelosOculto }), '| previsão Open-Meteo agora:', n(/open-meteo.*start_date/));
+    // Voltar à fonte Google com os dois conjuntos já carregados. A comparação
+    // continua acessível sem lançar o volume alternativo no gráfico principal.
+    await p.evaluate(() => { document.querySelector('#drawer').hidden = false; });
+    await p.selectOption('#pref-prim','g');
+    await p.evaluate(() => { document.querySelector('#drawer').hidden = true; });
+    await p.waitForFunction(()=>window.__tempoNoCaminho.S.trip.pts.every(q=>q.googleRain && q.src==='g'));
+    await p.locator('#ruler-chart').press('Home');
+    const main = await p.evaluate(()=>({
+      openLoaded:window.__tempoNoCaminho.S.trip.pts.some(q=>q.popApp!=null && q.conditional!=null),
+      compare:document.querySelector('#readout .compare-hour')?.textContent,
+      labels:[...document.querySelectorAll('#ruler-chart text.s')].map(e=>e.textContent),
+      chance:document.querySelector('#rain-chance-key').textContent,
+      volume:document.querySelector('#rain-volume-key').textContent
+    }));
+    assert(main.openLoaded);
+    assert.match(main.compare,/Open-Meteo.*Google Weather/);
+    assert.ok(main.labels.includes('Google'));
+    assert.ok(!main.labels.some(label=>['modelos','se chover','9 em 10'].includes(label)));
+    assert.doesNotMatch(main.chance,/tracejada/);
+    assert.match(main.volume,/Google/);
+    assert.doesNotMatch(main.volume,/cenários/);
   } catch (e) { process.exitCode = 1; console.log('FALHA', e.message.slice(0, 300)); await p.screenshot({ path: 'shots/v47-fail.png' }); }
   console.log('erros:', errs(o)); await o.browser.close();
   assert.deepEqual(o.log.errors.filter(s => s.startsWith('pageerror:')), []);

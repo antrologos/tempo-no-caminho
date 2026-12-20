@@ -4,9 +4,9 @@ Previsão do tempo ao longo de um trajeto. Você informa de onde sai, para onde 
 
 É um app de página única, que roda inteiro no navegador. Não tem servidor próprio nem cadastro.
 
-[Qualidade da previsão de chuva nos dois aplicativos](lab/BALANCO.md) · Resultados, limites e histórico dos testes.
+[Google Weather API e WeatherNext 3 · placar de chuva](https://github.com/antrologos/tempo-no-caminho/tree/lab-google) · [Método](lab/PRODUTOS.md) · [Estudos anteriores](lab/BALANCO.md)
 
-## [Tempo no Caminho 5.16.2](https://antrologos.github.io/tempo-no-caminho/) · [Tempo no Ponto](https://antrologos.github.io/tempo-no-ponto/)
+## [Tempo no Caminho 5.16.3](https://antrologos.github.io/tempo-no-caminho/) · [Tempo no Ponto](https://antrologos.github.io/tempo-no-ponto/)
 
 São dois aplicativos instaláveis, com ícones, identificadores e caches próprios. O navegador pode aproveitar a permissão de localização e a chave do Google no mesmo perfil. Viagens, favoritos, consultas, preferências e dados offline de cada aplicativo ficam separados.
 
@@ -17,6 +17,10 @@ São dois aplicativos instaláveis, com ícones, identificadores e caches própr
 3. Se o Android abrir links no Caminho antigo, você também pode entrar em **Configurações → Aplicativos → No caminho → Abrir por padrão** e desativar **Abrir links compatíveis**, quando essa opção existir. Isso afeta também links do Caminho. Não é necessário limpar os dados do site.
 
 Para outros navegadores, [abra o instalador](https://antrologos.github.io/tempo-no-ponto/instalar.html). No iPhone, use **Safari → Compartilhar → Adicionar à Tela de Início**.
+
+### O que mudou na versão 5.16.3
+
+Na opção Google, o volume da Weather API determina a intensidade da chuva naquela hora, inclusive quando prevê zero. A segunda fonte continua disponível para comparação. Quando algum dado falta, a tela identifica a complementação. Alertas oficiais e outros perigos continuam independentes.
 
 ### O que mudou na versão 5.16.2
 
@@ -93,7 +97,7 @@ O aplicativo permanece experimental. Considere o trecho, o intervalo de validade
 
 - **Raios.** Se o boletim atrasar, o app aberto consulta o satélite GOES-19 diretamente pela NOAA. O aparelho filtra o trecho dos próximos 30 minutos. Uma coleta parcial pode perder relâmpagos. Em **Detalhe da consulta**, você pode ampliar a amostra ou desativar a consulta de atividade elétrica.
 - **Visibilidade.** Com a opção ligada, o app também pode buscar boletins de aeroportos da Iowa State University no Brasil e no exterior. A atualização continua no planejamento de uma viagem próxima. Durante o acompanhamento, a comparação pausa quando o GPS perde a posição.
-- **Coleta automática.** O laboratório também verifica se é preciso renovar os boletins. Uma fonte indisponível mantém o último arquivo válido com a hora original. O celular rejeita medições vencidas. Essas consultas não usam unidades do Open-Meteo.
+- **Coleta automática.** As medições têm rotinas próprias. O celular confere a idade dos boletins e descarta dados vencidos.
 
 ### O que mudou na versão 5.11
 
@@ -174,7 +178,7 @@ O aplicativo permanece experimental. Considere o trecho, o intervalo de validade
 - A maior chance por ponto do Google e a probabilidade de pegar chuva em algum trecho do conjunto aberto têm significados diferentes. A segunda exige cenários completos. O gráfico de saída compara probabilidades, sem converter chances horárias em minutos de chuva.
 - O volume do Google é o acumulado informado para o intervalo. O valor condicional dos modelos abertos descreve os cenários com chuva. Os dois ficam separados.
 - O diário opcional permite conferir os trechos com os próprios relatos. A atualização remove registros restritos do Google e desativa o antigo ajuste por imagem de satélite. Quando é possível separar os dados abertos, a migração os mantém no aparelho. Observações legadas ficam fora do novo cálculo de Brier.
-- Os [testes do laboratório](lab/README.md) funcionam mesmo com o aplicativo fechado. A coleta cobre 30 pontos em dez corredores e 150 locais de instrumentos, com 50 estações do INMET e 100 pluviômetros do Cemaden. O painel complementar de 60 pluviômetros recebe uma rodada diária de previsões simples quando há cota. O arquivo da NOAA complementa horas ausentes. O [relatório de avaliação](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/latest.json) e o [histórico](https://github.com/antrologos/tempo-no-caminho/tree/lab-open-data/data) são públicos. O painel usa apenas referências fixas e fontes independentes da chave do celular.
+- O [placar](https://github.com/antrologos/tempo-no-caminho/tree/lab-google) compara somente Google Weather API e WeatherNext 3 com chuva medida nos mesmos cinco locais e turnos. [Como é feita a comparação](lab/PRODUTOS.md). Os ensaios anteriores de modelos abertos e calibração foram suspensos em 20/12/2026. As medições de estações e aeroportos continuam em rotinas próprias.
 
 ### Modelos e limites da avaliação
 
@@ -184,7 +188,7 @@ O [protocolo científico](lab/science/README.md) compara referências individuai
 
 ### Qual previsão aparece na viagem?
 
-Com a chave pessoal, os serviços habilitados, o mapa do Google ativo e dados disponíveis, a opção padrão prioriza a previsão horária da Weather API. O usuário pode escolher a previsão aberta. O Google [anunciou a integração do WeatherNext 3](https://blog.google/innovation-and-ai/models-and-research/google-deepmind/introducing-weathernext-3/) à Weather API. Segundo a [documentação do serviço](https://developers.google.com/maps/documentation/weather/faq), o produto combina fontes. A resposta não informa o modelo que gerou cada número. O padrão da interface não representa uma classificação de precisão.
+Com a chave pessoal, os serviços habilitados, o mapa do Google ativo e dados disponíveis, a opção padrão prioriza a previsão horária da Weather API. O usuário pode escolher a previsão aberta. O Google [anunciou a integração do WeatherNext 3](https://blog.google/innovation-and-ai/models-and-research/google-deepmind/introducing-weathernext-3/) à Weather API. Segundo a [documentação do serviço](https://developers.google.com/maps/documentation/weather/faq), o produto combina fontes. A resposta não informa o modelo que gerou cada número. O padrão da interface não representa uma classificação de precisão. Desde a versão 5.16.3, quando o Google é a fonte selecionada e informa o volume da hora, inclusive zero, os modelos abertos não elevam a intensidade do aviso de chuva. Dados ausentes podem receber complemento identificado. Os alertas oficiais e outros perigos, como neblina e trovoadas, continuam independentes.
 
 A avaliação do laboratório usa estações fixas. Os modelos abertos, a previsão com a chave pessoal e o resumo experimental não foram validados lado a lado nas mesmas viagens brasileiras. Acertar temperatura em uma região é uma tarefa diferente de detectar uma pancada forte em uma serra na hora de passagem. Antes de mudar a fonte principal, seriam necessárias previsões registradas antes dos eventos, observações comparáveis e ganhos repetidos para chuva, intensidade, eventos perdidos e falsos avisos.
 

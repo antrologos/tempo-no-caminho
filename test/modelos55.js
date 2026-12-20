@@ -95,16 +95,23 @@ async function check(){
   assert.equal(partial.pts[0].conditional,2);
   assert.equal(partial.et.pHeavy,.3);
 
-  // Fuso com meia hora e previsão moderada do Google: manter a fonte do alerta mais forte.
+  // O Google prevê chuva moderada em fuso com meia hora. O alerta segue sua intensidade e seu intervalo.
   const from=t-HOUR/2, goog={pop:.6,qpf:2,start:from,end:from+HOUR,when:t,gust:88};
   Goog.at=(_,at)=>from<=at && at<from+HOUR ? goog : null;
   const mixed=computeTrip(t).pts[0], rain=mixed.risks.find(r=>r.kind==='rain');
   assert.equal(mixed.amt,2);
   assert.equal(mixed.src,'g');
-  assert.equal(rain.source,'Open-Meteo');
-  assert.equal(rain.evidence,.3);
-  assert.equal(rain.level,3);
-  assert.equal(rain.from,t);
+  assert.equal(rain.source,'Google');
+  assert.equal(rain.evidence,2);
+  assert.equal(rain.level,2);
+  assert.equal(rain.from,from);
+  assert.equal(rain.to,from+HOUR);
+  assert.equal(mixed.ens.p6,.3); // continua disponível para a comparação explícita
+  goog.qpf=null;
+  const fallback=computeTrip(t).pts[0].risks.find(r=>r.kind==='rain');
+  assert.equal(fallback.source,'Open-Meteo');
+  assert.equal(fallback.level,3);
+  assert.equal(fallback.from,t);
   assert.equal(mixed.risks.find(r=>r.kind==='wind').from,from);
   assert.deepEqual(riskWindow(0,t),{from,to:from+HOUR,hours:1});
   goog.qpf=12;

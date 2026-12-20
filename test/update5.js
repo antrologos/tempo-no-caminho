@@ -46,7 +46,7 @@ const server = http.createServer((req,res) => {
     assert.equal(await cached(),true);
     latest = true;
     const check = await page.evaluate(()=>window.__tempoNoCaminho.Updater.check());
-    assert(check.has); assert.equal(check.latest,'5.16.2');
+    assert(check.has); assert.equal(check.latest,'5.16.3');
     await page.evaluate(()=>{ void window.__tempoNoCaminho.Updater.apply(); });
     await page.waitForFunction(v=>document.querySelector('meta[name="app-version"]')?.content===v,check.latest);
     // O documento novo pode abrir antes de o evento activate concluir a limpeza.
@@ -54,10 +54,10 @@ const server = http.createServer((req,res) => {
     let keys;
     do{
       keys=await page.evaluate(()=>caches.keys());
-      if(keys.includes('tnc-v41-app') && !keys.some(k=>k.startsWith(oldCache+'-'))) break;
+      if(keys.includes('tnc-v42-app') && !keys.some(k=>k.startsWith(oldCache+'-'))) break;
       await page.waitForTimeout(100);
     }while(Date.now()<deadline);
-    assert.ok(keys.includes('tnc-v41-app') && !keys.some(k=>k.startsWith(oldCache+'-')),keys.join(', '));
+    assert.ok(keys.includes('tnc-v42-app') && !keys.some(k=>k.startsWith(oldCache+'-')),keys.join(', '));
     assert.equal(await cached(),false);
     assert.deepEqual(await page.evaluate(()=>['tnc-gkey','tempo-no-caminho:viagens','tnc-conf-v1'].map(k=>localStorage.getItem(k))),['key-test',saved,null]);
     assert.equal(await page.evaluate(()=>localStorage.getItem('tnc-lugares-v1')),places);
@@ -67,6 +67,8 @@ const server = http.createServer((req,res) => {
     assert.equal(await link.getAttribute('href'), 'https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/coverage.md');
     assert.match(await page.locator('#coverage-sec p').first().textContent(), /experimental.*disponibilidade/);
     assert.equal(await page.locator('#coverage-sec a[href$="/world.md"]').count(),1);
+    assert.equal(await page.locator('#about a[href$="/tree/lab-google"]').count(),1);
+    assert.match(await page.locator('#about').textContent(),/cinco locais com pluviômetros.*mesmas 12 horas/);
     await ctx.setOffline(true);
     await page.reload({waitUntil:'domcontentloaded'});
     assert.equal(await version(),check.latest);

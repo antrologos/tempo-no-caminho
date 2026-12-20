@@ -2,13 +2,15 @@
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), assert = require('node:assert/strict');
 const source = name => fs.readFileSync(path.join(__dirname,'../src/app.'+name+'.js'),'utf8');
-const base=source('1');
+const base=source('1'), live=source('3');
 const run=new Function('assert',[
   fs.readFileSync(path.join(__dirname,'../src/rain-guide.js'),'utf8'),
   base.slice(base.indexOf('const MIN'),base.indexOf('const measureCtx')),
   base.slice(base.indexOf('const MODELS'),base.indexOf('const API =')),
   base.slice(base.indexOf('function valueAt(')),
-  'const navigator={onLine:true}, API={}, Prefs={get:()=>({prim:"g"})};',
+  'let prim="g", signals; const navigator={onLine:true}, API={}, Prefs={get:()=>({prim})};',
+  'const Short={alerts:()=>["Aviso oficial"]}, signal=events=>{signals=events;};',
+  live.slice(live.indexOf('  function warnings(pts'),live.indexOf('  function offPlan(now)')),
   'let S, Calib, Goog, Traf, GMap, WNChart;',source('1b'),source('2'),
   '('+check.toString()+')()'
 ].join('\n'));
@@ -25,7 +27,7 @@ function check(){
       wx:emptyWx(),wxAt:dep,extra:{},places:[],demo:false};
     Calib={active:()=>null,current:()=>null,thr:()=>WET};
     Goog={at:()=>null,getKey:()=>true,allowed:()=>true};
-    Traf={has:()=>false}; GMap={failed:()=>false};
+    Traf={has:()=>false,at:()=>null}; GMap={failed:()=>false};
     S.wx.list=MODELS.slice(0,b?2:1);
     S.wx.models[MODELS[0].id]=a;
     if(b) S.wx.models[MODELS[1].id]=b;
@@ -109,5 +111,66 @@ function check(){
   assert.equal(rainComparison({...p,past:true},gg,false),'');
   assert.match(heavyReading({wn:true,data:{ranges:[null,null,[0,10]]}}),/0–10%/);
   assert.equal(heavyReading({wn:true,data:null}),'');
+  // A consulta secundária não muda o sinal principal, mesmo com códigos fortes e pico aberto.
+  init(series(18,82),series(20,65));
+  Goog.at=()=>gg;
+  Object.assign(gg,{qpf:0,pop:0,type:'CLEAR'});
+  p=point();
+  assert.ok(p.ens.p6>=.3);
+  assert.equal(p.pop,0);
+  assert.equal(p.amt,0);
+  assert.equal(p.rainFallback,false);
+  assert.deepEqual(chartVolumes(p,false),[null,null,0]);
+  // O gráfico independente mantém seus percentis, mesmo se a viagem tiver dados do Google.
+  const wnPoint={...p,data:{mm:[2.8,0,1.8,5.1]}};
+  assert.deepEqual(chartVolumes(wnPoint,true),[1.8,5.1,2.8]);
+  assert.deepEqual(chartVolumes({...wnPoint,past:true},true),[null,null,null]);
+  assert.equal(rain(p).length,0);
+  assert.equal(heavyReading(p),'');
+  assert.match(buildVerdict(S.trip).head,/baixa/);
+  assert.match(rainComparison(p,gg,true),/Open-Meteo.*Google Weather/);
+  assert.deepEqual(warnings([p],0,dep),['Aviso oficial']);
+  assert.deepEqual(signals,[]);
+  Object.assign(gg,{qpf:.2,pop:.6,type:'RAIN_SHOWERS'});
+  p=point();
+  assert.equal(p.regime,'pancada');
+  assert.equal(p.hrMore,0);
+  assert.equal(rain(p).length,0);
+  assert.equal(buildVerdict(S.trip).alerts.filter(a=>a.ic==='rain-heavy').length,0);
+  gg.pop=null;
+  p=point();
+  assert.equal(p.src,'app');
+  assert.equal(p.amt,.2);
+  assert.equal(p.amtSource,'Google');
+  assert.equal(rain(p).length,0);
+  assert.ok(S.trip.et.pHeavy>=.3);
+  assert.ok(!buildVerdict(S.trip).notes.some(x=>x.ic==='rain-heavy'));
+  assert.ok(!buildVerdict(S.trip).chips.some(x=>x.l.includes('moderada')));
+  gg.pop=.6;
+  // Se falta o acumulado, o app usa a reserva e identifica o dado ausente.
+  gg.qpf=null;
+  p=point();
+  assert.equal(p.src,'g');
+  assert.equal(p.rainFallback,true);
+  assert.equal(p.amtSource,'Open-Meteo');
+  assert.equal(rain(p)[0].source,'Open-Meteo');
+  assert.ok(buildVerdict(S.trip).notes.some(x=>x.html.includes('Open-Meteo completou')));
+  gg.qpf=1;
+  prim='app';
+  p=point();
+  assert.equal(p.src,'app');
+  assert.equal(rain(p)[0].source,'Open-Meteo');
+  // Mesmo a leitura leve de neblina pode incluir códigos 65 ou 82. Outros perigos permanecem.
+  prim='g';
+  const models=S.wx.models;
+  S.wx=emptyWx();
+  S.wx.fog={list:MODELS.slice(0,2),models};
+  models[MODELS[1].id]=series(null,95);
+  p=point();
+  assert.equal(rain(p).length,0);
+  assert.equal(p.thunder,true);
+  assert.ok(warnings([p],0,dep).includes('Aviso oficial'));
+  assert.deepEqual(signals.map(s=>s.kind),['thunder']);
+
 }
 console.log('OK · intensidade, zeros, divergência, hora exata e comparação local.');
