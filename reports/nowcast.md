@@ -2,9 +2,9 @@
 
 Ensaio experimental sem uso nos aplicativos. Horários em UTC.
 
-De 2026-12-13T17:51:00Z até 2026-12-20T17:51:00Z. Emissões registradas · 2.
+De 2026-12-13T19:44:43Z até 2026-12-20T19:44:43Z. Emissões registradas · 2.
 
-Desde 2026-12-20T17:45:00Z, faltaram 0 de 2 janelas. O placar considera só janelas emitidas.
+Desde 2026-12-20T17:45:00Z, faltaram 6 de 8 janelas. O placar considera só janelas emitidas.
 
 Rodadas com dados disponíveis para o ensaio, antes de validar cada ponto.
 
@@ -37,9 +37,21 @@ Referência da combinação · persistência dos últimos 15 minutos do pluviôm
 
 | Min | Teste | Medidos / encerrados | Previsões | Pares | Erro absoluto médio (mm) | Acertos de chuva | Falsos sinais | Perdas |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|
-| 15 | Combinação | 0 / 0 | 0 | 0 | — | — | — | — |
-| 30 | Combinação | 0 / 0 | 0 | 0 | — | — | — | — |
-| 60 | Combinação | 0 / 0 | 0 | 0 | — | — | — | — |
+| 15 | Combinação | 0 / 16 | 0 | 0 | — | — | — | — |
+| 30 | Combinação | 0 / 16 | 0 | 0 | — | — | — | — |
+| 60 | Combinação | 0 / 16 | 0 | 0 | — | — | — | — |
 | 120 | Combinação | 0 / 0 | 0 | 0 | — | — | — | — |
+
+## Chuva forte em cada uma das duas próximas horas
+
+Emissões com o teste forte-2h-v1 · 0. Cada hora exige pelo menos 6 mm. A segunda hora começa 60 minutos após o início da primeira. Os sinais são experimentais.
+
+| Painel | Hora | Medições / encerradas | Pares com sinal calculado | Acertos | Falsos | Perdas | Fortes sem previsão |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Blumenau | 1 | 0 / 0 | 0 | — | — | — | 0 |
+| Blumenau | 2 | 0 / 0 | 0 | — | — | — | 0 |
+
+O [JSON](nowcast.json) detalha a comparação com a persistência e a contribuição das fontes em `short_storm`. O recorte `by_previous_hour` separa as horas com e sem chuva anterior e as sem medição anterior, somente após a emissão. [Método e limites](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/SHORT_STORM.md)
+
 
 As janelas se sobrepõem e os bairros são próximos. A contagem de pares não representa tempestades independentes. [Método e limites](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/IMEDIATO.md)
