@@ -9,6 +9,9 @@ import json
 from math import atan2, degrees
 from pathlib import Path
 import re
+import ssl
+from time import sleep
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
@@ -42,13 +45,47 @@ FAILURES = (OSError, HTTPException, ValueError, KeyError, TypeError, IndexError,
             AttributeError, OverflowError, RuntimeError, ImportError)
 
 
+BLU_FAILURES = {
+    'timeout': 'tempo de resposta excedido',
+    'network': 'conexão indisponível',
+    'tls': 'falha na conexão segura',
+    'http': 'erro HTTP',
+    'rejected': 'acesso recusado',
+    'format': 'página incompatível',
+    'empty': 'nenhuma leitura recente válida',
+    'unavailable': 'indisponível, sem diagnóstico',
+}
+
+
+def blu_failure(exc):
+    # Guardar exclusivamente o tipo da falha. Não registrar URL, HTML ou exceções.
+    if isinstance(exc, HTTPError):
+        return 'rejected' if exc.code in (401, 403, 429) else 'http'
+    cause = exc.reason if isinstance(exc, URLError) else exc
+    if isinstance(cause, ssl.SSLError):
+        return 'tls'
+    if isinstance(cause, TimeoutError):
+        return 'timeout'
+    if isinstance(cause, (OSError, HTTPException)):
+        return 'network'
+    return 'format'
+
+
 def fetch_blu():
     req = Request(BLU, headers={'User-Agent':
         'TempoNoCaminho/1.0 (https://github.com/antrologos/tempo-no-caminho)'})
-    with urlopen(req, timeout=10) as response:
-        if response.geturl() != BLU or response.status != 200:
-            raise ValueError('Origem AlertaBlu inesperada')
-        return response.read(MAX_PAGE+1)
+    for attempt in (1, 2):
+        try:
+            with urlopen(req, timeout=15) as response:
+                if response.geturl() != BLU or response.status != 200:
+                    raise ValueError('Origem AlertaBlu inesperada')
+                return response.read(MAX_PAGE+1)
+        except (OSError, HTTPException) as exc:
+            transient = (exc.code in (502, 503, 504) if isinstance(exc, HTTPError)
+                         else blu_failure(exc) in ('timeout', 'network'))
+            if attempt == 2 or not transient:
+                raise
+            sleep(2)
 
 
 def parse_blu(raw, received):
@@ -231,9 +268,9 @@ def issue(folder, cache, *, clock=s.now, fetch=fetch_blu, goes=None, radar=radar
         gauges = parse_blu(raw, received)
         blu = dict(status='received' if gauges else 'empty', retrieved=s.iso(received),
                    sha256=s.digest(raw), rows=gauges)
-    except FAILURES:
+    except FAILURES as exc:
         gauges = {}
-        blu = dict(status='unavailable', rows={})
+        blu = dict(status=blu_failure(exc), rows={})
     decision = clock()
     glm, counts = flashes(cache, decision)
     meta, frames = {'glm':glm, 'blu':blu}, {}
@@ -387,10 +424,11 @@ def report(folder, now, data=None):
         groups['national'] = {m: comparisons() for m in (60, 120)}
     status = {name: Counter() for name in ('blu', 'glm', 'goes', 'radar')}
     issues = 0
-    latest = None
+    first = latest = None
     for doc in issued(folder, begin, now):
         start = utc(doc['start'])
         issues += 1
+        first = first or start
         latest = doc
         for name, counter in status.items():
             counter[doc['sources'][name]['status']] += 1
@@ -409,7 +447,12 @@ def report(folder, now, data=None):
                 compare(scores, row, m, value, local)
     blocks = {area: {str(m): {name: item.summary() for name, item in group.items()}
                      for m, group in durations.items()} for area, durations in groups.items()}
+    # Contar também lacunas entre emissões e no fim da série. O próximo início
+    # só é devido se já tiver sido emitido, pois o quarto atual ainda está aberto.
+    last = max(next_slot(now)-STEP, utc(latest['start'])) if latest else None
+    slots = ((last-first)//STEP)+1 if first else 0
     return dict(experiment=NAME, since=s.iso(begin), as_of=s.iso(now), publish_allowed=False,
+                first_start=s.iso(first) if first else None, slots=slots, missing_slots=slots-issues,
                 issues=issues, sources=status, scores=blocks, latest=latest)
 
 
@@ -418,10 +461,17 @@ def markdown(result):
               'radar':'Movimento radar', 'glm':'Sinal com GLM'}
     lines = ['# Chuva em 15, 30, 60 e 120 minutos', '',
              'Ensaio experimental sem uso nos aplicativos. Horários em UTC.', '',
-             f"De {result['since']} até {result['as_of']}. Emissões registradas · {result['issues']}.", '',
-             'Rodadas com dados disponíveis para o ensaio, antes de validar cada ponto.', '']
+             f"De {result['since']} até {result['as_of']}. Emissões registradas · {result['issues']}.", '']
+    if result['slots']:
+        lines += [f"Desde {result['first_start']}, faltaram {result['missing_slots']} de {result['slots']} janelas. "
+                  "O placar considera só janelas emitidas.", '']
+    lines += ['Rodadas com dados disponíveis para o ensaio, antes de validar cada ponto.', '']
     for name, label in [('blu','AlertaBlu'), ('goes','GOES-19 RRQPE'), ('glm','GOES-19 GLM'), ('radar','Radar')]:
         lines.append(f"- {label} · {result['sources'][name].get('received',0)}")
+    for status, label in BLU_FAILURES.items():
+        n = result['sources']['blu'].get(status, 0)
+        if n:
+            lines.append(f"- AlertaBlu · {label} · {n}")
     for status, label in [('no_eligible_scans', 'catálogo sem quadros elegíveis'),
                           ('stale', 'quadro vencido'), ('incomplete', 'sequência incompleta'),
                           ('size_limit', 'tamanho excessivo'), ('disabled', 'coleta desligada'),

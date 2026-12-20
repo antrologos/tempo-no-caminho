@@ -116,6 +116,30 @@ class ImmediateTests(TestCase):
         self.assertFalse(n.fields(moving, START-M)[1])
         self.assertFalse(n.report(self.folder, NOW)['publish_allowed'])
 
+    def test_retry_only_transient_and_classify_municipal_failures(self):
+        denied = n.HTTPError(n.BLU, 403, 'denied', {}, None)
+        tls = n.URLError(n.ssl.SSLError('invalid'))
+        for exc, label, tries in [(TimeoutError(), 'timeout', 2), (denied, 'rejected', 1),
+                                  (tls, 'tls', 1), (OSError(), 'network', 2)]:
+            with patch.object(n, 'urlopen', side_effect=exc) as call, patch.object(n, 'sleep'):
+                with self.assertRaises(OSError):
+                    n.fetch_blu()
+                self.assertEqual(call.call_count, tries)
+                self.assertEqual(n.blu_failure(exc), label)
+        self.issue(fetch=lambda: b'bad data')
+        result = n.report(self.folder, NOW)
+        self.assertEqual(result['sources']['blu'], {'format': 1})
+        self.assertIn('página incompatível', n.markdown(result))
+
+    def test_missing_slots_are_separate_from_measurements(self):
+        self.assertEqual(n.report(self.folder, NOW)['slots'], 0)
+        self.issue()
+        self.assertEqual(n.report(self.folder, NOW)['missing_slots'], 0)
+        self.issue(NOW+30*M)
+        result = n.report(self.folder, NOW+30*M)
+        self.assertEqual((result['issues'], result['slots'], result['missing_slots']), (2, 3, 1))
+        self.assertEqual(n.report(self.folder, NOW+60*M)['missing_slots'], 2)
+
     def test_deadline_and_corrupt_record(self):
         self.assertEqual(self.issue(START+14*M), 'outside_window')
         times = iter([NOW, NOW, NOW, NOW, START+15*M])
