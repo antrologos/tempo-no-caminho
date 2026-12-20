@@ -1,6 +1,6 @@
 # Google Weather e WeatherNext 3
 
-Corte em 2026-12-20T18:12:00Z (UTC). Acompanhamento separado do ajuste estatístico.
+Corte em 2026-12-20T18:15:12Z (UTC). Acompanhamento separado do ajuste estatístico.
 
 | Produto e teste | Casos pontuados | O que podemos verificar |
 |---|---:|---|
@@ -20,9 +20,13 @@ Em até 30 dias, 1 janelas reservadas, 5 consultas registradas, 5 previsões cla
 
 Detecções 0 · falsos 0 · perdas 0 · secos corretos 4.
 
-Includes data from Google Maps. NOAA/AWC, METAR.
-
 Este resultado não mede o volume acumulado na hora ou a previsão que aparece na tela do celular. Não há classificação conjunta com o ensaio horário.
+
+### Disponibilidade da previsão por minuto
+
+Ainda sem consultas com medição de disponibilidade.
+
+Includes data from Google Maps. NOAA/AWC, METAR.
 
 ## WeatherNext 3 · recibos de consultas antecipadas
 
@@ -38,7 +42,7 @@ Ainda sem pares confirmados com medição e os dois aplicativos.
 
 Comparamos volumes em milímetros para os mesmos pontos e intervalos de uma hora. Os dois aplicativos usam registros abertos anteriores à hora avaliada. O WeatherNext 3 veio do histórico do Open-Meteo pelo menos uma hora após o fim do intervalo. A emissão é desconhecida. Este teste não demonstra desempenho futuro.
 
-De 2340 combinações de estação e hora, 2340 tinham previsão arquivada a tempo e 1667 dessas tinham medição válida. Faltou o P50 em 46 dessas medições. Os volumes do Caminho, do Ponto e o P50 permitem comparar **1621** casos (69,3% do calendário) em 87 estações e 23 horas distintas. O Cemaden fornece leituras provisórias. O arquivo GHCNh pode complementar o INMET.
+De 2340 combinações de estação e hora, 2340 tinham previsão arquivada a tempo e 1726 dessas tinham medição válida. Faltou o P50 em 105 dessas medições. Os volumes do Caminho, do Ponto e o P50 permitem comparar **1621** casos (69,3% do calendário) em 87 estações e 23 horas distintas. O Cemaden fornece leituras provisórias. O arquivo GHCNh pode complementar o INMET.
 
 Nos pares comuns houve 81 ocorrências de pelo menos 0,2 mm, das quais 13 atingiram 6 mm. O P50 é o volume mediano. Aplicamos os mesmos limites aos volumes, sem converter percentis em chances. Um falso sinal excede ou iguala o limite sem ocorrência medida. Uma perda é uma ocorrência medida sem sinal no volume.
 
@@ -51,6 +55,8 @@ Nos pares comuns houve 81 ocorrências de pelo menos 0,2 mm, das quais 13 atingi
 
 Prever sempre zero daria erro médio absoluto de 0,151 mm e perderia todas as 81 chuvas. Julgar apenas pelo erro médio pode favorecer uma previsão seca quando chove em poucas horas. Os sinais da tabela usam só os volumes. Os aplicativos também consideram outros dados ao emitir alertas.
 
+
+[Contribuição adicional do WeatherNext 3](wn_skill.md) · [Painel e som em viagem](live_replay.md) · [Curto prazo](nowcast.md) · [Chuva intensa](storm.md) · [Calibração](calibration.md)
 
 [Como reproduzir e ativar o Google](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/EXTERNAS.md) · [Arquivo de resultados](external.json) · [Ensaio aberto de curto prazo](near-term.md)
 
