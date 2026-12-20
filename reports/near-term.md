@@ -1,5 +1,13 @@
 # Quanto erramos nas duas próximas horas completas?
 
+<!-- external-comparison -->
+> [Google Weather e WeatherNext 3 · resultados e cobertura](external.md) · 2026-12-20T17:13:22Z
+>
+> **Google Weather** · 0 pares no teste de minutos. Janela reservada. Aguardando a verificação.
+>
+> **WeatherNext 3** · 0 pares com consulta antecipada confirmada, 6 blocos de dez locais pendentes e 1621 pares históricos. Os testes usam alvos diferentes.
+<!-- /external-comparison -->
+
 Experimento de curto prazo. Nenhum ajuste deste ensaio está ativo nos aplicativos.
 
 De 2026-12-19T16:00:00Z até 2026-12-20T17:12:53Z (UTC). Estações e horas com medição 0 de 0 encerradas. Pendentes 270.

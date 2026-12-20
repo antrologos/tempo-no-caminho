@@ -1,14 +1,14 @@
 # Chuva por hora · modelos e atualizações
 
 <!-- external-comparison -->
-> [Google Weather e WeatherNext 3 · resultados e cobertura](external.md) · 2026-12-20T16:48:39Z
+> [Google Weather e WeatherNext 3 · resultados e cobertura](external.md) · 2026-12-20T17:13:22Z
 >
-> **Google Weather** · 0 pares no teste de minutos. Sem chave disponível no GitHub Actions. Nenhuma consulta nesta rodada.
+> **Google Weather** · 0 pares no teste de minutos. Janela reservada. Aguardando a verificação.
 >
-> **WeatherNext 3** · 0 pares com consulta antecipada confirmada, 6 blocos de dez locais pendentes e 1581 pares históricos. Os testes usam alvos diferentes.
+> **WeatherNext 3** · 0 pares com consulta antecipada confirmada, 6 blocos de dez locais pendentes e 1621 pares históricos. Os testes usam alvos diferentes.
 <!-- /external-comparison -->
 
-De 2026-12-19T16:00:00Z até 2026-12-20T16:48:15Z. Foram 1581 pares de estação e hora com medição. Ensaio exploratório com as fontes abertas. Os avisos simulados usam chance de pelo menos 30%. Brier menor indica erro menor.
+De 2026-12-19T16:00:00Z até 2026-12-20T17:12:55Z. Foram 1667 pares de estação e hora com medição. Ensaio exploratório com as fontes abertas. Os avisos simulados usam chance de pelo menos 30%. Brier menor indica erro menor.
 
 ## O que muda ao atualizar?
 
@@ -16,14 +16,14 @@ A primeira e a última rodada precisam ter chances dos dois aplicativos nos mesm
 
 | Previsão | Pares | Brier | Acertos de chuva | Falsos | Perdas | Seco correto |
 |---|---:|---:|---:|---:|---:|---:|
-| Caminho · primeira | 646 | 0,06008 | 7 | 86 | 13 | 540 |
-| Caminho · última | 646 | 0,04786 | 10 | 77 | 10 | 549 |
-| Ponto · primeira | 646 | 0,09576 | 10 | 167 | 10 | 459 |
-| Ponto · última | 646 | 0,09104 | 10 | 146 | 10 | 480 |
+| Caminho · primeira | 732 | 0,06722 | 9 | 110 | 13 | 600 |
+| Caminho · última | 732 | 0,05383 | 12 | 106 | 10 | 604 |
+| Ponto · primeira | 732 | 0,11193 | 11 | 215 | 11 | 495 |
+| Ponto · última | 732 | 0,10479 | 11 | 179 | 11 | 531 |
 
-20 ocorrências em 87 instrumentos e 10 horários distintos. Em 646 pares também mudou a assinatura do código do Caminho. Só 0 pares mantiveram a mesma assinatura. Não podemos atribuir toda diferença à chegada de dados mais recentes.
+22 ocorrências em 87 instrumentos e 11 horários distintos. Em 732 pares também mudou a assinatura do código do Caminho. Só 0 pares mantiveram a mesma assinatura. Não podemos atribuir toda diferença à chegada de dados mais recentes.
 
-Antecedência mediana de 17,75 h na primeira rodada e de 1,88 h na última. Em 172 pares, as duas últimas rodadas ficaram a até três horas de distância. O teste não determina com que frequência consultar uma API.
+Antecedência mediana de 17,75 h na primeira rodada e de 1,95 h na última. Em 258 pares, as duas últimas rodadas ficaram a até três horas de distância. O teste não determina com que frequência consultar uma API.
 
 ## Comparação dentro de cada aplicativo
 
@@ -33,49 +33,49 @@ Cada tabela usa a última rodada e exige as três famílias completas. A retirad
 
 | Previsão | Pares | Brier | Acertos de chuva | Falsos | Perdas | Seco correto |
 |---|---:|---:|---:|---:|---:|---:|
-| Previsão original | 946 | 0,08665 | 44 | 218 | 14 | 670 |
-| Sempre seco | 946 | 0,06131 | 0 | 0 | 58 | 888 |
-| Média dos três | 946 | 0,08640 | 44 | 213 | 14 | 675 |
-| ECMWF | 946 | 0,12661 | 39 | 251 | 19 | 637 |
-| GFS | 946 | 0,10734 | 45 | 189 | 13 | 699 |
-| ICON | 946 | 0,07469 | 33 | 174 | 25 | 714 |
-| Média sem ECMWF | 946 | 0,08001 | 43 | 184 | 15 | 704 |
-| Média sem GFS | 946 | 0,09009 | 39 | 210 | 19 | 678 |
-| Média sem ICON | 946 | 0,10145 | 42 | 243 | 16 | 645 |
+| Previsão original | 1011 | 0,08887 | 45 | 246 | 14 | 706 |
+| Sempre seco | 1011 | 0,05836 | 0 | 0 | 59 | 952 |
+| Média dos três | 1011 | 0,08898 | 45 | 241 | 14 | 711 |
+| ECMWF | 1011 | 0,13024 | 40 | 278 | 19 | 674 |
+| GFS | 1011 | 0,11327 | 46 | 218 | 13 | 734 |
+| ICON | 1011 | 0,07477 | 33 | 191 | 26 | 761 |
+| Média sem ECMWF | 1011 | 0,08229 | 44 | 211 | 15 | 741 |
+| Média sem GFS | 1011 | 0,09123 | 40 | 233 | 19 | 719 |
+| Média sem ICON | 1011 | 0,10626 | 43 | 273 | 16 | 679 |
 
-Em 646 pares com duas chances, a última rodada removeu 33 sinais falsos e criou 24. Recuperou 4 ocorrências e perdeu 1 que a primeira já indicava.
+Em 732 pares com duas chances, a última rodada removeu 37 sinais falsos e criou 33. Recuperou 4 ocorrências e perdeu 1 que a primeira já indicava.
 
 ### Caminho · pelo menos 6 mm
 
 | Previsão | Pares | Brier | Acertos de chuva | Falsos | Perdas | Seco correto |
 |---|---:|---:|---:|---:|---:|---:|
-| Previsão original | 946 | 0,01166 | 0 | 0 | 11 | 935 |
-| Sempre seco | 946 | 0,01163 | 0 | 0 | 11 | 935 |
-| Média dos três | 946 | 0,01166 | 0 | 0 | 11 | 935 |
-| ECMWF | 946 | 0,01173 | 0 | 0 | 11 | 935 |
-| GFS | 946 | 0,01163 | 0 | 0 | 11 | 935 |
-| ICON | 946 | 0,01174 | 0 | 0 | 11 | 935 |
-| Média sem ECMWF | 946 | 0,01166 | 0 | 0 | 11 | 935 |
-| Média sem GFS | 946 | 0,01170 | 0 | 0 | 11 | 935 |
-| Média sem ICON | 946 | 0,01165 | 0 | 0 | 11 | 935 |
+| Previsão original | 1011 | 0,01091 | 0 | 0 | 11 | 1000 |
+| Sempre seco | 1011 | 0,01088 | 0 | 0 | 11 | 1000 |
+| Média dos três | 1011 | 0,01091 | 0 | 0 | 11 | 1000 |
+| ECMWF | 1011 | 0,01098 | 0 | 0 | 11 | 1000 |
+| GFS | 1011 | 0,01088 | 0 | 0 | 11 | 1000 |
+| ICON | 1011 | 0,01099 | 0 | 0 | 11 | 1000 |
+| Média sem ECMWF | 1011 | 0,01091 | 0 | 0 | 11 | 1000 |
+| Média sem GFS | 1011 | 0,01095 | 0 | 0 | 11 | 1000 |
+| Média sem ICON | 1011 | 0,01091 | 0 | 0 | 11 | 1000 |
 
-Em 646 pares com duas chances, a última rodada removeu 0 sinais falsos e criou 0. Recuperou 0 ocorrências e perdeu 0 que a primeira já indicava.
+Em 732 pares com duas chances, a última rodada removeu 0 sinais falsos e criou 0. Recuperou 0 ocorrências e perdeu 0 que a primeira já indicava.
 
 ### Ponto · mais de 0,1 mm
 
 | Previsão | Pares | Brier | Acertos de chuva | Falsos | Perdas | Seco correto |
 |---|---:|---:|---:|---:|---:|---:|
-| Previsão original | 946 | 0,18797 | 48 | 378 | 10 | 510 |
-| Sempre seco | 946 | 0,06131 | 0 | 0 | 58 | 888 |
-| Média dos três | 946 | 0,10505 | 47 | 270 | 11 | 618 |
-| ECMWF | 946 | 0,18366 | 41 | 345 | 17 | 543 |
-| GFS | 946 | 0,12978 | 46 | 236 | 12 | 652 |
-| ICON | 946 | 0,07469 | 33 | 174 | 25 | 714 |
-| Média sem ECMWF | 946 | 0,08840 | 46 | 216 | 12 | 672 |
-| Média sem GFS | 946 | 0,11001 | 43 | 270 | 15 | 618 |
-| Média sem ICON | 946 | 0,13499 | 48 | 311 | 10 | 577 |
+| Previsão original | 1011 | 0,19136 | 49 | 407 | 10 | 545 |
+| Sempre seco | 1011 | 0,05836 | 0 | 0 | 59 | 952 |
+| Média dos três | 1011 | 0,10907 | 48 | 302 | 11 | 650 |
+| ECMWF | 1011 | 0,19075 | 42 | 387 | 17 | 565 |
+| GFS | 1011 | 0,13761 | 47 | 270 | 12 | 682 |
+| ICON | 1011 | 0,07477 | 33 | 191 | 26 | 761 |
+| Média sem ECMWF | 1011 | 0,09136 | 47 | 245 | 12 | 707 |
+| Média sem GFS | 1011 | 0,11238 | 44 | 305 | 15 | 647 |
+| Média sem ICON | 1011 | 0,14243 | 49 | 346 | 10 | 606 |
 
-Em 646 pares com duas chances, a última rodada removeu 37 sinais falsos e criou 16. Recuperou 0 ocorrências e perdeu 0 que a primeira já indicava.
+Em 732 pares com duas chances, a última rodada removeu 54 sinais falsos e criou 18. Recuperou 0 ocorrências e perdeu 0 que a primeira já indicava.
 
 Horas e estações próximas podem representar a mesma tempestade. Os resultados não autorizam alterar a previsão. Os dados do Cemaden são provisórios.
 
