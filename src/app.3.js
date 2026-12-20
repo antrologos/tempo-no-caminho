@@ -1282,9 +1282,20 @@ async function resolvePlace(which){
 }
 
 function dataAge(){
+  const now = Date.now();
+  // O planejamento pode ficar aberto durante horas. Ao voltar à tela,
+  // retirar só as fontes vencidas, sem iniciar nova consulta meteorológica.
+  if(S.trip && !S.demo && !S.draft && !S.editing && !S.busy && !document.hidden &&
+     !Live.on() && Live.expireModels(now)) return; // recompute já atualizou este aviso
   const box = $('#data-age');
   const wx = S.gOnly ? S.wx?.fog : S.wx, stamp = wx?.fetchedAt;
-  const age = Date.now() - stamp;
+  if(!S.demo && S.trip && !Live.on() && !stamp && S.wx?.modelsExpired){
+    box.hidden = false;
+    box.textContent = S.gOnly ? 'Venceram os dados de riscos complementares. Consulte a rota novamente.' :
+      'A previsão dos modelos abertos venceu. Consulte a rota novamente.';
+    return;
+  }
+  const age = now - stamp;
   box.hidden = S.demo || !S.trip || !stamp || (!wx.cached && age < 3 * HOUR && age >= 0);
   if(!box.hidden){
     const kind = S.gOnly ? 'Riscos complementares' : 'Modelos';
@@ -1895,10 +1906,10 @@ async function needModels(valid){
   finally{ if(!valid) setBusy(false); }
 }
 
-async function refreshWeather(valid){
+async function refreshWeather(valid, repair = false){
   if(S.busy || S.demo || !S.route || S.gOnly) return false;
   const id = S.routeId, dep = readDepart();
-  const wx = await loadWeather(S.samples, dep, S.route.dur, {valid, live:!!valid});
+  const wx = await loadWeather(S.samples, dep, S.route.dur, {valid, live:!!valid, repair});
   if(id !== S.routeId || S.gOnly || (valid && !valid())) return false;
   S.wx = wx; S.wxDay = startOfDay(dep); S.wxAt = wx.fetchedAt || Date.now();
   recompute();
@@ -2562,7 +2573,8 @@ const Live = (() => {
     for(const [key, old] of sounded) if(old.at < now - 10 * MIN) sounded.delete(key);
     const previous = [...sounded.values()];
     for(const event of events){
-      if(event.at - now > 30 * MIN) continue;
+      // Um código isolado, sem volume corroborado, fica visível sem gerar um novo som.
+      if(event.indirect || event.at - now > 30 * MIN) continue;
       const prior = previous.find(old => event.kind === old.kind &&
         event.i >= old.i && event.i <= old.end + 1 && event.level <= old.level &&
         (event.i > old.i || Math.abs(event.at - old.at) < 10 * MIN));
@@ -2601,7 +2613,7 @@ const Live = (() => {
   }
   const here = () => { let i = 0; S.samples.forEach((s, q) => { if(Math.abs(s.dist - last.sp.d) < Math.abs(S.samples[i].dist - last.sp.d)) i = q; }); return i; };
   function flags(j){
-    const p = S.trip.pts[j], s = S.samples[j], out = (p.risks || []).filter(r => r.kind !== 'rain').map(r => r.label);
+    const p = S.trip.pts[j], s = S.samples[j], out = (p.risks || []).map(r => r.label);
     if(s.pista === 'simples') out.push('pista simples');
     if(s.unpaved) out.push('sem pavimento');
     if(s.rcls === 2) out.push('serra');
@@ -2624,7 +2636,8 @@ const Live = (() => {
       for(const r of risks){
         const old = active.get(r.kind);
         if(r.to && r.to <= now) continue;
-        if(old && old.end === i - 1 && old.level === r.level){ old.end = i; continue; }
+        if(old && old.end === i - 1 && old.level === r.level && !!old.indirect === !!r.indirect &&
+           !!old.nearbyOnly === !!r.nearbyOnly){ old.end = i; continue; }
         const e = {...r, i, end: i, at: p.t};
         active.set(r.kind, e); events.push(e);
       }
@@ -2707,8 +2720,12 @@ const Live = (() => {
       S.wxAt = age.fetchedAt;
       if(!S.wxAt) S.wxDay = null;
     }
-    notes.expired = 'Os dados vencidos dos modelos foram removidos.';
+    if(!age.fetchedAt) S.wx.modelsExpired = true;
+    if(on()) notes.expired = 'Os dados vencidos dos modelos foram removidos.';
+    // A próxima leitura de dataAge encontra apenas fontes ainda válidas ou
+    // o conjunto vazio, cuja data também foi retirada.
     recompute();
+    return true;
   }
   function render(){
     const box = $('#live'), btn = $('#live-btn'), now = Date.now();
@@ -2780,7 +2797,7 @@ const Live = (() => {
     const partial = pts.slice(first).some(p => p.partial || p.pop == null);
     const caution = [(S.wx?.progressive || S.goog?.progressive) && 'Previsão inicial. Completando a consulta.',
       S.wx?.coreOnly && 'Previsão dos modelos principais. Consulta reduzida para poupar a cota.',
-      partial && 'Cobertura parcial.', stale && 'Dados antigos. Confira os horários.',
+      typeof Availability !== 'undefined' ? Availability.live(trip, now) : partial && 'Cobertura parcial.', stale && 'Dados antigos. Confira os horários.',
       S.route.trafficUnavailable && 'Chegada estimada sem trânsito atualizado.'].filter(Boolean).join(' ');
     if(alerts.length){
       h += alerts.slice(0, visible).map(a => '<p class="live-alert">' + Short.formatAlert(a) + '</p>').join('');
@@ -2789,6 +2806,10 @@ const Live = (() => {
     } else if(!caution && !electrical && !airfield && !notes.expired && !notes.wx && !notes.goog && !notes.reserve && !notes.traf)
       h += '<p class="live-calm">Nenhum risco detectado nos dados disponíveis.</p>';
     if(caution) h += '<p class="live-warn">' + esc(caution) + '</p>';
+    if(typeof Availability !== 'undefined' && partial){
+      const availability = Availability.summary(trip, now);
+      if(availability) h += '<p class="live-calm">' + esc(availability) + '</p>';
+    }
     const rows = [];
     function row(label, j){
       const p = pts[j], fl = flags(j);
@@ -3141,11 +3162,12 @@ const Live = (() => {
       }
       const fog = S.gOnly, when = fog ? (S.wx && S.wx.fog && S.fogAt) : S.wxAt;
       /* Uma consulta inicial de neblina ainda pendente não é falha de atualização. */
-      const uncovered = fog ? !wxCovers(S.wx?.fog, S.departMs, S.route.dur) : !wxOk();
+      const repair = !fog && now >= due.wx && typeof Availability !== 'undefined' && Availability.needsRefresh(S.trip, now);
+      const uncovered = fog ? !wxCovers(S.wx?.fog, S.departMs, S.route.dur) : !wxOk() || repair;
       const cached = fog ? S.wx?.fog?.cached : S.wx?.cached;
       if(now >= due.wx && (!fog || !fogBusy) && (cached || notes.expired || !when || now < when || now - when >= EVERY.wx || uncovered)){
         let updated = false;
-        try{ updated = await update('wx', EVERY.retry, () => fog ? fogRefresh(true, valid) : refreshWeather(valid)); }catch(_){ /* preserva a hora da última coleta */ }
+        try{ updated = await update('wx', EVERY.retry, () => fog ? fogRefresh(true, valid) : refreshWeather(valid, repair)); }catch(_){ /* preserva a hora da última coleta */ }
         if(!valid()) return;
         const data = fog ? S.wx.fog : S.wx;
         if(updated && data && !data.cached){ delete notes.wx; delete notes.expired; }
@@ -3269,7 +3291,7 @@ const Live = (() => {
       if(o.goog) due.goog = Math.min(due.goog, Date.now() + EVERY.goog);
     }
   };
-  return {on, hasFix: () => !!reliable(), etaPaused, start, stop, render, rebase, _every, toggle: () => (on() ? stop() : start())};
+  return {on, hasFix: () => !!reliable(), etaPaused, start, stop, render, rebase, expireModels, _every, toggle: () => (on() ? stop() : start())};
 })();
 
 /* acesso para testes e diagnóstico */

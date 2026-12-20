@@ -144,7 +144,10 @@ const WNChart = (() => {
   }
   function expired(){
     reset();
-    if(!active) return;
+    if(!active){
+      document.querySelector('#readout .compare-hour')?.remove();
+      return;
+    }
     if(!document.hidden){ load(); return; }
     view=buildView([]); layout(); repaint();
   }
@@ -349,5 +352,14 @@ const WNChart = (() => {
     draw();
   });
 
-  return {sync,show,verdict,chance,summary,volume,trip:()=>active?view:null};
+  // Comparação somente enquanto a consulta da mesma viagem ainda é válida.
+  function forPassage(p){
+    if(!result || request || active || !view || view.dep !== S.trip?.dep ||
+       Date.now() < result.at || Date.now() >= result.until || result.meta && Date.now()-result.meta.init > DAY) return null;
+    const row=result.all.find(r=>r.point.i===p.i);
+    const site=S.samples[p.i];
+    return row && site && row.point.t === p.t && row.point.lat === site.lat && row.point.lon === site.lon &&
+      row.data?.start === passStart(p.t) ? row.data : null;
+  }
+  return {sync,show,verdict,chance,summary,volume,forPassage,trip:()=>active?view:null};
 })();

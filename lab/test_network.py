@@ -82,6 +82,34 @@ class Network(TestCase):
         with self.assertRaises(ValueError):
             coverage.report(self.root,NOW)
 
+    def test_delayed_readings_count_only_when_valid_and_current(self):
+        info = self.batch("inmet-wis2-01.json", [(0, 0, {}), (1, .2, {}), (2, None, {}),
+                          (3, 2, {"qc":1}), (4, 0, {}), (30, .6, {})], NOW-HOUR)
+        def attempt(age, **kwargs):
+            return dict(wmo_id=self.site["wmo_id"], recovery=True, valid_at=s.iso(END-age*HOUR), **kwargs)
+        info["requests"] = [attempt(age, records=1) for age in (0, 1, 2, 3, 4, 30)]
+        info["requests"].append(attempt(5, records=0, status=404))
+        info["errors"] = [attempt(6, reason="TimeoutError")]
+        next(self.root.rglob("inmet-wis2-01.json")).write_bytes(c.encode(info))
+        self.batch("inmet-wis2-02.json", [(1, None, {}), (4, .3, {})])
+        self.batch("ghcnh-gauges-00.json", [(2, .1, {}), (3, .3, {})])
+        r = coverage.report(self.root, NOW)
+        self.assertEqual(r["24"]["total"]["from_recovery"], 1)
+        self.assertEqual(r["720"]["total"]["from_recovery"], 2)
+        self.assertEqual(r["720"]["total"]["from_archive"], 1)
+        self.assertEqual(r["720"]["total"]["reported"], 4)
+        self.assertEqual(r["checks"]["wis2_recovery_attempts"], 8)
+        self.assertEqual(r["checks"]["wis2_recovery_not_found"], 1)
+        self.assertEqual(r["checks"]["wis2_recovery_errors"], 1)
+        self.assertIn("2 medidas de chuva válidas", coverage.markdown(r))
+
+    def test_invalid_amount_allows_relay_but_quality_veto_blocks_it(self):
+        self.batch("inmet-wis2-01.json", [(0, 600, {}), (1, -1, {}), (2, 600, {"qc":1})])
+        self.batch("ghcnh-gauges-00.json", [(0, 0, {}), (1, .2, {}), (2, .3, {})])
+        total = coverage.report(self.root, NOW)["24"]["total"]
+        self.assertEqual((total["from_archive"], total["wet"], total["dry"]), (2, 1, 1))
+        self.assertEqual(total["gaps"]["rejected"], 1)
+
     def test_empty_report_is_not_dry(self):
         r = coverage.report(self.root,NOW)
         self.assertEqual(r["24"]["total"]["missing"],3600)

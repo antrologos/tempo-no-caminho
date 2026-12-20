@@ -6,6 +6,7 @@ podem faltar. A consulta usa os objetos públicos canônicos, sem credenciais.
 """
 from __future__ import annotations
 
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from math import isfinite
@@ -25,6 +26,7 @@ HOUR = timedelta(hours=1)
 WORKERS = 6
 RETRY = (1, 5, 15)
 TRANSIENT = (500, 502, 503, 504)
+RECOVERABLE = {"TimeoutError", "URLError", "OSError", *(f"HTTP {code}" for code in TRANSIENT)}
 BUDGET_SECONDS = 540  # mais uma requisição em voo (timeout de 40 s)
 
 # Nome ecCodes, descritor BUFR e unidade esperada. Os dois primeiros campos
@@ -179,58 +181,83 @@ def _retrieve(fetch, link, pause, stopped, deadline):
 
 
 def _jobs(root, pts, hours, last, started):
-    """Redistribui apenas revisitas de boletins completos dentro do mesmo orçamento."""
+    """Trocar revisitas redundantes por lacunas sem aumentar o número de consultas."""
     regular = [(point, last - i * HOUR) for i in range(hours) for point in pts]
     if not 2 < hours < 24:
         return regular
     panel = s.digest(s.STATIONS.read_bytes())
-    first = s.iso(started - 24 * HOUR)
-    # O cache público dura cerca de um dia. Não insistir em erros de qualidade
-    # nem confundir uma observação vazia com ausência do arquivo (HTTP 404).
-    seen, tried = {}, {}
-    for day in (started - 24 * HOUR, started):
+    # Retenção anunciada de 24 h. Alguns arquivos ainda existem nos dois
+    # dias UTC anteriores. Só tentar horários antigos com vagas de revisita.
+    first = (started - 48 * HOUR).replace(hour=0, minute=0, second=0, microsecond=0)
+    seen, tried, latest = {}, {}, {}
+    attempts, received = Counter(), Counter()
+    blocked = set()
+    for day in (first, first + 24 * HOUR, started):
         for path in sorted((root / day.strftime("%Y/%m/%d")).glob("inmet-wis2-??.json")):
             info = verify(path)
             at = info["decision_at"]
             if info["panel_sha256"] != panel or info["data_type"] != "inmet" or at > s.iso(started):
                 continue
+            for error in info["errors"]:
+                if error.get("wmo_id") and error["reason"] not in RECOVERABLE:
+                    blocked.add((error["wmo_id"], error["valid_at"]))
             for req in info["requests"]:
-                if req["valid_at"] >= first:
-                    tried[req["wmo_id"], req["valid_at"]] = at
+                key = req["wmo_id"], req["valid_at"]
+                tried[key] = at
+                attempts[key] += 1
+                latest[key[0]] = max(latest.get(key[0], ""), key[1])
             for row in read(path.with_suffix(".jsonl.gz")):
-                if row["valid_at"] >= first:
-                    seen[row["wmo_id"], row["valid_at"]] = row
+                key = row["wmo_id"], row["valid_at"]
+                seen[key] = row
+                received[key] += 1
     if not tried:
         return regular
-    # Dar prioridade a arquivos ausentes, depois a horários sem chuva medida.
-    # Reservar as duas horas mais recentes e a última já coletada para revisões.
-    latest = max(stamp for _, stamp in tried)
+    earliest = min(stamp for _, stamp in tried)
     before = s.iso(started - 4 * HOUR)
+    history = earliest <= s.iso(last - 24 * HOUR)
     gaps = {}
     for point in pts:
         code = _station(point)
         candidates = []
-        for i in range(hours, 24):
+        for i in range(hours, (last - first)//HOUR + 1):
             end = last - i * HOUR
             key = code, s.iso(end)
-            if key not in tried or tried[key] > before:
+            if key in blocked or tried.get(key, "") > before:
                 continue
             row = seen.get(key)
-            if row and (row["quality"] not in {"missing", "partial"}
-                        or row["values"].get("precipitation_mm") is not None
-                        or any(row.get("quality_flags", {}).values())):
+            if not row:
+                # Priorizar interrupções inclusive quando o arquivo nem chegou
+                # a ser solicitado. Não insistir em 404 após a retenção nominal.
+                if key in tried and (started - end >= 24 * HOUR or attempts[key] >= 2):
+                    continue
+                # Antes da implantação, aguardar um dia de histórico local.
+                if key[1] < earliest and not history:
+                    continue
+                priority = 0 if key[1] >= earliest else 1
+            elif (started - end < 24 * HOUR and received[key] < 2 and row["quality"] in {"missing", "partial"}
+                  and row["values"].get("precipitation_mm") is None
+                  and not any(row.get("quality_flags", {}).values())):
+                priority = 2
+            else:
                 continue
-            candidates.append((row is not None, tried[key], end))
+            candidates.append((priority, -i if priority == 2 else i, end))
         gaps[code] = sorted(candidates, reverse=True)
     jobs, recovery = [], []
-    for point, end in regular:
+    # Ceder primeiro as revisitas mais antigas. As consultas preservadas
+    # voltam à ordem original antes de enviar qualquer busca tardia.
+    for point, end in reversed(regular):
         code, stamp = _station(point), s.iso(end)
         prior = seen.get((code, stamp))
-        if (gaps[code] and end <= last - 2 * HOUR and stamp < latest
-                and prior and prior["quality"] == "ok" and not any(prior.get("quality_flags", {}).values())):
+        # Duas horas recentes, a última coletada e a primeira revisão de
+        # boletins incompletos ficam protegidas, inclusive depois de atrasos.
+        if (gaps[code] and end <= last - 2 * HOUR and stamp < latest.get(code, "")
+                and prior and not any(prior.get("quality_flags", {}).values())
+                and (prior["quality"] == "ok" or (
+                    prior["quality"] in {"missing", "partial"} and received[code, stamp] >= 2))):
             recovery.append((point, gaps[code].pop()[2]))
         else:
             jobs.append((point, end))
+    jobs.reverse()
     return jobs + recovery
 
 

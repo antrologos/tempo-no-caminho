@@ -24,25 +24,29 @@ const server = http.createServer((req,res) => {
     await ctx.route('**/*',r=>new URL(r.request().url()).hostname === '127.0.0.1' ? r.continue() : r.abort());
     const url = 'http://127.0.0.1:' + server.address().port + '/';
     const version = () => page.locator('meta[name="app-version"]').getAttribute('content');
-    await page.goto(url); assert.equal(await version(),'5.14');
+    const previous = process.env.TNC_OLD ?
+      fs.readFileSync(path.join(process.env.TNC_OLD,'index.html'),'utf8').match(/name="app-version" content="([0-9.]+)"/)[1] : '5.14';
+    const oldCache = process.env.TNC_OLD ?
+      fs.readFileSync(path.join(process.env.TNC_OLD,'sw.js'),'utf8').match(/tnc-v[0-9]+/)[0] : 'tnc-v34';
+    await page.goto(url); assert.equal(await version(),previous);
     await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
     const search='https://photon.komoot.io/api/?q=Rua+de+teste&lat=-22.9020&lon=-43.1820';
     const saved=JSON.stringify([{from:{label:'Rio de Janeiro',detail:'RJ',lat:-22.9,lon:-43.2},
       to:{label:'São Paulo',detail:'SP',lat:-23.55,lon:-46.63},via:[],mode:'car',slack:0}]);
     const cached=()=>page.evaluate(async q=>!!await caches.match(q),search);
     const places=JSON.stringify([{p:JSON.parse(saved)[0].to,at:Date.now()-86400000,uses:3,role:'to'}]);
-    await page.evaluate(async ({search,saved,places})=>{
+    await page.evaluate(async ({search,saved,places,oldCache})=>{
       localStorage.setItem('tnc-lugares-v1',places);
-      const old=await caches.open('tnc-v34-lugares');
+      const old=await caches.open(oldCache+'-lugares');
       await old.put(search,new Response('{"features":[]}'));
       localStorage.setItem('tnc-gkey','key-test');
       localStorage.setItem('tempo-no-caminho:viagens',saved);
       localStorage.setItem('tnc-conf-v1',JSON.stringify({recs:[{id:'old',made:1,rows:[[1,2,3,0.97,null,null,null,0,0.97,null]]}]}));
-    },{search,saved,places});
+    },{search,saved,places,oldCache});
     assert.equal(await cached(),true);
     latest = true;
     const check = await page.evaluate(()=>window.__tempoNoCaminho.Updater.check());
-    assert(check.has); assert.equal(check.latest,'5.15.1');
+    assert(check.has); assert.equal(check.latest,'5.16.0');
     await page.evaluate(()=>{ void window.__tempoNoCaminho.Updater.apply(); });
     await page.waitForFunction(v=>document.querySelector('meta[name="app-version"]')?.content===v,check.latest);
     // O documento novo pode abrir antes de o evento activate concluir a limpeza.
@@ -50,10 +54,10 @@ const server = http.createServer((req,res) => {
     let keys;
     do{
       keys=await page.evaluate(()=>caches.keys());
-      if(keys.includes('tnc-v38-app') && !keys.some(k=>k.startsWith('tnc-v34-'))) break;
+      if(keys.includes('tnc-v39-app') && !keys.some(k=>k.startsWith(oldCache+'-'))) break;
       await page.waitForTimeout(100);
     }while(Date.now()<deadline);
-    assert.ok(keys.includes('tnc-v38-app') && !keys.some(k=>k.startsWith('tnc-v34-')),keys.join(', '));
+    assert.ok(keys.includes('tnc-v39-app') && !keys.some(k=>k.startsWith(oldCache+'-')),keys.join(', '));
     assert.equal(await cached(),false);
     assert.deepEqual(await page.evaluate(()=>['tnc-gkey','tempo-no-caminho:viagens','tnc-conf-v1'].map(k=>localStorage.getItem(k))),['key-test',saved,null]);
     assert.equal(await page.evaluate(()=>localStorage.getItem('tnc-lugares-v1')),places);
@@ -70,6 +74,6 @@ const server = http.createServer((req,res) => {
     assert.equal(await cached(),false);
     assert.equal(await page.evaluate(()=>localStorage.getItem('tempo-no-caminho:viagens')),saved);
     assert.deepEqual(errors,[]);
-    console.log('OK · aplicação 5.14 → ' + check.latest + ', histórico de lugares, limpeza do cache, viagem salva, chave local, migração do diário e reabertura offline.');
+    console.log('OK · aplicação '+previous+' → ' + check.latest + ', histórico de lugares, limpeza do cache, viagem salva, chave local, migração do diário e reabertura offline.');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.close());

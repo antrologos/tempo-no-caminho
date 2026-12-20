@@ -85,17 +85,18 @@ class RouteTests(TestCase):
         self.data = Path(work.name)/"data"
         self.archive = Path(work.name)/"benchmarks"
 
-    def snapshot(self, decision, delay, suffix="1", pop=.4, version=("test", "test")):
+    def snapshot(self, decision, delay, suffix="1", pop=.4, version=("test", "test"), *,
+                 departure=START, p6=None):
         rows, predicted = [], []
         for point, offset in STOPS:
-            end = START + (offset+1)*H
+            end = departure + (offset+1)*H
             if end-H < decision:
                 continue
             rows.append(dict(point_id=point, kind="forecast", source="open-meteo", model="best_match",
                              valid_at=s.iso(end), interval_start=s.iso(end-H), duration_minutes=60,
                              retrieved_at=s.iso(decision), quality="ok", values={"precipitation_mm":1}))
             predicted.append(dict(point=point, region="Norte", end=s.iso(end),
-                                  app=dict(pop=pop if not offset else 0, p6=None)))
+                                  app=dict(pop=pop if not offset else 0, p6=p6)))
         info = collect.save(self.data/f"forecasts-{suffix}.json", "forecasts", rows, [], [], decision, panel=s.STATIONS)
         target = self.archive / decision.strftime("%Y/%m/%d") / (info["sha256"]+".json")
         content = gzip.compress(b"".join(map(collect.encode, predicted)))
@@ -105,16 +106,16 @@ class RouteTests(TestCase):
                       release=version[0], engine=version[1], records=len(predicted), sha256=s.digest(content))))
         return target
 
-    def observe(self, reject=False):
+    def observe(self, reject=False, *, departure=START, first_mm=0):
         rows = []
         for point, offset in STOPS:
-            end = START + (offset+1)*H
+            end = departure + (offset+1)*H
             rows.append(dict(point_id=point, station_id=point[2:], kind="observation", source="INMET",
                              model="automatic", retrieved_at=s.iso(end), valid_at=s.iso(end),
                              interval_start=s.iso(end-H), duration_minutes=60, distance_km=0,
                              elevation_delta_m=0, quality="suspect" if reject and offset else "ok",
-                             values={"precipitation_mm":.2 if offset else 0}))
-        collect.save(self.data/"inmet-01.json", "inmet", rows, [], [], START+5*H, panel=s.STATIONS)
+                             values={"precipitation_mm":.2 if offset else first_mm}))
+        collect.save(self.data/"inmet-01.json", "inmet", rows, [], [], departure+5*H, panel=s.STATIONS)
 
     def report(self, at=START+5*H+timedelta(minutes=20)):
         report = routes.evaluate(self.data, self.archive, clock=lambda:at)
@@ -286,3 +287,80 @@ class RouteTests(TestCase):
         obs = {("IN00100", "INMET", t): Observation("A002", "IN00100", t, t,
                {"precipitation_mm": 1}, 0, "", False, False)}
         self.assertEqual(routes.measured(obs, "IN00100", "INMET", t, site), (None, None))
+
+    def test_extra_hours_cover_a_day_with_no_station_hour_repeated(self):
+        regular, extra = [], []
+        cutoff = START + 30*H
+        report = routes.evaluate(self.data, self.archive, clock=lambda: cutoff,
+                                 audit=regular, hourly_audit=extra)
+        hours = set(range(0, 24, 6))
+        for rows, expected in ((regular, hours), (extra, set(range(24))-hours)):
+            self.assertEqual({routes.utc(r["departure"]).hour for r in rows}, expected)
+            self.assertTrue(all(routes.utc(r["end"]) < cutoff for r in rows))
+        for event in routes.EVENTS:
+            keys = [(r["point"], r["end"]) for r in regular+extra if r["event"] == event]
+            self.assertEqual(len(keys), len(set(keys)))
+        for panel in (report, report["expanded"], *report["other_hours"].values()):
+            for key in ("scheduled", "complete", "forecast_complete", "observation_complete"):
+                self.assertEqual(sum(row["rain"][key] for row in panel["by_departure_hour"]),
+                                 panel["totals"]["rain"][key])
+                self.assertEqual(sum(row["operational"]["rain"][key] for row in panel["by_departure_hour"]),
+                                 panel["operational"]["rain"][key])
+            self.assertEqual(sum(row["scheduled"] for row in panel["timeline"] if row["operational"]),
+                             panel["operational"]["rain"]["scheduled"])
+        # À hora exata do corte ainda está pendente a última rota de seis horas.
+        self.assertEqual(report["operational"]["rain"]["scheduled"], 29)
+
+    def test_extra_hours_match_exact_times_and_audit_zero_probability_heavy_miss(self):
+        departure = START+2*H
+        # Há fotografia às 07h em ponto. Só é válida a partir da saída das 08h.
+        self.snapshot(START+.75*H, .25*H, departure=departure, p6=0)
+        self.observe(reject=True, departure=departure, first_mm=6)
+        extra = []
+        report = routes.evaluate(self.data, self.archive, clock=lambda: START+9*H, hourly_audit=extra)
+        self.assertEqual(report["totals"]["rain"]["checkpoints"]["forecasts"], 0)
+        panel = report["other_hours"]["original"]
+        rows = [r for r in extra if r["point"] == STOPS[0][0] and r["event"] == "heavy"]
+        self.assertEqual([r["forecast_gap"] for r in rows],
+                         ["no_eligible_batch", None, "unavailable_hour"])
+        self.assertEqual([r["outcome"] for r in rows], [None, "miss", None])
+        self.assertEqual(rows[1]["probability"], 0)
+        self.assertEqual(rows[1]["mm"], 6)
+        heavy = panel["totals"]["heavy"]
+        self.assertEqual((heavy["forecast_complete"], heavy["observation_complete"], heavy["complete"]),
+                         (1, 0, 0))
+        for row in (heavy["checkpoints"], heavy["partial_checkpoints"]):
+            self.assertEqual((row["n"], row["misses"], row["zero_probability"], row["zero_misses"]),
+                             (1, 1, 1, 1))
+        self.assertEqual(len(panel["heavy_errors"]), 1)
+        self.assertTrue(panel["heavy_errors"][0]["partial"])
+        self.assertIn("0,00% | 6,00 mm | Perda", routes.markdown(report))
+        timeline = panel["timeline"]
+        self.assertEqual(timeline[1]["heavy_pairs"], 1)
+        self.assertEqual(timeline[1]["missing_observations"]["rejected"], 1)
+        self.assertEqual(timeline[0]["heavy_missing_forecasts"]["no_eligible_batch"], timeline[0]["opportunities"])
+
+    def test_no_probabilities_have_no_outcome_or_zero_and_no_shared_denominator(self):
+        self.snapshot(START-H, H/6, pop=0, p6=None)
+        self.observe(first_mm=6.4)
+        report = self.report()
+        rain, heavy = (report["totals"][event]["checkpoints"] for event in routes.EVENTS)
+        self.assertEqual((rain["n"], rain["zero_misses"]), (2, 2))
+        self.assertEqual((heavy["n"], heavy["zero_probability"], heavy["misses"]), (0, 0, 0))
+        self.assertFalse(report["heavy_errors"])
+        self.assertEqual(report["forecast_gaps"]["heavy"]["missing_probability"], 2)
+        for row in report["coverage"]["network"]:
+            self.assertEqual(sum(row["missing_heavy_forecast"].values()),
+                             row["opportunities"]-row["heavy_forecasts"])
+        self.assertIsNone(routes.outcome(None, 6, 6))
+        self.assertIsNone(routes.outcome(.8, None, 6))
+        self.assertEqual(routes.outcome(.3, 0, 6), "false_alarm")
+        self.assertEqual(routes.outcome(.3, 6, 6), "hit")
+
+    def test_hourly_prospective_starts_after_its_own_protocol(self):
+        at = routes.OTHER_HOURS_SINCE
+        before, after = self.report(at), self.report(at+7*H+timedelta(seconds=1))
+        for label, design in (("original", routes.ROUTES), ("expanded", routes.EXPANDED)):
+            self.assertEqual(before["other_hours"][label]["prospective"]["rain"]["scheduled"], 0)
+            expected = sum(1 for _, stops in design for h in range(1, 6) if h+stops[-1][1]+1 <= 7)
+            self.assertEqual(after["other_hours"][label]["prospective"]["rain"]["scheduled"], expected)

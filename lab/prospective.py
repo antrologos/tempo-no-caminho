@@ -1,7 +1,7 @@
 """Ensaio local e privado de chuva horária. Não integrar à publicação do laboratório."""
 import argparse
 from collections import Counter
-from datetime import timedelta
+from datetime import date, timedelta
 import json
 import os
 from pathlib import Path
@@ -27,16 +27,20 @@ NOTICE = (
 )
 
 
-def directory(root):
+def directory(root, day=None):
     path = PRIVATE.resolve()
     if (PRIVATE.is_symlink() or path.is_relative_to(Path(__file__).resolve().parents[1])
             or path.is_relative_to(root.resolve()) or any((d / ".git").exists() for d in (path, *path.parents))):
         raise ValueError("diretório privado deve ficar fora do repositório e do acervo")
-    path.mkdir(mode=0o700, exist_ok=True)
-    info = path.stat()
-    if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:
-        raise PermissionError("diretório do piloto precisa pertencer ao usuário com modo 0700")
-    return path
+    if day is not None and date.fromisoformat(day).isoformat() != day:
+        raise ValueError("data inválida")
+    for folder in ((path, path/day) if day else (path,)):
+        folder.mkdir(mode=0o700, exist_ok=True)
+        info = folder.lstat()
+        if (not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid()
+                or stat.S_IMODE(info.st_mode) != 0o700):
+            raise PermissionError("diretório do piloto precisa pertencer ao usuário com modo 0700")
+    return path/day if day else path
 
 
 def create(path, record):
@@ -127,14 +131,36 @@ def request(points, model, ends):
     return series, at, digest
 
 
-def freeze(root):
-    path = directory(root)
+def reserve(root, path, start, day):
+    """Uma tentativa em 24 h, inclusive entre rodadas em pastas distintas."""
+    import fcntl
+    base = directory(root)
+    lock = os.open(base, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if day and day != start.date().isoformat():
+            raise ValueError("a data deve ser a de hoje em UTC")
+        entries = [base, *base.glob("????-??-??")]
+        for folder in entries:
+            if folder.is_symlink():
+                raise PermissionError("pasta de reserva inválida")
+            attempt = folder / "reservation.json"
+            if attempt.exists() and start - utc(load(attempt)["reserved_at"]) <= 24*HOUR:
+                raise RuntimeError("já houve uma tentativa nas últimas 24 horas")
+        reservation = check_budget(root, start)
+        create(path / "reservation.json", reservation)
+        return reservation
+    finally:
+        os.close(lock)
+
+
+def freeze(root, day=None):
+    path = directory(root, day)
     if (path / "reservation.json").exists():
         raise FileExistsError("tentativa já registrada")
     points = select(root, s.now())
     start = s.now()
-    reservation = check_budget(root, start)
-    create(path / "reservation.json", reservation)
+    reservation = reserve(root, path, start, day)
     # Não incluir a hora em andamento. A chuva do provedor é rotulada pelo fim.
     ends = [start.replace(minute=0, second=0) + i*HOUR for i in range(2, 26)]
     wn, first, sha_wn = request(points, s.WN3, ends)
@@ -158,15 +184,39 @@ def freeze(root):
             "budget": reservation, "notice": NOTICE}
 
 
-def report(root):
-    path = directory(root)
+def sealed_forecasts(root, now, day=None):
+    """Ler somente o piloto original, antes de consultar as medições."""
+    path = directory(root, day)
     seal, record = load(path / "seal.json"), load(path / "forecast.json")
-    now, sealed = s.now(), utc(seal["at"])
+    sealed = utc(seal["at"])
     first, second = utc(record["wn"][1]), utc(record["best"][1])
     if (s.digest(encode(record)) != seal["sha256"] or record["panel"] != s.digest(s.STATIONS.read_bytes())
+            or record["wn"][0] != s.WN3 or record["best"][0] != "best_match"
             or not first <= second <= sealed <= now or second-first > timedelta(minutes=5)):
         raise ValueError("captura ou identificação das estações inconsistente")
-    rows = [r for r in record["rows"] if sealed < utc(r["end"])-HOUR]
+    sites = {p["point_id"]: p for p in s.stations()}
+    points, seen = {}, set()
+    rows = []
+    for row in record["rows"]:
+        pid, end = row["id"], utc(row["end"])
+        region = sites[pid]["region"]
+        wn = row["wn"]
+        if ((pid, end) in seen or end.minute or end.second or end.microsecond
+                or end > first + 25*HOUR or end-HOUR <= second
+                or region not in REGIONS or points.setdefault(region, pid) != pid
+                or len(wn) != 1 + len(LEVELS)
+                or any(numeric(mm, 0) is None for mm in (*wn, row["best"]))
+                or wn[1:] != sorted(wn[1:])):
+            raise ValueError("linha de previsão inválida ou repetida")
+        seen.add((pid, end))
+        if sealed < end-HOUR:
+            rows.append(row)
+    return rows, first, sealed
+
+
+def report(root, day=None):
+    now = s.now()
+    rows, _, _ = sealed_forecasts(root, now, day)
     eligible = [r for r in rows if utc(r["end"]) <= now-HOUR]
     out = {"notice": NOTICE, "pending": len(rows)-len(eligible), "paired": 0, "missing_inmet": 0}
     if not eligible:
@@ -199,8 +249,9 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("action", choices=("freeze", "report"))
     cli.add_argument("--data", required=True, type=Path)
+    cli.add_argument("--round", help="Rodada privada AAAA-MM-DD, em UTC. Sem a opção, usa o piloto inicial.")
     args = cli.parse_args()
     try:
-        print(json.dumps((freeze if args.action == "freeze" else report)(args.data), ensure_ascii=False, indent=2))
+        print(json.dumps((freeze if args.action == "freeze" else report)(args.data, args.round), ensure_ascii=False, indent=2))
     except (ValueError, RuntimeError, OSError, KeyError, TypeError) as exc:
         cli.exit(1, f"Piloto interrompido ({type(exc).__name__}). Confira o acervo, a cota e a pasta privada.\n")

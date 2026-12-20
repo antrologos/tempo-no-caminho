@@ -135,8 +135,8 @@ class StationTests(unittest.TestCase):
             self.assertEqual(row["values"]["precipitation_mm"], .2)
 
     def test_recovery_reuses_overlap_and_prioritizes_missing_files(self):
-        # Leitura de 04h incompleta e de 03h ainda não publicada. Preservar
-        # as revisões recentes e nunca substituir zero ou ignorar um veto.
+        # 05h sem consulta, 04h incompleta e 03h ainda não publicada.
+        # Preservar as revisões recentes e nunca substituir zero ou ignorar um veto.
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             def report(hour, **changes):
@@ -168,12 +168,49 @@ class StationTests(unittest.TestCase):
             self.assertEqual(result["records"], 5)
             reqs = result["requests"]
             self.assertEqual([req["valid_at"] for req in reqs],
-                             [s.iso(END.replace(hour=h)) for h in (11, 10, 3, 2, 4)])
+                             [s.iso(END.replace(hour=h)) for h in (11, 10, 5, 3, 2)])
             self.assertEqual(sum(req.get("recovery", False) for req in reqs), 3)
             series = list(read(root/"2026/12/19/inmet-wis2-11.jsonl.gz"))
             self.assertTrue(all(r["values"]["precipitation_mm"] == .2 for r in series))
             self.assertEqual(live._jobs(root, [SITE], 5, END.replace(hour=12), at(12)),
-                             [(SITE, END.replace(hour=h)) for h in (12, 11, 10, 9, 8)])
+                             [(SITE, END.replace(hour=h)) for h in (12, 11, 10, 9, 4)])
+
+    def test_extra_retention_uses_only_spare_requests(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            first = END - 25*live.HOUR
+            # Painel inicial até a hora anterior inclusive.
+            def fetch(link):
+                t = datetime.strptime(link.split("_")[-1], "%Y%m%dT%H%M%S.bufr4").replace(tzinfo=s.UTC)
+                data = bulletin(day=t.day, hour=t.hour)
+                return data, s.digest(data), NOW-live.HOUR
+            live.capture(root, [SITE], 25, fetch=fetch, clock=lambda: NOW-live.HOUR)
+            times = [end for _, end in live._jobs(root, [SITE], 4, END, NOW)]
+            self.assertEqual(times, [END, END-live.HOUR, first-live.HOUR, first-2*live.HOUR])
+            self.assertEqual(len(set(times)), 4)
+
+            def delayed(link):
+                payload, sha, _ = fetch(link)
+                return payload, sha, NOW
+            result = live.capture(root, [SITE], 4, fetch=delayed, clock=lambda: NOW)
+            self.assertEqual((result["records"], len(result["requests"])), (4, 4))
+            self.assertEqual([r.get("recovery", False) for r in result["requests"]], [False, False, True, True])
+
+    def test_repeated_empty_report_frees_slot_but_not_a_first_revision(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            # À 01h o instrumento não informou chuva. Duas consultas permitem
+            # trocar a terceira por uma lacuna de 00h. A de 02h só teve uma.
+            def empty(hour):
+                return live.parse(bulletin(hour=hour, totalPrecipitationOrTotalWaterEquivalent=None),
+                                  SITE, END.replace(hour=hour), NOW-live.HOUR)
+            for batch, ages in enumerate(((1,), (1, 2, 3))):
+                rows = [empty(h) for h in ages]
+                reqs = [dict(wmo_id=SITE["wmo_id"], valid_at=r["valid_at"], records=1) for r in rows]
+                reqs.append(dict(wmo_id=SITE["wmo_id"], valid_at=s.iso(END-5*live.HOUR), records=0, status=404))
+                save(root/f"2026/12/19/inmet-wis2-0{batch}.json", "inmet", rows, reqs, [],
+                     NOW-live.HOUR, panel=s.STATIONS)
+            self.assertEqual([end.hour for _, end in live._jobs(root, [SITE], 4, END, NOW)], [4, 3, 2, 0])
 
     def test_throttling(self):
         def refuse(url):

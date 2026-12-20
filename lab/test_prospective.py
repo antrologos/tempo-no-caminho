@@ -175,3 +175,26 @@ class Prospective(TestCase):
         result = p.report(self.data)
         self.assertEqual((result["paired"], result["missing_inmet"]), (1, 1))
         self.assertNotIn("metrics", result)
+
+    def test_dated_pilot_preserves_the_first_and_enforces_cooldown(self):
+        p.freeze(self.data)
+        original = (self.private/"forecast.json").read_bytes()
+        day = NOW.date().isoformat()
+        with self.assertRaises(RuntimeError):
+            p.freeze(self.data, day)
+        with self.assertRaises(ValueError):
+            p.freeze(self.data, "../bad")
+        with self.assertRaises(ValueError):
+            p.freeze(self.data, "2026-12-21")
+        self.assertEqual(len(self.calls), 2)
+        self.clock = NOW+25*HOUR
+        self.ledger(self.clock, 100)
+        self.ledger(self.clock-24*HOUR, 100)
+        later = self.clock.date().isoformat()
+        next_path = p.directory(self.data, later)
+        p.reserve(self.data, next_path, self.clock, later)
+        self.assertTrue((next_path/"reservation.json").is_file())
+        self.assertEqual(original, (self.private/"forecast.json").read_bytes())
+        with self.assertRaises(FileExistsError):
+            p.freeze(self.data, later)
+        self.assertEqual(len(self.calls), 2)

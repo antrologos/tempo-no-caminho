@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-  <meta name="app-version" content="5.15.1">
+  <meta name="app-version" content="5.16.0">
 <title>Tempo no caminho</title>
 <meta name="description" content="Previsão do tempo ao longo de um trajeto: a chance e a força da chuva em cada trecho, na hora em que você passa por ele.">
 <meta name="theme-color" content="#F1F3F4" media="(prefers-color-scheme: light)">
@@ -1499,6 +1499,8 @@ body.has-upd .menubtn::after{content:"";position:absolute;top:7px;right:7px;widt
       <section class="menu-sec" id="coverage-sec">
         <h3><a href="https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/coverage.md" target="_blank" rel="noopener noreferrer">Cobertura das estações</a></h3>
         <p>O laboratório experimental mede a disponibilidade dos dados de chuva em 150 instrumentos brasileiros. Na sua viagem, a previsão é consultada nos pontos da rota, inclusive fora do Brasil.</p>
+        <p>Uma viagem simulada só pode ser conferida por inteiro quando cada ponto tem previsão e medição para a mesma hora. Se a estação ficar sem dados, o aplicativo ainda pode fornecer a previsão.</p>
+        <p><a href="https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/routes.md" target="_blank" rel="noopener noreferrer">Viagens que foi possível conferir</a> · <a href="https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/extremes.md" target="_blank" rel="noopener noreferrer">Chuvas perdidas e falsos avisos</a></p>
         <p><a href="https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/seasonal.md" target="_blank" rel="noopener noreferrer">Resultados por trimestre</a> · <a href="https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/world.md" target="_blank" rel="noopener noreferrer">Avaliação mundial em aeroportos</a>. A comparação mundial testa um dos modelos para temperatura, vento e baixa visibilidade.</p>
       </section>
       <section class="menu-sec">
@@ -2568,14 +2570,14 @@ async function fetchEnsemble(modelId, grid, startDate, endDate, signal){
 }
 
 /* vários modelos numa consulta só: menos pedidos simultâneos e menos peso no limite gratuito */
-async function fetchModels(models, vars, samples, startDate, endDate, base, signal){
+async function fetchModels(models, vars, samples, startDate, endDate, base, signal, ttl){
   const u = (base || API.meteo) +
     '?latitude=' + samples.map(s => s.lat.toFixed(4)).join(',') +
     '&longitude=' + samples.map(s => s.lon.toFixed(4)).join(',') +
     '&hourly=' + vars.join(',') +
     '&models=' + models.map(m => m.id).join(',') +
     '&timeformat=unixtime&start_date=' + startDate + '&end_date=' + endDate;
-  const j = await cachedJSON(u, {signal, timeout: 40000, cost: samples.length * Math.max(1, vars.length * models.length / 10)});
+  const j = await cachedJSON(u, {signal, ttl, timeout: 40000, cost: samples.length * Math.max(1, vars.length * models.length / 10)});
   const arr = locationsOf(j, samples.length);
   const {t0,n,row} = hourlyGrid(arr), out = {};
   for(const m of models){
@@ -2627,7 +2629,7 @@ function expandDet(d, map){
 const emptyWx = () => ({models: {}, list: [], failed: [], beyond: [], extra: {list: [], data: {}}, lag: {data: {}, n: 0},
   ens: {list: [], data: {}, total: 0}, cells: 0, cost: 0, detPts: 0, span: [0, 0], none: true});
 
-async function loadWeather(samples, dep, routeDur, {valid = () => true, onPartial, signal, live = false, quick = false} = {}){
+async function loadWeather(samples, dep, routeDur, {valid = () => true, onPartial, signal, live = false, quick = false, repair = false} = {}){
   const current = () => !signal?.aborted && valid();
   if(!current()) return null;
   const day0 = startOfDay(dep);
@@ -2651,9 +2653,13 @@ async function loadWeather(samples, dep, routeDur, {valid = () => true, onPartia
     throw err;
   }
 
+  // Uma página HTTP válida também pode omitir uma hora. Só na recuperação
+  // de uma lacuna próxima, revalidar os modelos principais aos 20 min.
+  // As demais fontes conservam os 40 min e o mesmo controle de cota.
+  const ttl = live && repair ? 20*MIN : undefined;
   const single = async id => {
     if(!current()) throw new Error('consulta cancelada');
-    const d = (await fetchModels([{id}], VARS, Q, startDate, endDate, undefined, signal))[id];
+    const d = (await fetchModels([{id}], VARS, Q, startDate, endDate, undefined, signal, ttl))[id];
     if(!d) throw Object.assign(new Error('Modelo sem dados para esse período'), {empty:true});
     return d;
   };
@@ -2661,7 +2667,7 @@ async function loadWeather(samples, dep, routeDur, {valid = () => true, onPartia
   // atrasa o aviso de indisponibilidade e pressiona ainda mais o serviço.
   const outage = e => live && (e?.status >= 500 || e?.name === 'AbortError' || e?.name === 'TypeError');
   const core = async () => {
-    try{ return await fetchModels(MODELS, VARS, Q, startDate, endDate, undefined, signal); }
+    try{ return await fetchModels(MODELS, VARS, Q, startDate, endDate, undefined, signal, ttl); }
     catch(e){
       if(!current() || e.status === 429 || outage(e)) throw e;
       /* a consulta conjunta falhou (por exemplo, um modelo recusado): tenta um por um */
@@ -2724,7 +2730,7 @@ async function loadWeather(samples, dep, routeDur, {valid = () => true, onPartia
     }catch(e){
       if(!current()) return null;
       const why = (coreR.reason && coreR.reason.status === 429) || e.status === 429 ? ' O limite gratuito de consultas foi atingido; espere um pouco.' : '';
-      if(wx.ens.total < 10 && (!wx.extra.list.length || wx.extra.list.length + wx.lag.n < 2)){
+      if(wx.ens.total < 10 && wx.extra.list.length < 2){
         const err = new AppError('O serviço de previsão não respondeu.' + why + ' Tente de novo em instantes.');
         if(why) err.retryAfterMs = MIN;
         throw err;
@@ -2779,6 +2785,8 @@ function ensAt(i, t, state = S){
   const W = state.wx, E = W.ens, N = state.samples.length, cal = Calib.active(), lagged = cal && Calib.needsLags();
   const K = detWorth(Math.max(0, (t - Date.now()) / HOUR));
   const pairs = [];                    /* [valor, peso, limiar de chuva] */
+  // Contar membros diretos separadamente da mistura ponderada, que inclui vizinhos.
+  let heavyE = 0, heavyD = 0, moderateE = 0, moderateD = 0, directD = 0;
   let nE = 0, wetE = 0, tb = 0, wb = 0, ta = 0, wa = 0, tm = 0, sm = 0;
   /* para a curva do ajuste: a chuva prevista 2 a 4 h antes e depois, e o volume na hora */
   const side = (arr, h, n, w, th) => {
@@ -2801,6 +2809,8 @@ function ensAt(i, t, state = S){
       if(!Number.isFinite(v) || v < 0) continue;
       pairs.push([v, 1, th]); nE++;
       if(v >= WET) wetE++;
+      if(v >= 2) moderateE++;
+      if(v >= 6) heavyE++;
       if(lagged){ tm += 1; sm += Math.cbrt(Math.min(v, 20)); side(rows[m], h, d.n, 1, th); }
     }
   }
@@ -2811,7 +2821,12 @@ function ensAt(i, t, state = S){
     const P = d.data.precipitation, th = Calib.thr(mem.id);
     /* Um vizinho não preenche uma lacuna na hora e no ponto avaliados. */
     if(!Number.isFinite(P?.[i]?.[h]) || P[i][h] < 0) continue;
-    if(!mem.lag) current = true;
+    if(!mem.lag){
+      current = true;
+      directD++;
+      if(P[i][h] >= 2) moderateD++;
+      if(P[i][h] >= 6) heavyD++;
+    }
     let got = false;
     for(const nb of NB){
       const j = i + nb[0], hh = h + nb[1];
@@ -2828,7 +2843,7 @@ function ensAt(i, t, state = S){
     }
   }
   // Rodadas da véspera podem complementar, mas sozinhas não cobrem uma lacuna atual.
-  if(!current || (nE < 10 && nD < 2)) return null;
+  if(!current || (nE < 10 && directD < 2)) return null;
   let tot = 0, wet = 0, wetT = 0, w2 = 0, w6 = 0, w15 = 0;
   const wetPairs = [];
   for(const q of pairs){
@@ -2843,7 +2858,7 @@ function ensAt(i, t, state = S){
   const pop = cal ? Calib.prob([xT, tb ? wb / tb : 0, ta ? wa / ta : 0, tm ? sm / tm : 0]) : popRaw;
   let p2 = weightedShare(w2,tot), p6 = weightedShare(w6,tot), p15 = weightedShare(w15,tot);
   if(cal){ const r = xT > 0 ? pop / xT : 0; p2 = Math.min(pop, p2 * r); p6 = Math.min(p2, p6 * r); p15 = Math.min(p6, p15 * r); }    /* as chances de chuva moderada e forte encolhem na mesma proporção */
-  return {n: nE, nDet: nD, pop, popRaw, cal: !!cal, p2, p6, p15,
+  return {n: nE, nDet: nD, directD, heavyE, heavyD, moderateE, moderateD, pop, popRaw, cal: !!cal, p2, p6, p15,
     popSim: nE >= 10 ? wetE / nE : null,            /* só as simulações, como era antes: fica guardado para a conferência */
     wetMed: wetPairs.length ? wqtl(wetPairs.slice(), 0.5) : null, wetQ90: wetPairs.length ? wqtl(wetPairs, 0.9) : null};
 }
@@ -2874,15 +2889,15 @@ function ensTrip(dep, first = S.liveFrom || 0){
     const th = Calib.thr(e.id);
     for(let m = 0; m < d.m; m++) nE += walk(i => hs[i] < 0 ? null : d.rows[i][m][hs[i]], 1, th);
   }
-  let current = nE > 0;
+  let current = nE > 0, directD = 0;
   for(const mem of detMembers(W)){
     const d = mem.d, P = d.data.precipitation;
     for(let i = 0; i < N; i++) hs[i] = hourIdx(d, dep + S.samples[i].t * 1000 * k);
     const complete = walk(i => (hs[i] < 0 || !P?.[i]) ? null : P[i][hs[i]], mem.w * K, Calib.thr(mem.id));
     nD += complete;
-    if(complete && !mem.lag) current = true;
+    if(complete && !mem.lag){ current = true; directD++; }
   }
-  if(!current || (nE < 10 && nD < 2)) return null;
+  if(!current || (nE < 10 && directD < 2)) return null;
   const total = ws.reduce((a,w) => a+w, 0);
   const share = f => weightedShare(ws.reduce((a,w,q) => a + (f(q) ? w : 0), 0), total);
   return {n:nE, nDet:nD, pAny:share(q => wetPath[q]), pMod:share(q => peaks[q] >= 2),
@@ -2938,9 +2953,27 @@ function pointRisks(p){
   else if(openLevel && p.ens){
     const strong = p.ens.p6 >= 0.3;
     const prob = strong ? p.ens.p6 : p.ens.p2;
-    add('rain', openLevel, pct(prob) + ' de chance de ' + (strong ? '6' : '2') + ' mm ou mais em uma hora', 'Open-Meteo', prob);
+    const nearby = (strong ? p.ens.heavyE + p.ens.heavyD : p.ens.moderateE + p.ens.moderateD) === 0;
+    // A vizinhança pode sustentar o aviso, mas não confirma o ponto e a hora exatos.
+    const text = nearby ? 'Sinal de ' + (strong ? 'chuva forte' : 'chuva moderada') +
+        ' em previsões próximas ou anteriores. Local e hora incertos' :
+      pct(prob) + ' de chance de ' + (strong ? '6' : '2') + ' mm ou mais em uma hora';
+    add('rain', openLevel, text, 'Open-Meteo', prob);
+    if(nearby) out.at(-1).nearbyOnly = true;
   } else if(openLevel){
     add('rain', openLevel, 'Possibilidade de ' + (p.solid ? 'precipitação' : 'chuva') + ' de ' + nf(p.conditional, 1) + ' mm em uma hora', 'Open-Meteo', p.conditional);
+  }
+  // Os códigos do provedor descrevem intensidade, sem um limiar numérico comum.
+  // Não somar um segundo aviso de chuva nem transformá-los em probabilidade de 6 mm.
+  if(!p.solid && p.heavySignal && Math.max(googleLevel,openLevel) < 3){
+    const idx = out.findIndex(r => r.kind === 'rain');
+    if(idx >= 0) out.splice(idx,1);
+    const signal = p.heavySignal;
+    const text = signal.source === 'Google' ? 'Google indica possibilidade de chuva forte' :
+      'Há previsão de chuva forte em ' + signal.count + (signal.count === 1 ? ' modelo' : ' modelos');
+    add('rain', 3, text, signal.source, signal.code);
+    if(!openLevel && !googleLevel && signal.source !== 'Google' && signal.count === 1)
+      out.at(-1).indirect = true;
   }
   return out.sort((a,b) => b.level - a.level);
 }
@@ -2961,7 +2994,7 @@ function computeTrip(dep){
     let gust = null, speed = null, vis = null, night = null, thunder = 0, sky = null, sumP = 0, sumS = 0;
     const phase = {};
     /* Neblina exige o código correspondente. A visibilidade tem alerta próprio. */
-    let fogM = 0, fogOf = 0, fogG = false, codeKnown = false;
+    let fogM = 0, fogOf = 0, fogG = false, codeKnown = false, heavySignal = null;
     const fogVote = code => {
       if(!openCodes.has(code)) return;
       fogOf++;
@@ -2983,6 +3016,8 @@ function computeTrip(dep){
       if(near === 48) signal('ice', near);
       if(openCodes.has(code)){
         codeKnown = true;
+        if(code === 65 || code === 82)
+          heavySignal = {source:'Open-Meteo', code, count:(heavySignal?.count || 0) + 1};
         if([95,96,97,99].includes(code)) thunder = Math.max(thunder, code);
         if(code === 96 || code === 99) signal('hail', code);
         if([56,57,66,67].includes(code)) signal('freezing', code);
@@ -3030,6 +3065,8 @@ function computeTrip(dep){
     let tempSource = open, gustSource = open, speedSource = open, visSource = open;
     if(gq){
       googlePhase(gq, phase);
+      if(/^(?:HEAVY_RAIN(?:_SHOWERS)?|HEAVY_THUNDERSTORM_RAIN)$/.test(gq.type || ''))
+        heavySignal = {source:'Google', code:gq.type};
       if((useG || temp == null) && gq.temp != null){ temp = gq.temp; tempSource = 'Google'; }
       if(gq.gust != null && (gust == null || gq.gust > gust)){ gust = gq.gust; gustSource = 'Google'; }
       if(gq.speed != null && (speed == null || gq.speed > speed)){ speed = gq.speed; speedSource = 'Google'; }
@@ -3061,10 +3098,11 @@ function computeTrip(dep){
     const googleFrom = gq?.start ?? passStart(t), googleTo = gq?.end ?? (googleFrom + HOUR);
     const googlePeriod = usePop || (popApp == null && gq != null);
     const from = googlePeriod ? googleFrom : passStart(t), to = googlePeriod ? googleTo : from + HOUR;
-    const partial = !!(S.wx.progressive || S.goog?.progressive) || pop == null || gust == null || temp == null || vis == null ||
+    const singleModel = !ens && n === 1 && !usePop;
+    const partial = singleModel || !!(S.wx.progressive || S.goog?.progressive) || pop == null || gust == null || temp == null || vis == null ||
       (!codeKnown && th == null && !thunderG) || (klass > 0 && amt == null);
     const p = {
-      i, t, from, to, partial, km: s.dist / 1000, w: s.w * k, per, n, med, max, min, wetN: wetHR.length, cat: catOf(med),
+      i, t, from, to, partial, heavySignal, singleModel, km: s.dist / 1000, w: s.w * k, per, n, med, max, min, wetN: wetHR.length, cat: catOf(med),
       temp, gust, vis, night, sky, cape, th, lowVis, thunderSource, gustSource, tempSource, visSource,
       thunder: thunder > 0 || thunderG, thunderKnown: codeKnown || th != null || thunderG, fog: fogM > 0 || fogG,
       fogBy: {g: fogG, m: fogM, of: fogOf}, fogKnown: fogOf > 0 || vis != null || fogG,
@@ -3074,7 +3112,11 @@ function computeTrip(dep){
       catIf: catOf(amt), hi, hrMore, regime, shower: regime === 'pancada' && klass >= 2,
       googleFrom, googleTo, thunderCode: thunder || null,
       googleAt: gq && gq.when, modelsAt: S.wx.fetchedAt || S.wx.fog?.fetchedAt || S.wxAt,
-      disagreement: !!(gq && ((thunderG && codeKnown && !thunder) || (thunder && th != null && !thunderG) ||
+      internalConflict: !!(gq?.pop === 0 && (gqpf >= WET || heavySignal?.source === 'Google')),
+      disagreement: !!(gq && (
+        (gqpf != null && gqpf < 2 && ens?.p6 >= .3) ||
+        (gqpf >= 6 && ens?.p6 === 0) ||
+        (thunderG && codeKnown && !thunder) || (thunder && th != null && !thunderG) ||
         (validPop(gq.pop) && popApp != null && Math.abs(gq.pop - popApp) >= 0.3 - Number.EPSILON)))
     };
     p.risks = pointRisks(p);
@@ -5727,6 +5769,118 @@ const Stats = (() => {
 
   return {open, search, once, each: name => send(name, {each: true}), set, on, state, _week: week, _queue: () => queue.length};
 })();
+/* Disponibilidade da previsão no aparelho. Não consulta estações, não envia
+   dados e não mede acerto. Cada amostra vale no instante em que vamos passar. */
+const Availability = (() => {
+  const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
+  const updating = () => !!(S.wx?.progressive || S.goog?.progressive || S.liveWeatherPending);
+  const fields = {
+    rajadas: p => !Number.isFinite(p.gust),
+    trovoadas: p => !p.thunderKnown,
+    visibilidade: p => !Number.isFinite(p.vis),
+    temperatura: p => !Number.isFinite(p.temp),
+    volume: p => p.klass > 0 && !Number.isFinite(p.amt)
+  };
+  function problem(p, now){
+    if(!validPop(p.pop) || (p.src !== 'g' && p.src !== 'app')) return 'missing';
+    if(!Number.isFinite(p.t) || !Number.isFinite(p.from) || p.to-p.from!==HOUR ||
+        !(p.from <= p.t && p.t < p.to)) return 'time';
+    const stamp = p.src === 'g' ? p.googleAt : p.modelsAt;
+    if(!Number.isFinite(stamp)) return 'undated';
+    if(stamp > now || now-stamp >= (p.src === 'g' ? HOUR : 6*HOUR)) return 'expired';
+    return null;
+  }
+  function ahead(trip){
+    const from = Math.max(trip?.first || 0, S.liveFrom || 0);
+    return (trip?.pts || []).slice(from).filter(p => !p.past);
+  }
+  function inspect(trip, now=Date.now()){
+    const pts = ahead(trip);
+    const result = {total:pts.length, known:0, google:0, open:0, hours:0, fullHours:0,
+      gap:null, missing:0, time:0, expired:0, undated:0, partial:0, absent:{}};
+    // Uma hora com dez pontos e uma lacuna é parcial. Comparar instantes
+    // absolutos, inclusive na hora repetida do fim do horário de verão.
+    const hours = new Map();
+    for(const p of pts){
+      const reason = problem(p,now);
+      if(reason){
+        result[reason]++;
+        if(!result.gap) result.gap = {reason,km:p.km,t:p.t};
+      } else {
+        result.known++;
+        result[p.src === 'g' ? 'google' : 'open']++;
+      }
+      if(Number.isFinite(p.t)){
+        const key = Math.floor(p.t/HOUR);
+        hours.set(key,!reason && hours.get(key)!==false);
+      }
+      if(p.partial || reason) result.partial++;
+      for(const [key,missing] of Object.entries(fields)){
+        if(missing(p)) result.absent[key]=(result.absent[key] || 0)+1;
+      }
+    }
+    result.hours=hours.size;
+    result.fullHours=[...hours.values()].filter(Boolean).length;
+    return result;
+  }
+  const count = a => a.known+' de '+a.total+(a.total===1?' ponto':' pontos');
+  function summary(trip,now){
+    const a=inspect(trip,now);
+    if(!a.known || a.known===a.total) return '';
+    return 'Chance de '+precipName(trip)+' disponível em '+count(a)+'.';
+  }
+  function where(gap,ref){
+    const km=Number.isFinite(gap.km) ? ' no km '+nf(gap.km,gap.km<10 ? 1 : 0) : '';
+    const eta=Number.isFinite(gap.t) ? ', às '+Journey.deviceTime(gap.t,ref)+' no aparelho' : '';
+    return km+eta;
+  }
+  function live(trip, now){
+    const a=inspect(trip,now);
+    const warnings=[];
+    if(offline()) warnings.push('Sem conexão para atualizar.');
+    if(!updating()){
+      if(a.gap){
+        const location = a.known ? where(a.gap,now) : ' no restante da viagem';
+        warnings.push('Chance de '+precipName(trip)+' desconhecida'+location+'.');
+      }else if(a.partial){
+        const missing=Object.keys(a.absent);
+        warnings.push(missing.length ? 'Faltam dados de '+joinNames(missing)+'.' : 'Cobertura parcial.');
+      }
+    }
+    return warnings.join(' ');
+  }
+  function details(trip,now){
+    const a=inspect(trip,now);
+    const lines=['Chance de '+precipName(trip)+' disponível em '+count(a)+' no horário de passagem. '+
+      'Isso indica onde há previsão. Só é possível conferir o acerto depois, com medições.'];
+    if(a.hours>1)
+      lines.push('Horas com previsão de '+precipName(trip)+' em todos os pontos de passagem · '+a.fullHours+' de '+a.hours+'.');
+    if(a.gap){
+      if(a.known) lines.push('Primeiro ponto sem previsão válida'+where(a.gap,trip.dep)+'.');
+      if(a.expired || a.undated || a.time)
+        lines.push('Desconsideramos dados vencidos, sem data ou fora do horário de passagem.');
+    }
+    const absent=Object.entries(a.absent).map(([k,n])=>k+' ('+n+'/'+a.total+')');
+    if(absent.length) lines.push('Pontos com dados faltantes de '+joinNames(absent)+'.');
+    return lines;
+  }
+  // O mesmo dia de saída não garante que as séries tenham todas as horas.
+  // Uma lacuna próxima pode adiantar a próxima tentativa dos modelos abertos.
+  // O agendador continua controlando tentativas, sinal do GPS e cota.
+  function needsRefresh(trip,now){
+    if(!trip || S.demo || S.gOnly || updating() || offline()) return false;
+    const age=now-S.wxAt;
+    if(Number.isFinite(S.wxAt) && age>=0 && age<20*MIN) return false;
+    // Um pedido normal já cuida de consultas ausentes ou vencidas. Aqui
+    // procuramos apenas falhas dentro das horas solicitadas e fornecidas.
+    const [start,end]=S.wx?.span || [];
+    if(!(start<end)) return false;
+    const current=Object.values(S.wx.models || {}).filter(Boolean);
+    return ahead(trip).some(p => p.t>=now-MIN && p.t<=now+HOUR && p.t>=start && p.t<end &&
+      problem(p,now) && (current.length ? current.some(d => hourIdx(d,p.t)>=0) : !!S.wx.failed?.length));
+  }
+  return {inspect,summary,details,live,needsRefresh};
+})();
 
 /* ================= nomes e frases ================= */
 function sampleName(i){
@@ -5781,9 +5935,12 @@ function amountText(v,short=false){
   if(limit) return (short?'< ':'menos de ')+nf(limit,limit<1?1:0);
   return nf(v,1);
 }
+const rainConflict = p => !p.wn && (p.internalConflict ||
+  (p.pop === 0 && p.risks?.some(r => r.kind === 'rain')));
 function rainIntensity(p,v=p.amt){
   if(v==null) return 'Sem dados';
   if(p.solid) return 'Equivalente em água';
+  if(v===0 && rainConflict(p)) return 'Sinais divergentes';
   if(v===0 && p.wn) return 'Média zero';
   if(v===0 && (p.pop===null || p.pop>0)) return 'Volume zero';
   if(typeof RainGuide!=='undefined') return RainGuide.label(v);
@@ -5802,9 +5959,60 @@ const intervalText = (a,b) => {
   return (new Date(a).getHours()<=1?'da ':'das ')+part(a)+(new Date(b).getHours()<=1?' à ':' às ')+part(b);
 };
 const precipName = p => p?.solid ? 'precipitação' : 'chuva';
+// A chance de uma chuva forte é uma estimativa do conjunto, não um teto físico.
+function heavyReading(p){
+  if(p.past || p.solid) return '';
+  if(p.wn){
+    const range = p.data?.ranges?.[2];
+    return range ? range.join('–') + '% de chance de pelo menos 6 mm em uma hora.' : '';
+  }
+  const e = p.ens;
+  if(!e || !validPop(e.p6)){
+    if(p.singleModel) return 'Só uma previsão disponível. Não há como estimar a incerteza.';
+    return '';
+  }
+  const hour = p.src === 'g' ? ' dos modelos abertos' : '';
+  if(e.p6 === 0) return 'Nenhum cenário' + hour + ' atingiu 6 mm em uma hora. Isso não descarta uma pancada forte.';
+  const direct = e.heavyD + e.heavyE;
+  return (p.src === 'g' ? 'Modelos abertos · ' : '') + pct(e.p6) + ' de chance de pelo menos 6 mm em uma hora.' +
+    (direct === 0 ? ' O sinal vem de horários ou pontos próximos ou de uma rodada anterior.' :
+    e.heavyD > 0 && e.heavyE === 0 ? ' Só modelos detalhados indicam esse volume no ponto e horário.' : '');
+}
+
+const loneOpen = p => !p.ens && p.n === 1;
+function openChanceText(p){
+  if(loneOpen(p)) return (p.popApp ? 'Um modelo indica ' : 'Um modelo sem ') + precipName(p);
+  return pct(p.popApp) + ' de chance de ' + precipName(p);
+}
+function rainComparison(p,gg,expanded){
+  if(p.past || p.wn || S.demo || !Number.isFinite(p.t)) return '';
+  const from = passStart(p.t), to = from+HOUR;
+  const wn = typeof WNChart !== 'undefined' ? WNChart.forPassage?.(p) : null;
+  const open = validPop(p.popApp) && Number.isFinite(p.modelsAt) &&
+    p.modelsAt <= Date.now() && Date.now()-p.modelsAt < 6*HOUR;
+  const lines=[];
+  if(open) lines.push(['Open-Meteo',openChanceText(p), p.med,
+      loneOpen(p) ? 'um modelo' : 'mediana dos modelos principais']);
+  const same = gg && gg.start === from && gg.end === to && gg.index === p.i;
+  if(same && (validPop(gg.pop) || Number.isFinite(gg.qpf)))
+    lines.push(['Google Weather', validPop(gg.pop) ? pct(gg.pop)+' de chance' : 'Chance indisponível', gg.qpf,'volume previsto']);
+  if(wn && wn.start === from && (wn.ranges?.[0] || Number.isFinite(wn.mm?.[2])))
+    lines.push(['WeatherNext 3',wn.ranges?.[0] ? wn.ranges[0].join('–')+'% de chance' : 'Chance indisponível', wn.mm?.[2],'mediana']);
+  if(lines.length<2) return '';
+  const item=([label,chance,mm,type]) => '<div><dt>'+esc(label)+'</dt><dd>'+esc(chance)+
+    (Number.isFinite(mm) ? ' · '+esc(amountText(mm))+' mm ('+type+')':' · volume indisponível')+'</dd></div>';
+  return '<details class="why compare-hour" '+(expanded?'open':'')+'><summary>Comparar previsões para esta hora</summary>'+
+    '<p>'+esc(intervalText(from,to))+'. Os volumes incluem cenários sem chuva. Cada fonte usa sua própria área de previsão e definição de chuva.</p>'+
+    '<dl class="ro-facts">'+lines.map(item).join('')+'</dl>'+
+    (gg && !same ? '<p>O Google usou outro ponto ou intervalo. Ficou fora desta comparação.</p>':'')+
+    (same ? '<p>Source: Includes weather data from Google.</p>':'')+'</details>';
+}
+
 function rainSummary(p){
   if(p.past) return 'Trecho percorrido';
-  const chance = p.pop == null ? 'Sem previsão de chance' : pct(p.pop) + ' de chance de ' + precipName(p);
+  if(rainConflict(p)) return 'Sinais divergentes. ' + (p.risks?.find(r=>r.kind==='rain')?.label || 'Há indicação de chuva.');
+  const chance = p.singleModel ? (p.pop ? 'Um modelo indica ' : 'Um modelo sem ') + precipName(p) :
+    p.pop == null ? 'Sem previsão de chance' : pct(p.pop) + ' de chance de ' + precipName(p);
   if(p.amt==null) return chance;
   const condition = p.amtSource==='Google'?'':p.solid?' se houver precipitação':' se chover';
   return chance+' · '+amountText(p.amt)+' mm em uma hora'+condition+' ('+rainIntensity(p).toLowerCase()+')';
@@ -5835,6 +6043,11 @@ function buildVerdict(trip){
         'há ' + pct(max.pop) + ' de chance de ' + precip + ' ' + perto(pts,max.i) + ', ' + passageText(max.t) + '.'));
       sub = max.pop < 0.1 ? cap(local) : '';
     }
+    if(max.singleModel && known === total && !et){
+      head = max.pop ? 'Um modelo indica ' + precip + ' ' + perto(pts,max.i) + '.' :
+        'Previsão de ' + precip + ' limitada.';
+      sub = 'Há trechos com apenas um modelo. A chance é incerta.';
+    }
     if(max.amt!=null && (max.amtSource==='Google' || max.klass>=1)){
       const lead=max.amtSource==='Google'?'Nesse ponto, a previsão é de ':'Se houver '+precip+' nesse ponto, a estimativa é de ';
       sub+=' '+lead+amountText(max.amt)+' mm '+volumePeriod(max)+' ('+rainIntensity(max).toLowerCase()+').';
@@ -5844,6 +6057,8 @@ function buildVerdict(trip){
   if(partial || firstIdx || trip.prim === 'mix'){
     chips.push({v:known + '/' + total, l:'trechos com chance de ' + precip + ' disponível'});
     if(partial){
+      if(ahead.some(p => p.singleModel))
+        notes.push({ic:'info', warning:true, html:'Só há um modelo em parte da viagem. Os valores de 0% ou 100% nesses trechos indicam a resposta desse modelo, sem garantia de tempo seco ou de chuva.'});
       const missing = [
         [p => p.pop == null,'chance de ' + precip], [p => p.klass > 0 && p.amt == null,'volume de ' + precip],
         [p => p.gust == null,'rajadas'], [p => p.temp == null,'temperatura'],
@@ -5871,6 +6086,17 @@ function buildVerdict(trip){
     if(et.pHeavy >= 0.05) notes.push({ic:'rain-heavy', sign:true, html:'Há ' + pct(et.pHeavy) + ' de chance de '+precip+' forte ou muito forte (6 mm ou mais em uma hora) em algum trecho.'});
   }
 
+  const weakTail = ahead.find(p => !p.solid && p.src === 'app' && p.pop >= .3 && p.ens?.p6 === 0 &&
+    (p.regime === 'pancada' || p.thunder || p.pop >= .5));
+  const strong = ahead.find(p => p.risks?.some(r => r.kind === 'rain' && r.level >= 3));
+  if(strong && (!max || max.pop < .3)){
+    head = 'Há sinal de ' + precipName(strong) + ' forte ' + perto(pts,strong.i) + '.';
+    sub = passageText(strong.t) + (strong.pop == null ? ', falta a estimativa de chance.' :
+      ', a intensidade indicada contrasta com a baixa chance prevista. O risco é incerto.');
+    sub = cap(sub);
+  }
+  if(weakTail && !strong)
+    sub += ' A chuva pode ser mais forte do que os cenários indicam.';
   if(trip.solid) sub += ' A chance inclui todas as formas de precipitação. Os volumes em mm representam água equivalente.';
   /* rota e trânsito do Google */
   if(!S.demo && S.route.gErr) notes.unshift({ic: 'info', sign: true, html: `O Google não calculou a rota (${esc(S.route.gErr)}). O caminho mostrado é o do OpenStreetMap, sem trânsito.`});
@@ -5891,6 +6117,8 @@ function buildVerdict(trip){
     }
   }
 
+  if(ahead.some(p=>p.internalConflict))
+    notes.push({ic:'info',sign:true,warning:true,html:'A chance e a intensidade informadas pelo Google divergem. Confira o volume e os avisos.'});
   const dis = ahead.find(p => p.disagreement);
   if(dis) notes.push({ic:'info', sign:true, warning:true, html:'As previsões divergem ' + esc(perto(pts,dis.i)) + ', ' + porVolta(dis.t) + '. Mantivemos os avisos de ambas as fontes.'});
   if(S.goog?.partial && S.goog.routeId === S.routeId) notes.push({ic:'info', warning:true, html:'Faltaram horários na resposta do Google. Confira a fonte de cada trecho.'});
@@ -5898,7 +6126,7 @@ function buildVerdict(trip){
   if(S.goog && S.goog.routeId === S.routeId && S.goog.skip === 'longe') notes.push({ic:'info', html:'A previsão do Google só entra para viagens nos próximos ' + Goog.DAYS + ' dias.'});
 
   /* os modelos detalhados enxergam melhor os picos: o app avisa quando eles destoam das simulações */
-  const hot = ahead.filter(p => p.hrMore && !p.solid).sort((a, b) => (b.hrMore - a.hrMore) || ((b.max || 0) - (a.max || 0)))[0];
+  const hot = ahead.filter(p => p.hrMore && !p.solid && !p.risks.some(r=>r.kind==='rain' && r.level>=3)).sort((a, b) => (b.hrMore - a.hrMore) || ((b.max || 0) - (a.max || 0)))[0];
   if(hot){
     const cm = Math.max(1, catOf(hot.max));
     notes.push({ic: 'rain-heavy', sign: true, technical:true, html: hot.hrMore === 2
@@ -5906,7 +6134,8 @@ function buildVerdict(trip){
       : `${hot.wetN} dos ${hot.n} modelos detalhados indicam ${rainPhrase(cm, hot.max)} ${esc(perto(pts, hot.i))}, ${porVolta(hot.t)}, embora o conjunto dê pouca chance.`});
     const text = hot.hrMore === 2 ? 'Pode chover mais forte, até ' + nf(hot.max, 1) + ' mm em uma hora' :
       'Algumas previsões indicam ' + rainPhrase(cm, hot.max) + ', apesar da baixa probabilidade';
-    alerts.push({ic: 'rain-heavy', sign: true, i: hot.i, text: text + ', ' + hhmm(hot.t)});
+    if(!hot.risks.some(r => r.kind === 'rain'))
+      alerts.push({ic: 'rain-heavy', sign: true, i: hot.i, text: text + ', ' + hhmm(hot.t)});
   }
 
   const icons = {glare:'sun', thunder:'storm', fog:'fog', visibility:'fog', heat:'sun', wind:'wind', rain:'rain-heavy'};
@@ -6054,6 +6283,7 @@ function verdictSources(trip){
   const w = S.wx, ahead = trip.pts.slice(trip.first || 0);
   const lines = [], credits = [];
   if(S.demo) return {lines:['Esta viagem é um exemplo.'], credits:[]};
+  if(typeof Availability !== 'undefined') lines.push(...Availability.details(trip));
   const google = ahead.filter(p => p.src === 'g').length;
   const open = ahead.filter(p => p.src === 'app').length;
   const modelList = list => list.length + ' (' + joinNames(list.map(m => m.short)) + ')';
@@ -6189,11 +6419,11 @@ function rainReading(p,trip){
   if(p.past) return '<div class="ro-cond">Trecho percorrido</div>';
   const google=p.amtSource==='Google', dry=noWetCase(p), missing=p.amt==null && !dry;
   const hasChance=p.wn ? !!p.data?.ranges?.[0] : p.pop!=null;
-  const chance=!hasChance?'Sem dados':p.wn?WNChart.chance(p.data):pct(p.pop);
-  const source=!hasChance?'Sem estimativa':p.wn?'Faixa estimada':p.src==='g'?'Google':'Open-Meteo';
+  const chance=!hasChance?'Sem dados':p.singleModel?(p.pop?'Indicada':'Não indicada'):p.wn?WNChart.chance(p.data):pct(p.pop);
+  const source=!hasChance?'Sem estimativa':p.singleModel?'Só um modelo':p.wn?'Faixa estimada':p.src==='g'?'Google':'Open-Meteo';
   const label=p.wn?'Volume médio':google?'Total do Google':missing || dry?'Volume em 1 h':p.solid?'Se precipitar':'Volume se chover';
   const volume=missing?'Sem dados':dry?'—':amountText(p.amt,true)+' mm';
-  const strength=missing?(p.wn && p.data?.mm.some(Number.isFinite)?'Média ausente':'Sem estimativa'):
+  const strength=rainConflict(p) && (dry || missing) ? 'Sinais divergentes' : missing?(p.wn && p.data?.mm.some(Number.isFinite)?'Média ausente':'Sem estimativa'):
     dry?'Sem '+precipName(p)+' nos cenários':rainIntensity(p)+(p.src==='g' && !google?' · Open-Meteo':'');
   const when=intervalText(p.from,p.to), period=p.amt==null?when:volumePeriod(p);
   const times=when===period?'Previsão '+when:'Chance '+when+' · volume '+period;
@@ -6226,12 +6456,14 @@ function renderReadout(){
   }else if(!p.past){
     if(p.partial) facts.unshift(['Cobertura','parcial']);
     if(p.gqpf != null && p.amtSource!=='Google') facts.push(['Google', amountText(p.gqpf) + ' mm ' + intervalText(p.googleFrom,p.googleTo)+' ('+rainIntensity(p,p.gqpf).toLowerCase()+')']);
-    if(p.conditional != null && p.from!==passStart(p.t)) facts.push(['Hora dos modelos',intervalText(passStart(p.t),passStart(p.t)+HOUR)]);
+    if((p.conditional != null || p.ens) && p.from!==passStart(p.t)) facts.push(['Hora dos modelos',intervalText(passStart(p.t),passStart(p.t)+HOUR)]);
     if(p.conditional != null) facts.push(['Modelos', 'Em metade dos cenários com ' + precipName(p) + ', até ' + amountText(p.conditional) + ' mm em uma hora.' + (p.ens?.wetQ90 != null ? ' Em 9 de cada 10, até ' + amountText(p.ens.wetQ90) + ' mm.' : '')]);
-    if(p.src === 'g' && p.popApp != null) facts.push(['Modelos',pct(p.popApp) + ' de chance de ' + precipName(p)+' '+intervalText(passStart(p.t),passStart(p.t)+HOUR)]);
+    if(p.src === 'g' && p.popApp != null) facts.push(['Modelos',openChanceText(p)+' '+intervalText(passStart(p.t),passStart(p.t)+HOUR)]);
     if(p.src !== 'g' && gg && gg.pop != null) facts.push(['Google',pct(gg.pop) + ' de chance de ' + precipName(p)+' '+intervalText(p.googleFrom,p.googleTo)]);
     if(p.th != null) facts.push(['Trovoada',nf(p.th) + '% pelo Google']);
     if(p.lowVis) facts.unshift(['Atenção','visibilidade de ' + visText(p.vis) + ' (' + p.visSource + ')']);
+    if(p.internalConflict) facts.push(['Atenção','a chance e a intensidade do Google divergem']);
+    else if(rainConflict(p)) facts.push(['Atenção','há indicação de chuva, apesar da probabilidade zero.']);
     if(p.disagreement) facts.push(['Fontes','há divergência entre as previsões']);
   }
   if(k >= 2 && p.regime === 'pancada'){
@@ -6278,13 +6510,17 @@ function renderReadout(){
   }
   if(road.length) facts.push(['Estrada', road.join('; ')]);
   Journey.pointInfo(p,s,facts);
-  const why=$('#readout .why')?.open;
+  const heavy = heavyReading(p);
+  if(heavy) facts.push(['Chuva forte',heavy]);
+  const why=$('#readout .why:not(.compare-hour)')?.open;
+  const compareOpen=$('#readout .compare-hour')?.open;
   $('#readout').innerHTML =
     `<div class="ro-time">${Journey.axisTime(p.t)}</div>` +
     `<div class="ro-place">${esc(name)}</div>` +
     `<div class="ro-where">${esc(where)}</div>` +
     rainReading(p,trip) +
     `<dl class="ro-facts">${facts.map(([label,text]) => `<div${['Atenção','Neblina','Cobertura'].includes(label)?' class="ro-warning"':''}><dt>${label}</dt><dd>${esc(text)}</dd></div>`).join('')}</dl>` +
+    rainComparison(p,gg,compareOpen) +
     (gg && gg.pop != null && p.popApp != null ? '<details class="why" '+(why?'open':'')+'><summary>Por que as fontes diferem?</summary><p>O Google fornece sua probabilidade e o volume previsto em uma hora. Os modelos do Open-Meteo estimam a chance pelo conjunto de cenários e a mediana dos volumes nos cenários com precipitação.</p></details>' : '');
 }
 
@@ -6383,7 +6619,7 @@ function renderRuler(){
   {
     /* com o Google como fonte principal, as barras são a chance dele e a linha tracejada é a do conjunto de modelos */
     const gMode = hasGoogle;
-    const gLine = !wn && (gMode ? pts.some(p => p.src === 'g' && p.popApp != null) : pts.some((p, i) => !p.past && Goog.at(i, p.t)?.pop != null));
+    const gLine = !wn && (gMode ? pts.some(p => p.src === 'g' && !loneOpen(p) && p.popApp != null) : pts.some((p, i) => !p.past && Goog.at(i, p.t)?.pop != null));
     const gDash = gMode ? ' stroke-dasharray="5 3"' : '';
     g += title(1,titleA,'Chance de '+precipName(trip)+' (%)');
     /* a linha do Google, explicada na ponta direita do título */
@@ -6414,7 +6650,7 @@ function renderRuler(){
     /* a outra fonte, como linha por cima das barras: os modelos (tracejada) quando o Google é a principal; senão, o Google */
     let gd = '', pen = false;
     if(gLine) pts.forEach((p, i) => {
-      const lv = p.past ? null : gMode ? (p.src === 'g' ? p.popApp : null) : (q => q ? q.pop : null)(Goog.at(i, p.t));
+      const lv = p.past ? null : gMode ? (p.src === 'g' && !loneOpen(p) ? p.popApp : null) : (q => q ? q.pop : null)(Goog.at(i, p.t));
       if(lv == null){ pen = false; return; }
       gd += (pen ? 'L' : 'M') + f1(clamp(X(p.t), L, L + pw)) + ' ' + f1(baseA - lv * hA);
       pen = true;
@@ -6564,7 +6800,7 @@ function renderRuler(){
   $('#rain-gaps').hidden=!pts.some((p,i)=>!p.past && (noVolume(p,i) || (wn?!ranges[i]:p.pop==null)));
   $('#rain-units').textContent=typeof RainGuide!=='undefined'?RainGuide.explanation:'Cada 1 mm equivale a um litro de água por metro quadrado.';
   const chances=wn ? 'O azul claro indica a faixa de chance estimada. Por exemplo, de 50% a 75%. O modelo não informa uma porcentagem exata.' :
-    (byStrength ? 'A altura total é a chance de chover. As partes mais escuras indicam a chance de chuva pelo menos moderada (2 mm ou mais) e pelo menos forte (6 mm ou mais). Essas chances já estão incluídas no total.' :
+    (byStrength ? 'A altura total é a chance de chover. As partes mais escuras indicam a chance de chuva pelo menos moderada (2 mm ou mais) e pelo menos forte (6 mm ou mais). Essas chances já estão incluídas no total. Mesmo que nenhum cenário mostre chuva forte, uma pancada pode superar os volumes previstos.' :
     'Cada barra indica a chance naquele ponto e horário.')+
     (hasGoogle && pts.some(p=>p.src==='g' && p.popApp!=null)?' A linha tracejada mostra a chance dos modelos abertos.':'')+
     (!hasGoogle && pts.some((p,i)=>!p.past && Goog.at(i,p.t)?.pop!=null)?' A linha mostra a chance do Google.':'')+
@@ -6747,16 +6983,17 @@ function renderList(){
     const name = sampleName(i) || (near ? `Perto de ${near}` : `Km ${km}`);
     const where = i === 0 ? 'saída' : i === last ? `chegada, km ${km}` : `km ${km}${s.road ? ' pela ' + s.road : ''}`;
     let main; const sub = [];
-    main = p.pop == null ? 'sem previsão de chance' : pct(p.pop) + ' de chance';
+    main = p.singleModel ? openChanceText(p) : p.pop == null ? 'sem previsão de chance' : pct(p.pop) + ' de chance';
     if(p.wn){
       main=p.data?.ranges?.[0]?WNChart.chance(p.data)+' de chance':p.data?'chance indisponível':'sem dados';
       if(p.amt!=null) sub.push(WNChart.volume(p));
       if(p.speed!=null) sub.push('vento de '+nf(p.speed)+' km/h');
     }
     if(p.src) sub.push(p.src === 'g' ? 'Google' : 'Open-Meteo');
+    if(rainConflict(p)) sub.push('sinais divergentes');
     if(!p.wn && p.amt != null) sub.push(amountText(p.amt) + ' mm em 1 h' + (p.amtSource === 'Google' ? ' pelo Google' : ' se houver ' + precipName(p))+' ('+rainIntensity(p).toLowerCase()+')');
     if(p.partial) sub.push('dados parciais');
-    for(const r of p.risks) if(r.kind !== 'rain') sub.push(r.label);
+    for(const r of p.risks) sub.push(r.label);
     if(p.temp != null && !p.heat) sub.push(Math.round(p.temp) + ' °C');
     if(p.night || p.twilight) sub.push(Journey.phase(p.solar).toLowerCase());
     if(p.local?.delta) sub.unshift(Journey.formatLocal(p.local,true)+' no local');
@@ -7269,7 +7506,10 @@ const WNChart = (() => {
   }
   function expired(){
     reset();
-    if(!active) return;
+    if(!active){
+      document.querySelector('#readout .compare-hour')?.remove();
+      return;
+    }
     if(!document.hidden){ load(); return; }
     view=buildView([]); layout(); repaint();
   }
@@ -7474,7 +7714,16 @@ const WNChart = (() => {
     draw();
   });
 
-  return {sync,show,verdict,chance,summary,volume,trip:()=>active?view:null};
+  // Comparação somente enquanto a consulta da mesma viagem ainda é válida.
+  function forPassage(p){
+    if(!result || request || active || !view || view.dep !== S.trip?.dep ||
+       Date.now() < result.at || Date.now() >= result.until || result.meta && Date.now()-result.meta.init > DAY) return null;
+    const row=result.all.find(r=>r.point.i===p.i);
+    const site=S.samples[p.i];
+    return row && site && row.point.t === p.t && row.point.lat === site.lat && row.point.lon === site.lon &&
+      row.data?.start === passStart(p.t) ? row.data : null;
+  }
+  return {sync,show,verdict,chance,summary,volume,forPassage,trip:()=>active?view:null};
 })();
 /* Comparação voluntária por local e hora. A chave, a geometria da rota e o
    histórico do aparelho não fazem parte do experimento. O laboratório público
@@ -10045,9 +10294,20 @@ async function resolvePlace(which){
 }
 
 function dataAge(){
+  const now = Date.now();
+  // O planejamento pode ficar aberto durante horas. Ao voltar à tela,
+  // retirar só as fontes vencidas, sem iniciar nova consulta meteorológica.
+  if(S.trip && !S.demo && !S.draft && !S.editing && !S.busy && !document.hidden &&
+     !Live.on() && Live.expireModels(now)) return; // recompute já atualizou este aviso
   const box = $('#data-age');
   const wx = S.gOnly ? S.wx?.fog : S.wx, stamp = wx?.fetchedAt;
-  const age = Date.now() - stamp;
+  if(!S.demo && S.trip && !Live.on() && !stamp && S.wx?.modelsExpired){
+    box.hidden = false;
+    box.textContent = S.gOnly ? 'Venceram os dados de riscos complementares. Consulte a rota novamente.' :
+      'A previsão dos modelos abertos venceu. Consulte a rota novamente.';
+    return;
+  }
+  const age = now - stamp;
   box.hidden = S.demo || !S.trip || !stamp || (!wx.cached && age < 3 * HOUR && age >= 0);
   if(!box.hidden){
     const kind = S.gOnly ? 'Riscos complementares' : 'Modelos';
@@ -10658,10 +10918,10 @@ async function needModels(valid){
   finally{ if(!valid) setBusy(false); }
 }
 
-async function refreshWeather(valid){
+async function refreshWeather(valid, repair = false){
   if(S.busy || S.demo || !S.route || S.gOnly) return false;
   const id = S.routeId, dep = readDepart();
-  const wx = await loadWeather(S.samples, dep, S.route.dur, {valid, live:!!valid});
+  const wx = await loadWeather(S.samples, dep, S.route.dur, {valid, live:!!valid, repair});
   if(id !== S.routeId || S.gOnly || (valid && !valid())) return false;
   S.wx = wx; S.wxDay = startOfDay(dep); S.wxAt = wx.fetchedAt || Date.now();
   recompute();
@@ -11325,7 +11585,8 @@ const Live = (() => {
     for(const [key, old] of sounded) if(old.at < now - 10 * MIN) sounded.delete(key);
     const previous = [...sounded.values()];
     for(const event of events){
-      if(event.at - now > 30 * MIN) continue;
+      // Um código isolado, sem volume corroborado, fica visível sem gerar um novo som.
+      if(event.indirect || event.at - now > 30 * MIN) continue;
       const prior = previous.find(old => event.kind === old.kind &&
         event.i >= old.i && event.i <= old.end + 1 && event.level <= old.level &&
         (event.i > old.i || Math.abs(event.at - old.at) < 10 * MIN));
@@ -11364,7 +11625,7 @@ const Live = (() => {
   }
   const here = () => { let i = 0; S.samples.forEach((s, q) => { if(Math.abs(s.dist - last.sp.d) < Math.abs(S.samples[i].dist - last.sp.d)) i = q; }); return i; };
   function flags(j){
-    const p = S.trip.pts[j], s = S.samples[j], out = (p.risks || []).filter(r => r.kind !== 'rain').map(r => r.label);
+    const p = S.trip.pts[j], s = S.samples[j], out = (p.risks || []).map(r => r.label);
     if(s.pista === 'simples') out.push('pista simples');
     if(s.unpaved) out.push('sem pavimento');
     if(s.rcls === 2) out.push('serra');
@@ -11387,7 +11648,8 @@ const Live = (() => {
       for(const r of risks){
         const old = active.get(r.kind);
         if(r.to && r.to <= now) continue;
-        if(old && old.end === i - 1 && old.level === r.level){ old.end = i; continue; }
+        if(old && old.end === i - 1 && old.level === r.level && !!old.indirect === !!r.indirect &&
+           !!old.nearbyOnly === !!r.nearbyOnly){ old.end = i; continue; }
         const e = {...r, i, end: i, at: p.t};
         active.set(r.kind, e); events.push(e);
       }
@@ -11470,8 +11732,12 @@ const Live = (() => {
       S.wxAt = age.fetchedAt;
       if(!S.wxAt) S.wxDay = null;
     }
-    notes.expired = 'Os dados vencidos dos modelos foram removidos.';
+    if(!age.fetchedAt) S.wx.modelsExpired = true;
+    if(on()) notes.expired = 'Os dados vencidos dos modelos foram removidos.';
+    // A próxima leitura de dataAge encontra apenas fontes ainda válidas ou
+    // o conjunto vazio, cuja data também foi retirada.
     recompute();
+    return true;
   }
   function render(){
     const box = $('#live'), btn = $('#live-btn'), now = Date.now();
@@ -11543,7 +11809,7 @@ const Live = (() => {
     const partial = pts.slice(first).some(p => p.partial || p.pop == null);
     const caution = [(S.wx?.progressive || S.goog?.progressive) && 'Previsão inicial. Completando a consulta.',
       S.wx?.coreOnly && 'Previsão dos modelos principais. Consulta reduzida para poupar a cota.',
-      partial && 'Cobertura parcial.', stale && 'Dados antigos. Confira os horários.',
+      typeof Availability !== 'undefined' ? Availability.live(trip, now) : partial && 'Cobertura parcial.', stale && 'Dados antigos. Confira os horários.',
       S.route.trafficUnavailable && 'Chegada estimada sem trânsito atualizado.'].filter(Boolean).join(' ');
     if(alerts.length){
       h += alerts.slice(0, visible).map(a => '<p class="live-alert">' + Short.formatAlert(a) + '</p>').join('');
@@ -11552,6 +11818,10 @@ const Live = (() => {
     } else if(!caution && !electrical && !airfield && !notes.expired && !notes.wx && !notes.goog && !notes.reserve && !notes.traf)
       h += '<p class="live-calm">Nenhum risco detectado nos dados disponíveis.</p>';
     if(caution) h += '<p class="live-warn">' + esc(caution) + '</p>';
+    if(typeof Availability !== 'undefined' && partial){
+      const availability = Availability.summary(trip, now);
+      if(availability) h += '<p class="live-calm">' + esc(availability) + '</p>';
+    }
     const rows = [];
     function row(label, j){
       const p = pts[j], fl = flags(j);
@@ -11904,11 +12174,12 @@ const Live = (() => {
       }
       const fog = S.gOnly, when = fog ? (S.wx && S.wx.fog && S.fogAt) : S.wxAt;
       /* Uma consulta inicial de neblina ainda pendente não é falha de atualização. */
-      const uncovered = fog ? !wxCovers(S.wx?.fog, S.departMs, S.route.dur) : !wxOk();
+      const repair = !fog && now >= due.wx && typeof Availability !== 'undefined' && Availability.needsRefresh(S.trip, now);
+      const uncovered = fog ? !wxCovers(S.wx?.fog, S.departMs, S.route.dur) : !wxOk() || repair;
       const cached = fog ? S.wx?.fog?.cached : S.wx?.cached;
       if(now >= due.wx && (!fog || !fogBusy) && (cached || notes.expired || !when || now < when || now - when >= EVERY.wx || uncovered)){
         let updated = false;
-        try{ updated = await update('wx', EVERY.retry, () => fog ? fogRefresh(true, valid) : refreshWeather(valid)); }catch(_){ /* preserva a hora da última coleta */ }
+        try{ updated = await update('wx', EVERY.retry, () => fog ? fogRefresh(true, valid) : refreshWeather(valid, repair)); }catch(_){ /* preserva a hora da última coleta */ }
         if(!valid()) return;
         const data = fog ? S.wx.fog : S.wx;
         if(updated && data && !data.cached){ delete notes.wx; delete notes.expired; }
@@ -12032,7 +12303,7 @@ const Live = (() => {
       if(o.goog) due.goog = Math.min(due.goog, Date.now() + EVERY.goog);
     }
   };
-  return {on, hasFix: () => !!reliable(), etaPaused, start, stop, render, rebase, _every, toggle: () => (on() ? stop() : start())};
+  return {on, hasFix: () => !!reliable(), etaPaused, start, stop, render, rebase, expireModels, _every, toggle: () => (on() ? stop() : start())};
 })();
 
 /* acesso para testes e diagnóstico */

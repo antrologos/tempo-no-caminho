@@ -144,6 +144,12 @@ const live=process.env.TNC_WN_LIVE==='1';
     await q('ruler-chart').press('Home');
     await q('chart-main').tap();
     assert(await q('wn-chart-panel').isHidden());
+    if(!live){
+      const details=page.locator('#readout .compare-hour');
+      assert.equal(await details.count(),1);
+      assert.match(await details.textContent(),/Open-Meteo.*WeatherNext 3/);
+      assert.equal(requests.length,batches,'comparação local não deve exigir novas consultas');
+    }
     assert.equal(await bands.count(),0);
     assert.equal(await q('ruler-chart').textContent(),original);
     await openTrip();

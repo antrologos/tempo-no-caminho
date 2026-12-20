@@ -52,9 +52,12 @@ function amountText(v,short=false){
   if(limit) return (short?'< ':'menos de ')+nf(limit,limit<1?1:0);
   return nf(v,1);
 }
+const rainConflict = p => !p.wn && (p.internalConflict ||
+  (p.pop === 0 && p.risks?.some(r => r.kind === 'rain')));
 function rainIntensity(p,v=p.amt){
   if(v==null) return 'Sem dados';
   if(p.solid) return 'Equivalente em água';
+  if(v===0 && rainConflict(p)) return 'Sinais divergentes';
   if(v===0 && p.wn) return 'Média zero';
   if(v===0 && (p.pop===null || p.pop>0)) return 'Volume zero';
   if(typeof RainGuide!=='undefined') return RainGuide.label(v);
@@ -73,9 +76,60 @@ const intervalText = (a,b) => {
   return (new Date(a).getHours()<=1?'da ':'das ')+part(a)+(new Date(b).getHours()<=1?' à ':' às ')+part(b);
 };
 const precipName = p => p?.solid ? 'precipitação' : 'chuva';
+// A chance de uma chuva forte é uma estimativa do conjunto, não um teto físico.
+function heavyReading(p){
+  if(p.past || p.solid) return '';
+  if(p.wn){
+    const range = p.data?.ranges?.[2];
+    return range ? range.join('–') + '% de chance de pelo menos 6 mm em uma hora.' : '';
+  }
+  const e = p.ens;
+  if(!e || !validPop(e.p6)){
+    if(p.singleModel) return 'Só uma previsão disponível. Não há como estimar a incerteza.';
+    return '';
+  }
+  const hour = p.src === 'g' ? ' dos modelos abertos' : '';
+  if(e.p6 === 0) return 'Nenhum cenário' + hour + ' atingiu 6 mm em uma hora. Isso não descarta uma pancada forte.';
+  const direct = e.heavyD + e.heavyE;
+  return (p.src === 'g' ? 'Modelos abertos · ' : '') + pct(e.p6) + ' de chance de pelo menos 6 mm em uma hora.' +
+    (direct === 0 ? ' O sinal vem de horários ou pontos próximos ou de uma rodada anterior.' :
+    e.heavyD > 0 && e.heavyE === 0 ? ' Só modelos detalhados indicam esse volume no ponto e horário.' : '');
+}
+
+const loneOpen = p => !p.ens && p.n === 1;
+function openChanceText(p){
+  if(loneOpen(p)) return (p.popApp ? 'Um modelo indica ' : 'Um modelo sem ') + precipName(p);
+  return pct(p.popApp) + ' de chance de ' + precipName(p);
+}
+function rainComparison(p,gg,expanded){
+  if(p.past || p.wn || S.demo || !Number.isFinite(p.t)) return '';
+  const from = passStart(p.t), to = from+HOUR;
+  const wn = typeof WNChart !== 'undefined' ? WNChart.forPassage?.(p) : null;
+  const open = validPop(p.popApp) && Number.isFinite(p.modelsAt) &&
+    p.modelsAt <= Date.now() && Date.now()-p.modelsAt < 6*HOUR;
+  const lines=[];
+  if(open) lines.push(['Open-Meteo',openChanceText(p), p.med,
+      loneOpen(p) ? 'um modelo' : 'mediana dos modelos principais']);
+  const same = gg && gg.start === from && gg.end === to && gg.index === p.i;
+  if(same && (validPop(gg.pop) || Number.isFinite(gg.qpf)))
+    lines.push(['Google Weather', validPop(gg.pop) ? pct(gg.pop)+' de chance' : 'Chance indisponível', gg.qpf,'volume previsto']);
+  if(wn && wn.start === from && (wn.ranges?.[0] || Number.isFinite(wn.mm?.[2])))
+    lines.push(['WeatherNext 3',wn.ranges?.[0] ? wn.ranges[0].join('–')+'% de chance' : 'Chance indisponível', wn.mm?.[2],'mediana']);
+  if(lines.length<2) return '';
+  const item=([label,chance,mm,type]) => '<div><dt>'+esc(label)+'</dt><dd>'+esc(chance)+
+    (Number.isFinite(mm) ? ' · '+esc(amountText(mm))+' mm ('+type+')':' · volume indisponível')+'</dd></div>';
+  return '<details class="why compare-hour" '+(expanded?'open':'')+'><summary>Comparar previsões para esta hora</summary>'+
+    '<p>'+esc(intervalText(from,to))+'. Os volumes incluem cenários sem chuva. Cada fonte usa sua própria área de previsão e definição de chuva.</p>'+
+    '<dl class="ro-facts">'+lines.map(item).join('')+'</dl>'+
+    (gg && !same ? '<p>O Google usou outro ponto ou intervalo. Ficou fora desta comparação.</p>':'')+
+    (same ? '<p>Source: Includes weather data from Google.</p>':'')+'</details>';
+}
+
 function rainSummary(p){
   if(p.past) return 'Trecho percorrido';
-  const chance = p.pop == null ? 'Sem previsão de chance' : pct(p.pop) + ' de chance de ' + precipName(p);
+  if(rainConflict(p)) return 'Sinais divergentes. ' + (p.risks?.find(r=>r.kind==='rain')?.label || 'Há indicação de chuva.');
+  const chance = p.singleModel ? (p.pop ? 'Um modelo indica ' : 'Um modelo sem ') + precipName(p) :
+    p.pop == null ? 'Sem previsão de chance' : pct(p.pop) + ' de chance de ' + precipName(p);
   if(p.amt==null) return chance;
   const condition = p.amtSource==='Google'?'':p.solid?' se houver precipitação':' se chover';
   return chance+' · '+amountText(p.amt)+' mm em uma hora'+condition+' ('+rainIntensity(p).toLowerCase()+')';
@@ -106,6 +160,11 @@ function buildVerdict(trip){
         'há ' + pct(max.pop) + ' de chance de ' + precip + ' ' + perto(pts,max.i) + ', ' + passageText(max.t) + '.'));
       sub = max.pop < 0.1 ? cap(local) : '';
     }
+    if(max.singleModel && known === total && !et){
+      head = max.pop ? 'Um modelo indica ' + precip + ' ' + perto(pts,max.i) + '.' :
+        'Previsão de ' + precip + ' limitada.';
+      sub = 'Há trechos com apenas um modelo. A chance é incerta.';
+    }
     if(max.amt!=null && (max.amtSource==='Google' || max.klass>=1)){
       const lead=max.amtSource==='Google'?'Nesse ponto, a previsão é de ':'Se houver '+precip+' nesse ponto, a estimativa é de ';
       sub+=' '+lead+amountText(max.amt)+' mm '+volumePeriod(max)+' ('+rainIntensity(max).toLowerCase()+').';
@@ -115,6 +174,8 @@ function buildVerdict(trip){
   if(partial || firstIdx || trip.prim === 'mix'){
     chips.push({v:known + '/' + total, l:'trechos com chance de ' + precip + ' disponível'});
     if(partial){
+      if(ahead.some(p => p.singleModel))
+        notes.push({ic:'info', warning:true, html:'Só há um modelo em parte da viagem. Os valores de 0% ou 100% nesses trechos indicam a resposta desse modelo, sem garantia de tempo seco ou de chuva.'});
       const missing = [
         [p => p.pop == null,'chance de ' + precip], [p => p.klass > 0 && p.amt == null,'volume de ' + precip],
         [p => p.gust == null,'rajadas'], [p => p.temp == null,'temperatura'],
@@ -142,6 +203,17 @@ function buildVerdict(trip){
     if(et.pHeavy >= 0.05) notes.push({ic:'rain-heavy', sign:true, html:'Há ' + pct(et.pHeavy) + ' de chance de '+precip+' forte ou muito forte (6 mm ou mais em uma hora) em algum trecho.'});
   }
 
+  const weakTail = ahead.find(p => !p.solid && p.src === 'app' && p.pop >= .3 && p.ens?.p6 === 0 &&
+    (p.regime === 'pancada' || p.thunder || p.pop >= .5));
+  const strong = ahead.find(p => p.risks?.some(r => r.kind === 'rain' && r.level >= 3));
+  if(strong && (!max || max.pop < .3)){
+    head = 'Há sinal de ' + precipName(strong) + ' forte ' + perto(pts,strong.i) + '.';
+    sub = passageText(strong.t) + (strong.pop == null ? ', falta a estimativa de chance.' :
+      ', a intensidade indicada contrasta com a baixa chance prevista. O risco é incerto.');
+    sub = cap(sub);
+  }
+  if(weakTail && !strong)
+    sub += ' A chuva pode ser mais forte do que os cenários indicam.';
   if(trip.solid) sub += ' A chance inclui todas as formas de precipitação. Os volumes em mm representam água equivalente.';
   /* rota e trânsito do Google */
   if(!S.demo && S.route.gErr) notes.unshift({ic: 'info', sign: true, html: `O Google não calculou a rota (${esc(S.route.gErr)}). O caminho mostrado é o do OpenStreetMap, sem trânsito.`});
@@ -162,6 +234,8 @@ function buildVerdict(trip){
     }
   }
 
+  if(ahead.some(p=>p.internalConflict))
+    notes.push({ic:'info',sign:true,warning:true,html:'A chance e a intensidade informadas pelo Google divergem. Confira o volume e os avisos.'});
   const dis = ahead.find(p => p.disagreement);
   if(dis) notes.push({ic:'info', sign:true, warning:true, html:'As previsões divergem ' + esc(perto(pts,dis.i)) + ', ' + porVolta(dis.t) + '. Mantivemos os avisos de ambas as fontes.'});
   if(S.goog?.partial && S.goog.routeId === S.routeId) notes.push({ic:'info', warning:true, html:'Faltaram horários na resposta do Google. Confira a fonte de cada trecho.'});
@@ -169,7 +243,7 @@ function buildVerdict(trip){
   if(S.goog && S.goog.routeId === S.routeId && S.goog.skip === 'longe') notes.push({ic:'info', html:'A previsão do Google só entra para viagens nos próximos ' + Goog.DAYS + ' dias.'});
 
   /* os modelos detalhados enxergam melhor os picos: o app avisa quando eles destoam das simulações */
-  const hot = ahead.filter(p => p.hrMore && !p.solid).sort((a, b) => (b.hrMore - a.hrMore) || ((b.max || 0) - (a.max || 0)))[0];
+  const hot = ahead.filter(p => p.hrMore && !p.solid && !p.risks.some(r=>r.kind==='rain' && r.level>=3)).sort((a, b) => (b.hrMore - a.hrMore) || ((b.max || 0) - (a.max || 0)))[0];
   if(hot){
     const cm = Math.max(1, catOf(hot.max));
     notes.push({ic: 'rain-heavy', sign: true, technical:true, html: hot.hrMore === 2
@@ -177,7 +251,8 @@ function buildVerdict(trip){
       : `${hot.wetN} dos ${hot.n} modelos detalhados indicam ${rainPhrase(cm, hot.max)} ${esc(perto(pts, hot.i))}, ${porVolta(hot.t)}, embora o conjunto dê pouca chance.`});
     const text = hot.hrMore === 2 ? 'Pode chover mais forte, até ' + nf(hot.max, 1) + ' mm em uma hora' :
       'Algumas previsões indicam ' + rainPhrase(cm, hot.max) + ', apesar da baixa probabilidade';
-    alerts.push({ic: 'rain-heavy', sign: true, i: hot.i, text: text + ', ' + hhmm(hot.t)});
+    if(!hot.risks.some(r => r.kind === 'rain'))
+      alerts.push({ic: 'rain-heavy', sign: true, i: hot.i, text: text + ', ' + hhmm(hot.t)});
   }
 
   const icons = {glare:'sun', thunder:'storm', fog:'fog', visibility:'fog', heat:'sun', wind:'wind', rain:'rain-heavy'};
@@ -325,6 +400,7 @@ function verdictSources(trip){
   const w = S.wx, ahead = trip.pts.slice(trip.first || 0);
   const lines = [], credits = [];
   if(S.demo) return {lines:['Esta viagem é um exemplo.'], credits:[]};
+  if(typeof Availability !== 'undefined') lines.push(...Availability.details(trip));
   const google = ahead.filter(p => p.src === 'g').length;
   const open = ahead.filter(p => p.src === 'app').length;
   const modelList = list => list.length + ' (' + joinNames(list.map(m => m.short)) + ')';
@@ -460,11 +536,11 @@ function rainReading(p,trip){
   if(p.past) return '<div class="ro-cond">Trecho percorrido</div>';
   const google=p.amtSource==='Google', dry=noWetCase(p), missing=p.amt==null && !dry;
   const hasChance=p.wn ? !!p.data?.ranges?.[0] : p.pop!=null;
-  const chance=!hasChance?'Sem dados':p.wn?WNChart.chance(p.data):pct(p.pop);
-  const source=!hasChance?'Sem estimativa':p.wn?'Faixa estimada':p.src==='g'?'Google':'Open-Meteo';
+  const chance=!hasChance?'Sem dados':p.singleModel?(p.pop?'Indicada':'Não indicada'):p.wn?WNChart.chance(p.data):pct(p.pop);
+  const source=!hasChance?'Sem estimativa':p.singleModel?'Só um modelo':p.wn?'Faixa estimada':p.src==='g'?'Google':'Open-Meteo';
   const label=p.wn?'Volume médio':google?'Total do Google':missing || dry?'Volume em 1 h':p.solid?'Se precipitar':'Volume se chover';
   const volume=missing?'Sem dados':dry?'—':amountText(p.amt,true)+' mm';
-  const strength=missing?(p.wn && p.data?.mm.some(Number.isFinite)?'Média ausente':'Sem estimativa'):
+  const strength=rainConflict(p) && (dry || missing) ? 'Sinais divergentes' : missing?(p.wn && p.data?.mm.some(Number.isFinite)?'Média ausente':'Sem estimativa'):
     dry?'Sem '+precipName(p)+' nos cenários':rainIntensity(p)+(p.src==='g' && !google?' · Open-Meteo':'');
   const when=intervalText(p.from,p.to), period=p.amt==null?when:volumePeriod(p);
   const times=when===period?'Previsão '+when:'Chance '+when+' · volume '+period;
@@ -497,12 +573,14 @@ function renderReadout(){
   }else if(!p.past){
     if(p.partial) facts.unshift(['Cobertura','parcial']);
     if(p.gqpf != null && p.amtSource!=='Google') facts.push(['Google', amountText(p.gqpf) + ' mm ' + intervalText(p.googleFrom,p.googleTo)+' ('+rainIntensity(p,p.gqpf).toLowerCase()+')']);
-    if(p.conditional != null && p.from!==passStart(p.t)) facts.push(['Hora dos modelos',intervalText(passStart(p.t),passStart(p.t)+HOUR)]);
+    if((p.conditional != null || p.ens) && p.from!==passStart(p.t)) facts.push(['Hora dos modelos',intervalText(passStart(p.t),passStart(p.t)+HOUR)]);
     if(p.conditional != null) facts.push(['Modelos', 'Em metade dos cenários com ' + precipName(p) + ', até ' + amountText(p.conditional) + ' mm em uma hora.' + (p.ens?.wetQ90 != null ? ' Em 9 de cada 10, até ' + amountText(p.ens.wetQ90) + ' mm.' : '')]);
-    if(p.src === 'g' && p.popApp != null) facts.push(['Modelos',pct(p.popApp) + ' de chance de ' + precipName(p)+' '+intervalText(passStart(p.t),passStart(p.t)+HOUR)]);
+    if(p.src === 'g' && p.popApp != null) facts.push(['Modelos',openChanceText(p)+' '+intervalText(passStart(p.t),passStart(p.t)+HOUR)]);
     if(p.src !== 'g' && gg && gg.pop != null) facts.push(['Google',pct(gg.pop) + ' de chance de ' + precipName(p)+' '+intervalText(p.googleFrom,p.googleTo)]);
     if(p.th != null) facts.push(['Trovoada',nf(p.th) + '% pelo Google']);
     if(p.lowVis) facts.unshift(['Atenção','visibilidade de ' + visText(p.vis) + ' (' + p.visSource + ')']);
+    if(p.internalConflict) facts.push(['Atenção','a chance e a intensidade do Google divergem']);
+    else if(rainConflict(p)) facts.push(['Atenção','há indicação de chuva, apesar da probabilidade zero.']);
     if(p.disagreement) facts.push(['Fontes','há divergência entre as previsões']);
   }
   if(k >= 2 && p.regime === 'pancada'){
@@ -549,13 +627,17 @@ function renderReadout(){
   }
   if(road.length) facts.push(['Estrada', road.join('; ')]);
   Journey.pointInfo(p,s,facts);
-  const why=$('#readout .why')?.open;
+  const heavy = heavyReading(p);
+  if(heavy) facts.push(['Chuva forte',heavy]);
+  const why=$('#readout .why:not(.compare-hour)')?.open;
+  const compareOpen=$('#readout .compare-hour')?.open;
   $('#readout').innerHTML =
     `<div class="ro-time">${Journey.axisTime(p.t)}</div>` +
     `<div class="ro-place">${esc(name)}</div>` +
     `<div class="ro-where">${esc(where)}</div>` +
     rainReading(p,trip) +
     `<dl class="ro-facts">${facts.map(([label,text]) => `<div${['Atenção','Neblina','Cobertura'].includes(label)?' class="ro-warning"':''}><dt>${label}</dt><dd>${esc(text)}</dd></div>`).join('')}</dl>` +
+    rainComparison(p,gg,compareOpen) +
     (gg && gg.pop != null && p.popApp != null ? '<details class="why" '+(why?'open':'')+'><summary>Por que as fontes diferem?</summary><p>O Google fornece sua probabilidade e o volume previsto em uma hora. Os modelos do Open-Meteo estimam a chance pelo conjunto de cenários e a mediana dos volumes nos cenários com precipitação.</p></details>' : '');
 }
 
@@ -654,7 +736,7 @@ function renderRuler(){
   {
     /* com o Google como fonte principal, as barras são a chance dele e a linha tracejada é a do conjunto de modelos */
     const gMode = hasGoogle;
-    const gLine = !wn && (gMode ? pts.some(p => p.src === 'g' && p.popApp != null) : pts.some((p, i) => !p.past && Goog.at(i, p.t)?.pop != null));
+    const gLine = !wn && (gMode ? pts.some(p => p.src === 'g' && !loneOpen(p) && p.popApp != null) : pts.some((p, i) => !p.past && Goog.at(i, p.t)?.pop != null));
     const gDash = gMode ? ' stroke-dasharray="5 3"' : '';
     g += title(1,titleA,'Chance de '+precipName(trip)+' (%)');
     /* a linha do Google, explicada na ponta direita do título */
@@ -685,7 +767,7 @@ function renderRuler(){
     /* a outra fonte, como linha por cima das barras: os modelos (tracejada) quando o Google é a principal; senão, o Google */
     let gd = '', pen = false;
     if(gLine) pts.forEach((p, i) => {
-      const lv = p.past ? null : gMode ? (p.src === 'g' ? p.popApp : null) : (q => q ? q.pop : null)(Goog.at(i, p.t));
+      const lv = p.past ? null : gMode ? (p.src === 'g' && !loneOpen(p) ? p.popApp : null) : (q => q ? q.pop : null)(Goog.at(i, p.t));
       if(lv == null){ pen = false; return; }
       gd += (pen ? 'L' : 'M') + f1(clamp(X(p.t), L, L + pw)) + ' ' + f1(baseA - lv * hA);
       pen = true;
@@ -835,7 +917,7 @@ function renderRuler(){
   $('#rain-gaps').hidden=!pts.some((p,i)=>!p.past && (noVolume(p,i) || (wn?!ranges[i]:p.pop==null)));
   $('#rain-units').textContent=typeof RainGuide!=='undefined'?RainGuide.explanation:'Cada 1 mm equivale a um litro de água por metro quadrado.';
   const chances=wn ? 'O azul claro indica a faixa de chance estimada. Por exemplo, de 50% a 75%. O modelo não informa uma porcentagem exata.' :
-    (byStrength ? 'A altura total é a chance de chover. As partes mais escuras indicam a chance de chuva pelo menos moderada (2 mm ou mais) e pelo menos forte (6 mm ou mais). Essas chances já estão incluídas no total.' :
+    (byStrength ? 'A altura total é a chance de chover. As partes mais escuras indicam a chance de chuva pelo menos moderada (2 mm ou mais) e pelo menos forte (6 mm ou mais). Essas chances já estão incluídas no total. Mesmo que nenhum cenário mostre chuva forte, uma pancada pode superar os volumes previstos.' :
     'Cada barra indica a chance naquele ponto e horário.')+
     (hasGoogle && pts.some(p=>p.src==='g' && p.popApp!=null)?' A linha tracejada mostra a chance dos modelos abertos.':'')+
     (!hasGoogle && pts.some((p,i)=>!p.past && Goog.at(i,p.t)?.pop!=null)?' A linha mostra a chance do Google.':'')+
@@ -1018,16 +1100,17 @@ function renderList(){
     const name = sampleName(i) || (near ? `Perto de ${near}` : `Km ${km}`);
     const where = i === 0 ? 'saída' : i === last ? `chegada, km ${km}` : `km ${km}${s.road ? ' pela ' + s.road : ''}`;
     let main; const sub = [];
-    main = p.pop == null ? 'sem previsão de chance' : pct(p.pop) + ' de chance';
+    main = p.singleModel ? openChanceText(p) : p.pop == null ? 'sem previsão de chance' : pct(p.pop) + ' de chance';
     if(p.wn){
       main=p.data?.ranges?.[0]?WNChart.chance(p.data)+' de chance':p.data?'chance indisponível':'sem dados';
       if(p.amt!=null) sub.push(WNChart.volume(p));
       if(p.speed!=null) sub.push('vento de '+nf(p.speed)+' km/h');
     }
     if(p.src) sub.push(p.src === 'g' ? 'Google' : 'Open-Meteo');
+    if(rainConflict(p)) sub.push('sinais divergentes');
     if(!p.wn && p.amt != null) sub.push(amountText(p.amt) + ' mm em 1 h' + (p.amtSource === 'Google' ? ' pelo Google' : ' se houver ' + precipName(p))+' ('+rainIntensity(p).toLowerCase()+')');
     if(p.partial) sub.push('dados parciais');
-    for(const r of p.risks) if(r.kind !== 'rain') sub.push(r.label);
+    for(const r of p.risks) sub.push(r.label);
     if(p.temp != null && !p.heat) sub.push(Math.round(p.temp) + ' °C');
     if(p.night || p.twilight) sub.push(Journey.phase(p.solar).toLowerCase());
     if(p.local?.delta) sub.unshift(Journey.formatLocal(p.local,true)+' no local');

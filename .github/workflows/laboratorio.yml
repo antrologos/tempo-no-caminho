@@ -79,6 +79,13 @@ jobs:
         run: |
           python3 -m lab.operational --data "$DATABASE/data" --output "$DATABASE/reports"
           head -n 24 "$DATABASE/reports/operational.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Medir chuva intensa, falsos avisos e chuvas perdidas nos instrumentos
+        id: extremes
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          python3 -m lab.extremes --data "$DATABASE/data" --output "$DATABASE/reports"
+          head -n 13 "$DATABASE/reports/extremes.md" >> "$GITHUB_STEP_SUMMARY"
       - name: Comparar passagens simuladas com as medições nos corredores
         id: routes
         continue-on-error: true
@@ -138,7 +145,7 @@ jobs:
           if [ -d world ]; then
             git add -- 'world/20??/??/??/*.json.gz'
           fi
-          for file in routes.md routes.json routes-audit.csv operational.json operational.md seasonal.md seasonal-history.md latest.json coverage.md coverage.json world.md world.json point-observations.json point.md training.json training-month.txt; do
+          for file in routes.md routes.json routes-audit.csv routes-hourly.csv.gz extremes.md extremes.json operational.json operational.md seasonal.md seasonal-history.md latest.json coverage.md coverage.json world.md world.json point-observations.json point.md training.json training-month.txt; do
             if [ -f "reports/$file" ]; then git add -- "reports/$file"; fi
           done
           if ! git diff --cached --quiet; then
@@ -149,12 +156,13 @@ jobs:
         if: >-
           steps.recovery.outcome == 'failure' || steps.score.outcome == 'failure' ||
           steps.capture.outcome == 'failure' || steps.coverage.outcome == 'failure' ||
-          steps.routes.outcome == 'failure' ||
+          steps.routes.outcome == 'failure' || steps.extremes.outcome == 'failure' ||
           steps.training.outcome == 'failure' || steps.operational.outcome == 'failure' ||
           steps.world.outcome == 'failure' || steps.point_obs.outcome == 'failure'
         env:
           CAPTURE: ${{ steps.capture.outcome }}
           RECOVERY: ${{ steps.recovery.outcome }}
+          EXTREMES: ${{ steps.extremes.outcome }}
           ROUTES: ${{ steps.routes.outcome }}
           OPERATIONAL: ${{ steps.operational.outcome }}
           COVERAGE: ${{ steps.coverage.outcome }}
@@ -163,7 +171,7 @@ jobs:
           WORLD: ${{ steps.world.outcome }}
           POINT_OBS: ${{ steps.point_obs.outcome }}
         run: |
-          for stage in CAPTURE RECOVERY ROUTES OPERATIONAL COVERAGE SCORE TRAINING WORLD POINT_OBS; do
+          for stage in CAPTURE RECOVERY EXTREMES ROUTES OPERATIONAL COVERAGE SCORE TRAINING WORLD POINT_OBS; do
             if [ "${!stage}" = failure ]; then
               echo "::error::Falha na etapa $stage. Consulte o registro dessa etapa."
             fi

@@ -4,7 +4,7 @@ Previsão do tempo ao longo de um trajeto. Você informa de onde sai, para onde 
 
 É um app de página única, que roda inteiro no navegador. Não tem servidor próprio nem cadastro.
 
-## [Tempo no Caminho 5.15.1](https://antrologos.github.io/tempo-no-caminho/) · [Tempo no Ponto](https://antrologos.github.io/tempo-no-ponto/)
+## [Tempo no Caminho 5.16.0](https://antrologos.github.io/tempo-no-caminho/) · [Tempo no Ponto](https://antrologos.github.io/tempo-no-ponto/)
 
 São dois aplicativos instaláveis, com ícones, identificadores e caches próprios. O navegador pode aproveitar a permissão de localização e a chave do Google no mesmo perfil. Viagens, favoritos, consultas, preferências e dados offline de cada aplicativo ficam separados.
 
@@ -15,6 +15,13 @@ São dois aplicativos instaláveis, com ícones, identificadores e caches própr
 3. Se o Android abrir links no Caminho antigo, você também pode entrar em **Configurações → Aplicativos → No caminho → Abrir por padrão** e desativar **Abrir links compatíveis**, quando essa opção existir. Isso afeta também links do Caminho. Não é necessário limpar os dados do site.
 
 Para outros navegadores, [abra o instalador](https://antrologos.github.io/tempo-no-ponto/instalar.html). No iPhone, use **Safari → Compartilhar → Adicionar à Tela de Início**.
+
+### O que mudou na versão 5.16.0
+
+- **Cobertura na viagem.** Os detalhes mostram onde há previsão para a hora de passagem e onde faltam dados. Durante a viagem, uma lacuna na próxima hora pode antecipar uma nova consulta depois de 20 minutos, se houver conexão, GPS e cota.
+- **Pancadas fortes.** Confira os sinais de chuva forte mesmo quando falta uma previsão de volume ou a chance informada é baixa. Uma indicação isolada de intensidade de um modelo aberto aparece na tela, sem novo aviso sonoro. Nenhum cenário atingir 6 mm em uma hora não exclui uma pancada.
+- **Comparar fontes.** No gráfico principal, toque no ponto e abra **Comparar previsões para esta hora** quando houver duas fontes disponíveis no mesmo ponto e intervalo. Para incluir o WeatherNext 3, abra seu gráfico e volte ao principal. A comparação reaproveita a consulta por até 30 minutos.
+- **Conferência.** Veja [chuvas fortes, perdas e falsos avisos](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/extremes.md) e [24 percursos simulados em diferentes horários](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/routes.md). Os resultados não alteram os pesos da previsão.
 
 ### O que mudou na versão 5.15.1
 

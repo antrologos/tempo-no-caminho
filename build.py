@@ -5,7 +5,7 @@ import base64, json, pathlib, shutil, sys
 
 root = pathlib.Path(__file__).parent
 src = root / 'src'
-PARTS = ('app.1.js', 'rain-guide.js', 'vendor/tz.js', 'vendor/zones.js', 'solar.js', 'journey.js', 'app.1b.js', 'app.1c.js', 'snapshots.js', 'nearby.js', 'visibility.js', 'glm.js', 'lightning.js', 'app.1d.js', 'app.1e.js', 'short.js', 'app.1f.js', 'app.2.js', 'weathernext.js', 'wn-depart.js', 'wnchart.js', 'compare.js', 'radar.js', 'camera.js', 'vehicle.js', 'deviation.js', 'places-br.js', 'places.js', 'app.3.js')
+PARTS = ('app.1.js', 'rain-guide.js', 'vendor/tz.js', 'vendor/zones.js', 'solar.js', 'journey.js', 'app.1b.js', 'app.1c.js', 'snapshots.js', 'nearby.js', 'visibility.js', 'glm.js', 'lightning.js', 'app.1d.js', 'app.1e.js', 'short.js', 'app.1f.js', 'availability.js', 'app.2.js', 'weathernext.js', 'wn-depart.js', 'wnchart.js', 'compare.js', 'radar.js', 'camera.js', 'vehicle.js', 'deviation.js', 'places-br.js', 'places.js', 'app.3.js')
 
 font = base64.b64encode((src / 'fonts' / 'overpass-latin-wght-normal.woff2').read_bytes()).decode()
 css = (src / 'styles.css').read_text(encoding='utf-8').replace('__FONT__', font)

@@ -25,11 +25,35 @@ def panel():
     return points
 
 
+def _recovery_requests(info, begin, end, counts):
+    """Contar tentativas por hora válida, mesmo quando o servidor devolve 404."""
+    found = set()
+    for items, error in ((info["requests"], False), (info["errors"], True)):
+        for request in items:
+            if not request.get("recovery"):
+                continue
+            stamp = utc(request["valid_at"])
+            if begin < stamp <= end:
+                counts["wis2_recovery_attempts"] += 1
+                if error:
+                    counts["wis2_recovery_errors"] += 1
+                elif request.get("status") == 404:
+                    counts["wis2_recovery_not_found"] += 1
+                elif request.get("records"):
+                    found.add((request["wmo_id"], stamp))
+    return found
+
+
+def _rain(values):
+    mm = numeric(values.get("precipitation_mm"), 0)
+    return mm if mm is not None and mm <= 500 else None
+
+
 def readings(root, points, end, cutoff, counts):
     """Última revisão conhecida no corte. Prioridade do instrumento sobre a retransmissão."""
     begin = end - 720*HOUR
     files, names = batches(root, begin, cutoff + timedelta(microseconds=1), counts)
-    direct, archive = {}, {}
+    direct, archive, recovered = {}, {}, set()
     for kind, prefix, csv in (("inmet", "inmet-wis2-", s.STATIONS),
                               ("cemaden", "cemaden-", s.CEMADEN),
                               ("ghcnh", "ghcnh-gauges-", s.STATIONS)):
@@ -39,6 +63,7 @@ def readings(root, points, end, cutoff, counts):
             extra = kind == "cemaden" and batch[1].name.startswith("cemaden-extra-")
             if names[batch[2]["panel_sha256"]] != (s.EXTRA if extra else csv).name:
                 raise ValueError("painel incorreto para a fonte")
+            delayed = _recovery_requests(batch[2], begin, end, counts) if kind == "inmet" else set()
             for row in read_batch(batch, counts):
                 site = points.get(row["point_id"])
                 if (not site or site["group"] != ("extra" if extra else "original") or
@@ -58,6 +83,11 @@ def readings(root, points, end, cutoff, counts):
                         (kind != "cemaden" and row.get("wmo_id") != site.get("wmo_id"))):
                     raise ValueError("identidade de estação inconsistente")
                 key = site["point_id"], stamp
+                if kind == "inmet":
+                    # Só a revisão vigente pode contribuir para a cobertura.
+                    recovered.discard(key)
+                    if (row["wmo_id"], stamp) in delayed:
+                        recovered.add(key)
                 records = archive if kind == "ghcnh" else direct
                 if key in records:
                     counts["revisions"] += 1
@@ -70,13 +100,12 @@ def readings(root, points, end, cutoff, counts):
         pid, stamp = key
         quality, values = direct.get(key, ("missing", {}))
         fields = {k: numeric(values.get(k)) for k in FIELDS}
-        rain = fields["precipitation_mm"]
+        rain = _rain(values)
+        fields["from_recovery"] = rain is not None and key in recovered
         if rain is None and quality != "rejected" and key in archive:
-            rain = numeric(archive[key][1].get("precipitation_mm"), 0)
-            fields["precipitation_mm"] = rain
+            rain = _rain(archive[key][1])
             fields["from_archive"] = rain is not None
-        if rain is not None and not 0 <= rain <= 500:
-            fields["precipitation_mm"] = None
+        fields["precipitation_mm"] = rain
         if fields["precipitation_mm"] is None:
             fields["gap"] = ("rejected" if quality == "rejected" else
                              "empty" if quality == "missing" else "missing_field")
@@ -97,13 +126,14 @@ def site_stats(site, series, end, hours):
             "trace": sum(0 < mm < .2 for mm in valid.values()),
             "wet": sum(mm >= .2 for mm in valid.values()),
             "from_archive": sum(bool(recent[t].get("from_archive")) for t in valid),
+            "from_recovery": sum(bool(recent[t].get("from_recovery")) for t in valid),
             "latest": s.iso(max(valid)) if valid else None,
             "fields": {k: sum(v.get(k) is not None for v in recent.values()) for k in FIELDS[1:]}}
 
 
 def summary(sites):
     result = {k: sum(r[k] for r in sites) for k in
-              ("expected", "reported", "missing", "dry", "trace", "wet", "from_archive")}
+              ("expected", "reported", "missing", "dry", "trace", "wet", "from_archive", "from_recovery")}
     n = result["reported"]
     largest = max(sites, key=lambda r: r["reported"])
     gaps = {k: sum(r["gaps"].get(k, 0) for r in sites)
@@ -231,8 +261,14 @@ def markdown(result):
         out.append(f'| {a["uf"]} | {a["name"]} | {a["network"]} | {GROUP_NAMES[a["group"]]} | {a["point_id"]} | '
                    f'{a["reported"]}/24 | {b["reported"]}/720 | {b["latest"] or "—"} |')
     m = result["720"]["total"]
+    checks = result["checks"]
     out += ["", f'Em 30 dias há **{m["reported"]}** horas-estação distintas, das quais '
             f'{m["from_archive"]} complementadas pelo arquivo da NOAA.', "",
+            f'Na mesma janela, o INMET teve {checks.get("wis2_recovery_attempts", 0)} buscas de '
+            f'boletins atrasados via WIS2. Em {checks.get("wis2_recovery_not_found", 0)} o arquivo '
+            f'não foi encontrado e em {checks.get("wis2_recovery_errors", 0)} houve erro. '
+            f'Dessas buscas vieram {m["from_recovery"]} medidas de chuva válidas na revisão atual, '
+            f'{t["from_recovery"]} delas nas últimas 24 h. As medidas já estão incluídas nos totais.', "",
             "Fontes — [INMET via WIS2](https://registry.opendata.aws/wis2-global-cache/), "
             "[GHCNh/NOAA](https://registry.opendata.aws/noaa-ghcnh/) e "
             "[Cemaden/MCTI](https://mapainterativo.cemaden.gov.br/) (dados provisórios). "
