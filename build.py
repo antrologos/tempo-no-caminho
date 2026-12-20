@@ -33,50 +33,10 @@ for f in ('manifest.webmanifest', 'sw.js', 'icon-192.png', 'icon-512.png', 'icon
 (out / '.nojekyll').write_text('', encoding='utf-8')
 print(out, f'index.html {len(html.encode()) / 1024:.0f} kB')
 
-# Tempo no Ponto usa escopo de instalação próprio e compartilha a base científica.
-import hashlib
-# Só o aviso de mudança fica no endereço anterior. O aplicativo não é mais
-# servido abaixo do escopo das instalações antigas do Caminho.
+# O Ponto é publicado em outro repositório. No endereço antigo, manter o
+# aviso de mudança e o serviço que desativa o cache da instalação anterior.
 legacy = out / 'ponto'
 legacy.mkdir(exist_ok=True)
 for name in ('index.html', 'instalar.html', 'android.html'):
     shutil.copy(src/'legacy-point/index.html', legacy/name)
 shutil.copy(src/'legacy-point/sw.js', legacy/'sw.js')
-point = (root/'dist' if len(sys.argv) == 1 else out.parent/(out.name + '-apps')) / 'ponto'
-point.mkdir(parents=True, exist_ok=True)
-point_src = src / 'ponto'
-for name in ('manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'maskable.png'):
-    shutil.copy(point_src/name, point/name)
-# Uma entrada nova evita o HTML anterior mesmo no primeiro acesso pelo Chrome.
-install = (point_src/'instalar.html').read_text(encoding='utf-8').replace(
-    '/*__INSTALL__*/', (point_src/'install.js').read_text(encoding='utf-8'))
-for name in ('instalar.html', 'android.html'):
-    (point/name).write_text(install, encoding='utf-8')
-# A versão antiga do SW guarda manifest.webmanifest mesmo com parâmetros.
-# Este endereço alternativo leva a identidade corrigida ao primeiro acesso.
-shutil.copy(point_src/'manifest.webmanifest', point/'instalar.webmanifest')
-for name in ('maplibre-gl.js', 'maplibre-gl.css', 'LICENSE.txt'):
-    vendor = root/'node_modules'/'maplibre-gl'
-    source = (vendor if name == 'LICENSE.txt' else vendor/'dist') / name
-    if not source.exists():
-        source = root/'dist'/'ponto'/name
-    if source.resolve() != (point/name).resolve():
-        shutil.copy(source, point/name)
-parts = ['ponto/install.js','vendor/tz.js','solar.js','places-br.js','rain-guide.js','weathernext.js',
-         'ponto/time.js','ponto/weather.js','ponto/observations.js','ponto/layers.js',
-         'ponto/climate.js','ponto/charts.js','ponto/recent.js','ponto/cache.js','ponto/keys.js','ponto/main.js']
-point_js = '\n'.join((src/f).read_text(encoding='utf-8') for f in parts)
-for table in ('municipios','universidades'):
-    data = json.loads((src/'data'/(table + '.json')).read_bytes())
-    point_js = point_js.replace('/*__' + table.upper() + '__*/[]',json.dumps(data,ensure_ascii=False,separators=(',',':')))
-assert '</script' not in point_js.lower()
-point_css = (point_src/'style.css').read_text(encoding='utf-8').replace('__FONT__',font)
-content = (point_src/'index.html').read_text(encoding='utf-8').replace('/*__CSS__*/',point_css).replace('/*__JS__*/',point_js.lstrip())
-(point/'index.html').write_text(content,encoding='utf-8')
-digest = hashlib.sha256()
-for name in ['index.html','manifest.webmanifest','icon-192.png','icon-512.png','maskable.png','maplibre-gl.css','maplibre-gl.js']:
-    digest.update((point/name).read_bytes())
-sw=(point_src/'sw.js').read_text(encoding='utf-8')
-digest.update(sw.encode())
-(point/'sw.js').write_text(sw.replace('__VERSION__',digest.hexdigest()[:16]),encoding='utf-8')
-print(point, f'index.html {len(content.encode()) / 1024:.0f} kB')

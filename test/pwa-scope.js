@@ -5,9 +5,15 @@
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), http = require('node:http');
+const pointRoot = process.env.PONTO_DOCS || path.resolve(__dirname, '../../tempo-no-ponto/docs');
+if (!fs.existsSync(path.join(pointRoot, 'index.html'))) {
+  console.error('Tempo no Ponto ausente em ' + pointRoot +
+    '. Indique a pasta com index.html usando PONTO_DOCS=/caminho/tempo-no-ponto/docs npm run test:integracao');
+  process.exit(1);
+}
 const sites = [
   ['/tempo-no-caminho/', process.env.TNC_DOCS || path.join(__dirname, '../docs')],
-  ['/tempo-no-ponto/', path.join(process.env.PONTO_DOCS || path.join(__dirname, '../dist'), 'ponto')]
+  ['/tempo-no-ponto/', pointRoot]
 ];
 const install = process.argv.includes('--install');
 const mime = {

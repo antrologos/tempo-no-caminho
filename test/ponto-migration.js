@@ -3,7 +3,12 @@
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 const fs = require('node:fs'), http = require('node:http'), path = require('node:path');
-const root = path.join(process.env.PONTO_DOCS || path.join(__dirname, '../dist'), 'ponto');
+const pointRoot = process.env.PONTO_DOCS || path.resolve(__dirname, '../../tempo-no-ponto/docs');
+if (!fs.existsSync(path.join(pointRoot, 'index.html'))) {
+  console.error('Tempo no Ponto ausente em ' + pointRoot +
+    '. Indique a pasta com index.html usando PONTO_DOCS=/caminho/tempo-no-ponto/docs npm run test:integracao');
+  process.exit(1);
+}
 const recovery = path.join(process.env.TNC_DOCS || path.join(__dirname, '../docs'), 'ponto');
 const route = '/tempo-no-caminho/', previousPrefix = route + 'ponto/', prefix = '/tempo-no-ponto/';
 const oldCache = 'ponto-vbdd594e4e507320b';
@@ -46,7 +51,7 @@ const server = http.createServer((req, res) => {
   requests.push(pathname);
   // Na segunda fase, a rede já tem o novo site, mas o SW continua preso na versão inicial.
   const previous = old && (stage === 'legacy' || (stage === 'stale' && file === 'sw.js'));
-  const filename = path.join(old && !previous ? recovery : root, file);
+  const filename = path.join(old && !previous ? recovery : pointRoot, file);
   if (!(previous && legacy[file]) && !fs.existsSync(filename)) return res.writeHead(404).end();
   res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' });
   res.end(previous && legacy[file] ? legacy[file] : fs.readFileSync(filename));
@@ -65,6 +70,7 @@ const server = http.createServer((req, res) => {
       viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true,
       args: ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1']
     });
+    await ctx.route('**/*', r => new URL(r.request().url()).origin === origin ? r.continue() : r.abort());
     const page = ctx.pages()[0], cdp = await ctx.newCDPSession(page);
     await page.addInitScript(() => {
       // A janela do app antigo não oferece instalação nativa nem deve
