@@ -1,6 +1,6 @@
 # Chuva horária em estações brasileiras
 
-[Resultados e decisão](RESULTADOS.md) · [Totais e calendário em JSON](resultado.json) · [Laboratório em operação](../README.md)
+[Ampliação do WeatherNext 3](WEATHERNEXT.md) · [Resultados e decisão](RESULTADOS.md) · [Totais e calendário em JSON](resultado.json) · [Laboratório em operação](../README.md)
 
 A pergunta é se usar mais anos ou combinar fontes ajuda a identificar a chuva em outra data e em outra localidade. Estes testes reconstruíram previsões pelo ciclo de origem. Não há registro de quando cada campo foi publicado ou de qual versão o aplicativo teria recebido. A comparação mede modelos experimentais em pontos fixos. Ela não reproduz a viagem de um usuário.
 
@@ -52,3 +52,45 @@ O último cálculo dispensa rede e grava `resultado.json` e `model-gfs.json` na 
 - NOAA NWS NCEP GFS data processed by dynamical.org from NOAA Open Data Dissemination archives.
 - [Google WeatherNext 3 from dynamical.org.](https://doi.org/10.5281/zenodo.18777399) © 2024–2026 Google LLC. Apenas histórico com hora de validade encerrada há pelo menos uma hora, segundo os [termos da fonte](https://developers.google.com/weathernext/guides/disclaimers).
 - Os campos históricos de dynamical.org sob [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) foram recortados no espaço e no tempo, convertidos para mm e agregados para análise. [Alternativa com acesso direto ao Google](../direct/ESTATISTICAS.md) · [Regras separadas da Google Weather API](../EXTERNAS.md).
+
+## Ampliação do WeatherNext 3
+
+[Comparação nos oito prazos](WEATHERNEXT.md) · [Plano de análise](PROTOCOLO-WN3.md) · [Contagens, intervalos e calendário](comparacao-wn3.json)
+
+O piloto de 24 h acima permanece com o conjunto disponível na primeira avaliação. O estudo ampliado usa uma pasta própria, o arquivo **completo das 153 segundas do GFS** e outras horas do WeatherNext 3. A cópia de 2026 do INMET terminava em 30/11. Os anos de 2024 e 2025 são os arquivos anuais mais antigos do WeatherNext 3 localizados no [guia do Google](https://developers.google.com/weathernext/guides/gcs). Em conjunto, os dados cobrem 35 meses. A amostra seleciona horas ao longo desse período, sem pretender baixar todos os mapas horários.
+
+### Reprodução a partir das previsões já extraídas
+
+Na raiz do projeto, prepare os três ZIPs originais do INMET e extraia os quatro arquivos de previsão na pasta `$D`, fora do projeto. Não são necessárias credenciais, conexão ao Google Cloud ou bibliotecas de nuvem para executar a análise local. Os arquivos NPZ são lidos sem desserializar objetos Python.
+
+```sh
+D="$HOME/chuva-wn3"
+python3 -m pip install numpy==2.5.5
+python3 -m lab.retrospective.gauges --out "$D" "$D/2024.zip" "$D/2025.zip" "$D/2026.zip"
+python3 -m lab.retrospective.extension --data "$D" --gfs "$D/gfs.npz" \
+  --annual "$D/annual.npz" --weather "$D/weather.npz" --pilot "$D/wn3.npz" \
+  --output "$D/comparacao-wn3.json"
+python3 -m lab.retrospective.wn_report "$D/comparacao-wn3.json" "$D/WEATHERNEXT.md"
+```
+
+O argumento opcional `--pilot` repete separadamente o ensaio progressivo de 24 h com a cobertura atualizada do GFS. Nenhuma dessas previsões entra no ajuste ou na prova dos oito novos prazos. O número de observações pode mudar se os arquivos públicos forem revisados. Os hashes de origem do INMET estão em `inmet.years` de [resultado.json](resultado.json). No estudo ampliado, cada registro em `calendar` tem o SHA-256 do recorte WeatherNext completo, média seguida de P90 na ordem das estações, em float32 little-endian e mm. Os resultados se referem apenas à interseção efetivamente lida. Consulte a quantidade de ciclos e prazos no relatório.
+
+### Como extrair as previsões dos arquivos públicos
+
+Se ainda não tiver os NPZ, faça esta etapa **após preparar as estações e antes de executar a análise**. A transferência pode ultrapassar 6 GB. Os coletores mantêm só a faixa dos mapas necessária ao recorte, não fazem requisições pagas e não rodam nas ações agendadas. O cache local reduz as transferências em uma retomada.
+
+```sh
+python3 -m pip install icechunk==2.5.0 zarr==3.4.2 zstandard==0.25.0
+python3 -m lab.retrospective.gfs --stations "$D/stations.csv" --output "$D/gfs.npz" \
+  --snapshot PZ7PP2KEKZEYXKE2QHE0 --cache "$D/rows"
+python3 -m lab.retrospective.wn_annual --stations "$D/stations.csv" --output "$D/annual.npz" --cache "$D/cache"
+python3 -m lab.retrospective.wn_series --stations "$D/stations.csv" --output "$D/weather.npz" --cache "$D/cache"
+python3 -m lab.retrospective.wn3 --stations "$D/stations.csv" --output "$D/wn3.npz" \
+  --snapshot XJ1DB1TAKWPH838SH8Y0
+```
+
+A seleção dos ciclos e prazos é fixa e independente da chuva. A coleta em ordem intercalada distribui as datas entre estações do ano. Os novos coletores gravam cada mapa recortado em cache e só incluem o par quando média e P90 estão disponíveis. Para terminar uma coleta interrompida, repita o comando correspondente. Para ler apenas o cache, acrescente `--offline` a `wn_annual` ou `wn_series`. O piloto antigo usa o mapa inteiro. Os limites dos novos coletores são 2,9 GB para os campos anuais no cache e 2,7 GB por execução para os campos de 2026, sem contar metadados e retransmissões de rede.
+
+A distribuição pública da dynamical.org expõe os arquivos estatísticos espaciais anuais de 2024 e 2025 em `6hr_inits.zarr` e a versão referenciada por Icechunk em 2026. O acumulado nativo da hora é em metros. A transformação para mm é equivalente à leitura da taxa média do catálogo multiplicada por 3.600. Na grade a 0,1° a latitude cresce de sul para norte e a longitude usa 0 a 360°. Os vetores anuais separados de coordenadas não estavam disponíveis diretamente no espelho. As dimensões, unidades e o calendário foram conferidos pelos metadados e pelo esquema do Google. A orientação e o alinhamento temporal receberam também controles empíricos com estações e horas deslocadas. Esses controles não certificam cada registro. O receptor verifica o tipo e o tamanho descomprimido indicado no cabeçalho Zstandard e exige que a faixa recebida alcance todas as células brasileiras do painel. A conferência é do recorte, sem verificação do restante do mapa mundial.
+
+Os intervalos reamostram os blocos de tempo, sem refazer os modelos ou corrigir viés de seleção das estações. A quantidade igual de avisos usa ordenação por probabilidade, com desempate determinístico pelo SHA-256 do ciclo, prazo e índice da estação. O teste exploratório do limite congelado e o treino recente reaplicam a triagem de estações com apenas zeros usando só os dados até junho. O relatório separa esses diagnósticos da comparação primária.

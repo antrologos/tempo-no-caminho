@@ -2,6 +2,8 @@
 
 [O que melhorou e o que ainda falha na previsão de chuva](BALANCO.md) · Comparação de 20/12/2026 com os mesmos dados e instruções para reprodução.
 
+[Combinar o GFS e o WeatherNext 3 reduz falsos avisos e perdas?](retrospective/WEATHERNEXT.md) · [Plano de análise](retrospective/PROTOCOLO-WN3.md) · [Dados da comparação](retrospective/comparacao-wn3.json)
+
 [Dois anos de treino ajudam a prever a chuva?](retrospective/RESULTADOS.md) · [Método e reprodução](retrospective/README.md) · [Comparações por região e prazo](retrospective/resultado.json)
 
 ## O que está sendo testado nos dois aplicativos
