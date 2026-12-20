@@ -93,46 +93,79 @@ def _sample(field, y, x):
     return np.where(inside, out, np.nan)
 
 
-def _amount(field, velocity, lead):
-    # Extremos para garantir suporte. Integral de 60 pontos médios de um minuto.
-    times = lead + np.r_[0., np.arange(60)+.5, 60.]
+def _amount(field, velocity, lead, minutes):
+    # Extremos para garantir suporte. Integral de pontos médios de um minuto.
+    times = lead + np.r_[0., np.arange(minutes)+.5, minutes]
     y, x = C - velocity[:, None] * times
     if np.max(np.abs(np.r_[y, x]-C)) > C:
         return None, "outside_grid"
     rates = _sample(field, y, x)
     if not np.isfinite(rates).all():
         return None, "missing_path"
-    return float(rates[1:-1].mean()), None
+    return float(rates[1:-1].mean() * (minutes/60)), None
 
 
 def forecast(frames, start):
     """Acumulado em mm no intervalo UTC [start, start+1h). Velocidade em pixels/min."""
-    result = dict(mm=None, persistence_mm=None, diagnostics={})
-    diag = result["diagnostics"]
+    return forecast_intervals(frames, [(start, 60)], hourly=True)[0]
 
-    def done(status):
-        return dict(result, status=status)
 
+def forecast_interval(frames, start, minutes):
+    """Integral prospectiva a partir de um instante UTC, sem arredondar para hora cheia."""
+    return forecast_intervals(frames, [(start, minutes)])[0]
+
+
+def forecast_intervals(frames, intervals, *, hourly=False):
+    """Ajuste único para janelas independentes. Uma trajetória longa pode sair da grade."""
     def utc(t):
         return isinstance(t, datetime) and t.utcoffset() == timedelta(0)
 
-    if not frames or len(frames) > 3:
-        return done("frame_count")
-    times = [t for t, _ in frames]
-    if (not utc(start) or start.minute or start.second or start.microsecond
-            or not all(map(utc, times)) or any(a >= b for a, b in zip(times, times[1:]))):
-        return done("invalid_time")
-    lead = (start-times[-1]).total_seconds()/60
-    diag["lead_minutes"] = lead
-    if not 0 <= lead <= 90:
-        return done("lead_out_of_range")
+    times = [t for t, _ in frames] if frames else []
+    fit = None
+    results = []
+    for start, minutes in intervals:
+        if type(minutes) is not int or minutes not in (15, 30, 60, 120):
+            raise ValueError("Duração de previsão inválida")
+        result = dict(mm=None, persistence_mm=None, diagnostics={})
+        if not times or len(times) > 3:
+            results.append(dict(result, status="frame_count"))
+            continue
+        if (not utc(start) or (hourly and start.minute) or start.second or start.microsecond
+                or not all(map(utc, times)) or any(a >= b for a, b in zip(times, times[1:]))):
+            results.append(dict(result, status="invalid_time"))
+            continue
+        lead = (start-times[-1]).total_seconds()/60
+        result["diagnostics"]["lead_minutes"] = lead
+        if not 0 <= lead <= 90:
+            results.append(dict(result, status="lead_out_of_range"))
+            continue
+        if fit is None:
+            fit = _fit(frames, times)
+        status, diag, rate, latest, velocity = fit
+        result["diagnostics"].update(diag)
+        if rate is not None:
+            result["persistence_mm"] = rate * (minutes/60)
+        if status == "ok":
+            result = _integrate(result, latest, velocity, lead, minutes)
+        else:
+            result["status"] = status
+        results.append(result)
+    return results
+
+
+def _fit(frames, times):
+    rate, diag = None, {}
+
+    def done(status):
+        return status, diag, rate, None, None
+
     latest = _field(frames[-1][1])
     if latest is None:
         return done("invalid_grid")
     if (not np.isfinite(latest[C, C]) or
             np.count_nonzero(np.isfinite(latest[C-1:C+2, C-1:C+2])) < 8):
         return done("missing_center")
-    result["persistence_mm"] = float(latest[C, C])
+    rate = float(latest[C, C])
     if len(frames) < 3:
         return done("frame_count")
     a, b = (_field(values) for _, values in frames[:-1])
@@ -181,17 +214,26 @@ def forecast(frames, start):
     if difference > max(1., .35*np.linalg.norm(velocity)*dt2) or check @ velocity <= 0:
         return done("unstable_motion")
 
-    amount, reason = _amount(latest, velocity, lead)
+    return "ok", diag, rate, latest, velocity
+
+
+def _integrate(result, latest, velocity, lead, minutes):
+    diag = result["diagnostics"]
+
+    def done(status):
+        return dict(result, status=status)
+
+    amount, reason = _amount(latest, velocity, lead, minutes)
     if reason:
         return done(reason)
     result["mm"] = amount
     # Perturbar a velocidade para mostrar sensibilidade, sem atribuir probabilidade.
-    radius = max(.5, difference)/dt2
+    radius = max(.5, diag["motion_change_px"])/diag["cadence_minutes"][1]
     cases = [amount]
     for shift in np.array([[1, 0], [-1, 0], [0, 1], [0, -1]]):
         v = velocity + radius*shift
         if np.linalg.norm(v)*60*KM <= MAX_KMH:
-            value, _ = _amount(latest, v, lead)
+            value, _ = _amount(latest, v, lead, minutes)
             if value is not None:
                 cases.append(value)
     diag.update(scenarios=len(cases), sensitivity_mm=[min(cases), max(cases)]

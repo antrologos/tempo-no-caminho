@@ -1,0 +1,165 @@
+"""Apresentação pública do diagnóstico de percentis e sinais incrementais."""
+from . import paired_sources as paired, wn_reference
+from .paired_sources import fmt, pct
+from .science.archive import CORE, ENSEMBLES
+from .wn_skill_scores import LEVELS
+
+LABELS = {**paired.LABELS, **wn_reference.LABELS, "wn": "WeatherNext 3", "equal": "Três conjuntos",
+          "app30": "Caminho ≥ 30%", "either_app": "Caminho ou Ponto", "any_member": "Qualquer membro"}
+EVENTS = {"rain": "≥ 0,2", "heavy": "≥ 6"}
+
+
+def _volume(r):
+    g = r["intensity_support"]
+    if not g["n"]:
+        return ["Não houve pares completos de intensidade com todas as fontes.", ""]
+    lines = ["### Qual foi o erro de volume?", "",
+             f'As oito séries têm {g["n"]} pares em comum, com {g["rain"]} chuvas e {g["heavy"]} fortes. '
+             "O erro absoluto médio (MAE) e o viés (previsão menos medição) estão em mm. "
+             "As colunas de chuva e de chuva forte usam apenas horas com esse volume medido.", "",
+             "| Série | MAE geral | Viés geral | MAE com chuva | MAE nas fortes | Viés nas fortes |",
+             "|---|---:|---:|---:|---:|---:|"]
+    for name in ("path", "point", *CORE, "wn3_p50", "wn3_mean"):
+        m = r["intensity"][name]
+        lines.append(f'| {LABELS[name]} | {fmt(m["mae"], 3)} | {fmt(m["bias"], 3)} | '
+                     f'{fmt(m["rain"]["mae"], 3)} | {fmt(m["heavy"]["mae"], 3)} | '
+                     f'{fmt(m["heavy"]["bias"], 3)} |')
+    dry = fmt(r["intensity"]["path"]["always_dry_mae"], 3)
+    return lines + ["", f'Prever sempre zero daria MAE de {dry} mm e perderia todas as chuvas. '
+                    "A frequência de horas secas afeta muito o erro geral.", ""]
+
+
+def _signals(r):
+    lines = ["### O que mudaria ao acrescentar ou trocar um sinal?", "",
+             "Resgates são ocorrências sinalizadas só pelo WeatherNext 3. Falsos extras são os novos "
+             "falsos avisos ao aceitar qualquer um dos dois sinais. Ao trocar a referência pelo WeatherNext 3, "
+             "perdem-se os acertos exclusivos da referência e evitam-se seus falsos exclusivos. "
+             "A coluna Nenhum conta ocorrências perdidas pelos dois.", "",
+             "| mm em 1 h | WN3 | Referência | Pares | Ocorrências | Resgates | Falsos extras | "
+             "Perdas na troca | Falsos evitados | Nenhum |",
+             "|---|---|---|---:|---:|---:|---:|---:|---:|---:|"]
+    for event, label in EVENTS.items():
+        groups = r["events"][event]["contrasts"]
+        for source, title in (("wn3_p50", "P50"), ("wn3_p75", "P75"), ("wn3_p90", "P90")):
+            bases = ["app30", "point", "either_app", "equal", "any_member"] if source == "wn3_p90" else ["app30"]
+            for base in bases:
+                m = groups[source].get(base)
+                if not m:
+                    continue
+                ref = "P90 dos três conjuntos" if base == "equal" else LABELS[base]
+                lines.append(f'| {label} | {title} | {ref} | {m["n"]} | {m["events"]} | {m["rescued"]} | '
+                             f'{m["extra_false"]} | {m["lost"]} | {m["avoided_false"]} | {m["neither"]} |')
+    return lines + ["", "Cada linha compara a mesma estação e hora. O Caminho usa a chance arquivada "
+                    "para cada evento. O Ponto usa o volume best_match. Caminho ou Ponto aceita um sinal de "
+                    "qualquer dos dois. Os percentis e cada membro são "
+                    "comparados com o limite em mm. Qualquer membro considera o máximo dos três conjuntos "
+                    "completos. As regras de aviso no celular podem diferir.", ""]
+
+
+def _ranges(r):
+    lines = ["### Em que faixas os eventos apareceram?", "",
+             "Os cinco percentis só delimitam faixas nominais de excedência. Por exemplo, se P75 fica "
+             "abaixo do limite e P90 o alcança, a faixa é de 10% a 25% sob quantis exatos. Arredondamento e "
+             "interpolação podem afetar esses limites. A frequência é a fração efetivamente medida no grupo.", "",
+             "| mm em 1 h | Faixa nominal WN3 | Pares | Ocorrências | Frequência medida |", "|---|---|---:|---:|---:|"]
+    for event, label in EVENTS.items():
+        for b in r["events"][event]["bounds"]:
+            lines.append(f'| {label} | {b["low_pct"]}–{b["high_pct"]}% | {b["n"]} | {b["events"]} | '
+                         f'{pct(b["frequency"])} |')
+    return lines + [""]
+
+
+def _distribution(r):
+    g = r["ensemble_support"]
+    a = r["wn3"]["p10_p90"]
+    lines = ["### Como se distribuem os volumes?", "",
+             f'Nos {r["common_n"]} pares, P10–P90 do WeatherNext 3 incluiu {pct(a["coverage"])} '
+             f'das medições e {a["heavy_inside"]} de {a["heavy_n"]} fortes. '
+             "O P90 pode sinalizar 6 mm e ainda ficar abaixo do volume medido. "
+             "Faixas largas e zeros repetidos podem elevar a cobertura.", "",
+             f'Os três conjuntos completos coincidiram com os cinco percentis em {g["n"]} pares, '
+             f'com {g["rain"]} chuvas e {g["heavy"]} fortes.']
+    if not g["n"]:
+        return lines + [""]
+    lines += ["", "A tabela usa apenas essa interseção. Os valores P10 a P90 são perdas quantílicas "
+              "médias em mm, menores quando o quantil descreve melhor os dados. A faixa P10–P90 inclui "
+              "os extremos. A mistura atribui um terço a cada família e divide sua parcela entre seus membros.", "",
+              "| Família | P10 | P25 | P50 | P75 | P90 | Cobertura P10–P90 | Largura média (mm) | Fortes dentro |",
+              "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for name in ("wn", "equal", *ENSEMBLES):
+        m = r["distributions"][name]
+        a = m["p10_p90"]
+        heavy = f'{a["heavy_inside"]}/{a["heavy_n"]}' if a["heavy_n"] else "—"
+        losses = " | ".join(fmt(m["pinball_mm"][f"p{q}"], 3) for q in LEVELS)
+        lines.append(f'| {LABELS[name]} | {losses} | {pct(a["coverage"])} | {fmt(a["width_mm"], 3)} | {heavy} |')
+    return lines + [""]
+
+
+def _cases(r):
+    cases = r["heavy_cases"]
+    if not cases:
+        return []
+    lines = ["### Chuvas fortes mais recentes", "",
+             "Sinais para 6 mm em uma hora. O traço indica dado ausente. Horas vizinhas podem ser do mesmo episódio.", "",
+             "| Fim UTC | Estação | Medido (mm) | Caminho ≥ 30% | Ponto | Algum membro | WN3 P90 |",
+             "|---|---|---:|---:|---:|---:|---:|"]
+    for case in reversed(cases[-12:]):
+        flags = " | ".join({True: "sim", False: "não", None: "—"}[case[k]]
+                           for k in ("app30", "point", "any_member", "wn3_p90"))
+        lines.append(f'| {case["end"][:13].replace("T", " ")}h | {case["site"]} | '
+                     f'{fmt(case["observed_mm"], 2)} | {flags} |')
+    return lines + [""]
+
+
+def _section(r):
+    g, a = r["common"], r["measured"]
+    if not a["n"]:
+        return ["Ainda sem medições elegíveis. O desempenho continua indeterminado.", ""]
+    lines = [f'Desde {r["since"]}, {g["n"]} de {a["n"]} medições entraram com os dois volumes abertos '
+             f'e os cinco percentis. Foram {r["sites"]} estações e {r["hours"]} horas distintas. '
+             f'A amostra inclui {g["rain"]} de {a["rain"]} chuvas e **{g["heavy"]} de {a["heavy"]} fortes**.', ""]
+    if not g["n"]:
+        return lines + ["Ainda sem pares completos. O desempenho continua indeterminado.", ""]
+    return lines + _signals(r) + _volume(r) + _distribution(r) + _ranges(r) + _cases(r)
+
+
+def _overview(r, label):
+    c = r["events"]["heavy"]["contrasts"].get("wn3_p90", {}).get("app30")
+    if not c:
+        return f'| {label} | — | — | — | — | — |'
+    return (f'| {label} | {c["n"]} | {c["events"]} | {c["rescued"]} | '
+            f'{c["extra_false"]} | {c["neither"]} |')
+
+
+def markdown(result):
+    v, h = result["verified"], result["retrospective"]
+    b = v["blocks"]
+    receipts = (f'Dos {b["mature_receipts"]} recibos com prazo vencido, {b["verified"]} blocos coincidiram '
+                f'por inteiro, {b["changed"]} mudaram, {b["incomplete"]} ficaram incompletos e '
+                f'{b["missing_history"]} sem histórico.' if b["mature_receipts"]
+                else "Nenhum recibo atingiu o prazo de verificação.")
+    return "\n".join([
+        "# O que o WeatherNext 3 acrescenta à detecção de chuva?", "",
+        f'Corte exclusivo em {result["as_of"]}. Chuva significa pelo menos 0,2 mm na hora e chuva forte, '
+        "pelo menos 6 mm. As duas análises podem conter as mesmas estações e horas. Não some seus totais. "
+        "São diagnósticos exploratórios, sem treinamento, escolha de pesos ou alteração de avisos.", "",
+        "**Chuva forte.** O que mudaria se aceitássemos um sinal do P90 a partir de 6 mm, além dos avisos "
+        "simulados do Caminho a partir de 30%? O traço indica ausência de pares.", "",
+        "| Origem do WeatherNext 3 | Pares | Fortes medidas | Novos acertos | Novos falsos | Ainda perdidas |",
+        "|---|---:|---:|---:|---:|---:|",
+        _overview(v, "Consulta antecipada confirmada"), _overview(h, "Histórico posterior"), "",
+        "## Consulta antecipada com recibo confirmado", "",
+        f'{receipts} Há {b["pending"]} recibos pendentes e {b["missing_receipt"]} tentativas sem recibo. '
+        f'As tentativas maduras abrangem {v["opportunities"]} combinações de estação e hora.', "",
+        "**Risco de viés de seleção.** A mudança de um único campo em uma das dez estações elimina o bloco. "
+        "Isso pode favorecer tempo estável. O relógio do coletor não certifica a emissão do fornecedor. "
+        "A decisão aberta precisa estar a até 30 minutos do recibo.", "",
+        *_section(v),
+        "## Histórico retrospectivo", "",
+        "**Emissão desconhecida.** O histórico chegou pelo menos uma hora após o fim do intervalo. "
+        "A comparação com previsões abertas anteriores à hora não demonstra ganho em tempo real.", "",
+        *_section(h),
+        "[Dados, recortes por rede, região, antecedência e versão](wn_skill.json) · "
+        "[Método](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/CONTRIBUICAO.md) · "
+        "[Recibos e comparação de volumes](external.md)", "",
+        "Medições provisórias do Cemaden e complemento NOAA GHCNh. " + result["notice"], ""])

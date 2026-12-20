@@ -1,0 +1,66 @@
+name: Chuva nos próximos 15 a 120 minutos
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/imediato.yml'
+      - 'lab/nowcast*.py'
+      - 'lab/advection.py'
+      - 'lab/goes_rain.py'
+  schedule:
+    - cron: '5,20,35,50 * * * *'
+
+permissions:
+  contents: write
+concurrency:
+  group: laboratorio-imediato
+  cancel-in-progress: false
+
+jobs:
+  prever:
+    if: github.ref_name == 'main' && vars.LAB_DISABLED != 'true' && vars.LAB_NOWCAST_DISABLED != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+      - name: Preparar leitor do satélite e última janela de raios
+        run: |
+          python3 -m venv "$RUNNER_TEMP/curto"
+          "$RUNNER_TEMP/curto/bin/python" -m pip install --only-binary=:all: h5py==3.16.0 numpy==2.5.5
+          echo "$RUNNER_TEMP/curto/bin" >> "$GITHUB_PATH"
+          mkdir -p "$RUNNER_TEMP/cache"
+          if git fetch --depth=1 origin refs/heads/meteo-agora; then
+            git show FETCH_HEAD:lightning.json > "$RUNNER_TEMP/cache/lightning.json"
+          fi
+      - name: Abrir o histórico de curto prazo isolado do cache dos aplicativos
+        run: |
+          target="$RUNNER_TEMP/ensaio"
+          ref=refs/heads/lab-imediato
+          previous=$(git ls-remote --heads origin "$ref")
+          if [ -n "$previous" ]; then
+            git fetch --depth=1 origin "$ref"
+            git worktree add --detach "$target" FETCH_HEAD
+          else
+            git worktree add --detach "$target" HEAD
+            git -C "$target" switch --orphan ensaio-local
+          fi
+          echo "NOWCAST=$target" >> "$GITHUB_ENV"
+      - name: Registrar apenas janelas futuras e verificar o que já foi medido
+        env:
+          DISABLED: ${{ vars.LAB_GOES_RAIN_DISABLED }}
+        run: |
+          args=()
+          if [ "$DISABLED" != true ]; then args+=(--goes); fi
+          python3 -m lab.nowcast --store "$NOWCAST/experiments/imediato-v1" \
+            --cache "$RUNNER_TEMP/cache" --freeze "${args[@]}" --output "$NOWCAST/reports"
+          head -n 24 "$NOWCAST/reports/nowcast.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Publicar resultados e emissões sem sobrescrever execuções anteriores
+        run: |
+          cd "$NOWCAST"
+          if [ -d experiments/imediato-v1 ]; then git add -- experiments/imediato-v1; fi
+          git add -- reports/nowcast.md reports/nowcast.json
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Previsões imediatas $(date -u +%FT%TZ)"
+            git push origin HEAD:refs/heads/lab-imediato
+          fi

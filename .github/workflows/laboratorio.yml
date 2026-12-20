@@ -80,9 +80,25 @@ jobs:
         run: |
           python3 -m lab.operational --data "$DATABASE/data" --output "$DATABASE/reports"
           head -n 24 "$DATABASE/reports/operational.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Registrar o risco experimental de pancadas antes da hora
+        id: storm
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          nowcast="$RUNNER_TEMP/imediato"
+          echo "NOWCAST=$nowcast" >> "$GITHUB_ENV"
+          mkdir -p "$nowcast"
+          if git fetch --depth=1 origin refs/heads/lab-imediato && git cat-file -e FETCH_HEAD:experiments/imediato-v1; then
+            git archive FETCH_HEAD experiments/imediato-v1 | tar -x -C "$nowcast"
+          else
+            echo "::warning::Sem histórico imediato. A análise de pancadas usará só as previsões horárias."
+          fi
+          python3 -m lab.storm --data "$DATABASE/data" --output "$DATABASE/reports" --nowcast "$nowcast/experiments/imediato-v1"
+          head -n 15 "$DATABASE/reports/storm.md" >> "$GITHUB_STEP_SUMMARY"
       - name: Preservar a coleta e a cota antes dos ensaios mais demorados
         run: |
           cd "$DATABASE"
+          if [ -d experiments/storm ]; then git add -- experiments/storm; fi
           for scope in data benchmarks; do
             if [ -d "$scope" ]; then git add -- "$scope/20??/??/??/*.json*"; fi
           done
@@ -202,6 +218,38 @@ jobs:
             python3 -m lab.science --data "$DATABASE/data" --train --regions --output "$DATABASE/reports/training.json" --seasonal-output "$DATABASE/reports/seasonal-history.md"
             date -u +%Y-%m > "$DATABASE/reports/training-month.txt"
           fi
+      - name: Verificar os acumulados de curto prazo nas janelas compatíveis
+        id: nowcast
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          if [[ -z "${NOWCAST:-}" || ! -d "$NOWCAST/experiments/imediato-v1" ]]; then
+            echo "::warning::Histórico imediato indisponível. Mantido o último relatório nacional com sua data original."
+            exit 0
+          fi
+          python3 -m lab.nowcast --data "$DATABASE/data" --output "$DATABASE/reports" --store "$NOWCAST/experiments/imediato-v1"
+          head -n 17 "$DATABASE/reports/nowcast.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Comparar os ajustes por região, antecedência e tipo de chuva
+        id: calibration
+        continue-on-error: true
+        timeout-minutes: 20
+        run: |
+          python3 -m lab.calibration --data "$DATABASE/data" --output "$DATABASE/reports"
+          head -n 17 "$DATABASE/reports/calibration.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Medir quanto o WeatherNext 3 acrescentaria e os avisos falsos adicionais
+        id: wn_skill
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          python3 -m lab.wn_skill --data "$DATABASE/data" --output "$DATABASE/reports"
+          head -n 17 "$DATABASE/reports/wn_skill.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Reproduzir o painel e os toques nas passagens simuladas
+        id: live_replay
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          python3 -m lab.live_replay --data "$DATABASE/data" --output "$DATABASE/reports"
+          head -n 17 "$DATABASE/reports/live_replay.md" >> "$GITHUB_STEP_SUMMARY"
       - name: Reservar no máximo uma avaliação Google por faixa de seis horas UTC
         id: google
         env:
@@ -235,7 +283,7 @@ jobs:
           if [ -d experiments/google-minutes-v1 ]; then
             git add -- 'experiments/google-minutes-v1/????-??-??-??.json'
           fi
-          for file in external.md external.json shadow.md near-term.md simplicity.md simplicity.json paired.md paired.json sources.md sources.json routes.md routes.json routes-audit.csv routes-hourly.csv.gz extremes.md extremes.json operational.json operational.md seasonal.md seasonal-history.md latest.json coverage.md coverage.json world.md world.json point-observations.json point.md training.json training-month.txt; do
+          for file in storm.md storm.json nowcast.md nowcast.json calibration.md calibration.json wn_skill.md wn_skill.json live_replay.md live_replay.json external.md external.json shadow.md near-term.md simplicity.md simplicity.json paired.md paired.json sources.md sources.json routes.md routes.json routes-audit.csv routes-hourly.csv.gz extremes.md extremes.json operational.json operational.md seasonal.md seasonal-history.md latest.json coverage.md coverage.json world.md world.json point-observations.json point.md training.json training-month.txt; do
             if [ -f "reports/$file" ]; then git add -- "reports/$file"; fi
           done
           if ! git diff --cached --quiet; then
@@ -269,12 +317,20 @@ jobs:
         if: >-
           steps.recovery.outcome == 'failure' || steps.score.outcome == 'failure' ||
           steps.capture.outcome == 'failure' || steps.coverage.outcome == 'failure' ||
+          steps.storm.outcome == 'failure' || steps.nowcast.outcome == 'failure' ||
+          steps.calibration.outcome == 'failure' || steps.wn_skill.outcome == 'failure' ||
+          steps.live_replay.outcome == 'failure' ||
           steps.external.outcome == 'failure' || steps.near.outcome == 'failure' || steps.simplicity.outcome == 'failure' ||
           steps.shadow.outcome == 'failure' || steps.paired.outcome == 'failure' || steps.sources.outcome == 'failure' ||
           steps.routes.outcome == 'failure' || steps.extremes.outcome == 'failure' ||
           steps.training.outcome == 'failure' || steps.operational.outcome == 'failure' ||
           steps.world.outcome == 'failure' || steps.point_obs.outcome == 'failure'
         env:
+          STORM: ${{ steps.storm.outcome }}
+          NOWCAST: ${{ steps.nowcast.outcome }}
+          CALIBRATION: ${{ steps.calibration.outcome }}
+          WN_SKILL: ${{ steps.wn_skill.outcome }}
+          LIVE_REPLAY: ${{ steps.live_replay.outcome }}
           CAPTURE: ${{ steps.capture.outcome }}
           RECOVERY: ${{ steps.recovery.outcome }}
           EXTERNAL: ${{ steps.external.outcome }}
@@ -292,7 +348,7 @@ jobs:
           WORLD: ${{ steps.world.outcome }}
           POINT_OBS: ${{ steps.point_obs.outcome }}
         run: |
-          for stage in CAPTURE RECOVERY EXTREMES SHADOW NEAR EXTERNAL SIMPLICITY PAIRED SOURCES ROUTES OPERATIONAL COVERAGE SCORE TRAINING WORLD POINT_OBS; do
+          for stage in STORM NOWCAST CALIBRATION WN_SKILL LIVE_REPLAY CAPTURE RECOVERY EXTREMES SHADOW NEAR EXTERNAL SIMPLICITY PAIRED SOURCES ROUTES OPERATIONAL COVERAGE SCORE TRAINING WORLD POINT_OBS; do
             if [ "${!stage}" = failure ]; then
               echo "::error::Falha na etapa $stage. Consulte o registro dessa etapa."
             fi

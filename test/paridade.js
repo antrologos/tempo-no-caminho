@@ -167,6 +167,8 @@ async function verify(caminho,ponto){
   assert(point || process.env.PONTO_DOCS,'Indique PONTO_ROOT ou PONTO_DOCS do Tempo no Ponto.');
   if(!process.env.PONTO_DOCS){
     const source=(dir,names)=>names.map(n=>read(dir,'src/'+n+'.js')).join('\n');
+    assert.equal(read(root,'lab/point_guide.cjs'),read(point,'src/rain-guide.js'),
+      'Rever a versão da regra de chuva do Ponto usada no laboratório');
     const shared=['rain-guide','solar','weathernext','vendor/tz'];
     await verify(source(root,[...shared,'app.1','app.1b','vendor/zones','journey']),
       source(point,[...shared,'ponto/time','ponto/weather']));

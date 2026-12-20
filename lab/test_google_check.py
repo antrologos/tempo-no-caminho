@@ -2,7 +2,7 @@
 from contextlib import redirect_stdout
 from datetime import timedelta
 from http.client import IncompleteRead
-from io import StringIO
+from io import BytesIO, StringIO
 import json
 import os
 from pathlib import Path
@@ -10,8 +10,10 @@ import sys
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 from . import google_check as g
+from .google_minutes import fetch as fetch_page
 
 TARGET = g.utc("2027-01-01T00:00:00Z")
 NOW = TARGET-35*g.MIN
@@ -138,7 +140,7 @@ class GoogleCheckTests(TestCase):
         self.assertGreaterEqual(g.utc(row["checked"]), TARGET)
         self.assertLess(g.utc(row["checked"])-g.utc(row["began"]), g.TTL)
         self.assertEqual(set(row), {"schema","run","target","reserved","status","began","requests",
-                                    "predicted","frozen","paired","checked","counts"})
+                                    "predicted","frozen","paired","checked","counts","availability"})
         report = g.summary(self.folder, self.clock.now, "enabled")
         self.assertEqual(report["counts"], COUNTS)
         self.assertEqual((report["verified"],report["usable"]), (4,4))
@@ -152,6 +154,49 @@ class GoogleCheckTests(TestCase):
         with self.assertRaises(ValueError):
             self.command("check", **env)
         self.assertEqual(self.google.call_count, 5)
+
+    def test_availability_uses_each_receipt_without_waiting_for_metar(self):
+        def one_segment(site, key, *, failures):
+            self.clock.sleep(1.25)
+            start = self.clock.now + 15*g.MIN
+            return dict(segments=[dict(type="NONE", timeFrame=dict(
+                startTime=start.isoformat(), endTime=(start + timedelta(microseconds=1)).isoformat()))])
+
+        self.google.side_effect = one_segment
+        row = self.compare()
+        self.assertEqual(row["status"], "no_prediction")
+        self.assertEqual(row["availability"], dict(valid={"15":5, "30":0, "60":0, "120":0}, failures={}))
+        self.assertEqual(self.google.call_count, 5)
+        self.metar.assert_not_called()
+        (self.folder/g.filename(TARGET)).write_bytes(g.encode(row))
+        report = g.summary(self.folder, self.clock.now, "enabled")
+        self.assertEqual(report["verified"], 0)
+        self.assertEqual(report["availability"]["requests"], 5)
+        doc = g.markdown(report)
+        self.assertIn("+15 min | 5 / 5 | 100,0%", doc)
+        self.assertIn("+120 min | 0 / 5 | 0,0%", doc)
+        self.assertIn("sem taxa de acerto", doc)
+        self.assertIn("Includes data from Google Maps", doc)
+
+    def test_diagnostics_aggregate_failed_calls_without_disclosing_payloads(self):
+        self.google.side_effect = fetch_page
+        errors = [HTTPError(KEY, code, KEY, {"details": KEY}, BytesIO(KEY.encode()))
+                  for code in (400, 403, 429, 503)] + [TimeoutError(KEY)]
+        with patch.object(g.google, "build_opener") as builder:
+            builder.return_value.open.side_effect = errors
+            row = self.compare()
+            self.assertEqual(builder.return_value.open.call_count, 5)
+        self.assertEqual(row["status"], "no_response")
+        self.metar.assert_not_called()
+        (self.folder/g.filename(TARGET)).write_bytes(g.encode(row))
+        report = g.summary(self.folder, self.clock.now, "enabled")
+        self.assertEqual(report["availability"]["failures"],
+                         dict(http_400=1, http_403=1, http_429=1, http_5xx=1, network=1))
+        doc = g.markdown(report)
+        for label in ("HTTP 400", "HTTP 403", "HTTP 429", "HTTP 5xx", "Rede"):
+            self.assertIn(label, doc)
+        self.assertIn("+30 min | 0 / 5", doc)
+        self.assertNotIn(KEY, json.dumps([row, report]) + doc)
 
     def test_reservation_rejects_extra_fields_invalid_target_or_budget_before_fetch(self):
         row = self.entry()
@@ -205,12 +250,14 @@ class GoogleCheckTests(TestCase):
         self.assertNotIn("counts",row)
 
     def test_api_too_late_does_not_repeat_or_measure(self):
-        def slow(site, key):
+        def slow(site, key, *, failures):
             self.clock.sleep(13*60)
             return forecast(True)
         self.google.side_effect = slow
         row = self.compare()
         self.assertEqual((row["status"],row["requests"]), ("expired",1))
+        self.assertEqual(row["availability"]["failures"], {"late": 1})
+        self.assertFalse(any(row["availability"]["valid"].values()))
         self.assertNotIn("counts",row)
         self.metar.assert_not_called()
 
@@ -232,6 +279,15 @@ class GoogleCheckTests(TestCase):
         self.assertEqual(g.summary(self.folder, TARGET+30*24*g.HOUR, "enabled")["windows"],0)
 
     def test_summary_aggregates_each_window_once_and_drops_old_results(self):
+        def mixed(site, key, *, failures):
+            i = SITES.index(site)
+            if i == 4:
+                failures["http_429"] = 1
+                return None
+            return dict(segments=[dict(type="RAIN" if i < 2 else "NONE", timeFrame=dict(
+                startTime=g.s.iso(TARGET-g.HOUR), endTime=g.s.iso(TARGET+2*g.HOUR)))])
+
+        self.google.side_effect = mixed
         row = self.compare()
         for days in (0, 1, 30):
             copy = dict(row, run=f"{123+days}-1")
@@ -243,11 +299,44 @@ class GoogleCheckTests(TestCase):
         self.assertEqual(report["windows"], 2)
         self.assertEqual((report["requests"],report["predicted"],report["verified"]), (10,8,8))
         self.assertEqual(report["counts"], {k:2 for k in g.RESULTS})
+        self.assertEqual(report["availability"]["valid"], {"15":8, "30":8, "60":8, "120":8})
+        self.assertEqual(report["availability"]["failures"], {"http_429":2})
+        self.assertIn("+120 min | 8 / 10 | 80,0%", g.markdown(report))
         self.assertEqual(report["target"], row["target"])
         disabled = g.summary(self.folder, self.clock.now, "disabled")
         self.assertEqual(disabled["status"], "disabled")
         self.assertEqual(disabled["last_attempt"], "verified")
         self.assertEqual(disabled["counts"], report["counts"])
+
+    def test_old_records_are_scored_but_excluded_from_availability(self):
+        row = self.compare()
+        old = dict(row)
+        del old["availability"]
+        for name in ("target", "reserved", "began", "frozen", "checked"):
+            old[name] = g.s.iso(g.utc(row[name])-24*g.HOUR)
+        (self.folder/g.filename(g.utc(old["target"]))).write_bytes(g.encode(old))
+        legacy = g.summary(self.folder, self.clock.now, "enabled")
+        self.assertEqual(legacy["counts"], COUNTS)
+        self.assertEqual(legacy["availability"]["requests"], 0)
+        del legacy["availability"]
+        self.assertIn("4 comparações", g.markdown(legacy))
+        (self.folder/g.filename(TARGET)).write_bytes(g.encode(row))
+        both = g.summary(self.folder, self.clock.now, "enabled")
+        self.assertEqual((both["requests"], both["verified"], both["availability"]["requests"]),
+                         (10, 8, 5))
+
+    def test_summary_rejects_unknown_or_impossible_diagnostics(self):
+        row = self.compare()
+        block = row["availability"]
+        path = self.folder/g.filename(TARGET)
+        for bad in (None, dict(block, details=KEY), dict(block, failures={KEY: 1}),
+                    dict(block, failures={"network": True}), dict(block, failures={"network": 2}),
+                    dict(block, failures={"network": 1}, valid={**block["valid"], "15":5}),
+                    dict(block, valid={"15": 0}), dict(block, valid={**block["valid"], "30":False})):
+            path.write_bytes(g.encode(dict(row, availability=bad)))
+            with self.assertRaises(ValueError) as error:
+                g.summary(self.folder, self.clock.now, "enabled")
+            self.assertNotIn(KEY, str(error.exception))
 
     def test_expiry_during_read_by_wall_clock_alone(self):
         def stalled(sites):

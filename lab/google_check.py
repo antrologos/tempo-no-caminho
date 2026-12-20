@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 from http.client import HTTPException
-from datetime import timedelta
+from datetime import datetime, timedelta
 import json
 import os
 from pathlib import Path
@@ -52,7 +52,16 @@ def reserve(folder, now, run):
     return path
 
 
-def compare(entry, key, *, clock=s.now, monotonic=time.monotonic, sleep=time.sleep):
+def _now():
+    # Preservar as frações de segundo na fronteira de um segmento.
+    return datetime.now(s.UTC)
+
+
+def _availability():
+    return dict(valid={str(m): 0 for m in google.HORIZONS}, failures={})
+
+
+def compare(entry, key, *, clock=_now, monotonic=time.monotonic, sleep=time.sleep):
     """Nunca escrever a classificação por local, nem quando a consulta falha."""
     target = utc(entry['target'])
     ref = utc(entry['reserved'])
@@ -72,18 +81,29 @@ def compare(entry, key, *, clock=s.now, monotonic=time.monotonic, sleep=time.sle
         return result
     tick = monotonic()
     result['began'] = s.iso(began)
+    coverage = result['availability'] = _availability()
+    failures = coverage['failures']
     estimates = {}
     responses = 0
     for site in sites:
-        if not began <= clock() <= limit or monotonic()-tick >= TTL.total_seconds():
+        sent = clock()
+        if not began <= sent <= limit or not 0 <= monotonic()-tick < TTL.total_seconds():
             break
         result['requests'] += 1
-        payload = google.fetch(site, key)
-        if payload is not None:
-            responses += 1
+        payload = google.fetch(site, key, failures=failures)
+        received = clock()
+        if not sent <= received <= limit or not 0 <= monotonic()-tick < TTL.total_seconds():
+            if payload is not None:
+                failures['late'] = failures.get('late', 0) + 1
+            return result
+        if payload is None:
+            continue
+        responses += 1
+        for minutes in google.available(payload, received):
+            coverage['valid'][str(minutes)] += 1
         wet = google.predict(payload, target)
         del payload
-        if type(wet) is bool and began <= clock() <= limit:
+        if type(wet) is bool:
             estimates[site['station_id']] = wet
     del key
     closed = clock()
@@ -124,8 +144,31 @@ def compare(entry, key, *, clock=s.now, monotonic=time.monotonic, sleep=time.sle
     return dict(result, status='verified', counts=dict(tally))
 
 
+def _add_availability(total, item):
+    # Registros anteriores ao início da medição não entram no denominador.
+    if 'availability' not in item:
+        return
+    block = item['availability']
+    if not isinstance(block, dict) or set(block) != {'valid', 'failures'}:
+        raise ValueError('Disponibilidade Google incompatível')
+    valid, failures = block['valid'], block['failures']
+    if (not isinstance(valid, dict) or valid.keys() != total['valid'].keys()
+            or not isinstance(failures, dict) or not failures.keys() <= google.FAILURE_LABELS.keys()
+            or any(type(n) is not int or n <= 0 for n in failures.values())):
+        raise ValueError('Categorias de disponibilidade Google inválidas')
+    responses = item['requests'] - sum(failures.values())
+    if (item['predicted'] > responses
+            or any(type(n) is not int or not 0 <= n <= responses for n in valid.values())):
+        raise ValueError('Contagem de disponibilidade Google inválida')
+    total['requests'] += item['requests']
+    for field in ('valid', 'failures'):
+        for key, n in block[field].items():
+            total[field][key] = total[field].get(key, 0) + n
+
+
 def summary(folder, now, mode):
     total = Counter({k:0 for k in RESULTS})
+    availability = dict(_availability(), requests=0)
     rows = []
     for path in sorted(folder.glob('????-??-??-??.json')):
         item = json.loads(path.read_bytes())
@@ -138,6 +181,7 @@ def summary(folder, now, mode):
                 or any(type(item[k]) is not int for k in ('requests','predicted','paired'))
                 or not 0 <= item['paired'] <= item['predicted'] <= item['requests'] <= 5):
             raise ValueError('Reserva Google incompatível')
+        _add_availability(availability, item)
         if item['status']=='verified':
             cnt = item['counts']
             if (set(cnt)!=set(RESULTS) or any(type(v) is not int or v<0 for v in cnt.values())
@@ -155,7 +199,8 @@ def summary(folder, now, mode):
     return dict(mode=mode, status=state if mode=='enabled' else mode,
                 last_attempt=state, target=last.get('target'), windows=len(rows),
                 requests=sum(r['requests'] for r in rows), predicted=sum(r['predicted'] for r in rows),
-                usable=sum(r['paired'] for r in rows), verified=sum(total.values()), counts=dict(total))
+                usable=sum(r['paired'] for r in rows), verified=sum(total.values()), counts=dict(total),
+                availability=availability)
 
 
 def markdown(d):
@@ -169,11 +214,35 @@ def markdown(d):
     if d['verified']:
         c = d['counts']
         lines += [f"Detecções {c['hits']} · falsos {c['false_alarms']} · perdas {c['misses']} · "
-                  f"secos corretos {c['correct_negatives']}.", '', 'Includes data from Google Maps. NOAA/AWC, METAR.', '']
+                  f"secos corretos {c['correct_negatives']}.", '']
     else:
         lines += ['**Ainda sem taxa de acerto do Google Weather.**', '']
     lines += ['Este resultado não mede o volume acumulado na hora ou a previsão que aparece na tela '
               'do celular. Não há classificação conjunta com o ensaio horário.', '']
+    lines += ['### Disponibilidade da previsão por minuto', '']
+    coverage = d.get('availability', {})
+    n = coverage.get('requests', 0)
+    if n:
+        lines += ['Cada horizonte começa no recebimento da resposta de cada aeroporto. '
+                  'Um segmento válido pode indicar chuva ou tempo seco. Esta tabela mede cobertura, '
+                  'independentemente dos boletins METAR. As tentativas sem resposta contam no total. '
+                  'Rodadas anteriores ao início da medição ficam de fora.', '',
+                  '| Horizonte | Segmentos válidos / tentativas | Disponibilidade |', '|---|---:|---:|']
+        for m in google.HORIZONS:
+            valid = coverage['valid'][str(m)]
+            pct = f'{valid / n:.1%}'.replace('.', ',')
+            lines.append(f'| +{m} min | {valid} / {n} | {pct} |')
+        lines.append('')
+        if coverage['failures']:
+            lines += ['| Falhas de consulta | Tentativas |', '|---|---:|']
+            for key, label in google.FAILURE_LABELS.items():
+                if key in coverage['failures']:
+                    lines.append(f"| {label} | {coverage['failures'][key]} |")
+            lines.append('')
+    else:
+        lines += ['Ainda sem consultas com medição de disponibilidade.', '']
+    if n or d['verified']:
+        lines += ['Includes data from Google Maps. NOAA/AWC, METAR.', '']
     return '\n'.join(lines)
 
 

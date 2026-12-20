@@ -32,6 +32,14 @@ Usamos [forecast/minutes:lookup](https://developers.google.com/maps/documentatio
 
 O conteúdo do Google fica somente na memória do processo. A comparação expira em 55 minutos pelo relógio de parede ou pelo monotônico. O processo termina depois de agregar, sem exportar resposta, chave ou classificação individual. A espera pelo boletim só ocorre com a consulta ativada e pode prolongar a execução do Actions. A publicação dos dados das demais fontes ocorre antes da espera.
 
+### Disponibilidade em 15, 30, 60 e 120 minutos
+
+Para cada aeroporto, o relógio começa quando recebemos a resposta. Na mesma página verificamos se existe um único segmento válido em cada um dos quatro instantes futuros. Por exemplo, uma resposta recebida às 14h28min10s UTC tem como primeiro alvo 14h43min10s UTC. Vale o início do segmento e fica de fora o instante final. Um segmento seco e um com precipitação contam da mesma forma. Uma lacuna, uma sobreposição ou uma categoria incoerente deixa o instante sem cobertura. Não há novas consultas, páginas adicionais ou espera por esses horizontes.
+
+O relatório divide o número de segmentos válidos por horizonte pelo total de tentativas das rodadas que já medem disponibilidade, inclusive falhas de consulta. As rodadas antigas continuam no placar METAR. Uma rodada sem boletim ainda pode informar cobertura. **Disponibilidade não mede acerto meteorológico.** A única comparação com a observação continua sendo a da hora nominal do METAR.
+
+Em `external.json`, `google_weather.availability.requests` é o denominador e `valid` contém os quatro totais por horizonte em minutos. `failures` soma apenas as categorias observadas, como HTTP 400, 401, 403, 404, 429, outros 4xx, 5xx, outros códigos HTTP, rede, configuração, resposta inválida ou fora da janela. Uma página válida pode não cobrir todos os horizontes. Nenhum diagnóstico contém o endereço da consulta, cabeçalhos, corpo da resposta, mensagens de erro, previsão ou identificação de aeroporto.
+
 Os [termos específicos, seção 22](https://cloud.google.com/maps-platform/terms/maps-service-terms) limitam a uma hora o cache de valores de minuto e de previsão horária. Se consultarmos a previsão antes do início de uma hora completa, o prazo termina antes de podermos medir a hora inteira. O histórico de condições passadas não recupera previsões antigas. A avaliação horária integral requer condições de uso que permitam essa retenção. Há um [ensaio diário privado](PROSPECTIVO.md) distinto, sem ativação automática. Observe [os termos gerais, inclusive a seção 3.2.4](https://cloud.google.com/maps-platform/terms) e as [regras de atribuição](https://developers.google.com/maps/documentation/weather/policies). Includes data from Google Maps.
 
 ## Como verificamos WeatherNext 3

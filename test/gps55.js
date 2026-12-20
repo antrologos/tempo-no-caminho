@@ -252,8 +252,103 @@ async function expire(){
   assert.ok(!S.wx.fog);assert.equal(S.fogAt,null);assert.equal(S.goog,google);
   L.stop();
 }
+
+// Live e Short reais com respostas, relógio, GPS e áudio simulados.
+function withMinutes(segments){
+  const test=setup(), {ctx,L,S}=test;
+  const sound={calls:0,tones:0};
+  ctx.window.AudioContext=class {
+    state='running'; currentTime=0;
+    resume(){return Promise.resolve();}
+    close(){return Promise.resolve();}
+    createGain(){return {gain:{setValueAtTime:noop,exponentialRampToValueAtTime:noop},connect:noop};}
+    createOscillator(){return {frequency:{},connect:noop,start(){sound.tones++;},stop:noop};}
+  };
+  S.samples.forEach((s,i)=>Object.assign(s,{lat:0,lon:i/10}));
+  S.goog={pop:[[0]],routeId:S.routeId,when:t0};
+  ctx.Goog={allowed:()=>true,getKey:()=>'mock',usage:()=>0,instant:Date.parse,
+    fresh:r=>ctx.Date.now()-r.when<HOUR,globalError:()=>false,
+    async request(name,url){
+      assert.equal(name,'rain');
+      sound.calls++;
+      return {segments:segments(+new URL(url).searchParams.get('location.longitude'))};
+    }};
+  ctx.Short=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/short.js'),'utf8')+'\nShort;',
+    {...ctx,Live:L,URLSearchParams,clearTimeout:noop,setTimeout:noop});
+  ctx.$('#short-rain').checked=ctx.$('#pref-sound').checked=true;
+  return {...test,sound};
+}
+function segment(a,b,type,intensity){
+  const iso=m=>new Date(t0+m*MIN).toISOString();
+  return {timeFrame:{startTime:iso(a),endTime:iso(b)},type,intensity};
+}
+async function minuteSounds(){
+  const {L,S,ctx,pos,lose,sound,compact}=withMinutes(lon=>lon===.1 ? [
+    segment(9,11,'RAIN','HEAVY'),segment(11,12,'NONE','HEAVY'),
+    segment(12,14,'RAIN','HEAVY'),segment(13,14,'HAIL'),segment(14,15,'RAIN','LIGHT'),
+    segment(15,16,'SNOW','MODERATE')
+  ] : [segment(0,30,'NONE')]);
+  const [a,b]=S.trip.pts;
+  L.start();pos();await flush();
+  assert.match(compact(),/Chuva forte no km 10/);
+  assert.equal(sound.tones,1,'só há chuva na previsão por minuto');
+  const rain={kind:'rain',level:2,label:'Chuva moderada'};
+  b.risks=[rain];L.render();L.render();
+  a.risks=[rain];L.render();L.render();
+  assert.equal(sound.tones,1,'a confirmação horária cobre o mesmo ponto, mesmo começando antes');
+  a.risks=[];b.risks=[];
+  for(const m of [11,13,14]){
+    b.t=t0+m*MIN;L.render();
+    assert.equal(ctx.Short.report().events.length,0,'dados divergentes, sobrepostos ou sem risco');
+  }
+  assert.equal(sound.tones,1);
+  b.t=t0+15*MIN;L.render();L.render();
+  assert.equal(sound.tones,2,'novo fenômeno no mesmo ponto');
+  b.t=t0+16*MIN;L.render();
+  assert.equal(ctx.Short.report().events.length,0,'fim do intervalo é exclusivo');
+  b.t=t0+10*MIN;lose();
+  assert.equal(ctx.Short.report().events.length,0,'GPS em pausa');
+  assert.equal(sound.calls,3,'revalidar a passagem não consulta o provedor');
+  L.stop();
+}
+async function minuteReturn(){
+  const {L,S,pos,advance,sound,ctx}=withMinutes(lon=>[
+    segment(0,32,lon===0?'HAIL':'NONE')
+  ]);
+  S.samples[2].lon=0;
+  S.trip.arr=S.trip.pts[2].t=t0+30*MIN+1;
+  L.start();pos();await flush();
+  assert.equal(sound.calls,2,'ida e volta compartilham uma consulta por local');
+  assert.equal(sound.tones,1,'a volta está a mais de 30 minutos');
+  advance(1);L.render();L.render();
+  assert.equal(sound.tones,2,'granizo na volta entra na janela de 30 minutos');
+  S.liveFrom=1;
+  assert.equal(ctx.Short.report().events.length,1,'a ida já passou');
+  L.stop();
+  ctx.$('#pref-sound').checked=false;
+  L.start();pos();await flush();
+  assert.equal(ctx.Short.report().events.length,2);
+  assert.equal(sound.tones,2,'som desativado');
+  L.stop();
+}
+async function minuteEscalation(){
+  const {L,S,pos,sound,ctx}=withMinutes(lon=>lon===.1 ? [
+    segment(9,11,'RAIN','MODERATE'),segment(11,13,'RAIN','HEAVY')
+  ] : [segment(0,30,'NONE')]);
+  const p=S.trip.pts[1];
+  p.risks=[{kind:'rain',level:2,label:'Chuva moderada'}];
+  L.start();pos();
+  assert.equal(sound.tones,1,'primeiro chega a previsão horária');
+  await flush();L.render();
+  assert.equal(sound.tones,1,'a previsão por minuto confirmou o mesmo risco');
+  p.t=t0+11*MIN;L.render();L.render();
+  assert.equal(sound.tones,2,'aumento de gravidade toca uma vez');
+  S.routeId++;
+  assert.equal(ctx.Short.report().events.length,0,'uma rota antiga não gera som');
+  L.stop();
+}
 (async()=>{
-  for(const run of [interrupted,replay,retry,rollback,reserve,recalculate,rebase,keepStops,reconnect,quotas,fallbackNetwork,expire]){
+  for(const run of [interrupted,replay,retry,rollback,reserve,recalculate,rebase,keepStops,reconnect,quotas,fallbackNetwork,expire,minuteSounds,minuteReturn,minuteEscalation]){
     try{await run();console.log(run.name,'OK');}
     catch(e){console.error(run.name,e.message); process.exitCode=1;}
   }

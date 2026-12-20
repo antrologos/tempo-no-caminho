@@ -2574,13 +2574,16 @@ const Live = (() => {
     const previous = [...sounded.values()];
     for(const event of events){
       // Um código isolado, sem volume corroborado, fica visível sem gerar um novo som.
-      if(event.indirect || event.at - now > 30 * MIN) continue;
+      if(event.indirect || event.at - now > 30 * MIN || (event.to != null && event.to <= now)) continue;
+      // A previsão por minuto pode chegar antes da horária, que cobre
+      // vários pontos. Verificar a sobreposição nos dois sentidos.
       const prior = previous.find(old => event.kind === old.kind &&
-        event.i >= old.i && event.i <= old.end + 1 && event.level <= old.level &&
-        (event.i > old.i || Math.abs(event.at - old.at) < 10 * MIN));
+        event.end >= old.i && event.i <= old.end + 1 && event.level <= old.level &&
+        (event.i !== old.i || Math.abs(event.at - old.at) < 10 * MIN));
       if(!prior) play = true;
-      sounded.set(event.kind + ':' + event.i, {kind:event.kind, i:event.i, end:event.end,
-        at:prior && event.i === prior.i ? prior.at : event.at, level:prior?.level ?? event.level});
+      // Uma fonte mais fraca não deve apagar o nível mais alto já anunciado.
+      sounded.set(event.kind + ':' + event.i + ':' + event.level, {kind:event.kind, i:event.i, end:event.end,
+        at:prior && event.i === prior.i ? prior.at : event.at, level:event.level});
     }
     if(!play) return;
     try{
@@ -2644,7 +2647,8 @@ const Live = (() => {
     }
     const windowOf = e => e.at <= now + 30 * MIN ? 0 : e.at <= now + HOUR ? 1 : 2;
     events.sort((a, b) => windowOf(a) - windowOf(b) || b.level - a.level || a.at - b.at);
-    signal(events, now);
+    const {alerts:short, events:minutes} = Short.report?.(now) ?? {alerts:Short.alerts(), events:[]};
+    signal(minutes.concat(events), now);
     const groups = new Map();
     for(const e of events){
       if(!groups.has(e.i)) groups.set(e.i, {i:e.i, at:e.at, labels:[]});
@@ -2654,7 +2658,7 @@ const Live = (() => {
       const when = e.at - now < MIN ? 'agora' : 'em ' + minText((e.at - now) / MIN);
       return e.labels.join(' · ') + ' ' + when + ', ' + perto(pts, e.i) + '.';
     });
-    const short = Short.alerts(), info = /pendente|indisponív|sem cobertura|cobertura parcial|sem previsão/i;
+    const info = /pendente|indisponív|sem cobertura|cobertura parcial|sem previsão/i;
     const priority = short.filter(a => !info.test(a));
     const alerts = priority.concat(lines, short.filter(a => info.test(a)));
     if(!panel) return alerts;

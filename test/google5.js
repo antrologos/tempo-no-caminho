@@ -108,6 +108,9 @@ vm.runInNewContext(part('app.1','function hav(', 'const measureCtx') +
   assert.equal(Goog.usage('official'),4);
   assert.equal(Goog.usage(),17);
   assert.equal(Short.alerts().length,6);
+  const {events:minutes}=Short.report();
+  assert.equal(minutes.length,4,'os avisos oficiais ficam separados dos riscos por minuto');
+  assert.deepEqual({...minutes[1]}, {kind:'rain',level:3,i:1,end:1,at:t0+10*MIN,from:t0,to:t0+2*HOUR});
   assert.match(Short.alerts()[0],/Granizo/);
   assert.match(Short.alerts()[2],/Chuva forte/);
   assert.match(Short.formatAlert(Short.alerts()[0]),/&lt;Granizo&gt;.*<a.*inmet.*Instituto Nacional de Meteorologia/);

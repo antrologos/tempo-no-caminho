@@ -22,6 +22,14 @@ PANEL = (("Norte", "SBEG"), ("Nordeste", "SBRF"), ("Centro-Oeste", "SBBR"),
          ("Sudeste", "SBGL"), ("Sul", "SBCT"))
 WET = ("RAIN", "SNOW", "HAIL")
 INTENSITIES = ("MID_LIGHT", "LIGHT", "MID_MODERATE", "MODERATE", "MID_HEAVY", "HEAVY")
+HORIZONS = (15, 30, 60, 120)
+FAILURE_LABELS = {
+    "http_400": "HTTP 400", "http_401": "HTTP 401", "http_403": "HTTP 403",
+    "http_404": "HTTP 404", "http_429": "HTTP 429", "http_4xx": "Outros HTTP 4xx",
+    "http_5xx": "HTTP 5xx", "http_other": "Outros códigos HTTP",
+    "network": "Rede ou interrupção da leitura", "invalid": "Resposta inválida",
+    "config": "Configuração inválida", "late": "Resposta fora da janela",
+}
 
 
 def sites():
@@ -52,30 +60,50 @@ def _number(value):
     return type(value) is int or (type(value) is float and math.isfinite(value))
 
 
-def fetch(site, secret):
+def _http_failure(code):
+    if not isinstance(code, int):
+        return "http_other"
+    if code in (400, 401, 403, 404, 429):
+        return f"http_{int(code)}"
+    if 400 <= code < 500:
+        return "http_4xx"
+    if 500 <= code < 600:
+        return "http_5xx"
+    return "http_other"
+
+
+def fetch(site, secret, *, failures=None):
     """Uma página em memória. Falhas não propagam corpo, cabeçalho nem exceção."""
-    if not isinstance(secret, str) or not re.fullmatch(r"[!-~]+", secret):
+    def fail(reason):
+        if failures is not None:
+            failures[reason] = failures.get(reason, 0) + 1
         return None
+
+    if (not isinstance(secret, str) or not re.fullmatch(r"[!-~]+", secret)
+            or not isinstance(site, dict)):
+        return fail("config")
+    lat, lon = site.get("latitude"), site.get("longitude")
+    if not (_number(lat) and -90 <= lat <= 90 and _number(lon) and -180 <= lon <= 180):
+        return fail("config")
     try:
-        lat, lon = site["latitude"], site["longitude"]
-        if not (_number(lat) and -90 <= lat <= 90 and _number(lon) and -180 <= lon <= 180):
-            return None
         query = urlencode({"location.latitude": lat, "location.longitude": lon})
         req = Request(URL + "?" + query, headers={"Cache-Control": "no-store"})
         req.add_unredirected_header("X-Goog-Api-Key", secret)
         with build_opener(_NoRedirect()).open(req, timeout=10) as response:
             if response.status != 200:
-                return None
+                return fail(_http_failure(response.status))
             raw = response.read(MAX_BYTES+1)
         if len(raw) > MAX_BYTES:
-            return None
+            return fail("invalid")
         obj = json.loads(raw, object_pairs_hook=_distinct)
-        return obj if isinstance(obj, dict) else None
+        return obj if isinstance(obj, dict) else fail("invalid")
     except HTTPError as error:
         error.close()
-        return None
-    except (HTTPException, OSError, ValueError, KeyError, TypeError, OverflowError, RecursionError):
-        return None
+        return fail(_http_failure(error.code))
+    except (HTTPException, OSError):
+        return fail("network")
+    except (ValueError, KeyError, TypeError, OverflowError, RecursionError):
+        return fail("invalid")
 
 
 def _instant(text):
@@ -127,17 +155,26 @@ def _category(segment):
 
 
 def predict(payload, target):
-    """Precipitação no HH:00 UTC do METAR. None indica que a comparação é inviável.
-
-    O intervalo inclui o início e exclui o fim. Não extrapolar uma página
-    incompleta, aproximar pelo horário mais próximo ou escolher entre sobreposições.
-    """
+    """Precipitação no HH:00 UTC do METAR. None indica que a comparação é inviável."""
     if (not isinstance(target, datetime) or target.utcoffset() != timedelta(0)
             or target.minute or target.second or target.microsecond):
         return None
+    return _classify(payload, target)
+
+
+def available(payload, received):
+    """Horizontes com categoria inequívoca, sem devolver o sinal de chuva."""
+    if not isinstance(received, datetime) or received.utcoffset() != timedelta(0):
+        return ()
+    return tuple(m for m in HORIZONS
+                 if _classify(payload, received + timedelta(minutes=m)) is not None)
+
+
+def _classify(payload, target):
+    """Início incluso e fim exclusivo, sem extrapolar nem escolher entre sobreposições."""
     if not isinstance(payload, dict) or not isinstance(payload.get("segments"), list):
         return None
-    instant = target, 0
+    instant = target.replace(microsecond=0), target.microsecond * 1000
     selected = None
     try:
         bounds = _span(payload["overallPredictionTimeframe"]) if "overallPredictionTimeframe" in payload else None

@@ -124,7 +124,15 @@ const Short = (() => {
       (kind || 'Precipitação') + (strength && seg.type !== 'NONE' ? ' ' + strength : '');
     const line = what + ' no ' + label(row.i) + ', ' + hhmm(start) + '–' + hhmm(end) +
       (prob == null ? '' : ', chance de ' + nf(prob) + '%') + (Number.isFinite(mm) ? ', ' + nf(mm, 2) + ' mm no intervalo' : '');
-    return {i: row.i, line, end, risk: !conflict && (seg.type === 'HAIL' || ['HEAVY','MID_HEAVY','MODERATE'].includes(seg.intensity))};
+    // A hora do risco é a da passagem, mesmo se o intervalo já começou.
+    // Usar os mesmos fenômenos da previsão horária para não tocar duas vezes.
+    const risk = !conflict && (seg.type === 'HAIL' || ['HEAVY','MID_HEAVY','MODERATE'].includes(seg.intensity));
+    const event = risk ? {
+      kind: {RAIN:'rain', SNOW:'snow', HAIL:'hail'}[seg.type] || 'precipitation',
+      level: seg.type === 'HAIL' || seg.type === 'SNOW' || seg.intensity === 'HEAVY' ? 3 : 2,
+      i: row.i, end: row.i, at: eta, from: start, to: end
+    } : null;
+    return {i: row.i, line, end, event};
   }
   const plain = s => typeof s === 'string' ? s : '';
   const cancelled = a => /CANCEL/i.test(a?.status || '') || /CANCEL/i.test(a?.messageType || '');
@@ -147,9 +155,9 @@ const Short = (() => {
       details.map(plain).filter(Boolean).map(d => '<p>' + esc(d) + '</p>').join('') + '</details>';
     return {id: source + '/' + a.alertId, level: severity[a.severity] || 1, i: row.i, line, end, part, credit};
   }
-  function current(){
-    const now = Date.now(), seen = new Map(), rain = [], gaps = new Set(incomplete);
-    rows = rows.filter(r => Goog.fresh(r) && r.i >= (S.liveFrom || 0));
+  function current(now = Date.now()){
+    const seen = new Map(), rain = [], gaps = new Set(incomplete);
+    rows = rows.filter(r => selected(r.name) && Goog.fresh(r) && r.i >= (S.liveFrom || 0));
     for(const row of rows){
       if(row.partial) gaps.add(services[row.name].label + ' com cobertura parcial (resposta incompleta no ' + label(row.i) + ')');
       const eta = Math.max(now, S.trip.pts[row.i].t);
@@ -169,16 +177,21 @@ const Short = (() => {
     return {official, rain, gaps: [...gaps]};
   }
   const tracking = () => Live.on() && Live.hasFix() && !Live.etaPaused();
-  function alerts(){
+  function report(now = Date.now()){
     credits.clear();
-    if(!tracking() || !names().length || !S.trip) return [];
-    if(!Goog.allowed()) return ['Recursos de curto prazo do Google indisponíveis'];
-    if(routeId !== S.routeId) return ['Consultas de curto prazo pendentes'];
-    const {official, rain, gaps} = current();
+    if(!tracking() || !names().length || !S.trip) return {alerts:[], events:[]};
+    if(!Goog.allowed()) return {alerts:['Recursos de curto prazo do Google indisponíveis'], events:[]};
+    if(routeId !== S.routeId) return {alerts:['Consultas de curto prazo pendentes'], events:[]};
+    const {official, rain, gaps} = current(now);
     for(const a of official) credits.set(a.line, a.credit);
     for(const a of rain) credits.set(a.line, 'Google Maps');
-    return [...official.map(a => a.line), ...rain.filter(m => m.risk).map(m => m.line), ...gaps];
+    const risks = rain.filter(m => m.event);
+    return {
+      alerts: [...official.map(a => a.line), ...risks.map(m => m.line), ...gaps],
+      events: risks.map(m => m.event)
+    };
   }
+  const alerts = () => report().alerts;
   function formatAlert(line){
     return esc(line) + (credits.has(line) ? ' · ' + credits.get(line) : '');
   }
@@ -277,5 +290,5 @@ const Short = (() => {
     if(document.hidden && controller){ controller.abort(); controller = null; due = 0; }
     else if(!document.hidden && Live.on()) Live.render();
   });
-  return {refresh, stop, render, alerts, formatAlert};
+  return {refresh, stop, render, report, alerts, formatAlert};
 })();

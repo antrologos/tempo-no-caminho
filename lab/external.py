@@ -30,6 +30,7 @@ def markdown(r):
         'Cada linha tem um alvo próprio. Um mesmo ponto pode aparecer nos dois ensaios de volume. '
         'Os totais não se somam. Não há vencedor declarado.', '',
         google_check.markdown(g), wn_verified.markdown(v), wn_reference.markdown(h), '',
+        '[Contribuição adicional do WeatherNext 3](wn_skill.md) · [Painel e som em viagem](live_replay.md) · [Curto prazo](nowcast.md) · [Chuva intensa](storm.md) · [Calibração](calibration.md)', '',
         '[Como reproduzir e ativar o Google](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/EXTERNAS.md)'
         ' · [Arquivo de resultados](external.json) · [Ensaio aberto de curto prazo](near-term.md)', '',
         'Cemaden e NOAA. '+r['notice'], ''])

@@ -24,6 +24,34 @@ def check(*segments, **extra):
 
 
 class MinuteSegments(TestCase):
+    def test_availability_uses_receipt_including_fraction_and_does_not_return_weather(self):
+        received = TARGET + timedelta(seconds=17, microseconds=123456)
+
+        def at(m, ns="123456000"):
+            return (received + timedelta(minutes=m)).strftime("%Y-%m-%dT%H:%M:%S") + "." + ns + "Z"
+
+        payload = dict(segments=[
+            segment("NONE", at(15), at(30)),  # início incluso, fim exclusivo
+            segment("RAIN", at(30, "123456001"), at(45)),
+            segment("HAIL", at(50), at(60, "123456001")),
+            segment("RAIN", at(90), at(120)),
+        ], nextPageToken="more")
+        self.assertEqual(gm.available(payload, received), (15, 60))
+        payload["segments"].append(segment("NONE", at(59), at(61)))
+        self.assertEqual(gm.available(payload, received), (15,))
+        payload["overallPredictionTimeframe"] = dict(startTime=at(16), endTime=at(120))
+        self.assertEqual(gm.available(payload, received), ())
+        self.assertIsNone(gm.predict(payload, received))
+
+    def test_availability_requires_valid_categories_and_an_explicit_clock(self):
+        for kind in ("NONE", "RAIN"):
+            payload = dict(segments=[segment(kind, START, "2026-12-21T03:00:00Z")])
+            self.assertEqual(gm.available(payload, TARGET), (15, 30, 60, 120))
+            self.assertEqual(gm.available(payload, TARGET.replace(tzinfo=None)), ())
+        for bad in (None, {}, {"segments": []},
+                    {"segments": [segment("NONE", START, "2026-12-21T03:00:00Z", probability=20)]}):
+            self.assertEqual(gm.available(bad, TARGET), ())
+
     def test_only_explicit_event_type(self):
         for kind in ("RAIN", "HAIL", "SNOW"):
             self.assertIs(check(segment(kind)), True)
@@ -123,6 +151,25 @@ class MinuteTransport(TestCase):
             self.get.side_effect = error
             self.assertIsNone(gm.fetch(self.site, self.secret))
         self.assertEqual(self.get.call_count, 3)
+
+    def test_failure_counter_is_bounded_and_never_includes_error_text(self):
+        failures = {}
+        for code in (400, 401, 403, 404, 429, 418, 451, 500, 503, 302):
+            self.get.side_effect = HTTPError(self.secret, code, self.secret,
+                                             {"detail": self.secret}, BytesIO(self.secret.encode()))
+            self.assertIsNone(gm.fetch(self.site, self.secret, failures=failures))
+        for err in (TimeoutError(self.secret), IncompleteRead(self.secret.encode())):
+            self.get.side_effect = err
+            self.assertIsNone(gm.fetch(self.site, self.secret, failures=failures))
+        self.get.side_effect = None
+        self.response.read.return_value = self.secret.encode()
+        self.assertIsNone(gm.fetch(self.site, self.secret, failures=failures))
+        self.response.status = 403
+        self.assertIsNone(gm.fetch(self.site, self.secret, failures=failures))
+        self.assertEqual(failures, dict(http_400=1, http_401=1, http_403=2, http_404=1,
+                                        http_429=1, http_4xx=2, http_5xx=2, http_other=1,
+                                        network=2, invalid=1))
+        self.assertEqual(self.get.call_count, 14)
 
     def test_bad_response(self):
         for data in (b"", b"[]", b'{"segments":[],"segments":[]}', b" "*gm.MAX_BYTES+b"{}"):

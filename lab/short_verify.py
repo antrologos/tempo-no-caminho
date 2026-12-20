@@ -10,10 +10,17 @@ import subprocess
 # são o código do repositório e os casos sintéticos declarados abaixo.
 _REPLAY = r"""
 'use strict';
+const {monitor}=require('./lab/live_replay.cjs');
 const vm = require('node:vm'), fs = require('node:fs');
-const script = new vm.Script(['app.1e', 'short'].map(n =>
-  fs.readFileSync('src/'+n+'.js','utf8')).join('\n')+
-  '\nObject.assign(this,{Short,Goog,GMap})');
+const spacing=JSON.parse(process.argv[1]);
+let code=fs.readFileSync('src/short.js','utf8');
+if(spacing){
+  const pattern='[0,10,30,60]';
+  if(code.split(pattern).length!==2) throw Error('Rever plano de amostragem');
+  code=code.replace(pattern,JSON.stringify(spacing));
+}
+const script = new vm.Script([fs.readFileSync('src/app.1e.js','utf8'),code,
+  'Object.assign(this,{Short,Goog,GMap})'].join('\n'));
 const MIN = 60000, HOUR = 60*MIN, start = Date.UTC(2026,0,1,23,30);
 const iso = t => new Date(t).toISOString();
 const seg = (a,b,type='NONE') => ({
@@ -64,11 +71,19 @@ async function run(segments, options={}) {
     gaps:/sem previsão|sem cobertura|parcial|indisponível/i.test(html),
     billed_counter:ctx.Goog.usage('rain')};
   if(options.trip) {
+    const show=monitor(samples.length,ctx.Short);
+    function panel(m){
+      const view=show(S.trip.pts,m,now);
+      if(view.tones) result.first_sound_min??=m;
+    }
+    panel(0);
     result.ever_warned=result.warned;
     for(let m=10;m<60;m+=10) {
       now=start+m*MIN;
       S.liveFrom=m;
       await ctx.Short.refresh(m);
+      panel(m);
+      result.total=pages;
       result.ever_warned ||= ctx.Short.alerts().some(s=>/Chuva forte|Granizo/i.test(s));
     }
   }
@@ -100,26 +115,37 @@ async function run(segments, options={}) {
     hidden:await run([dry],{hidden:true})};
   // Um episódio homogêneo de cada vez. Separar primeira consulta e atualizações.
   const sweep=[];
-  for(const duration of [1,10]) {
-    const hits=[],any=[];
+  for(const duration of [1,5,10]) {
+    const hits=[],any=[],tones=[],advanced=[],early=[],budget=new Set();
     for(let m=0;m+duration<=60;m++) {
       const sample=await run(storm(m,m+duration),{trip:true});
+      budget.add(sample.total);
       if(sample.warned) hits.push(m);
       if(sample.ever_warned) any.push(m);
+      if(sample.first_sound_min!=null) {
+        tones.push(m);
+        if(sample.first_sound_min<=m-10) early.push(m);
+        if(sample.first_sound_min<m) advanced.push(m);
+      }
     }
-    sweep.push({duration_min:duration,scenarios:61-duration,initial:hits.length,initial_starts_min:hits,with_refresh:any.length});
+    if(budget.size!==1) throw Error('Custo variável');
+    sweep.push({duration_min:duration,scenarios:61-duration,initial:hits.length,
+      initial_starts_min:hits,with_refresh:any.length,audible:tones.length,advanced:advanced.length,
+      ten_minutes:early.length,pages_per_trip:[...budget][0]});
   }
   process.stdout.write(JSON.stringify({cases,sweep}));
 })().catch(()=>{process.exitCode=1});
 """
 
 
-def verify():
+def verify(spacing=None):
     """Executa um teste sem chave, sem navegador e sem acesso à API."""
+    if spacing is not None and spacing not in ((0,15,30,60), (0,10,25,60)):
+        raise ValueError("Plano experimental desconhecido")
     result = subprocess.run(
-        ["node", "-e", _REPLAY], cwd=Path(__file__).resolve().parents[1],
+        ["node", "-e", _REPLAY, json.dumps(spacing)], cwd=Path(__file__).resolve().parents[1],
         env={"PATH": os.environ.get("PATH", os.defpath), "TZ": "UTC"},
-        stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=20,
+        stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=75,
     )
     if result.returncode:
         raise RuntimeError("Falha no ensaio local. Confira Node.js e os módulos do aplicativo.")
@@ -139,4 +165,13 @@ def verify():
 
 
 if __name__ == "__main__":
-    print(json.dumps(verify(), ensure_ascii=False, indent=2))
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--spacing", action="store_true", help="Comparar passagens simuladas, sem alterar o app")
+    if parser.parse_args().spacing:
+        for times in (None, (0,15,30,60), (0,10,25,60)):
+            for r in verify(times)["sweep"]:
+                print(times or "original", r["duration_min"], r["scenarios"], r["audible"],
+                      r["advanced"], r["ten_minutes"], r["pages_per_trip"])
+    else:
+        print(json.dumps(verify(), ensure_ascii=False, indent=2))

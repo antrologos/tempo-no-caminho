@@ -4,7 +4,9 @@ Previsão do tempo ao longo de um trajeto. Você informa de onde sai, para onde 
 
 É um app de página única, que roda inteiro no navegador. Não tem servidor próprio nem cadastro.
 
-## [Tempo no Caminho 5.16.1](https://antrologos.github.io/tempo-no-caminho/) · [Tempo no Ponto](https://antrologos.github.io/tempo-no-ponto/)
+[Qualidade da previsão de chuva nos dois aplicativos](lab/BALANCO.md) · Resultados, limites e histórico dos testes.
+
+## [Tempo no Caminho 5.16.2](https://antrologos.github.io/tempo-no-caminho/) · [Tempo no Ponto](https://antrologos.github.io/tempo-no-ponto/)
 
 São dois aplicativos instaláveis, com ícones, identificadores e caches próprios. O navegador pode aproveitar a permissão de localização e a chave do Google no mesmo perfil. Viagens, favoritos, consultas, preferências e dados offline de cada aplicativo ficam separados.
 
@@ -15,6 +17,10 @@ São dois aplicativos instaláveis, com ícones, identificadores e caches própr
 3. Se o Android abrir links no Caminho antigo, você também pode entrar em **Configurações → Aplicativos → No caminho → Abrir por padrão** e desativar **Abrir links compatíveis**, quando essa opção existir. Isso afeta também links do Caminho. Não é necessário limpar os dados do site.
 
 Para outros navegadores, [abra o instalador](https://antrologos.github.io/tempo-no-ponto/instalar.html). No iPhone, use **Safari → Compartilhar → Adicionar à Tela de Início**.
+
+### O que mudou na versão 5.16.2
+
+Durante a navegação com som e previsão por minuto ativados, o aviso pode tocar quando o app prevê chuva moderada a forte, neve de intensidade semelhante ou granizo na passagem pelos próximos 30 minutos. O aplicativo reaproveita a consulta e evita repetir o som quando a previsão horária confirma o mesmo risco. O som depende de GPS, cobertura, conexão e permissão de áudio do navegador. A ausência de um toque não garante segurança.
 
 ### O que mudou na versão 5.16.1
 
