@@ -1,0 +1,25 @@
+name: Ponto 5.17.0 · verificar 168 horas na Pampulha
+on:
+  push:
+    branches: ['verificacao/ponto-5170-horas']
+permissions:
+  contents: read
+jobs:
+  conferir:
+    if: github.repository == 'antrologos/tempo-no-caminho' && github.event.created && github.run_attempt == 1 && vars.LAB_DISABLED != 'true' && vars.LAB_GOOGLE_DISABLED != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verificar a versão, o limite e o ensaio local
+        run: |
+          test "$(git rev-parse HEAD^)" = '48a0fb06d3f72be53613e015c608a2791ec2b441'
+          git diff --exit-code HEAD^ HEAD -- src docs
+          node test/checar-horas-5170.js --offline
+      - name: Conferir horas reais com no máximo sete consultas, sem guardar previsões
+        env:
+          LAB_GOOGLE_WEATHER_KEY: ${{ secrets.LAB_GOOGLE_WEATHER_KEY }}
+        run: node test/checar-horas-5170.js
