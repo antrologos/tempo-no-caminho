@@ -1,1 +1,1 @@
-{"paired":0,"predicted":0,"requests":0,"reserved":"2026-12-20T22:53:44Z","run":"50690385857-1","schema":1,"status":"reserved","target":"2026-12-21T00:00:00Z"}
+{"availability":{"failures":{},"valid":{"120":5,"15":5,"30":5,"60":5}},"began":"2026-12-20T23:28:00Z","checked":"2026-12-21T00:12:00Z","counts":{"correct_negatives":4,"false_alarms":0,"hits":1,"misses":0},"frozen":"2026-12-20T23:28:00Z","paired":5,"predicted":5,"requests":5,"reserved":"2026-12-20T22:53:44Z","run":"50690385857-1","schema":1,"status":"verified","target":"2026-12-21T00:00:00Z"}

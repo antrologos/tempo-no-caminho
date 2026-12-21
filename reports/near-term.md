@@ -1,11 +1,11 @@
 # Quanto erramos nas duas próximas horas completas?
 
 <!-- external-comparison -->
-> [Google Weather e WeatherNext 3 · resultados e cobertura](external.md) · 2026-12-20T22:53:45Z
+> [Google Weather e WeatherNext 3 · resultados e cobertura](external.md) · 2026-12-21T00:12:00Z
 >
-> **Google Weather** · 4 pares no teste de minutos. Janela reservada. Aguardando a verificação.
+> **Google Weather** · 9 pares no teste de minutos. Comparação com boletins de aeroportos concluída.
 >
-> **WeatherNext 3** · 0 pares com consulta antecipada confirmada, 56 blocos de dez locais pendentes e 1945 pares históricos. Os testes usam alvos diferentes.
+> **WeatherNext 3** · 0 pares com consulta antecipada confirmada, 54 blocos de dez locais pendentes e 1945 pares históricos. Os testes usam alvos diferentes.
 <!-- /external-comparison -->
 
 Experimento de curto prazo. Nenhum ajuste deste ensaio está ativo nos aplicativos.
