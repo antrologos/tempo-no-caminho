@@ -48,6 +48,15 @@ class Products(TestCase):
         self.assertEqual(rain.google_amount(payload, START + 2 * rain.WINDOW), 10.)
         self.assertIsNone(rain.google_amount(payload, BEFORE))
 
+    def test_rejections_count_only_the_reason(self):
+        failures = {}
+        wrong = daypart()
+        wrong['precipitation']['qpf']['unit'] = 'INCHES'
+        for item in (daypart(START - rain.WINDOW), daypart(START, None), wrong):
+            self.assertIsNone(rain.google_amount(
+                {"forecastDays": [{"daytimeForecast": item}]}, START, failures=failures))
+        self.assertEqual(failures, {"missing_interval":1, "invalid_qpf":1, "invalid_unit":1})
+
     def test_no_invented_qpf(self):
         for x in (None, -1, False, "2", float("inf"), float("nan")):
             self.assertIsNone(rain.google_amount({"forecastDays": [{"daytimeForecast": daypart(START, x)}]}, START))

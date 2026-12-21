@@ -52,7 +52,7 @@ class Checks(TestCase):
         row,token = p.issue(self.plan(),KEY,lambda:AT)
         self.assertEqual(row['common'],5)
         self.assertEqual(self.google.call_count,5)
-        self.assertEqual(self.google.call_args.kwargs['days'],1)
+        self.assertEqual(self.google.call_args.kwargs['days'],2)
         self.assertEqual(self.wn.call_count,1)
         self.assertNotIn(KEY,json.dumps(row))
         self.assertNotIn(SITES[0].encode(),token)
@@ -106,3 +106,37 @@ class Checks(TestCase):
         self.assertAlmostEqual(g['bias'],0.)
         self.assertAlmostEqual(w['absolute'],.4)
         self.assertEqual(row['wins'],dict(google=2,wn3=2,ties=0))
+
+
+class DayBoundary(TestCase):
+    """Usar o seletor real e simular apenas as respostas da rede."""
+
+    @patch.object(p.rain, 'fetch_wn', return_value=dict.fromkeys(SITES, 1.))
+    @patch.object(p.google_minutes, '_request')
+    def test_dawn_and_afternoon_use_one_page_per_site(self, request, wn):
+        from .test_product_rain import daypart
+
+        def reply(site, key, endpoint, params, failures):
+            self.assertEqual(params['days'], params['pageSize'])
+            return {'forecastDays': calendar[:params['days']]}
+
+        request.side_effect = reply
+        with tempfile.TemporaryDirectory() as directory:
+            for i, count in [(0, 2), (1, 1)]:
+                start = p.SHIFTS[i]
+                at = start - 5*H
+                first = T - 24*H if i == 0 else T
+                calendar = [
+                    dict(daytimeForecast=daypart(d, 1.),
+                         nighttimeForecast=daypart(d + 12*H, 2.))
+                    for d in (first, first + 24*H)
+                ]
+                if i == 0:
+                    self.assertIsNone(p.rain.google_amount({'forecastDays':calendar[:1]},start))
+                path = p.plan(Path(directory),at,'42')
+                row, token = p.issue(json.loads(path.read_bytes()),KEY,lambda:at)
+                self.assertEqual((row['state'], row['common']), ('waiting',5))
+                self.assertIsNotNone(token)
+                self.assertEqual(request.call_count,5)
+                self.assertTrue(all(c.args[3]['days'] == count for c in request.call_args_list))
+                request.reset_mock()

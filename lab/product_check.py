@@ -71,13 +71,17 @@ def issue(entry, secret, clock=now):
     wn = rain.fetch_wn(sites, start)
     row = dict(entry, began=s.iso(began), wn3=len(wn), failures={})
     google = {}
+    # O dia meteorológico da API começa às 07h locais. Antes disso,
+    # o turno da manhã pode estar no segundo registro da mesma página.
+    days = 2 if start.hour == FIRST.hour else 1
     for p in sites:
         if not began <= clock() < min(began+MAX_GAP, start-MARGIN):
             break
         row['requests'] += 1
-        raw = google_minutes.daily(p, secret, days=2 if entry['smoke'] else 1,
-                                   failures=row['failures'])
-        mm = rain.google_amount(raw, start)
+        raw = google_minutes.daily(p, secret, days=days, failures=row['failures'])
+        if raw is None:
+            continue
+        mm = rain.google_amount(raw, start, failures=row['failures'])
         del raw
         if mm is not None:
             google[p['point_id']] = mm

@@ -30,8 +30,13 @@ def _millimeters(value):
     return type(value) in (float, int) and isfinite(value) and value >= 0
 
 
-def google_amount(payload, start):
+def google_amount(payload, start, *, failures=None):
     """Uma única parte do dia do days:lookup, com início e fim explícitos em UTC."""
+    def reject(reason):
+        if failures is not None:
+            failures[reason] = failures.get(reason, 0) + 1
+        return None
+
     end = _ends(start)[-1]
     try:
         found = []
@@ -45,13 +50,19 @@ def google_amount(payload, start):
                 stop = datetime.fromisoformat(interval["endTime"].replace("Z", "+00:00"))
                 if begin == start and stop == end:
                     found.append(part)
-        if len(found) == 1:
-            qpf = found[0]["precipitation"]["qpf"]
-            if qpf["unit"] == "MILLIMETERS" and _millimeters(qpf["quantity"]):
-                return float(qpf["quantity"])
+        if len(found) != 1:
+            return reject("missing_interval" if not found else "duplicate_interval")
     except INVALID:
-        pass
-    return None
+        return reject("invalid_interval")
+    try:
+        qpf = found[0]["precipitation"]["qpf"]
+        if qpf["unit"] != "MILLIMETERS":
+            return reject("invalid_unit")
+        if not _millimeters(qpf["quantity"]):
+            return reject("invalid_qpf")
+        return float(qpf["quantity"])
+    except INVALID:
+        return reject("invalid_qpf")
 
 
 def fetch_wn(sites, start):
