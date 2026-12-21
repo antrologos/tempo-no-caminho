@@ -18,7 +18,7 @@ const sites = [
 const install = process.argv.includes('--install');
 const mime = {
   '.html': 'text/html; charset=utf-8', '.webmanifest': 'application/manifest+json',
-  '.js': 'application/javascript', '.png': 'image/png', '.css': 'text/css'
+  '.js': 'application/javascript', '.png': 'image/png', '.css': 'text/css', '.svg': 'image/svg+xml'
 };
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1');
@@ -111,6 +111,19 @@ async function installAndLaunch(browser, route, point) {
       assert.equal(await page.title(), title);
       assert.equal(await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL), app.url + 'sw.js');
     }
+    // O atalho do manifesto abre o modo local no mesmo aplicativo, até sem rede.
+    const manifest = JSON.parse(fs.readFileSync(path.join(sites[0][1], 'manifest.webmanifest'), 'utf8'));
+    const shortcut = new URL(manifest.shortcuts.find(s => s.name === 'Tempo no Ponto').url, route.url).href;
+    assert.equal(shortcut, route.start + '#ponto');
+    const response = await page.goto(shortcut, {waitUntil:'domcontentloaded'});
+    assert.ok(response.fromServiceWorker() && response.ok());
+    await page.waitForFunction(() => !!document.querySelector('#point-frame')?.contentWindow?.PointBridge);
+    const frame = page.frame({url:route.url + 'local/index.html'});
+    assert.ok(frame);
+    assert.equal(await frame.evaluate(() => navigator.serviceWorker.controller?.scriptURL), route.url + 'sw.js');
+    assert.equal(await frame.locator('link[rel="manifest"]').count(), 0);
+    assert.deepEqual(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map(r=>r.scope).sort()),
+      state.scopes);
     await ctx.setOffline(false);
     console.log('OK · IDs, escopos, links, instalabilidade, caches separados e aberturas offline no Pages local.');
     if (install) await installAndLaunch(ctx.browser(), route, point);

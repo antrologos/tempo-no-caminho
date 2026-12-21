@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-  <meta name="app-version" content="5.16.3">
+  <meta name="app-version" content="5.17.0">
 <title>Tempo no caminho</title>
 <meta name="description" content="Previsão do tempo ao longo de um trajeto: a chance e a força da chuva em cada trecho, na hora em que você passa por ele.">
 <meta name="theme-color" content="#F1F3F4" media="(prefers-color-scheme: light)">
@@ -55,6 +55,9 @@
       <span class="sign" aria-hidden="true"><svg class="ic"><use href="#i-drop"/></svg></span>
       <h1 class="brand">Tempo no caminho</h1>
       <p class="tagline">A chance e a força da chuva em cada trecho, na hora em que você passa por ele.</p>
+      <button type="button" id="open-point" class="point-switch" aria-label="Ponto, previsão em um lugar">
+        <svg class="ic" aria-hidden="true"><use href="#i-loc"/></svg>Ponto
+      </button>
       <button type="button" class="menubtn" data-menu aria-label="Abrir o menu"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg><span>Menu</span></button>
     </header>
     <div class="banner" id="banner" hidden>
@@ -493,6 +496,9 @@
   <div class="drawer" id="drawer" hidden>
     <div class="drawer-card" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
       <div class="drawer-top"><h2 id="drawer-title">Menu</h2><button type="button" class="inbtn" id="drawer-close" aria-label="Fechar o menu"><svg class="ic"><use href="#i-close"/></svg></button></div>
+      <button type="button" id="menu-point" class="point-switch">
+        <svg class="ic" aria-hidden="true"><use href="#i-loc"/></svg>Tempo no ponto
+      </button>
       <section class="menu-sec" id="upd-sec">
         <h3>Versão e atualização</h3>
         <p>Versão <strong id="upd-ver"></strong>. O app instalado é esta mesma página: ele se atualiza sozinho ao abrir com internet, sem instalar de novo. Se quiser conferir na hora, use o botão.</p>
@@ -549,6 +555,7 @@
       <section class="menu-sec">
         <h3>Google: para que serve e como ativar</h3>
         <p>Sem chave, a rota usa dados do OpenStreetMap e a previsão usa o Open-Meteo. Com chave, ative o mapa Google para consultar o trânsito e a previsão do Google.</p>
+        <p>Em <strong>Tempo no ponto</strong>, escolha um lugar para sua viagem no mapa, na busca ou pelo GPS. A previsão do marcador usa a Weather API quando o mapa Google está disponível. Consulte a hora ou abra <strong>7 dias</strong>. As cores do mapa regional têm fonte própria. As consultas do Ponto e da rota contam para o mesmo limite mensal do aparelho.</p>
         <p>A chave de API é pessoal. Restrinja o uso no Google Cloud e configure cotas. O faturamento é compartilhado com outros aparelhos e projetos da conta. O limite local não garante gratuidade.</p>
         <details>
           <summary>Passo a passo para criar a chave</summary>
@@ -568,6 +575,17 @@
     </div>
   </div>
 </div>
+
+<section id="point-view" aria-label="Tempo no ponto" hidden>
+  <div id="point-loading">
+    <p role="status">Abrindo o Tempo no ponto…</p>
+    <button id="point-retry" type="button" class="point-switch" hidden>Tentar de novo</button>
+    <button id="point-back" type="button" class="link">Voltar ao caminho</button>
+  </div>
+  <template id="point-template">
+    <iframe id="point-frame" src="./local/index.html" title="Tempo no ponto" allow="geolocation 'self'"></iframe>
+  </template>
+</section>
 
 <script>
 /*__JS__*/

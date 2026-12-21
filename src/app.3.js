@@ -1360,6 +1360,11 @@ function showResult(){
 /* O trajeto fica no endereço da página (depois do #). Salvar nos favoritos guarda a viagem. */
 function writeHash(){
   try{
+    // Uma consulta iniciada antes de abrir o Ponto pode terminar enquanto ele está na tela.
+    if(location.hash === '#ponto'){
+      window.addEventListener('tnc-route', writeHash, {once:true});
+      return;
+    }
     const enc = p => p.here ? 'aqui' : `${p.lat.toFixed(5)},${p.lon.toFixed(5)},${p.pass ? '~' : ''}${p.label}`;
     const q = new URLSearchParams({de: enc(S.from), para: enc(S.to), modo: S.mode, folga: String(S.slack)});
     (S.vias || []).forEach(p => q.append('via', enc(p)));
@@ -1653,6 +1658,23 @@ function setEditing(on){
   $('#plan-new').hidden = false;
   MapCtl.hideMenu();
   if(on) MapCtl.paint();
+}
+function openEditor(){
+  S.openedDuringLoad=!!S.busy; S.folded=false;
+  if(!S.demo && (S.trip || S.draft)) setEditing(true);
+  minPlan(false);
+  els.plan.scrollTop=0;
+}
+// Escolher um lugar no Ponto apenas prepara a edição. A consulta continua explícita.
+function editPoint(which, place){
+  if(S.demo || S.busy || !['from', 'to'].includes(which)) return false;
+  if(document.body.classList.contains('picking')) endPick();
+  openEditor();
+  hideError();
+  S.pick[which] = place;
+  els[which].value = placeText(place);
+  showPending();
+  return true;
 }
 function newQuery(){
   if(S.busy || !S.editing) return;
@@ -2039,12 +2061,7 @@ function initUI(){
   els.locate.addEventListener('click', () => { hideError(); setHere('from'); if(!els.to.value.trim()) els.to.focus(); });
 
   /* barra de viagem e painel (celular) */
-  $('#pill').addEventListener('click', () => {
-    S.openedDuringLoad=!!S.busy; S.folded=false;
-    if(!S.demo && (S.trip || S.draft)) setEditing(true);
-    minPlan(false);
-    els.plan.scrollTop=0;
-  });
+  $('#pill').addEventListener('click', openEditor);
   $('#plan-new').addEventListener('click', newQuery);
   $('#plan-back').addEventListener('click', closeEditor);
   $('#plan-close').addEventListener('click', closeEditor);
@@ -2479,7 +2496,7 @@ const Updater = (() => {
       const r = await check();
       if(!r.has) return;
       const idle = !S.route && !S.draft && !S.busy && !Live.on() && !els.to.value.trim() && !document.querySelector('input:focus, textarea:focus');
-      if(idle) apply(); else mark(r.latest);
+      if(idle && location.hash !== '#ponto') apply(); else mark(r.latest);
     }catch(_){ /* sem rede agora: confere na próxima */ }
   }
   return {check, apply, auto, mark, newer};
@@ -3299,7 +3316,7 @@ const Live = (() => {
 })();
 
 /* acesso para testes e diagnóstico */
-window.__tempoNoCaminho = {get S(){ return S; }, Solar, Journey, TripCheck, Conf, Calib, Goog, Traf, Live, Short, WeatherNext, WNChart, Radar, Lightning, Nearby, Budget, detMembers, MapCtl, Pins, Updater, GMap, Relevo, Terrain, Stats};
+window.__tempoNoCaminho = {get S(){ return S; }, editPoint, Solar, Journey, TripCheck, Conf, Calib, Goog, Traf, Live, Short, WeatherNext, WNChart, Radar, Lightning, Nearby, Budget, detMembers, MapCtl, Pins, Updater, GMap, Relevo, Terrain, Stats};
 
 if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 

@@ -1,8 +1,11 @@
 /* Tempo no caminho: service worker.
-   Guarda o app para abrir sem conexão e a última resposta de cada consulta,
-   para que a mesma viagem reabra com a última previsão baixada. */
-const V = 'tnc-v42';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
+   Guarda as duas telas para abrir sem conexão. As consultas à Weather API
+   e ao WeatherNext ficam fora do cache do aplicativo. */
+const V = 'tnc-v43';
+const SHELL = [
+  './', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png',
+  './local/index.html', './local/icon.svg', './local/maplibre-gl.css', './local/maplibre-gl.js'
+];
 const API_HOSTS = ['api.open-meteo.com', 'ensemble-api.open-meteo.com', 'previous-runs-api.open-meteo.com', 'routing.openstreetmap.de', 'router.project-osrm.org'];
 const PLACE_HOSTS = ['photon.komoot.io'];
 const LIB_HOSTS = ['cdn.jsdelivr.net', 'unpkg.com'];
@@ -77,9 +80,20 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if(req.method !== 'GET') return;
   const u = new URL(req.url);
-  // O aplicativo irmão tem manifesto, escopo e cache próprios.
-  if(u.origin === self.location.origin && u.pathname.startsWith(new URL('ponto/', self.registration.scope).pathname)) return;
-  if(u.origin === self.location.origin && u.pathname.startsWith(new URL(self.registration.scope).pathname)){ e.respondWith(netFirst(req, V + '-app', 0, 6000)); return; }
+  if(u.hostname === 'weather.googleapis.com'){
+    e.respondWith(fetch(req, {cache: 'no-store'}));
+    return;
+  }
+  if(u.origin === self.location.origin && u.pathname.startsWith(new URL(self.registration.scope).pathname)){
+    const path = u.pathname.slice(new URL(self.registration.scope).pathname.length);
+    // A instalação antiga gerencia a própria desativação.
+    if(path.startsWith('ponto/')) return;
+    // Uma cópia para os dois endereços, sem gravar parâmetros de navegação.
+    const page = path === 'local/' || path === 'local/index.html'
+      ? new Request(new URL('local/index.html', self.registration.scope)) : req;
+    e.respondWith(netFirst(page, V + '-app', 0, 6000));
+    return;
+  }
   // Consulta experimental do WeatherNext fica só em memória, fora do cache compartilhado.
   if(u.hostname === 'ensemble-api.open-meteo.com' && (u.pathname.includes('weathernext') || u.searchParams.get('models')?.includes('weathernext'))) return;
   if(API_HOSTS.includes(u.hostname)){ e.respondWith(netFirst(req, V + '-dados', 32, 18000, u.hostname.endsWith('.open-meteo.com'))); return; }

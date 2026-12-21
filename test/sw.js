@@ -23,7 +23,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     if (offline || /falha/.test(req.url)) throw new TypeError('Failed to fetch');
     return mkRes(req.url, !/403/.test(req.url));
   };
-  const self = { location: { origin: 'https://antrologos.github.io' }, addEventListener: (t, f) => { handlers[t] = f; }, skipWaiting: async () => {}, clients: { claim: async () => {} } };
+  const scope = 'https://antrologos.github.io/tempo-no-caminho/';
+  const self = { location: { origin: 'https://antrologos.github.io' }, registration: {scope}, addEventListener: (t, f) => { handlers[t] = f; }, skipWaiting: async () => {}, clients: { claim: async () => {} } };
   new Function('self', 'caches', 'fetch', 'URL', 'setTimeout', src)(self, caches, fetch, URL, setTimeout);
   const V = /const V = '([^']+)'/.exec(src)[1];
   const get = async url => { let out; const e = { request: { url, method: 'GET', mode: 'cors' }, respondWith: p => { out = p; } }; handlers.fetch(e); return out ? { handled: true, res: await out.then(r => r, err => ({ erro: err.message })) } : { handled: false }; };
@@ -61,7 +62,23 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check((await get(search)).res.erro === 'Failed to fetch', 'busca offline não reaproveita uma consulta antiga');
   check((await get(reverse)).res.ok, 'consulta reversa preservada offline');
   offline = false;
-  /* 6) troca de versão: apaga os depósitos da versão anterior e mantém o de altitude */
+  /* 6) a Weather API sempre exige rede e não deixa consultas no cache. */
+  const weather = 'https://weather.googleapis.com/v1/forecast/hours:lookup?location.latitude=-20&location.longitude=-45';
+  check((await get(weather)).res.ok && policies.at(-1) === 'no-store' && !await caches.match({url:weather}),
+    'Weather API sem cache HTTP nem armazenamento local');
+  await store('tnc-v15-dados').put({url:weather}, mkRes(weather));
+  offline = true;
+  check((await get(weather)).res.erro === 'Failed to fetch', 'sem rede, a Weather API não reaproveita respostas antigas');
+  offline = false;
+  const local = scope + 'local/index.html';
+  await get(local + '?lat=-20&lon=-45');
+  check(stores.get(V + '-app')?.has(local) && !await caches.match({url:local + '?lat=-20&lon=-45'}),
+    'a tela local é armazenada sem parâmetros de navegação');
+  offline = true;
+  check((await get(scope + 'local/')).res.url === local, 'a pasta local/ também reabre sem conexão');
+  check(!(await get(scope + 'ponto/index.html')).handled, 'o endereço antigo é independente da previsão local');
+  offline = false;
+  /* 7) troca de versão: apaga os depósitos da versão anterior e mantém o de altitude */
   stores.set('tnc-v15-app', new Map([['x', 1]])); stores.set('tnc-v15-dados', new Map()); stores.set(V + '-app', new Map());
   let done; handlers.activate({ waitUntil: p => { done = p; } }); await done;
   check(!stores.has('tnc-v28-lugares') && !await caches.match({url:search}) && stores.get(V + '-lugares')?.has(reverse),

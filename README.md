@@ -6,17 +6,17 @@ Previsão do tempo ao longo de um trajeto. Você informa de onde sai, para onde 
 
 [Google Weather API e WeatherNext 3 · placar de chuva](https://github.com/antrologos/tempo-no-caminho/tree/lab-google) · [Método](lab/PRODUTOS.md) · [Estudos anteriores](lab/BALANCO.md)
 
-## [Tempo no Caminho 5.16.3](https://antrologos.github.io/tempo-no-caminho/) · [Tempo no Ponto](https://antrologos.github.io/tempo-no-ponto/)
+## [Tempo no Caminho 5.17.0](https://antrologos.github.io/tempo-no-caminho/index.html) · [Abrir o Ponto dentro do Caminho](https://antrologos.github.io/tempo-no-caminho/index.html#ponto)
 
-São dois aplicativos instaláveis, com ícones, identificadores e caches próprios. O navegador pode aproveitar a permissão de localização e a chave do Google no mesmo perfil. Viagens, favoritos, consultas, preferências e dados offline de cada aplicativo ficam separados.
+Para conferir um lugar antes de decidir a viagem, toque em **Ponto** ou em **Menu → Tempo no ponto**. Toque no mapa, busque um endereço ou use o GPS. A tela conserva o horário, os indicadores, o radar, as camadas regionais, as tabelas, os gráficos e os favoritos. **Usar na viagem** preenche a origem ou o destino. **Caminho** volta ao planejamento sem mudar o trajeto.
 
-**[Instalar o Tempo no Ponto no Android](https://antrologos.github.io/tempo-no-ponto/android.html)**
+### Previsão no marcador
 
-1. Se o link abrir dentro do Caminho, toque em **Copiar link de instalação**. Abra o Chrome pelo ícone do navegador e cole o endereço em uma nova guia comum.
-2. Na página de instalação, use **Instalar agora** quando disponível ou **⋮ do Chrome → Adicionar à tela inicial → Instalar**. O ícone do Ponto se chama **No Ponto**.
-3. Se o Android abrir links no Caminho antigo, você também pode entrar em **Configurações → Aplicativos → No caminho → Abrir por padrão** e desativar **Abrir links compatíveis**, quando essa opção existir. Isso afeta também links do Caminho. Não é necessário limpar os dados do site.
-
-Para outros navegadores, [abra o instalador](https://antrologos.github.io/tempo-no-ponto/instalar.html). No iPhone, use **Safari → Compartilhar → Adicionar à Tela de Início**.
+- Com a chave do Caminho e o mapa Google disponível, o marcador, os gráficos, a tabela e a semana usam a **Google Weather API**. O primeiro gráfico pede 24 horas. Abrir a semana pode fazer até sete chamadas adicionais, uma por página. As consultas contam no mesmo limite do Caminho. A resposta horária do Google fica somente em memória por até 55 minutos. Uma lacuna fica indicada como indisponível.
+- **Menu → Chave do Google** permite configurar a chave neste navegador. Habilite Weather API e Map Tiles API e restrinja a chave ao site e às APIs usadas. Nunca inclua uma chave no repositório. A chave do laboratório é separada.
+- Sem mapa Google, a previsão inicia com **WeatherNext 3** via Open-Meteo. **Trocar fonte** permite consultar os cenários ou a previsão aberta. O radar é do RainViewer. As cores regionais vêm do WeatherNext 3 ou do Open-Meteo. O histórico usa estimativas e, quando disponíveis, observações próximas.
+- Esta é uma função de planejamento de viagem dentro do Caminho. A [seção 22 dos termos do Google](https://cloud.google.com/maps-platform/terms/maps-service-terms) restringe o uso da Weather API em aplicativos dedicados principalmente a fornecer informação meteorológica. A integração técnica não substitui a autorização contratual.
+- No Android, instale o Caminho pelo Chrome em **⋮ → Adicionar à tela inicial**. No iPhone, use **Compartilhar → Adicionar à Tela de Início**. Quem já tem o Caminho pode atualizar pelo menu. O antigo aplicativo separado segue disponível, com suas fontes anteriores.
 
 ### O que mudou na versão 5.16.3
 
@@ -66,18 +66,18 @@ Na chuva por minuto e nos avisos oficiais do Google, uma rota pode passar duas v
 - **Dois gráficos com a mesma hora.** O primeiro mostra a chance de chover. O segundo mostra a quantidade em uma hora. A leitura do trecho informa quando se trata do volume se chover, do total previsto pelo Google ou da média do WeatherNext 3. Um milímetro é um litro por metro quadrado.
 - A versão 5.14 permitia abrir o Ponto de dentro do Caminho. Esses atalhos foram retirados na 5.14.2 para manter os aplicativos independentes.
 
-### Publicação independente
+### Publicação e compatibilidade
 
-Cada aplicativo tem seu próprio repositório, código-fonte e testes. Para publicação independente no GitHub Pages, configure a pasta `docs/` da branch `main` de cada projeto.
+O Caminho já contém o modo Ponto em `src/ponto/`. O aplicativo separado anterior continua publicado a partir do outro repositório. Ambos usam a pasta `docs/` da branch `main` no GitHub Pages.
 
 | Aplicativo | Repositório | Endereço |
 | --- | --- | --- |
 | Tempo no Caminho | [antrologos/tempo-no-caminho](https://github.com/antrologos/tempo-no-caminho) | [/tempo-no-caminho/](https://antrologos.github.io/tempo-no-caminho/) |
 | Tempo no Ponto | [antrologos/tempo-no-ponto](https://github.com/antrologos/tempo-no-ponto) | [/tempo-no-ponto/](https://antrologos.github.io/tempo-no-ponto/) |
 
-Neste repositório, `npm run build` gera o Caminho e os arquivos de recuperação de `docs/ponto/`. Eles orientam quem abriu o endereço antigo e desativam o cache anterior. Preserve esses arquivos ao publicar uma nova versão. O laboratório meteorológico permanece aqui.
+Neste repositório, após `npm install`, `npm run build` gera o Caminho, o modo interno em `docs/local/` e os arquivos de recuperação de `docs/ponto/`. Eles orientam quem abriu o endereço antigo e desativam o cache anterior. Preserve esses arquivos ao publicar uma nova versão. O laboratório meteorológico permanece aqui.
 
-Use `npm test` para testar o Caminho. Para conferir a migração de instalações antigas e a separação dos aplicativos, rode `npm run test:integracao` com os dois repositórios em pastas vizinhas. Se a saída do Ponto estiver em outro diretório, indique a pasta que contém o `index.html` do Ponto.
+Use `npm test` para testar o Caminho e `npm run test:ponto` para o modo Ponto com respostas simuladas. Para conferir a migração de instalações antigas e a separação dos aplicativos, rode `npm run test:integracao` com os dois repositórios em pastas vizinhas. Se a saída do Ponto estiver em outro diretório, indique a pasta que contém o `index.html` do Ponto.
 
 ```sh
 PONTO_DOCS=/caminho/tempo-no-ponto/docs npm run test:integracao

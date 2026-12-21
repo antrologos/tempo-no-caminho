@@ -265,7 +265,7 @@ const Goog = (() => {
       return !!pt && ['pop','qpf','th','temp','gust','vis'].every(key => pt[key] != null);
     });
   }
-  return {getKey, setKey, allowed, test, load, build, covers, at, usage, request, instant, globalError, expire, fresh, FREE, DAYS, stop: () => use().stop};
+  return {getKey, setKey, allowed, fetchPoint, test, load, build, covers, at, usage, request, instant, globalError, expire, fresh, FREE, DAYS, stop: () => use().stop};
 })();
 
 /* Limitar também a espera do corpo da resposta: a navegação e a previsão não podem
