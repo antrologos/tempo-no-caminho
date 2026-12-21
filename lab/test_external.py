@@ -45,6 +45,25 @@ class ExternalTests(TestCase):
             self.assertNotIn('suspensas',text)
             self.assertTrue(text.endswith('Relatório original.\n'))
 
+    def test_coverage_and_routes_keep_their_own_cutoff(self):
+        report = ex.report(self.data, self.now, 'disabled')
+        ex.include(self.root, report)
+        for name in ('coverage', 'routes'):
+            with self.subTest(name=name):
+                path = self.root / (name + '.md')
+                self.assertFalse(path.exists())
+                body = 'Corte local em 2026-12-20T15:00:00Z.\n\n## Resultados\n'
+                path.write_text(f'# {name}\n\n{body}')
+                ex.include(self.root, report)
+                original = path.read_bytes()
+                ex.include(self.root, report)
+                self.assertEqual(path.read_bytes(), original)
+                text = path.read_text()
+                self.assertIn('Corte da comparação externa em 2026-12-20T16:55:00Z', text)
+                self.assertIn('**Google Weather**', text)
+                self.assertIn('**WeatherNext 3**', text)
+                self.assertTrue(text.endswith(body))
+
     def test_damaged_bootstrap(self):
         target=self.root/'experiments/wn3-bootstrap-v1/receipt.json'
         target.parent.mkdir(parents=True)

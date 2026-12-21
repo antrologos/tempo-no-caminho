@@ -2,7 +2,7 @@
 from datetime import datetime, timedelta, timezone
 from math import fsum
 
-from .product_check import LAG as CHECK, SHIFTS as STARTS
+from .product_check import LAG as CHECK, MARGIN, SHIFTS as STARTS
 
 BRASILIA = timezone(timedelta(hours=-3))
 SITES = 5
@@ -30,6 +30,24 @@ def _mm(value):
     return f'{round(value, 2) or 0:.2f}'.replace('.', ',')
 
 
+def _dry_reference(scored, n):
+    """Sempre zero nas mesmas observações, fora da disputa entre os produtos."""
+    wet = 0
+    for row in scored:
+        events = {s['hit'] + s['miss'] for s in row['scores'].values()}
+        if len(events) != 1:
+            raise ValueError('Produtos com números diferentes de chuvas observadas')
+        wet += events.pop()
+    text = (f'Prever sempre zero deixaria passar todas as ocorrências de chuva ({wet}) '
+            'e não geraria falsos sinais.')
+    if not wet:
+        text = 'Não houve chuva que atingisse o corte. Prever sempre zero evitaria falsos sinais.'
+    if all('observed_total_mm' in r for r in scored):
+        mae = fsum(r['observed_total_mm'] for r in scored) / n
+        return text + f' O erro médio absoluto dessa referência seria {_mm(mae)} mm.'
+    return text + ' O erro médio dessa referência está indisponível por falta de totais antigos.'
+
+
 def _scores(scored, n):
     if not n:
         return ['**Ainda não há casos comparáveis.** A disponibilidade de uma previsão '
@@ -55,7 +73,22 @@ def _scores(scored, n):
                     'falta. A última coluna conta os casos em que cada fonte ficou mais perto. '
                     f'{ties_text}', '', *decisions, '',
                     'Um falso aviso ocorre quando a previsão atinge o limite e a medição fica abaixo. '
-                    'Uma perda é o inverso. Os resultados são descritivos e podem mudar com novas chuvas.', '']
+                    'Uma perda é o inverso. Os resultados são descritivos e podem mudar com novas chuvas.', '',
+                    _dry_reference(scored, n), '']
+
+
+def _schedule(trials, now):
+    waiting = sorted(t for t, row in trials.items() if row['state'] == 'waiting')
+    if waiting:
+        check = waiting[0] + CHECK
+        if check <= now:
+            return f'Conferência pendente desde {_stamp(check)}.'
+        return f'Próxima conferência a partir de {_stamp(check)}.'
+    possible = next((t for t in STARTS if t not in trials and now < t - MARGIN), None)
+    if possible:
+        return ('Não há turno aguardando conferência. Se a próxima coleta formar pares, '
+                f'a conferência poderá começar em {_stamp(possible + CHECK)}.')
+    return 'Não há turno aguardando conferência. Fim do calendário de coletas.'
 
 
 def markdown(rows, now):
@@ -88,15 +121,12 @@ def markdown(rows, now):
     if due:
         last = due[-1]
         state = STATUS[trials[last]['state']] if last in trials else 'sem registro'
-        lines.append(f'- Última conferência prevista em {_stamp(last+CHECK)} · {state}.')
-        lines.append(f'- Dos {len(due)*SITES} casos previstos até essa conferência, '
+        lines.append(f'- Último turno com prazo de conferência atingido · início em {_stamp(last)} · {state}.')
+        lines.append(f'- Dos {len(due)*SITES} casos previstos até esse turno, '
                      f'{sum(r.get("common", 0) for r in closed)} tinham as duas previsões, '
                      f'{sum(r.get("measured", 0) for r in closed)} tinham medição registrada e '
                      f'{n} entraram na comparação. Dados ausentes não contam como tempo seco.')
-    if len(due) < len(STARTS):
-        lines.append(f'- Próxima conferência a partir de {_stamp(STARTS[len(due)]+CHECK)}.')
-    else:
-        lines.append('- Fim do calendário de conferências.')
+    lines.append('- ' + _schedule(trials, now))
     if scored and scored[-1].get('checked'):
         checked = datetime.fromisoformat(scored[-1]['checked'].replace('Z', '+00:00'))
         lines.append(f'- Último resultado registrado em {_stamp(checked)}.')

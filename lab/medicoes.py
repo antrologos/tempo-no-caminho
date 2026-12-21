@@ -7,6 +7,25 @@ from . import cemaden, collect, ghcnh_fill, inmet_live, sources as s, world, wor
 from .science.archive import utc
 
 
+def metar_hours(root, now):
+    """Cobrir o atraso desde o último lote válido na mesma consulta ao AWC."""
+    panel = s.digest(s.POINTS.read_bytes())
+    for day in (now, now - 24 * collect.HOUR):
+        folder = root / day.strftime("%Y/%m/%d")
+        files = [*folder.glob("observations-??.json"), *folder.glob("observations-recovered-??.json")]
+        for path in sorted(files, key=lambda p: p.stem[-2:], reverse=True):
+            batch = collect.verify(path)
+            if (batch["data_type"] != "observations" or batch["panel_sha256"] != panel
+                    or batch["errors"] or not batch["records"]):
+                continue
+            last = utc(batch["decision_at"])
+            if last <= now:
+                # 16 aeroportos × 12 h × 2 boletins/h = 384. Com SPECI,
+                # awc_records continua recusando respostas de 400 ou mais.
+                return min(12, max(8, (now - last) // collect.HOUR + 1))
+    return 8
+
+
 def airports(root):
     """Preservar a cobertura brasileira do antigo painel mundial sem consultar o GFS."""
     start = world.window(s.now())
@@ -52,7 +71,7 @@ def capture(root):
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         jobs = [pool.submit(fn) for fn in (gauges, automatic)]
-        task("METAR", collect.collect, root, "observations", 8, compact=True)
+        task("METAR", lambda: collect.collect(root, "observations", metar_hours(root, s.now()), compact=True))
         task("METAR Brasil", airports, root)
         for job in jobs:
             job.result()

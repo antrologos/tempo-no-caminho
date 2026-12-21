@@ -16,7 +16,8 @@ class ProductReportTests(TestCase):
     def test_empty_calendar_and_sources(self):
         text = markdown([], trial.FIRST)
         self.assertIn('Ainda não há casos comparáveis', text)
-        self.assertIn('21/12/2026 às 21h00 de Brasília (22/12/2026 às 00h00 UTC)', text)
+        self.assertIn('22/12/2026 às 09h00 de Brasília (22/12/2026 às 12h00 UTC)', text)
+        self.assertNotIn('Próxima conferência', text)
         self.assertNotIn('Última conferência', text)
         self.assertNotIn('| Google Weather API |', text)
         for term in ('© 2024-6 Google LLC', 'Cemaden', 'Open-Meteo', 'PRODUTOS.md'):
@@ -30,7 +31,27 @@ class ProductReportTests(TestCase):
         self.assertIn('falha na coleta', text)
         self.assertIn('0 tinham as duas previsões', text)
         self.assertIn('Ainda não há casos', text)
-        self.assertIn('22/12/2026 às 12h00 UTC', text)
+        # O turno das 19h também já passou da margem de coleta e não foi registrado.
+        self.assertIn('23/12/2026 às 00h00 UTC', text)
+
+    def test_failed_first_shift_will_not_be_checked(self):
+        at = trial.FIRST - timedelta(hours=4)
+        failed = row(state='failed', google=0, common=0)
+        text = markdown([failed], at)
+        self.assertIn('Não há turno aguardando conferência', text)
+        self.assertNotIn('21/12/2026 às 21h00', text)
+        self.assertIn('22/12/2026 às 09h00', text)
+        with_pair = markdown([failed, row(1)], trial.SHIFTS[1]-timedelta(hours=1))
+        self.assertIn('Próxima conferência a partir de 22/12/2026 às 09h00', with_pair)
+        self.assertNotIn('21/12/2026 às 21h00 de Brasília', with_pair)
+
+    def test_due_and_missing_shifts_do_not_mask_waiting(self):
+        text = markdown([row(1), row()], trial.FIRST + trial.LAG)
+        self.assertIn('Conferência pendente desde 21/12/2026 às 21h00', text)
+        self.assertNotIn('Próxima conferência', text)
+        pending = markdown([row(1)], trial.FIRST + trial.LAG)
+        self.assertIn('sem registro', pending)
+        self.assertIn('Próxima conferência a partir de 22/12/2026 às 09h00', pending)
 
     def test_weighted_pairs_no_individual_content(self):
         a = trial.score({'a': 2, 'b': 0}, {'a': 0, 'b': 1}, {'a': 0, 'b': 1})
@@ -46,7 +67,32 @@ class ProductReportTests(TestCase):
         self.assertIn('Houve um empate.', text)
         self.assertIn('| Google Weather API | 3 | 1 | 1 | 0 |', text)
         self.assertIn('| WeatherNext 3 | 3 | 0 | 1 | 1 |', text)
+        self.assertIn('todas as ocorrências de chuva (4)', text)
+        self.assertIn('dessa referência seria 0,80 mm', text)
+        del rows[1]['observed_total_mm']
+        self.assertIn('indisponível por falta de totais antigos',
+                      markdown(rows, trial.FIRST+trial.LAG+timedelta(hours=12)))
         self.assertNotIn('never-print-me', text)
+
+    def test_reference_uses_paired_gauges_only_and_keeps_cut(self):
+        a = trial.score({'a': .2, 'b': 1}, {'a': 0, 'b': .1},
+                        {'a': .19999999, 'b': .1, 'unmatched': 99})
+        self.assertAlmostEqual(a['observed_total_mm'], .3)
+        at = trial.FIRST + trial.LAG
+        text = markdown([row(**a)], at)
+        self.assertIn('ocorrências de chuva (1)', text)
+        self.assertIn('dessa referência seria 0,15 mm', text)
+        self.assertNotIn('observed_total_mm', trial.score({'a': 1}, {'a': 1}, {'a': 4}))
+        a['scores']['wn3']['miss'] = 0
+        with self.assertRaises(ValueError):
+            markdown([row(**a)], at)
+
+    def test_dry_observations_are_distinct_from_no_measurement(self):
+        zero = {'a': 0, 'b': 0}
+        at = trial.FIRST + trial.LAG
+        self.assertIn('dessa referência seria 0,00 mm',
+                      markdown([row(**trial.score(zero,zero,zero))], at))
+        self.assertNotIn('Prever sempre zero', markdown([row(state='missing')], at))
 
     def test_insufficient_and_delayed(self):
         text = markdown([row(n=1, state='insufficient', measured=1), row(1)],

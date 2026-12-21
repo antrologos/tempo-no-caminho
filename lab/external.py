@@ -31,20 +31,21 @@ def markdown(r):
         'Os totais não se somam. Não há vencedor declarado.', '',
         google_check.markdown(g), wn_verified.markdown(v), wn_reference.markdown(h), '',
         '[Contribuição adicional do WeatherNext 3](wn_skill.md) · [Painel e som em viagem](live_replay.md) · [Curto prazo](nowcast.md) · [Chuva intensa](storm.md) · [Calibração](calibration.md)', '',
-        '[Como reproduzir e ativar o Google](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/EXTERNAS.md)'
+        '[Método e estado dos ensaios](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/EXTERNAS.md)'
         ' · [Arquivo de resultados](external.json) · [Ensaio aberto de curto prazo](near-term.md)', '',
         'Cemaden e NOAA. '+r['notice'], ''])
 
 
 START = "<!-- external-comparison -->"
 END = "<!-- /external-comparison -->"
-REPORTS = ("near-term", "shadow", "paired", "sources", "simplicity", "operational", "extremes")
+REPORTS = ("near-term", "shadow", "paired", "sources", "simplicity", "operational",
+           "coverage", "routes", "extremes")
 
 
 def include(output, r):
     """Associar os ensaios sem tocar nas previsões ou no código do protocolo registrado."""
     g, v, h = r["google_weather"], r["wn3_verified"], r["wn3_history"]
-    block = (f"{START}\n> {LINK} · {r['as_of']}\n>\n"
+    block = (f"{START}\n> {LINK} · Corte da comparação externa em {r['as_of']}\n>\n"
              f"> **Google Weather** · {g['verified']} pares no teste de minutos. {google_check.STATUS[g['status']]}\n>\n"
              f"> **WeatherNext 3** · {v['common_n']} pares com consulta antecipada confirmada, "
              f"{v['blocks']['pending']} blocos de dez locais pendentes e {h['common_n']} pares históricos. "

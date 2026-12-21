@@ -2,7 +2,7 @@
 
 > **Atualização de 20/12/2026.** A nova [comparação direta](PRODUTOS.md) substitui os ensaios automáticos anteriores. [Ver placar](https://github.com/antrologos/tempo-no-caminho/tree/lab-google). A prova de 84 dias foi suspensa antes do início. O material abaixo documenta a pesquisa anterior. As rotinas de medições continuam ativas.
 
-[Placar atualizado](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/external.md) · [Dados agregados](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/external.json) · [Execuções](https://github.com/antrologos/tempo-no-caminho/actions/workflows/laboratorio.yml)
+[Último corte do ensaio anterior](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/external.md) · [Dados agregados](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/external.json) · [Execuções](https://github.com/antrologos/tempo-no-caminho/actions/workflows/laboratorio.yml)
 
 Em cada execução do laboratório, os dois serviços aparecem no resumo dos relatórios. A tabela distingue os seguintes testes.
 
@@ -20,14 +20,16 @@ O [estudo retrospectivo](retrospective/RESULTADOS.md) usa um arquivo público in
 
 A [seção 3.2.3(c)(vii)](https://cloud.google.com/maps-platform/terms) restringe o uso de conteúdo do Google Maps para melhorar, treinar, testar ou validar modelos de aprendizado de máquina. A [seção 22](https://cloud.google.com/maps-platform/terms/maps-service-terms) também restringe a retenção e a reprodução de um serviço climático, inclusive em apps dedicados ao tempo. O conteúdo da Weather API fica fora dos experimentos de calibração. Para guardar previsões emitidas ou ampliar o uso em aplicativos, [consulte o Google](https://cloud.google.com/contact-maps) sobre um acordo escrito que cubra finalidade, retenção, publicação de métricas e uso em modelos.
 
-## Ativação do Google Weather
+## Configuração do Google Weather
 
-A chave de navegador pertence ao perfil que a cadastrou. O servidor não lê o celular. Para participar da avaliação, o responsável pelo projeto deve autorizar as consultas e configurar **uma chave dedicada ao laboratório**. O cadastro do segredo indicado abaixo ativa o teste nas próximas rodadas. Sem o segredo o custo de chamadas ao Google é zero.
+O [Laboratório meteorológico](../.github/workflows/laboratorio.yml) só roda sob demanda e mantém as consultas por minuto suspensas, mesmo com a chave configurada. O estado registrado no relatório vale na data do corte. A cota passou para a [comparação de 12 horas](PRODUTOS.md). Não é preciso cadastrar outra chave para essa transição.
+
+A chave de navegador pertence ao perfil que a cadastrou. O servidor não lê o celular. Para configurar uma nova instalação do ensaio de 12 horas, o responsável pelo projeto deve autorizar as consultas e configurar **uma chave dedicada ao laboratório**.
 
 1. No [Google Cloud](https://console.cloud.google.com/apis/credentials), escolha o projeto do laboratório, verifique faturamento e habilite apenas a [Weather API](https://console.cloud.google.com/apis/library/weather.googleapis.com) para a nova chave. Mantenha as restrições da chave dos aplicativos. Uma chave limitada aos endereços dos sites não funciona no servidor.
 2. Aplique as [restrições de API e de aplicativo compatíveis](https://developers.google.com/maps/api-security-best-practices). Os executores públicos do GitHub não têm IP de saída fixo. Para restringir por IP, use um executor controlado com saída fixa. Confira [preços e cotas](https://developers.google.com/maps/documentation/weather/usage-and-billing) antes de habilitar o teste. A franquia pode ser compartilhada com outros usos. O limite do código não é uma garantia de gratuidade.
 3. Em [New repository secret](https://github.com/antrologos/tempo-no-caminho/settings/secrets/actions/new), use o nome `LAB_GOOGLE_WEATHER_KEY`. Cole a chave em **Secret** e salve. Nunca coloque a chave no código, em variáveis públicas, relatórios, capturas ou mensagens.
-4. Consulte o [placar](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/external.md) após a próxima execução automática ou execute **Laboratório meteorológico** em **Actions** na main. Uma reserva pendente, uma falha de API e um resultado verificado são estados diferentes. Para suspender, remova o segredo ou defina a variável `LAB_GOOGLE_DISABLED=true`. Uma mudança de configuração só afeta novas execuções. Revogue a chave no Google se necessário.
+4. Consulte o [placar de 12 horas](https://github.com/antrologos/tempo-no-caminho/tree/lab-google) após a próxima execução agendada. Uma reserva pendente, uma falha de API e um resultado verificado são estados diferentes. Para suspender, defina a variável `LAB_GOOGLE_DISABLED=true`. Uma mudança de configuração só afeta novas execuções. Revogue a chave no Google se necessário.
 
 ### Como funciona a verificação de minutos
 

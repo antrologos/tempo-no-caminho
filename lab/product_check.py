@@ -117,7 +117,9 @@ def score(google, wn3, obs):
             out[mode] += 1
         diff = round(abs(a-y)-abs(b-y), 6)
         wins['google' if diff < 0 else 'wn3' if diff > 0 else 'ties'] += 1
-    return dict(state='scored', n=n, scores=scores, wins=wins)
+    # Referência prevista no protocolo. Apenas o total medido dos mesmos pares.
+    observed = math.fsum(round(obs[pid], 6) for pid in matched)
+    return dict(state='scored', n=n, scores=scores, wins=wins, observed_total_mm=observed)
 
 
 def close(entry, token, secret, clock=now):
