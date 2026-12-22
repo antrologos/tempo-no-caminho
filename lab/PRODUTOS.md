@@ -23,9 +23,13 @@ O teste não identifica a melhor previsão por minuto ou por hora, a probabilida
 
 O próximo horário de conferência corresponde ao primeiro turno que já tem previsões em comum e aguarda medição. Se nenhum estiver nessa situação, o placar indica a primeira oportunidade condicionada ao sucesso de uma nova coleta. Uma reserva ou falha não cria uma nova tentativa para aquele turno.
 
+Um turno iniciado sem registro indica uma lacuna de coleta. A disponibilidade dos produtos nesse turno é desconhecida. O placar conta essas lacunas desde o início de cada turno e só inclui os locais no denominador da comparação quando chega a hora de conferência.
+
 A referência de chuva zero usa exatamente os pares pontuados. Seu erro absoluto médio é o total medido nesses pares dividido pelo número de pares, inclusive quando a medição fica abaixo de 0,2 mm. O relatório guarda apenas a soma por turno elegível. Se faltar a soma em algum turno pontuado, o erro da referência fica indisponível. A contagem de perdas continua verificável pelas ocorrências observadas. Essa referência não participa da contagem de vitórias dos dois produtos.
 
 ## Limites e proteção
+
+Só a primeira tentativa de uma execução agendada pode reservar um turno e consultar as previsões. Uma execução manual, uma repetição ou uma publicação do próprio fluxo pode conferir turnos já coletados com os dados do Cemaden, sem fazer novas consultas aos produtos. A conferência é permitida a partir de 14 horas após o início do turno e deve terminar antes de completar 23 horas desde o início da coleta. Se esse prazo já venceu, o fluxo registra a expiração sem baixar o pacote. Os horários previstos e as regras de pontuação permanecem iguais.
 
 O teste usa somente o segredo do Actions LAB_GOOGLE_WEATHER_KEY. O código limita as consultas a cinco por turno, até dez por dia de coleta mais uma checagem única de até cinco. Não há nova tentativa faturável de uma reserva, mesmo com falha. Uma interrupção pode deixar uma reserva sem contagem final. A cota de faturamento é compartilhada com outros usos. LAB_GOOGLE_DISABLED=true suspende o ensaio. A coleta de previsões se encerra após 30 dias.
 

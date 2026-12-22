@@ -1,7 +1,10 @@
 """Testes offline. Nunca enviam consultas a provedores."""
 import json
+import os
 import tempfile
+from contextlib import redirect_stdout
 from datetime import timedelta
+from io import StringIO
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
@@ -27,6 +30,69 @@ class Checks(TestCase):
 
     def plan(self, at=AT):
         return json.loads(p.plan(self.folder,at,'52').read_bytes())
+
+    def cli(self, step, at, event='push', attempt='1', **extra):
+        env = dict(GITHUB_RUN_ID='52', GITHUB_EVENT_NAME=event,
+                   GITHUB_RUN_ATTEMPT=attempt, RUNNER_TEMP=str(self.folder),
+                   LAB_GOOGLE_WEATHER_KEY=KEY, **extra)
+        out = StringIO()
+        with patch.dict(os.environ, env, clear=True), redirect_stdout(out), \
+             patch.object(p, 'now', return_value=at), \
+             patch('sys.argv', ['product_check', step, str(self.folder)]):
+            p.main()
+        return out.getvalue().strip()
+
+    def test_only_first_scheduled_run_can_reserve_or_issue(self):
+        # Mesmo se o executor começar na janela do turno seguinte.
+        for event, attempt in [('push','1'), ('workflow_dispatch','1'), ('schedule','2'),
+                               ('schedule',''), ('','1')]:
+            with self.subTest(event=event, attempt=attempt):
+                self.assertEqual(self.cli('plan', AT, event, attempt), '')
+                with self.assertRaisesRegex(ValueError, 'agendamento'):
+                    self.cli('issue', AT, event, attempt)
+        self.assertFalse((self.folder/'turnos').exists())
+        self.wn.assert_not_called()
+        self.google.assert_not_called()
+        filename = self.cli('plan', AT, 'schedule')
+        self.assertEqual(filename, p.name(T)+'.json')
+        self.assertEqual(self.cli('plan', AT, 'schedule'), '')
+        self.cli('issue', AT, 'schedule', RESERVATION=filename)
+        self.assertEqual(self.google.call_count, 5)
+        self.wn.assert_called_once()
+        cache = self.folder/'turno.bin'
+        (self.folder/'verificar').mkdir()
+        cache.rename(self.folder/'verificar'/'turno.bin')
+        self.cli('close', T+p.LAG, 'workflow_dispatch', DUE=filename)
+        record = json.loads((self.folder/'turnos'/filename).read_bytes())
+        self.assertEqual((record['state'], record['n']), ('scored',5))
+        self.obs.assert_called_once()
+        self.assertEqual(self.google.call_count, 5)
+        self.wn.assert_called_once()
+
+    def test_due_uses_request_expiry_and_never_reads_an_expired_cache(self):
+        name = self.cli('plan', AT, 'schedule')
+        path = self.folder/'turnos'/name
+        entry = dict(json.loads(path.read_bytes()), state='waiting', began=p.s.iso(AT),
+                     frozen=p.s.iso(AT+timedelta(seconds=80)), common=5)
+        path.write_bytes(p.encode(entry))
+        expiry = AT + p.TTL
+        self.assertEqual(self.cli('due', T+p.LAG-timedelta(seconds=1)), '')
+        self.assertEqual(self.cli('due', T+p.LAG), f'{name} 52 {int(expiry.timestamp())}')
+        # O arquivo seria ilegível se o comando tentasse abri-lo.
+        cache = self.folder/'verificar'/'turno.bin'
+        cache.parent.mkdir()
+        cache.write_bytes(b'never read')
+        original = Path.read_bytes
+        def guard(file):
+            self.assertNotEqual(file, cache)
+            return original(file)
+        with patch.object(Path, 'read_bytes', guard):
+            self.cli('close', expiry, DUE=name)
+        self.assertEqual(json.loads(path.read_bytes())['state'], 'expired')
+        self.assertEqual(self.cli('due', expiry), '')
+        self.obs.assert_not_called()
+        self.google.assert_not_called()
+        self.wn.assert_not_called()
 
     def test_reservations_and_end(self):
         for start in p.SHIFTS:

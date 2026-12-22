@@ -42,7 +42,8 @@ jobs:
             git -C "$DATA" switch --orphan lab-google
           fi
           python3 -m lab.product_check due "$DATA" > "$RUNNER_TEMP/due"
-          if [[ "$GITHUB_RUN_ATTEMPT" == 1 ]]; then
+          # Publicações, execuções manuais e repetições só conferem turnos anteriores.
+          if [[ "$GITHUB_EVENT_NAME" == schedule && "$GITHUB_RUN_ATTEMPT" == 1 ]]; then
             reservation=$(python3 -m lab.product_check plan "$DATA")
             echo "reservation=$reservation" >> "$GITHUB_OUTPUT"
           fi
@@ -84,10 +85,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           LAB_GOOGLE_WEATHER_KEY: ${{ secrets.LAB_GOOGLE_WEATHER_KEY }}
         run: |
-          while read -r item id; do
-            [[ "$item" =~ ^[0-9]{8}-[0-9]{2}\.json$ && "$id" =~ ^[0-9]+$ ]]
+          while read -r item id expires; do
+            [[ "$item" =~ ^[0-9]{8}-[0-9]{2}\.json$ && "$id" =~ ^[0-9]+$ && "$expires" =~ ^[0-9]+$ ]]
             rm -f "$RUNNER_TEMP/verificar/turno.bin"
-            gh run download "$id" --name turno --dir "$RUNNER_TEMP/verificar" || echo "::warning::Turno indisponível"
+            if (( $(date -u +%s) < expires )); then
+              gh run download "$id" --name turno --dir "$RUNNER_TEMP/verificar" || echo "::warning::Turno indisponível"
+            fi
             DUE="$item" python3 -m lab.product_check close "$DATA"
             rm -f "$RUNNER_TEMP/verificar/turno.bin"
           done < "$RUNNER_TEMP/due"

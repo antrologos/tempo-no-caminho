@@ -149,6 +149,11 @@ def close(entry, token, secret, clock=now):
                 **score(data['google'], data['wn3'], obs))
 
 
+def expires(entry):
+    """O prazo de uso começa na primeira consulta, antes da gravação do turno."""
+    return utc(entry['began']) + TTL
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('step', choices=['plan','issue','due','close','report'])
@@ -158,6 +163,12 @@ def main():
     folder = root/'turnos'
     records = sorted(folder.glob('*.json'))
     key = os.environ.pop('LAB_GOOGLE_WEATHER_KEY', '').strip()
+    if args.step in ('plan', 'issue') and (
+            os.environ.get('GITHUB_EVENT_NAME') != 'schedule'
+            or os.environ.get('GITHUB_RUN_ATTEMPT') != '1'):
+        if args.step == 'plan':
+            return
+        raise ValueError('Só o agendamento original pode consultar os produtos')
     if args.step == 'plan':
         path = plan(folder, at, os.environ['GITHUB_RUN_ID'])
         if path:
@@ -165,10 +176,9 @@ def main():
     elif args.step == 'issue':
         path = folder/os.environ['RESERVATION']
         item = json.loads(path.read_bytes())
-        if (item['run'] != os.environ['GITHUB_RUN_ID']
-                or os.environ.get('GITHUB_RUN_ATTEMPT','1') != '1'):
-            raise ValueError('Reserva externa ou repetida')
-        row, token = issue(item, key)
+        if item['run'] != os.environ['GITHUB_RUN_ID']:
+            raise ValueError('Reserva externa')
+        row, token = issue(item, key, clock=now)
         if token:
             atomic(Path(os.environ['RUNNER_TEMP'])/'turno.bin', token)
         atomic(path, encode(row))
@@ -177,12 +187,16 @@ def main():
         for path in records:
             entry = json.loads(path.read_bytes())
             if entry['state']=='waiting' and at >= utc(entry['start'])+LAG:
-                print(path.name, int(entry['run']))
+                print(path.name, int(entry['run']), int(expires(entry).timestamp()))
     elif args.step == 'close':
         path = folder/os.environ['DUE']
         cache = Path(os.environ['RUNNER_TEMP'])/'verificar'/'turno.bin'
-        token = cache.read_bytes() if cache.is_file() else None
-        row = close(json.loads(path.read_bytes()), token, key)
+        entry = json.loads(path.read_bytes())
+        token = None
+        if (entry['state'] == 'waiting' and utc(entry['start'])+LAG <= at < expires(entry)
+                and cache.is_file()):
+            token = cache.read_bytes()
+        row = close(entry, token, key, clock=now)
         atomic(path, encode(row))
     else:
         from .product_report import markdown

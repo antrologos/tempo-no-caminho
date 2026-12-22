@@ -53,6 +53,16 @@ class ProductReportTests(TestCase):
         self.assertIn('sem registro', pending)
         self.assertIn('Próxima conferência a partir de 22/12/2026 às 09h00', pending)
 
+    def test_missed_collection_is_distinct_from_product_failure_before_scoring(self):
+        rows = [row(state='failed', google=0, common=0), row(1)]
+        before = markdown(rows, trial.SHIFTS[2]-timedelta(seconds=1))
+        self.assertNotIn('sem registro de coleta', before)
+        after = markdown(rows, trial.SHIFTS[2])
+        self.assertIn('sem registro de coleta · 1', after)
+        self.assertIn('Último início em 22/12/2026 às 07h00', after)
+        self.assertIn('Próxima conferência a partir de 22/12/2026 às 09h00', after)
+        self.assertIn('Dos 5 casos previstos', after)
+
     def test_weighted_pairs_no_individual_content(self):
         a = trial.score({'a': 2, 'b': 0}, {'a': 0, 'b': 1}, {'a': 0, 'b': 1})
         b = trial.score({'a': 1, 'b': 1, 'c': 1}, {'a': 2, 'b': 0, 'c': 1},

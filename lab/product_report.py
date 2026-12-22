@@ -126,6 +126,11 @@ def markdown(rows, now):
                      f'{sum(r.get("common", 0) for r in closed)} tinham as duas previsões, '
                      f'{sum(r.get("measured", 0) for r in closed)} tinham medição registrada e '
                      f'{n} entraram na comparação. Dados ausentes não contam como tempo seco.')
+    unrecorded = [t for t in STARTS if t <= now and t not in trials]
+    if unrecorded:
+        lines.append(f'- Turnos já iniciados sem registro de coleta · {len(unrecorded)}. '
+                     f'Último início em {_stamp(unrecorded[-1])}. '
+                     'Sem registro, não é possível avaliar a disponibilidade dos produtos.')
     lines.append('- ' + _schedule(trials, now))
     if scored and scored[-1].get('checked'):
         checked = datetime.fromisoformat(scored[-1]['checked'].replace('Z', '+00:00'))
