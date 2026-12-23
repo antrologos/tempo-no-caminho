@@ -1,6 +1,6 @@
 # Chuva em 12 horas · Google Weather API e WeatherNext 3
 
-Atualizado em 23/12/2026 às 11h46 de Brasília (23/12/2026 às 14h46 UTC). O teste compara o volume de chuva em cinco locais nos turnos das 7h às 19h e das 19h às 7h, no horário de Brasília. Inícios de 21/12/2026 a 19/01/2027.
+Atualizado em 23/12/2026 às 18h17 de Brasília (23/12/2026 às 21h17 UTC). O teste compara o volume de chuva em cinco locais nos turnos das 7h às 19h e das 19h às 7h, no horário de Brasília. Inícios de 21/12/2026 a 19/01/2027.
 
 Conta como chuva um volume de pelo menos **0,2 mm nas 12 horas**, tanto na previsão quanto na medição. Este teste não avalia probabilidades, a hora exata da chuva ou os avisos sonoros dos aplicativos.
 
@@ -38,10 +38,10 @@ Entram apenas os turnos que já podem ser conferidos. O traço indica ausência 
 - Último turno com prazo de conferência atingido · início em 22/12/2026 às 19h00 de Brasília (22/12/2026 às 22h00 UTC) · comparação concluída.
 - Dos 20 casos previstos até esse turno, 10 tinham as duas previsões, 10 tinham medição registrada e 10 entraram na comparação. Dados ausentes não contam como tempo seco.
 - Turnos já iniciados sem registro de coleta · 2. Último início em 23/12/2026 às 07h00 de Brasília (23/12/2026 às 10h00 UTC). Sem registro, não é possível avaliar a disponibilidade dos produtos.
-- Não há turno aguardando conferência. Se a próxima coleta formar pares, a conferência poderá começar em 24/12/2026 às 09h00 de Brasília (24/12/2026 às 12h00 UTC).
+- Próxima conferência a partir de 24/12/2026 às 09h00 de Brasília (24/12/2026 às 12h00 UTC). É preciso concluir antes de 24/12/2026 às 17h17min35s de Brasília (24/12/2026 às 20h17min35s UTC).
 - Último resultado registrado em 23/12/2026 às 11h46 de Brasília (23/12/2026 às 14h46 UTC).
-- Consultas registradas à API do Google nos turnos do teste · 15.
-- Turno mais recente com registro · início em 22/12/2026 às 19h00 de Brasília (22/12/2026 às 22h00 UTC), comparação concluída. Previsões disponíveis em 5/5 locais para o Google e 5/5 para o WeatherNext 3.
+- Consultas registradas à API do Google nos turnos do teste · 20.
+- Turno mais recente com registro · início em 23/12/2026 às 19h00 de Brasília (23/12/2026 às 22h00 UTC), aguardando medições. Previsões disponíveis em 5/5 locais para o Google e 5/5 para o WeatherNext 3.
 
 **Checagem de acesso, fora do teste.** Google em 5/5 locais e WeatherNext 3 em 5/5. Locais em comum · 5/5. Consultas à API do Google · 5. Nenhum resultado dessa checagem entra nas comparações.
 
