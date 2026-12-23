@@ -5,7 +5,9 @@ on:
     paths: ['.github/workflows/produtos.yml']
   workflow_dispatch:
   schedule:
-    - cron: '13 0,4,7,9,12,16,19,21 * * *'
+    # Oito horários UTC. Atrasos do executor não ampliam a janela de coleta.
+    - cron: '13 0,4,7,12,16,19 * * *'
+    - cron: '43 5,17 * * *'
 permissions:
   contents: write
   actions: read
@@ -95,11 +97,16 @@ jobs:
             rm -f "$RUNNER_TEMP/verificar/turno.bin"
           done < "$RUNNER_TEMP/due"
       - name: Publicar apenas o placar e as contagens
-        if: steps.plan.outputs.work == 'true'
+        if: steps.plan.outcome == 'success'
         run: |
           python3 -m lab.product_check report "$DATA"
           cd "$DATA"
           cat README.md >> "$GITHUB_STEP_SUMMARY"
-          git add -- README.md 'turnos/*.json'
+          git add -- README.md
+          if [[ -n "$(git ls-files 'turnos/*.json')" ]]; then
+            git add -u -- 'turnos/*.json'
+          fi
+          # Mesmo sem coleta, o calendário pode ter revelado uma nova lacuna.
+          if git diff --cached --quiet -I '^Atualizado em '; then exit 0; fi
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Comparação das duas fontes $(date -u +%FT%TZ)"
           git push origin HEAD:refs/heads/lab-google

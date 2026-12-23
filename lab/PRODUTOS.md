@@ -21,6 +21,8 @@ O teste não identifica a melhor previsão por minuto ou por hora, a probabilida
 
 ## Como ler o placar
 
+A cobertura do dia e da noite usa os mesmos turnos que já chegaram à conferência. As chuvas nessa tabela correspondem às medições dos pares pontuados. Uma faixa sem pares tem quantidade de chuvas desconhecida. Compare a cobertura das duas faixas antes de generalizar o erro de um produto.
+
 O próximo horário de conferência corresponde ao primeiro turno que já tem previsões em comum e aguarda medição. Se nenhum estiver nessa situação, o placar indica a primeira oportunidade condicionada ao sucesso de uma nova coleta. Uma reserva ou falha não cria uma nova tentativa para aquele turno.
 
 Um turno iniciado sem registro indica uma lacuna de coleta. A disponibilidade dos produtos nesse turno é desconhecida. O placar conta essas lacunas desde o início de cada turno e só inclui os locais no denominador da comparação quando chega a hora de conferência.
@@ -28,6 +30,10 @@ Um turno iniciado sem registro indica uma lacuna de coleta. A disponibilidade do
 A referência de chuva zero usa exatamente os pares pontuados. Seu erro absoluto médio é o total medido nesses pares dividido pelo número de pares, inclusive quando a medição fica abaixo de 0,2 mm. O relatório guarda apenas a soma por turno elegível. Se faltar a soma em algum turno pontuado, o erro da referência fica indisponível. A contagem de perdas continua verificável pelas ocorrências observadas. Essa referência não participa da contagem de vitórias dos dois produtos.
 
 ## Limites e proteção
+
+Em 23/12/2026, depois de duas manhãs sem execução na janela de coleta, os disparos de reserva de 09h13 e 21h13 UTC passaram para 05h43 e 17h43 UTC. Os outros seis horários permanecem iguais. A última oportunidade programada passa a ter 2h27 de margem até o limite de consulta, em vez de 27 minutos. A entrega pelo GitHub pode atrasar ou faltar. A primeira tentativa elegível continua valendo para os dois produtos. Mantivemos os mesmos limites de antecedência, datas, locais e critérios. A conferência de cada turno usa o horário real da consulta para calcular o vencimento.
+
+A distribuição das antecedências reais pode mudar. Para avaliar esse efeito, compare os horários de início e de consulta registrados por turno antes e depois da mudança. O fluxo também confere mudanças de calendário quando não há trabalho de coleta. Uma atualização que só alteraria a hora impressa no relatório não gera publicação.
 
 Só a primeira tentativa de uma execução agendada pode reservar um turno e consultar as previsões. Uma execução manual, uma repetição ou uma publicação do próprio fluxo pode conferir turnos já coletados com os dados do Cemaden, sem fazer novas consultas aos produtos. A conferência é permitida a partir de 14 horas após o início do turno e deve terminar antes de completar 23 horas desde o início da coleta. Se esse prazo já venceu, o fluxo registra a expiração sem baixar o pacote. Os horários previstos e as regras de pontuação permanecem iguais.
 

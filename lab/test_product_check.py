@@ -1,6 +1,7 @@
 """Testes offline. Nunca enviam consultas a provedores."""
 import json
 import os
+import re
 import tempfile
 from contextlib import redirect_stdout
 from datetime import timedelta
@@ -30,6 +31,36 @@ class Checks(TestCase):
 
     def plan(self, at=AT):
         return json.loads(p.plan(self.folder,at,'52').read_bytes())
+
+    def test_no_reservation_at_the_exclusive_deadline(self):
+        for t in p.SHIFTS:
+            self.assertIsNone(p.plan(self.folder, t-p.MARGIN, '52'))
+            self.assertIsNone(p.plan(self.folder, t-p.MARGIN+timedelta(seconds=1), '52'))
+            self.assertIsNotNone(p.plan(self.folder, t-p.MARGIN-timedelta(seconds=1), '52'))
+        self.assertEqual(len(list(self.folder.glob('*.json'))), 60)
+
+    def test_symmetric_schedule_preserves_the_request_budget(self):
+        workflow = Path(__file__).resolve().parents[1]/'.github/workflows/produtos.yml'
+        cron = re.findall(r"- cron: '([0-9]+) ([0-9,]+) [*] [*] [*]'", workflow.read_text())
+        times = sorted(60*int(h)+int(m) for m, hours in cron for h in hours.split(','))
+        self.assertEqual(len(times), 8)
+        self.assertEqual(times[4:], [t+720 for t in times[:4]])
+        midnight = T.replace(hour=0)
+        for shift in p.SHIFTS[:2]:
+            # Uma oportunidade para a conferência, três para a mesma reserva.
+            attempts = [midnight+timedelta(minutes=t) for t in times]
+            eligible = [t for t in attempts if shift-7*H <= t < shift-p.MARGIN]
+            self.assertEqual(len(eligible), 3)
+            self.assertEqual(eligible[0], shift-6*H+timedelta(minutes=13))
+            self.assertGreaterEqual(shift-p.MARGIN-eligible[-1], timedelta(hours=2))
+            self.assertTrue(any(shift+p.LAG <= t+24*H < shift-7*H+p.TTL for t in attempts))
+        for delay in (0, 30, 147):
+            folder = self.folder/str(delay)
+            names = [p.plan(folder, midnight+timedelta(minutes=t+delay), '52') for t in times]
+            actual = [file.name for file in names if file and file.name != 'conexao.json']
+            self.assertEqual(actual, [p.name(t)+'.json' for t in p.SHIFTS[:2]])
+        self.google.assert_not_called()
+        self.wn.assert_not_called()
 
     def cli(self, step, at, event='push', attempt='1', **extra):
         env = dict(GITHUB_RUN_ID='52', GITHUB_EVENT_NAME=event,

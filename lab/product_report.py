@@ -2,7 +2,7 @@
 from datetime import datetime, timedelta, timezone
 from math import fsum
 
-from .product_check import LAG as CHECK, MARGIN, SHIFTS as STARTS
+from .product_check import LAG as CHECK, MARGIN, SHIFTS as STARTS, expires
 
 BRASILIA = timezone(timedelta(hours=-3))
 SITES = 5
@@ -21,9 +21,10 @@ NOTICE = (
 )
 
 
-def _stamp(t):
-    return (t.astimezone(BRASILIA).strftime('%d/%m/%Y às %Hh%M de Brasília')
-            + t.astimezone(timezone.utc).strftime(' (%d/%m/%Y às %Hh%M UTC)'))
+def _stamp(t, *, seconds=False):
+    fmt = '%d/%m/%Y às %Hh%M' + ('min%Ss' if seconds else '')
+    return (t.astimezone(BRASILIA).strftime(fmt + ' de Brasília')
+            + t.astimezone(timezone.utc).strftime(' (' + fmt + ' UTC)'))
 
 
 def _mm(value):
@@ -80,15 +81,41 @@ def _scores(scored, n):
 def _schedule(trials, now):
     waiting = sorted(t for t, row in trials.items() if row['state'] == 'waiting')
     if waiting:
-        check = waiting[0] + CHECK
-        if check <= now:
-            return f'Conferência pendente desde {_stamp(check)}.'
-        return f'Próxima conferência a partir de {_stamp(check)}.'
+        start = waiting[0]
+        check = start + CHECK
+        timing = 'Conferência pendente desde' if check <= now else 'Próxima conferência a partir de'
+        text = f'{timing} {_stamp(check)}.'
+        if 'began' in trials[start]:
+            limit = expires(trials[start])
+            if now >= limit:
+                return f'Prazo encerrado em {_stamp(limit, seconds=True)}. Falta registrar a expiração.'
+            text += f' É preciso concluir antes de {_stamp(limit, seconds=True)}.'
+        return text
     possible = next((t for t in STARTS if t not in trials and now < t - MARGIN), None)
     if possible:
         return ('Não há turno aguardando conferência. Se a próxima coleta formar pares, '
                 f'a conferência poderá começar em {_stamp(possible + CHECK)}.')
     return 'Não há turno aguardando conferência. Fim do calendário de coletas.'
+
+
+def _coverage(due, trials):
+    """O mesmo calendário de turnos vencidos do placar, separado por horário."""
+    lines = ['### Cobertura por turno', '',
+             '| Horário de Brasília | Turnos previstos | Sem registro | Falhas de coleta | Pares avaliados / previstos | Chuvas nos pares |',
+             '|---|---:|---:|---:|---:|---:|']
+    for hour, label in ((7, '07h às 19h'), (19, '19h às 07h')):
+        starts = [t for t in due if t.astimezone(BRASILIA).hour == hour]
+        entries = [trials[t] for t in starts if t in trials]
+        missing = len(starts) - len(entries)
+        failed = sum(r['state'] == 'failed' for r in entries)
+        scored = [r for r in entries if r['state'] == 'scored']
+        n = sum(r['n'] for r in scored)
+        wet = sum(r['scores']['google'][k] for r in scored for k in ('hit', 'miss'))
+        pairs = f'{n} / {len(starts)*SITES}' if starts else '—'
+        lines.append(f'| {label} | {len(starts)} | {missing} | {failed} | {pairs} | {wet if n else "—"} |')
+    return lines + ['', 'Entram apenas os turnos que já podem ser conferidos. '
+                    'O traço indica ausência de dados. Um turno sem registro não indica falha do fornecedor. '
+                    'A última coluna conta a chuva medida nos pares avaliados.', '']
 
 
 def markdown(rows, now):
@@ -119,6 +146,7 @@ def markdown(rows, now):
              '## Cobertura e horários', '',
              'A verificação pode começar duas horas após o fim do turno. O horário de publicação depende da chegada dos dados e da execução da rotina.', '']
     if due:
+        lines.extend(_coverage(due, trials))
         last = due[-1]
         state = STATUS[trials[last]['state']] if last in trials else 'sem registro'
         lines.append(f'- Último turno com prazo de conferência atingido · início em {_stamp(last)} · {state}.')

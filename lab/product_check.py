@@ -35,7 +35,7 @@ def plan(folder, at, run):
     folder.mkdir(exist_ok=True, parents=True)
     smoke = FIRST-24*HOUR <= at < FIRST-7*HOUR
     start = FIRST if smoke else next(
-        (t for t in SHIFTS if t-7*HOUR <= at <= t-MARGIN), None)
+        (t for t in SHIFTS if t-7*HOUR <= at < t-MARGIN), None)
     if not start:
         return None
     path = folder / ('conexao.json' if smoke else name(start)+'.json')

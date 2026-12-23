@@ -63,6 +63,27 @@ class ProductReportTests(TestCase):
         self.assertIn('Próxima conferência a partir de 22/12/2026 às 09h00', after)
         self.assertIn('Dos 5 casos previstos', after)
 
+    def test_day_night_coverage_counts_only_due_pairs_and_reports_gaps(self):
+        zero = {'a': 0., 'b': 0.}
+        records = [row(state='failed', google=0, common=0),
+                   row(1, **trial.score(zero, zero, zero)),
+                   row(3, **trial.score(zero, zero, {'a':.2, 'b':0.}))]
+        at = trial.SHIFTS[3]+trial.LAG
+        text = markdown(records, at)
+        self.assertIn('| 07h às 19h | 2 | 1 | 1 | 0 / 10 | — |', text)
+        self.assertIn('| 19h às 07h | 2 | 0 | 0 | 4 / 10 | 1 |', text)
+        before = markdown(records, at-timedelta(seconds=1))
+        self.assertIn('| 19h às 07h | 1 | 0 | 0 | 2 / 5 | 0 |', before)
+        self.assertIn('2 casos comparáveis', before)
+
+    def test_check_deadline_from_capture_not_shift_start(self):
+        start = trial.SHIFTS[1]
+        began = start - timedelta(hours=3, minutes=11) + timedelta(seconds=38)
+        records = [row(1, began=began.isoformat())]
+        at = began + trial.TTL
+        self.assertIn('concluir antes de 22/12/2026 às 14h49min38s', markdown(records, start))
+        self.assertIn('Prazo encerrado', markdown(records, at))
+
     def test_weighted_pairs_no_individual_content(self):
         a = trial.score({'a': 2, 'b': 0}, {'a': 0, 'b': 1}, {'a': 0, 'b': 1})
         b = trial.score({'a': 1, 'b': 1, 'c': 1}, {'a': 2, 'b': 0, 'c': 1},
