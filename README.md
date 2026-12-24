@@ -1,6 +1,6 @@
 # Chuva em 12 horas · Google Weather API e WeatherNext 3
 
-Atualizado em 24/12/2026 às 09h46 de Brasília (24/12/2026 às 12h46 UTC). O teste compara o volume de chuva em cinco locais nos turnos das 7h às 19h e das 19h às 7h, no horário de Brasília. Inícios de 21/12/2026 a 19/01/2027.
+Atualizado em 24/12/2026 às 10h57 de Brasília (24/12/2026 às 13h57 UTC). O teste compara o volume de chuva em cinco locais nos turnos das 7h às 19h e das 19h às 7h, no horário de Brasília. Inícios de 21/12/2026 a 19/01/2027.
 
 Conta como chuva um volume de pelo menos **0,2 mm nas 12 horas**, tanto na previsão quanto na medição. Este teste não avalia probabilidades, a hora exata da chuva ou os avisos sonoros dos aplicativos.
 
@@ -34,6 +34,10 @@ A verificação pode começar duas horas após o fim do turno. O horário de pub
 | 19h às 07h | 3 | 0 | 0 | 15 / 15 | 1 |
 
 Entram apenas os turnos que já podem ser conferidos. O traço indica ausência de dados. Um turno sem registro não indica falha do fornecedor. A última coluna conta a chuva medida nos pares avaliados.
+
+**Só há resultados das 19h às 07h.** O outro período continua sem avaliação.
+
+As coletas pontuadas terminaram com **42 a 307 minutos** de antecedência. É o tempo até o início do turno. A hora de emissão pelo fornecedor pode ser anterior.
 
 - Último turno com prazo de conferência atingido · início em 23/12/2026 às 19h00 de Brasília (23/12/2026 às 22h00 UTC) · comparação concluída.
 - Dos 30 casos previstos até esse turno, 15 tinham as duas previsões, 15 tinham medição registrada e 15 entraram na comparação. Dados ausentes não contam como tempo seco.
