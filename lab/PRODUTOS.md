@@ -23,13 +23,32 @@ O teste não identifica a melhor previsão por minuto ou por hora, a probabilida
 
 A cobertura do dia e da noite usa os mesmos turnos que já chegaram à conferência. As chuvas nessa tabela correspondem às medições dos pares pontuados. Uma faixa sem pares tem quantidade de chuvas desconhecida. Compare a cobertura das duas faixas antes de generalizar o erro de um produto.
 
+Desde 24/12/2026, quando há pares nas duas faixas, o placar também separa o erro de volume, os falsos sinais por caso seco e as perdas por caso chuvoso em cada uma. Uma fração sem denominador aparece como traço. O placar geral continua ponderado por par. A antecedência é o intervalo entre o fim da coleta dos dois produtos e o início do turno, em minutos completos. Esse intervalo pode diferir da antecedência de emissão dos fornecedores.
+
 O próximo horário de conferência corresponde ao primeiro turno que já tem previsões em comum e aguarda medição. Se nenhum estiver nessa situação, o placar indica a primeira oportunidade condicionada ao sucesso de uma nova coleta. Uma reserva ou falha não cria uma nova tentativa para aquele turno.
 
 Um turno iniciado sem registro indica uma lacuna de coleta. A disponibilidade dos produtos nesse turno é desconhecida. O placar conta essas lacunas desde o início de cada turno e só inclui os locais no denominador da comparação quando chega a hora de conferência.
 
 A referência de chuva zero usa exatamente os pares pontuados. Seu erro absoluto médio é o total medido nesses pares dividido pelo número de pares, inclusive quando a medição fica abaixo de 0,2 mm. O relatório guarda apenas a soma por turno elegível. Se faltar a soma em algum turno pontuado, o erro da referência fica indisponível. A contagem de perdas continua verificável pelas ocorrências observadas. Essa referência não participa da contagem de vitórias dos dois produtos.
 
+## Auditoria local das lacunas
+
+Use uma cópia de `lab-open-data` com a pasta `data` e uma cópia de `lab-google` com a pasta `turnos`, ambas nas últimas revisões disponíveis até o corte desejado. Para reproduzir o corte de 24/12, use [002d83b](https://github.com/antrologos/tempo-no-caminho/tree/002d83b) e [72e7f91](https://github.com/antrologos/tempo-no-caminho/tree/72e7f91), respectivamente. A partir da raiz do código, execute sem rede ou credenciais.
+
+```sh
+python3 -B -m lab.product_gaps ../002d83b ../72e7f91 --corte 2026-12-24T13:51:17Z
+python3 -B -m unittest lab.test_product_gaps
+```
+
+O verificador só conta chuva nas janelas inteiramente excluídas por falta de coleta ou coleta falha. Usa a última revisão admissível das doze horas por pluviômetro. A chuva de 0,2 mm ou mais é definida pelo total das doze horas. Em separado, conta quantas horas alcançaram 6 mm. Sem doze horas válidas, o caso fica de fora. Se não há casos completos, os campos de chuva ficam nulos.
+
+Os agregados dos turnos parciais não identificam quais locais ficaram de fora. O verificador mantém esses turnos e os que aguardam conferência fora das contagens de chuva. A disponibilidade posterior das medições ajuda a identificar viés de seleção. Não é possível atribuir erros aos produtos sem previsões comparáveis. Nenhuma pontuação é refeita.
+
+O placar recusa registros com horário posterior ao corte, turnos pontuados fora da janela permitida ou contagens incompatíveis. Para reconstruir um dia passado, use a revisão histórica do ramo correspondente.
+
 ## Limites e proteção
+
+Se o GitHub falhar ao baixar o pacote de um turno, o fluxo apaga o arquivo parcial. Enquanto houver tempo, o turno continua pendente para a próxima execução normal. O prazo não se estende. Se nenhuma execução conseguir recuperar o pacote a tempo, o turno expira. Um pacote recuperado com conteúdo inválido continua fora do placar. Uma falha de transferência não autoriza nova consulta aos produtos.
 
 Em 23/12/2026, depois de duas manhãs sem execução na janela de coleta, os disparos de reserva de 09h13 e 21h13 UTC passaram para 05h43 e 17h43 UTC. Os outros seis horários permanecem iguais. A última oportunidade programada passa a ter 2h27 de margem até o limite de consulta, em vez de 27 minutos. A entrega pelo GitHub pode atrasar ou faltar. A primeira tentativa elegível continua valendo para os dois produtos. Mantivemos os mesmos limites de antecedência, datas, locais e critérios. A conferência de cada turno usa o horário real da consulta para calcular o vencimento.
 
@@ -40,6 +59,10 @@ Só a primeira tentativa de uma execução agendada pode reservar um turno e con
 O teste usa somente o segredo do Actions LAB_GOOGLE_WEATHER_KEY. O código limita as consultas a cinco por turno, até dez por dia de coleta mais uma checagem única de até cinco. Não há nova tentativa faturável de uma reserva, mesmo com falha. Uma interrupção pode deixar uma reserva sem contagem final. A cota de faturamento é compartilhada com outros usos. LAB_GOOGLE_DISABLED=true suspende o ensaio. A coleta de previsões se encerra após 30 dias.
 
 Usamos só os valores do dia do início do turno e uma janela operacional de no máximo 23 horas após a captura. O pacote temporário é cifrado, com autenticação por turno, fora do Git, e expira no Actions em um dia. As respostas brutas não são gravadas. A branch lab-google só contém horários, disponibilidade e resultados agregados. Com a previsão horária da Weather API, o prazo de cache de uma hora termina antes de uma hora futura completa ser medida e publicada. Por isso usamos o período diurno ou noturno fornecido pela API.
+
+## Decisão sobre uma próxima série
+
+Antes de 19/01/2027, avaliar se a cobertura diurna e noturna, a distribuição das antecedências e a quantidade de chuvas independentes permitem interpretar a série. Se a amostra continuar concentrada, o resultado fica limitado aos períodos e locais observados. Um sucessor precisaria de identificação e datas próprias, com mínimos de dias e de eventos por turno, representação regional e análise de incerteza por blocos de tempo definidos antes das novas observações. Essa proposta não inicia outra coleta, não estende a série atual e não modifica a confirmação reservada.
 
 [Condições do Google Maps Platform, seção 3.2.4](https://cloud.google.com/maps-platform/terms) · [Restrições e retenção, seção 22](https://cloud.google.com/maps-platform/terms/maps-service-terms) · [Protocolo de coleta](product_rain.py) · [Agenda e verificações](../.github/workflows/produtos.yml)
 

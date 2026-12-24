@@ -7,8 +7,14 @@ from .product_report import markdown
 
 
 def row(i=0, **fields):
-    record = dict(start=trial.SHIFTS[i].isoformat().replace('+00:00', 'Z'),
+    start = trial.SHIFTS[i]
+    record = dict(start=trial.s.iso(start),
                   state='waiting', google=5, wn3=5, common=5, measured=0, requests=5, n=0)
+    if fields.get('state') == 'scored':
+        record.update(created=trial.s.iso(start-timedelta(hours=4)),
+                      began=trial.s.iso(start-timedelta(hours=4)),
+                      frozen=trial.s.iso(start-timedelta(hours=4)+timedelta(seconds=12)),
+                      checked=trial.s.iso(start+trial.LAG), measured=fields['n'])
     return dict(record, **fields)
 
 
@@ -72,9 +78,68 @@ class ProductReportTests(TestCase):
         text = markdown(records, at)
         self.assertIn('| 07h às 19h | 2 | 1 | 1 | 0 / 10 | — |', text)
         self.assertIn('| 19h às 07h | 2 | 0 | 0 | 4 / 10 | 1 |', text)
-        before = markdown(records, at-timedelta(seconds=1))
+        with self.assertRaisesRegex(ValueError, 'posterior ao corte'):
+            markdown(records, at-timedelta(seconds=1))
+        before = markdown(records[:-1]+[row(3)], at-timedelta(seconds=1))
         self.assertIn('| 19h às 07h | 1 | 0 | 0 | 2 / 5 | 0 |', before)
         self.assertIn('2 casos comparáveis', before)
+        self.assertIn('Só há resultados das 19h às 07h', before)
+        self.assertIn('239 minutos', before)
+
+    def test_cutoff_is_when_checked_even_if_shift_is_already_due(self):
+        zero = {'a': 0., 'b': 0.}
+        at = trial.FIRST + trial.LAG
+        record = row(**trial.score(zero, zero, zero),
+                     checked=trial.s.iso(at+timedelta(minutes=46)))
+        with self.assertRaisesRegex(ValueError, 'posterior ao corte'):
+            markdown([record], at)
+        self.assertIn('2 casos comparáveis', markdown([record], at+timedelta(minutes=46)))
+        for field in ('created', 'began', 'frozen'):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, 'posterior ao corte'):
+                markdown([row(**{field: trial.s.iso(at+trial.HOUR)})], at)
+
+    def test_scores_must_be_consistent_with_pairs_and_window(self):
+        zero = {'a': 0., 'b': 0.}
+        at = trial.FIRST + trial.LAG
+        original = row(**trial.score(zero, zero, zero))
+        for change in (dict(n=1), dict(n=6), dict(measured=1), dict(common=1),
+                       dict(observed_total_mm=float('nan')), dict(observed_total_mm=-1),
+                       dict(created=original['frozen']),
+                       dict(wins=dict(google=1, wn3=1, ties=1)),
+                       dict(checked=trial.s.iso(at-timedelta(seconds=1))),
+                       dict(checked=trial.s.iso(trial.expires(original))),
+                       dict(frozen=trial.s.iso(trial.FIRST))):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                markdown([dict(original, **change)], at+24*trial.HOUR)
+        original['scores']['wn3']['dry'] += 1
+        with self.assertRaises(ValueError):
+            markdown([original], at)
+
+    def test_stored_seconds_use_same_boundary_as_close(self):
+        zero = {'a': 0., 'b': 0.}
+        original = row(**trial.score(zero, zero, zero))
+        at = trial.FIRST + trial.LAG
+        # 179,3 segundos reais podem ocupar 180 segundos no arquivo.
+        began = trial.utc(original['began']) + timedelta(milliseconds=900)
+        frozen = began + timedelta(seconds=179.3)
+        original['frozen'] = trial.s.iso(frozen)
+        self.assertIn('2 casos comparáveis', markdown([original], at))
+        original['frozen'] = trial.s.iso(frozen + timedelta(seconds=1))
+        with self.assertRaises(ValueError):
+            markdown([original], at)
+        del original['checked']
+        with self.assertRaisesRegex(ValueError, 'sem horário'):
+            markdown([original], at)
+
+    def test_different_turns_use_their_own_wet_and_dry_denominators(self):
+        dry = {'a': 0., 'b': 0.}
+        wet = {'a': 1., 'b': 1.}
+        rows = [row(**trial.score(dry, wet, wet)),
+                row(1, **trial.score(dry, wet, dry))]
+        text = markdown(rows, trial.SHIFTS[1]+trial.LAG)
+        self.assertIn('| 07h às 19h | Google Weather API | 1,00 | — | 2 / 2 |', text)
+        self.assertIn('| 19h às 07h | WeatherNext 3 | 1,00 | 2 / 2 | — |', text)
+        self.assertNotIn('Só há resultados', text)
 
     def test_check_deadline_from_capture_not_shift_start(self):
         start = trial.SHIFTS[1]

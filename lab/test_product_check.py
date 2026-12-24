@@ -2,11 +2,13 @@
 import json
 import os
 import re
+import subprocess
 import tempfile
 from contextlib import redirect_stdout
 from datetime import timedelta
 from io import StringIO
 from pathlib import Path
+from textwrap import dedent
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -124,6 +126,42 @@ class Checks(TestCase):
         self.obs.assert_not_called()
         self.google.assert_not_called()
         self.wn.assert_not_called()
+
+    def test_download_failure_defers_only_while_valid(self):
+        workflow = Path(__file__).resolve().parents[1]/'.github/workflows/produtos.yml'
+        step = workflow.read_text().split('      - name: Conferir turnos anteriores', 1)[1]
+        shell = dedent(step.split('run: |\n', 1)[1].split('\n      - name:', 1)[0])
+        cache = self.folder/'verificar'/'turno.bin'
+        cache.parent.mkdir()
+        # O shell real só encontra os substitutos abaixo e o utilitário de limpeza.
+        (self.folder/'rm').symlink_to('/bin/rm')
+        mocks = """
+            clock=100
+            date() { echo "$clock"; }
+            gh() {
+              echo "download $3"
+              echo pacote > "$RUNNER_TEMP/verificar/turno.bin"
+              if [[ "$3" == 3 ]]; then clock=101; fi
+              [[ "$3" == 2 ]]
+            }
+            python3() {
+              [[ "$*" == "-m lab.product_check close $DATA" ]] || exit 1
+              state=sem_arquivo
+              if [[ -f "$RUNNER_TEMP/verificar/turno.bin" ]]; then state=com_arquivo; fi
+              echo "close $DUE $state"
+            }
+        """
+        # Falha transitória, sucesso, falha no limite, já vencido e falha com sobra.
+        (self.folder/'due').write_text(''.join(
+            f'2026120{i}-10.json {i} {end}\n' for i, end in enumerate([101,101,101,101,102], 1)))
+        result = subprocess.run(['/bin/bash', '-euo', 'pipefail', '-c', mocks + shell],
+            cwd=self.folder, env=dict(PATH=str(self.folder), RUNNER_TEMP=str(self.folder),
+                                      DATA=str(self.folder)), text=True, capture_output=True, check=True)
+        calls = [s for s in result.stdout.splitlines() if not s.startswith('::warning::')]
+        self.assertEqual(calls, ['download 1', 'download 2', 'close 20261202-10.json com_arquivo',
+                                 'download 3', 'close 20261203-10.json sem_arquivo',
+                                 'close 20261204-10.json sem_arquivo', 'download 5'])
+        self.assertFalse(cache.exists())
 
     def test_reservations_and_end(self):
         for start in p.SHIFTS:

@@ -1,0 +1,118 @@
+"""Reprodução das lacunas com dados sintéticos e sem consultas."""
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from unittest.mock import patch
+
+from . import cemaden, collect, product_check as trial, product_rain as rain, sources
+from .product_gaps import audit
+
+T, H = trial.FIRST, trial.HOUR
+
+
+class Gaps(TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch.object(trial, 'now', return_value=T+400*H))
+        (self.root/'turnos').mkdir()
+        (self.root/'data').mkdir()
+        (self.root/'turnos/conexao.json').write_text('{}')
+        self.site = rain.panel()[0]
+
+    def shift(self, i, state, n=0, **extra):
+        start = trial.SHIFTS[i]
+        row = dict(start=sources.iso(start), smoke=False, state=state,
+                   created=sources.iso(start-3*H), n=n, **extra)
+        (self.root/'turnos'/(trial.name(start)+'.json')).write_text(json.dumps(row))
+
+    def save(self, hour, data, **extra):
+        when = T+hour*H
+        path = self.root/'data'/when.strftime('%Y/%m/%d/cemaden-%H.json')
+        rows = []
+        for offset, mm in data:
+            end = T+offset*H
+            p = self.site
+            row = sources.station_record(p, 'CEMADEN', p['station_id'], p['latitude'],
+                                         p['longitude'], None, end, when)
+            row.update(model='pluviometro', duration_minutes=60, interval_start=sources.iso(end-H),
+                       quality='ok' if mm is not None else 'missing', values={'precipitation_mm': mm})
+            row.update(extra)
+            rows.append(row)
+        collect.save(path, 'cemaden', rows, [], [], when, panel=cemaden.PANEL)
+        return path
+
+    def result(self, hour=15):
+        return audit(self.root, self.root, T+hour*H)
+
+    def test_boundaries_and_strong_hour(self):
+        self.shift(0, 'failed')
+        self.save(15, enumerate([10, .1, .1]+[0]*10+[8]))
+        self.assertEqual(self.result(13)['dia']['casos_excluidos'], 0)
+        d = self.result()['dia']
+        self.assertEqual((d['casos_excluidos'], d['completos'], d['chuva_12h']), (5,1,1))
+        self.assertEqual(d['horas_fortes_em_completos'], 0)
+        self.save(16, [(12, 6), (1, 7)])
+        d = self.result(16)['dia']
+        self.assertEqual((d['completos_com_hora_forte'], d['horas_fortes_em_completos']), (1,2))
+        self.assertEqual(self.result()['dia']['horas_fortes_em_completos'], 0)
+        self.assertNotIn(self.site['point_id'], json.dumps(d))
+
+    def test_missing_and_invalid_revisions(self):
+        self.save(14, [(i, 0) for i in range(1,13)])
+        self.assertEqual(self.result(14)['dia']['chuva_12h'], 0)
+        self.save(15, [(12,None), (2,501), (9,False)])
+        d = self.result()['dia']
+        self.assertEqual((d['completos'], d['horas_validas']), (0,9))
+        self.assertEqual(d['estados']['sem_registro'], 1)
+        self.assertIsNone(d['chuva_12h'])
+
+    def test_reject_bad_hours_and_flags(self):
+        self.save(13, [(12, 3)])  # Só uma hora de estabilização
+        self.save(14, [(1, 8)], quality_flags={'rain': True})
+        self.save(15, [(2, 9)], observed_at=sources.iso(T+H))
+        self.save(16, [(3, 7)], diagnostic_only=True)
+        self.save(17, [(4, 5)], duration_minutes=30)
+        self.assertEqual(self.result(17)['dia']['horas_validas'], 0)
+
+    def test_conflicting_revisions_and_site_mismatch(self):
+        self.save(14, [(1, 0), (1, 1)])
+        with self.assertRaisesRegex(ValueError, 'simultâneas'):
+            self.result()
+        self.save(13, [(1, 0)], station_id='outra')
+        with self.assertRaisesRegex(ValueError, 'Estação'):
+            self.result()
+
+    def test_partial_and_unresolved_shifts_do_not_identify_gaps(self):
+        for i, state in enumerate(('scored','waiting','reserved','missing','insufficient','expired')):
+            self.shift(i, state, 3 if i == 0 else 0)
+        r = self.result(75)
+        self.assertEqual(r['dia']['estados']['scored_partial'], 1)
+        self.assertEqual(r['noite']['estados']['waiting'], 1)
+        self.assertEqual(r['dia']['casos_excluidos']+r['noite']['casos_excluidos'], 0)
+        self.assertIsNone(r['noite']['horas_fortes_em_completos'])
+
+    def test_missing_night_is_not_dry(self):
+        self.shift(0, 'scored', 5)
+        self.save(26, [(i, 1) for i in range(13,24)])
+        n = self.result(26)['noite']
+        self.assertEqual((n['casos_excluidos'], n['horas_validas'], n['completos']), (5,11,0))
+        self.assertIsNone(n['chuva_12h'])
+        self.save(27, [(24, 0)])
+        self.assertEqual(self.result(27)['noite']['chuva_12h'], 1)
+
+    def test_unknown_state_and_late_snapshot(self):
+        self.shift(0, 'unknown')
+        with self.assertRaises(ValueError):
+            self.result()
+        self.shift(0, 'scored', 5, checked=sources.iso(T+16*H))
+        with self.assertRaises(ValueError):
+            self.result()
+
+    def test_future_and_tampering(self):
+        with self.assertRaises(ValueError):
+            self.result(401)
+        path = self.save(14, [(1,1)])
+        path.with_suffix('.jsonl.gz').write_bytes(b'corrompido')
+        with self.assertRaises(ValueError):
+            self.result()

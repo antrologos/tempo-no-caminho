@@ -1,8 +1,9 @@
 """Resumo de dois produtos prontos. Não exibir previsões nem medições por local."""
-from datetime import datetime, timedelta, timezone
-from math import fsum
+from datetime import timedelta, timezone
+from math import fsum, isfinite
 
-from .product_check import LAG as CHECK, MARGIN, SHIFTS as STARTS, expires
+from .product_check import LAG as CHECK, MARGIN, SHIFTS as STARTS, expires, valid_capture
+from .science.archive import utc
 
 BRASILIA = timezone(timedelta(hours=-3))
 SITES = 5
@@ -31,14 +32,39 @@ def _mm(value):
     return f'{round(value, 2) or 0:.2f}'.replace('.', ',')
 
 
+def _check_score(row, start):
+    """Recusar um resultado que não poderia ter sido produzido pelo ensaio."""
+    if not all(row.get(k) for k in ('created', 'began', 'frozen', 'checked')):
+        raise ValueError('Resultado sem horário de coleta ou de conferência')
+    began, frozen, checked = (utc(row[k]) for k in ('began', 'frozen', 'checked'))
+    if (utc(row['created']) > began or not valid_capture(start, began, frozen)
+            or not start+CHECK <= checked < expires(row)):
+        raise ValueError('Resultado fora da janela do turno')
+    n = row['n']
+    if (not all(type(row[k]) is int and 0 <= row[k] <= SITES
+                for k in ('n', 'measured', 'common', 'google', 'wn3'))
+            or not 2 <= n <= min(row['measured'], row['common'])
+            or row['common'] > min(row['google'], row['wn3'])):
+        raise ValueError('Número de pares incompatível com a cobertura')
+    total = row.get('observed_total_mm', 0)
+    if type(total) not in (float, int) or not isfinite(total) or total < 0:
+        raise ValueError('Total medido inválido')
+    events = set()
+    counts = [[row['wins'][key] for key in (*MODELS, 'ties')]]
+    for key in MODELS:
+        s = row['scores'][key]
+        counts.append([s[k] for k in ('hit', 'false', 'miss', 'dry')])
+        events.add(s['hit'] + s['miss'])
+        if not (isfinite(s['absolute']) and isfinite(s['bias']) and abs(s['bias']) <= s['absolute']):
+            raise ValueError('Erros de volume incompatíveis')
+    if len(events) != 1 or any(not all(type(v) is int and v >= 0 for v in group)
+                              or sum(group) != n for group in counts):
+        raise ValueError('Contagens incompatíveis nos pares avaliados')
+
+
 def _dry_reference(scored, n):
     """Sempre zero nas mesmas observações, fora da disputa entre os produtos."""
-    wet = 0
-    for row in scored:
-        events = {s['hit'] + s['miss'] for s in row['scores'].values()}
-        if len(events) != 1:
-            raise ValueError('Produtos com números diferentes de chuvas observadas')
-        wet += events.pop()
+    wet = sum(row['scores']['google'][k] for row in scored for k in ('hit', 'miss'))
     text = (f'Prever sempre zero deixaria passar todas as ocorrências de chuva ({wet}) '
             'e não geraria falsos sinais.')
     if not wet:
@@ -103,6 +129,7 @@ def _coverage(due, trials):
     lines = ['### Cobertura por turno', '',
              '| Horário de Brasília | Turnos previstos | Sem registro | Falhas de coleta | Pares avaliados / previstos | Chuvas nos pares |',
              '|---|---:|---:|---:|---:|---:|']
+    breakdown = []
     for hour, label in ((7, '07h às 19h'), (19, '19h às 07h')):
         starts = [t for t in due if t.astimezone(BRASILIA).hour == hour]
         entries = [trials[t] for t in starts if t in trials]
@@ -113,23 +140,52 @@ def _coverage(due, trials):
         wet = sum(r['scores']['google'][k] for r in scored for k in ('hit', 'miss'))
         pairs = f'{n} / {len(starts)*SITES}' if starts else '—'
         lines.append(f'| {label} | {len(starts)} | {missing} | {failed} | {pairs} | {wet if n else "—"} |')
-    return lines + ['', 'Entram apenas os turnos que já podem ser conferidos. '
-                    'O traço indica ausência de dados. Um turno sem registro não indica falha do fornecedor. '
-                    'A última coluna conta a chuva medida nos pares avaliados.', '']
+        if n:
+            breakdown.append((label, scored, n, wet))
+    lines += ['', 'Entram apenas os turnos que já podem ser conferidos. '
+              'O traço indica ausência de dados. Um turno sem registro não indica falha do fornecedor. '
+              'A última coluna conta a chuva medida nos pares avaliados.', '']
+    if len(breakdown) == 1:
+        lines += [f'**Só há resultados das {breakdown[0][0]}.** O outro período continua sem avaliação.', '']
+    if len(breakdown) == 2:
+        lines += ['| Turno | Produto | Erro médio absoluto (mm) | Falsos / secos | Perdas / chuvas |',
+                  '|---|---|---:|---:|---:|']
+        for label, scored, n, wet in breakdown:
+            for key, product in MODELS.items():
+                values = [r['scores'][key] for r in scored]
+                mae = fsum(v['absolute'] for v in values) / n
+                false = f"{sum(v['false'] for v in values)} / {n-wet}" if n > wet else '—'
+                miss = f"{sum(v['miss'] for v in values)} / {wet}" if wet else '—'
+                lines.append(f'| {label} | {product} | {_mm(mae)} | {false} | {miss} |')
+        lines += ['', 'Cada período usa os mesmos pares para os dois produtos. '
+                  'Sem casos secos ou sem chuva, a respectiva fração fica indisponível.', '']
+    if breakdown:
+        leads = [int((utc(r['start']) - utc(r['frozen'])).total_seconds() // 60)
+                 for _, scored, _, _ in breakdown for r in scored]
+        span = str(min(leads)) if min(leads) == max(leads) else f'{min(leads)} a {max(leads)}'
+        lines += [f'As coletas pontuadas terminaram com **{span} minutos** de antecedência. '
+                  'É o tempo até o início do turno. A hora de emissão pelo fornecedor pode ser anterior.', '']
+    return lines
 
 
 def markdown(rows, now):
+    if now.utcoffset() is None:
+        raise ValueError('Corte sem fuso horário')
     now = now.astimezone(timezone.utc)
     trials, checks = {}, []
     for r in rows:
+        if any(utc(r[k]) > now for k in ('created', 'began', 'frozen', 'checked') if k in r):
+            raise ValueError('Registro posterior ao corte. Use o arquivo disponível naquela data.')
         if r.get('smoke') or r['state'] == 'readiness':
             checks.append(r)
             continue
-        start = datetime.fromisoformat(r['start'].replace('Z', '+00:00'))
+        start = utc(r['start'])
         if start not in STARTS:
             continue
         if start in trials:
             raise ValueError('Turno duplicado')
+        if r['state'] == 'scored':
+            _check_score(r, start)
         trials[start] = r
 
     due = [t for t in STARTS if t+CHECK <= now]
@@ -161,7 +217,7 @@ def markdown(rows, now):
                      'Sem registro, não é possível avaliar a disponibilidade dos produtos.')
     lines.append('- ' + _schedule(trials, now))
     if scored and scored[-1].get('checked'):
-        checked = datetime.fromisoformat(scored[-1]['checked'].replace('Z', '+00:00'))
+        checked = utc(scored[-1]['checked'])
         lines.append(f'- Último resultado registrado em {_stamp(checked)}.')
     if trials:
         t = max(trials)

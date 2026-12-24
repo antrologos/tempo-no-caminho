@@ -122,6 +122,12 @@ def score(google, wn3, obs):
     return dict(state='scored', n=n, scores=scores, wins=wins, observed_total_mm=observed)
 
 
+def valid_capture(start, began, frozen):
+    """Os carimbos perdem frações de segundo. A coleta real exige menos de MAX_GAP."""
+    return (start in SHIFTS and start-7*HOUR <= began <= frozen < start-MARGIN
+            and frozen-began <= MAX_GAP)
+
+
 def close(entry, token, secret, clock=now):
     """Só aceitar o pacote do próprio turno. Nunca recuperar valores vencidos."""
     from cryptography.fernet import InvalidToken
@@ -129,8 +135,7 @@ def close(entry, token, secret, clock=now):
     if entry['state'] != 'waiting' or at < start+LAG:
         return entry
     began, frozen = utc(entry['began']), utc(entry['frozen'])
-    if (start not in SHIFTS or not start-7*HOUR <= began <= frozen < start-MARGIN
-            or frozen-began > MAX_GAP or at >= began+TTL):
+    if not valid_capture(start, began, frozen) or at >= began+TTL:
         return dict(entry, state='expired')
     if not token or not secret:
         return dict(entry, state='missing')

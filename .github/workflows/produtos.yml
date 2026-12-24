@@ -91,7 +91,12 @@ jobs:
             [[ "$item" =~ ^[0-9]{8}-[0-9]{2}\.json$ && "$id" =~ ^[0-9]+$ && "$expires" =~ ^[0-9]+$ ]]
             rm -f "$RUNNER_TEMP/verificar/turno.bin"
             if (( $(date -u +%s) < expires )); then
-              gh run download "$id" --name turno --dir "$RUNNER_TEMP/verificar" || echo "::warning::Turno indisponível"
+              if ! gh run download "$id" --name turno --dir "$RUNNER_TEMP/verificar"; then
+                rm -f "$RUNNER_TEMP/verificar/turno.bin"
+                echo "::warning::Falha ao baixar o turno $item. A conferência continua sujeita ao prazo original."
+                # Outra execução pode conferir a mesma reserva enquanto estiver válida.
+                if (( $(date -u +%s) < expires )); then continue; fi
+              fi
             fi
             DUE="$item" python3 -m lab.product_check close "$DATA"
             rm -f "$RUNNER_TEMP/verificar/turno.bin"
