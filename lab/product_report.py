@@ -2,7 +2,7 @@
 from datetime import timedelta, timezone
 from math import fsum, isfinite
 
-from .product_check import LAG as CHECK, MARGIN, SHIFTS as STARTS, expires, valid_capture
+from .product_check import LAG as CHECK, MARGIN, SHIFTS as STARTS, check_expiry, expires, valid_capture
 from .science.archive import utc
 
 BRASILIA = timezone(timedelta(hours=-3))
@@ -130,11 +130,17 @@ def _coverage(due, trials):
              '| Horário de Brasília | Turnos previstos | Sem registro | Falhas de coleta | Pares avaliados / previstos | Chuvas nos pares |',
              '|---|---:|---:|---:|---:|---:|']
     breakdown = []
+    expired = []
     for hour, label in ((7, '07h às 19h'), (19, '19h às 07h')):
         starts = [t for t in due if t.astimezone(BRASILIA).hour == hour]
         entries = [trials[t] for t in starts if t in trials]
         missing = len(starts) - len(entries)
         failed = sum(r['state'] == 'failed' for r in entries)
+        lost = [r for r in entries if r['state'] == 'expired']
+        if lost:
+            turns = '1 turno' if len(lost) == 1 else f'{len(lost)} turnos'
+            expired.append(f"- {label} · {turns} · "
+                           f"{sum(r['common'] for r in lost)} casos com as duas previsões.")
         scored = [r for r in entries if r['state'] == 'scored']
         n = sum(r['n'] for r in scored)
         wet = sum(r['scores']['google'][k] for r in scored for k in ('hit', 'miss'))
@@ -145,6 +151,10 @@ def _coverage(due, trials):
     lines += ['', 'Entram apenas os turnos que já podem ser conferidos. '
               'O traço indica ausência de dados. Um turno sem registro não indica falha do fornecedor. '
               'A última coluna conta a chuva medida nos pares avaliados.', '']
+    if expired:
+        lines += ['**Conferências fora do prazo**', '', *expired, '',
+                  'Os dois produtos responderam nesses locais. O prazo de comparação venceu. '
+                  'Esses casos ficam fora dos erros, dos acertos e das perdas.', '']
     if len(breakdown) == 1:
         lines += [f'**Só há resultados das {breakdown[0][0]}.** O outro período continua sem avaliação.', '']
     if len(breakdown) == 2:
@@ -184,6 +194,7 @@ def markdown(rows, now):
             continue
         if start in trials:
             raise ValueError('Turno duplicado')
+        check_expiry(r, now)
         if r['state'] == 'scored':
             _check_score(r, start)
         trials[start] = r

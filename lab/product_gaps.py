@@ -1,4 +1,4 @@
-"""Chuva medida em turnos de 12 h sem coleta ou com falha. Auditoria local sem escores.
+"""Chuva medida em turnos de 12 h excluídos. Auditoria local sem escores.
 
 Use as raízes das cópias públicas de lab-open-data e lab-google no mesmo corte.
 As medições provisórias podem ter chegado depois da conferência original.
@@ -32,6 +32,7 @@ def _calendar(folder, cutoff):
         if (utc(row['start']) != start or row['smoke'] or any(utc(t) > cutoff for t in stamps)
                 or state not in STATUS or state == 'readiness'):
             raise ValueError('Calendário ou corte incompatível')
+        trial.check_expiry(row, cutoff)
         if state == 'scored' and row['n'] < len(rain.IDS):
             state = 'scored_partial'
         yield start, state
@@ -73,38 +74,48 @@ def _measurements(root, cutoff, ends):
     return {key: value for key, (_, value) in series.items()}
 
 
+def _empty():
+    return dict(casos_excluidos=0, horas_validas=0, completos=0, chuva_12h=0,
+                horas_fortes_em_completos=0, completos_com_hora_forte=0)
+
+
+def _count(group, obs, start):
+    for site in rain.IDS:
+        hours = [obs.get((site, end)) for end in rain._ends(start)]
+        group['casos_excluidos'] += 1
+        group['horas_validas'] += sum(x is not None for x in hours)
+        if None in hours:
+            continue
+        group['completos'] += 1
+        group['chuva_12h'] += int(round(fsum(hours), 6) >= trial.RAIN)
+        strong = sum(x >= 6 for x in hours)
+        group['horas_fortes_em_completos'] += strong
+        group['completos_com_hora_forte'] += int(strong > 0)
+
+
 def audit(snapshot, products, cutoff):
     if cutoff > trial.now():
         raise ValueError('Corte futuro')
     shifts = list(_calendar(products / 'turnos', cutoff))
-    excluded = {'sem_registro', 'failed'}
+    excluded = {'sem_registro', 'failed', 'expired'}
     ends = {end for t, state in shifts if state in excluded for end in rain._ends(t)}
     obs = _measurements(snapshot / 'data', cutoff, ends)
-    totals = {k: dict(estados=Counter(), casos_excluidos=0, horas_validas=0,
-                      completos=0, chuva_12h=0, horas_fortes_em_completos=0,
-                      completos_com_hora_forte=0) for k in ('dia', 'noite')}
+    totals = {k: dict(estados=Counter(), **_empty()) for k in ('dia', 'noite')}
+    expired = {k: _empty() for k in totals}
     for start, state in shifts:
-        group = totals['dia' if start.hour == trial.FIRST.hour else 'noite']
-        group['estados'][state] += 1
-        if state not in excluded:
-            continue
-        for site in rain.IDS:
-            hours = [obs.get((site, end)) for end in rain._ends(start)]
-            group['casos_excluidos'] += 1
-            group['horas_validas'] += sum(x is not None for x in hours)
-            if None in hours:
-                continue
-            group['completos'] += 1
-            group['chuva_12h'] += int(round(fsum(hours), 6) >= trial.RAIN)
-            strong = sum(x >= 6 for x in hours)
-            group['horas_fortes_em_completos'] += strong
-            group['completos_com_hora_forte'] += int(strong > 0)
-    for group in totals.values():
+        period = 'dia' if start.hour == trial.FIRST.hour else 'noite'
+        totals[period]['estados'][state] += 1
+        if state in excluded:
+            # O indicador original continua restrito à falta ou falha de coleta.
+            group = expired[period] if state == 'expired' else totals[period]
+            _count(group, obs, start)
+    for group in (*totals.values(), *expired.values()):
         if not group['completos']:
             group.update(chuva_12h=None, horas_fortes_em_completos=None, completos_com_hora_forte=None)
     return dict(corte=sources.iso(cutoff), origem='Cemaden/MCTI, dados provisórios',
-                criterio='Somente sem_registro e failed. Chuva ≥0,2 mm/12h. Hora forte ≥6 mm/h.',
-                **totals)
+                criterio='Sem registro e falhas de coleta. Expirados em separado, nos cinco locais '
+                         'do painel. Chuva ≥0,2 mm/12h. Hora forte ≥6 mm/h.',
+                expirados=expired, **totals)
 
 
 if __name__ == '__main__':

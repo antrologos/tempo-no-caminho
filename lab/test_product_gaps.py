@@ -84,13 +84,34 @@ class Gaps(TestCase):
             self.result()
 
     def test_partial_and_unresolved_shifts_do_not_identify_gaps(self):
-        for i, state in enumerate(('scored','waiting','reserved','missing','insufficient','expired')):
+        for i, state in enumerate(('scored','waiting','reserved','missing','insufficient')):
             self.shift(i, state, 3 if i == 0 else 0)
-        r = self.result(75)
+        r = self.result(63)
         self.assertEqual(r['dia']['estados']['scored_partial'], 1)
         self.assertEqual(r['noite']['estados']['waiting'], 1)
         self.assertEqual(r['dia']['casos_excluidos']+r['noite']['casos_excluidos'], 0)
         self.assertIsNone(r['noite']['horas_fortes_em_completos'])
+
+    def test_expiration_is_separate_and_cannot_appear_early(self):
+        began = sources.iso(T-3*H)
+        fields = dict(began=began, frozen=began, common=4, google=4, wn3=5)
+        self.shift(0, 'expired', checked=sources.iso(T+20*H), **fields)
+        self.save(15, [(i, 6 if i == 12 else 0) for i in range(1,13)])
+        with self.assertRaises(ValueError):
+            self.result(19)
+        report = self.result(20)
+        self.assertEqual(report['dia']['estados']['expired'], 1)
+        self.assertEqual(report['dia']['casos_excluidos'], 0)
+        self.assertIsNone(report['dia']['chuva_12h'])
+        self.assertIsNone(report['expirados']['noite']['chuva_12h'])
+        expired = report['expirados']['dia']
+        self.assertEqual((expired['casos_excluidos'], expired['completos'],
+                          expired['chuva_12h'], expired['horas_fortes_em_completos']), (5,1,1,1))
+        self.shift(0, 'expired', checked=sources.iso(T+21*H), **fields)
+        with self.assertRaises(ValueError):
+            self.result(20)
+        self.save(21, [(1,None)])
+        self.assertIsNone(self.result(21)['expirados']['dia']['chuva_12h'])
 
     def test_missing_night_is_not_dry(self):
         self.shift(0, 'scored', 5)

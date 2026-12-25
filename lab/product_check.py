@@ -135,8 +135,10 @@ def close(entry, token, secret, clock=now):
     if entry['state'] != 'waiting' or at < start+LAG:
         return entry
     began, frozen = utc(entry['began']), utc(entry['frozen'])
-    if not valid_capture(start, began, frozen) or at >= began+TTL:
-        return dict(entry, state='expired')
+    if not valid_capture(start, began, frozen):
+        return dict(entry, state='missing', checked=s.iso(at))
+    if at >= began+TTL:
+        return dict(entry, state='expired', checked=s.iso(at))
     if not token or not secret:
         return dict(entry, state='missing')
     try:
@@ -148,8 +150,10 @@ def close(entry, token, secret, clock=now):
         return dict(entry, state='missing')
     obs = rain.observations(rain.panel(), start, at)
     checked = clock()
-    if not at <= checked < began+TTL:
-        return dict(entry, state='expired')
+    if checked < at:
+        return dict(entry, state='missing', checked=s.iso(at))
+    if checked >= began+TTL:
+        return dict(entry, state='expired', checked=s.iso(checked))
     return dict(entry, checked=s.iso(checked), measured=len(obs),
                 **score(data['google'], data['wn3'], obs))
 
@@ -157,6 +161,32 @@ def close(entry, token, secret, clock=now):
 def expires(entry):
     """O prazo de uso começa na primeira consulta, antes da gravação do turno."""
     return utc(entry['began']) + TTL
+
+
+def check_expiry(entry, cutoff):
+    """O primeiro turno expirado não guardava a hora de constatação."""
+    if entry['state'] != 'expired':
+        return
+    if not all(entry.get(k) for k in ('created', 'began', 'frozen')):
+        raise ValueError('Expiração sem horário de coleta')
+    began = utc(entry['began'])
+    limit = expires(entry)
+    if 'checked' in entry:
+        recorded = utc(entry['checked'])
+    elif entry['start'] == '2026-12-24T10:00:00Z' and entry.get('run') == '51521883330':
+        # Publicação em lab-google, fe5dc2b. O registro original não é editado.
+        recorded = utc('2026-12-25T05:50:07Z')
+    else:
+        raise ValueError('Expiração sem horário de constatação')
+    counts = ('common', 'google', 'wn3')
+    if (utc(entry['created']) > began
+            or not valid_capture(utc(entry['start']), began, utc(entry['frozen']))
+            or not limit <= recorded <= cutoff or entry.get('n') != 0
+            or 'scores' in entry
+            or not all(type(entry.get(k)) is int and 2 <= entry[k] <= len(rain.IDS) for k in counts)
+            or entry['common'] < entry['google'] + entry['wn3'] - len(rain.IDS)
+            or entry['common'] > min(entry['google'], entry['wn3'])):
+        raise ValueError('Expiração incompatível com a coleta ou o corte')
 
 
 def main():

@@ -40,9 +40,13 @@ python3 -B -m lab.product_gaps ../002d83b ../72e7f91 --corte 2026-12-24T13:51:17
 python3 -B -m unittest lab.test_product_gaps
 ```
 
-O verificador só conta chuva nas janelas inteiramente excluídas por falta de coleta ou coleta falha. Usa a última revisão admissível das doze horas por pluviômetro. A chuva de 0,2 mm ou mais é definida pelo total das doze horas. Em separado, conta quantas horas alcançaram 6 mm. Sem doze horas válidas, o caso fica de fora. Se não há casos completos, os campos de chuva ficam nulos.
+O verificador conta chuva nas janelas inteiramente excluídas por falta de coleta, coleta falha ou expiração. Usa a última revisão admissível das doze horas por pluviômetro. A chuva de 0,2 mm ou mais é definida pelo total das doze horas. Em separado, conta quantas horas alcançaram 6 mm. Sem doze horas válidas, o caso fica de fora. Se não há casos completos, os campos de chuva ficam nulos.
 
 Os agregados dos turnos parciais não identificam quais locais ficaram de fora. O verificador mantém esses turnos e os que aguardam conferência fora das contagens de chuva. A disponibilidade posterior das medições ajuda a identificar viés de seleção. Não é possível atribuir erros aos produtos sem previsões comparáveis. Nenhuma pontuação é refeita.
+
+Desde 25/12/2026, as conferências vencidas aparecem separadas das falhas de coleta. O placar soma apenas os locais onde os dois produtos responderam nesses turnos. O diagnóstico local `expirados` verifica as medições dos cinco locais do painel, sem identificar em quais deles havia as duas previsões. As contagens anteriores de `dia` e `noite` permanecem limitadas aos turnos sem registro ou com falha de coleta. Nenhum caso expirado volta à pontuação.
+
+Uma expiração exige que o prazo de 23 horas tenha terminado no corte. Para os novos registros, exige também que a execução já tenha constatado o vencimento. O primeiro vencimento, referente à manhã de 24/12, não tinha a hora de constatação. Para esse único caso, o verificador exige a hora de [publicação do registro](https://github.com/antrologos/tempo-no-caminho/commit/fe5dc2b35f231ca2eaa0488c3c5706ec5576e4e0) em 25/12 às 05h50min07s UTC ou um corte posterior.
 
 O placar recusa registros com horário posterior ao corte, turnos pontuados fora da janela permitida ou contagens incompatíveis. Para reconstruir um dia passado, use a revisão histórica do ramo correspondente.
 

@@ -198,9 +198,45 @@ class ProductReportTests(TestCase):
         self.assertIn('0 entraram na comparação', text)
         self.assertNotIn('Erro médio absoluto', text)
 
+    def test_expiration_before_newer_score_is_visible_but_not_scored(self):
+        began = trial.s.iso(trial.FIRST-4*trial.HOUR)
+        lost = row(state='expired', created=began, began=began, frozen=began)
+        limit = trial.expires(lost)
+        with self.assertRaisesRegex(ValueError, 'Expiração'):
+            markdown([lost], limit)
+        lost['checked'] = trial.s.iso(limit)
+        with self.assertRaisesRegex(ValueError, 'posterior ao corte'):
+            markdown([lost], limit-timedelta(seconds=1))
+        self.assertIn('Ainda não há casos', markdown([lost], limit))
+        with self.assertRaisesRegex(ValueError, 'posterior ao corte'):
+            markdown([dict(lost, checked=trial.s.iso(limit+trial.HOUR))], limit)
+        for patch in [dict(n=1), dict(common=1), dict(common=4), dict(google=4), dict(scores={}),
+                      dict(checked=trial.s.iso(limit-trial.HOUR)), dict(frozen=trial.s.iso(trial.FIRST))]:
+            with self.subTest(patch=patch), self.assertRaises(ValueError):
+                markdown([dict(lost, **patch)], limit)
+        zero = {'a': 0., 'b': 0.}
+        newer = row(1, **trial.score(zero, zero, zero))
+        text = markdown([newer, lost], trial.SHIFTS[1]+trial.LAG)
+        self.assertIn('07h às 19h · 1 turno · 5 casos com as duas previsões', text)
+        self.assertIn('2 casos comparáveis', text)
+        self.assertIn('Só há resultados das 19h às 07h', text)
+        self.assertNotIn('Conferências fora do prazo', markdown([newer], trial.SHIFTS[1]+trial.LAG))
+
+    def test_first_expiration_requires_the_publication_cut(self):
+        began = '2026-12-24T05:55:47Z'
+        record = row(6, state='expired', created=began, began=began, frozen=began, run='51521883330')
+        published = trial.utc('2026-12-25T05:50:07Z')
+        with self.assertRaisesRegex(ValueError, 'Expiração'):
+            markdown([record], published-timedelta(seconds=1))
+        self.assertIn('Conferências fora do prazo', markdown([record], published))
+        with self.assertRaisesRegex(ValueError, 'Expiração'):
+            markdown([dict(record, run='other')], published)
+
     def test_calendar_ends_without_another_promise_or_duplicate(self):
-        end = trial.SHIFTS[-1]+trial.LAG
-        text = markdown([row(-1, state='expired')], end)
+        began = trial.s.iso(trial.SHIFTS[-1]-4*trial.HOUR)
+        end = trial.SHIFTS[-1]+19*trial.HOUR
+        text = markdown([row(-1, state='expired', created=began, began=began,
+                             frozen=began, checked=trial.s.iso(end))], end)
         self.assertIn('prazo expirado', text)
         self.assertIn('300 casos previstos', text)
         self.assertNotIn('Próxima conferência', text)

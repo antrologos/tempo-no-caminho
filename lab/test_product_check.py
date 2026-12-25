@@ -106,7 +106,7 @@ class Checks(TestCase):
         name = self.cli('plan', AT, 'schedule')
         path = self.folder/'turnos'/name
         entry = dict(json.loads(path.read_bytes()), state='waiting', began=p.s.iso(AT),
-                     frozen=p.s.iso(AT+timedelta(seconds=80)), common=5)
+                     frozen=p.s.iso(AT+timedelta(seconds=80)), common=5, google=5, wn3=5)
         path.write_bytes(p.encode(entry))
         expiry = AT + p.TTL
         self.assertEqual(self.cli('due', T+p.LAG-timedelta(seconds=1)), '')
@@ -121,7 +121,10 @@ class Checks(TestCase):
             return original(file)
         with patch.object(Path, 'read_bytes', guard):
             self.cli('close', expiry, DUE=name)
-        self.assertEqual(json.loads(path.read_bytes())['state'], 'expired')
+        expired = json.loads(path.read_bytes())
+        self.assertEqual(expired['state'], 'expired')
+        self.assertEqual(expired['checked'], p.s.iso(expiry))
+        p.check_expiry(expired, expiry)
         self.assertEqual(self.cli('due', expiry), '')
         self.obs.assert_not_called()
         self.google.assert_not_called()
@@ -213,7 +216,10 @@ class Checks(TestCase):
         self.assertEqual(result['state'],'insufficient')
         self.assertNotIn('scores',result)
         timer = iter([T+14*H, AT+p.TTL])
-        self.assertEqual(p.close(row,token,KEY,lambda:next(timer))['state'],'expired')
+        expired = p.close(row,token,KEY,lambda:next(timer))
+        self.assertEqual(expired['state'],'expired')
+        self.assertEqual(expired['checked'],p.s.iso(AT+p.TTL))
+        p.check_expiry(expired, AT+p.TTL)
 
     def test_forecast_unavailable_never_treated_as_dry(self):
         self.value.return_value=None
