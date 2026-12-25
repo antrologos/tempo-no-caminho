@@ -1,0 +1,70 @@
+name: Auditoria offline dos turnos de 25 de dezembro
+on:
+  push:
+    branches: [lab/conferencia-20261225]
+permissions:
+  contents: read
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: false
+      - name: Testes sintéticos
+        run: |
+          python3 -m venv "$RUNNER_TEMP/revisao"
+          source "$RUNNER_TEMP/revisao/bin/activate"
+          echo "$RUNNER_TEMP/revisao/bin" >> "$GITHUB_PATH"
+          python3 -m pip install --only-binary=:all: cryptography==46.0.5
+          python3 -B -m unittest lab.test_product_check lab.test_product_gaps lab.test_product_report lab.test_product_rain
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: false
+          path: public-snapshot
+          ref: 2d7d875075fc371688cdf968f5c03938b214c745
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          persist-credentials: false
+          path: public-score
+          ref: aca415138cc32e1dd3074dc86c6c6159ee2a961e
+      - name: Reproduzir contagens sem alterar os arquivos
+        run: |
+          chmod -R a-w public-snapshot/data public-snapshot/benchmarks public-score/turnos
+          python3 -B - <<'PY'
+          import json
+          from pathlib import Path
+          from lab.product_gaps import audit
+          from lab.product_report import markdown
+          from lab.science.archive import utc
+          cut = utc("2026-12-25T14:11:28Z")
+          data, products = Path("public-snapshot"), Path("public-score")
+          report = audit(data, products, cut)
+          day, expired = report["dia"], report["expirados"]["dia"]
+          print(json.dumps(report, ensure_ascii=False))
+          assert (day["completos"], day["chuva_12h"], day["completos_com_hora_forte"]) == (15,2,1)
+          assert (expired["completos"], expired["chuva_12h"]) == (5,0)
+          rows = [json.loads(path.read_bytes()) for path in (products/"turnos").glob("*.json")]
+          score = markdown(rows, cut)
+          assert "07h às 19h · 1 turno · 5 casos" in score
+          assert "20 casos comparáveis" in score
+          assert score.partition('**20 casos')[2].split('## Cobertura')[0] == (products/'README.md').read_text().partition('**20 casos')[2].split('## Cobertura')[0]
+          PY
+      - name: Recalcular indicadores agregados a partir do arquivo público
+        run: |
+          python3 -B - <<'PY'
+          from pathlib import Path
+          from lab import external, coverage, paired_sources, source_audit, extremes
+          from lab.science.archive import utc
+          cut = utc("2026-12-25T14:11:28Z")
+          data = Path("public-snapshot/data")
+          sections = [external.markdown(external.report(data,cut,'disabled')),
+                      coverage.markdown(coverage.report(data,cut,start=utc('2026-12-25T11:02:00Z')))]
+          for module in (paired_sources,source_audit,extremes):
+              sections.append(module.markdown(module.evaluate(data,data.parent/'benchmarks',clock=lambda:cut)))
+          for report in sections:
+              for line in report.splitlines():
+                  if line.startswith(("De ","Dos ","Há ","Em ","**","Nos ","Entre ","Das ","| Todas","| Uma hora","| Hora prevista","| WeatherNext","| Caminho aberto","| Ponto · chance","| ≥ ","| Norte","| Nordeste","| Sul","| Sudeste","| Centro-Oeste")):
+                      print(line)
+          PY
