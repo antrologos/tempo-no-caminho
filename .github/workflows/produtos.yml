@@ -6,8 +6,12 @@ on:
   workflow_dispatch:
   schedule:
     # Oito horários UTC. Atrasos do executor não ampliam a janela de coleta.
-    - cron: '13 0,4,7,12,16,19 * * *'
-    - cron: '43 5,17 * * *'
+    # Duas oportunidades de conferência, inclusive para o prazo mínimo de 2 h.
+    - cron: '13 0,12 * * *'
+    - cron: '23 1,13 * * *'
+    # Manter a primeira oportunidade nominal de reserva de cada turno.
+    - cron: '13 4,16 * * *'
+    - cron: '43 6,18 * * *'
 permissions:
   contents: write
   actions: read
@@ -60,7 +64,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/produtos"
           echo "$RUNNER_TEMP/produtos/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/produtos/bin/python" -m pip install --only-binary=:all: cryptography==46.0.5
-          "$RUNNER_TEMP/produtos/bin/python" -m unittest lab.test_product_check lab.test_product_rain lab.test_product_report
+          "$RUNNER_TEMP/produtos/bin/python" -m unittest lab.test_product_check lab.test_product_rain lab.test_product_report lab.test_product_gaps
           if [[ -n "$RESERVATION" ]]; then
             cd "$DATA"
             git add -- "turnos/$RESERVATION"

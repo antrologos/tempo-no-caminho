@@ -49,18 +49,36 @@ class Checks(TestCase):
         self.assertEqual(times[4:], [t+720 for t in times[:4]])
         midnight = T.replace(hour=0)
         for shift in p.SHIFTS[:2]:
-            # Uma oportunidade para a conferência, três para a mesma reserva.
+            # Mesmo na janela mínima de 2 h, a segunda execução cabe com folga.
             attempts = [midnight+timedelta(minutes=t) for t in times]
             eligible = [t for t in attempts if shift-7*H <= t < shift-p.MARGIN]
-            self.assertEqual(len(eligible), 3)
+            self.assertEqual(len(eligible), 2)
             self.assertEqual(eligible[0], shift-6*H+timedelta(minutes=13))
             self.assertGreaterEqual(shift-p.MARGIN-eligible[-1], timedelta(hours=2))
-            self.assertTrue(any(shift+p.LAG <= t+24*H < shift-7*H+p.TTL for t in attempts))
+            self.assertGreaterEqual(eligible[1]-eligible[0], timedelta(minutes=120))
+            checks = [t+24*H for t in attempts
+                      if shift+p.LAG <= t+24*H < shift-7*H+p.TTL]
+            self.assertEqual(len(checks), 2)
+            self.assertGreaterEqual(checks[1]-checks[0], H)
+            self.assertLess(checks[1]+timedelta(minutes=9), shift-7*H+p.TTL)
+            self.assertLess(eligible[1]+timedelta(minutes=147)+p.MAX_GAP, shift-p.MARGIN)
         for delay in (0, 30, 147):
             folder = self.folder/str(delay)
             names = [p.plan(folder, midnight+timedelta(minutes=t+delay), '52') for t in times]
             actual = [file.name for file in names if file and file.name != 'conexao.json']
             self.assertEqual(actual, [p.name(t)+'.json' for t in p.SHIFTS[:2]])
+        self.google.assert_not_called()
+        self.wn.assert_not_called()
+
+    def test_delayed_check_can_reserve_only_once_after_window_opens(self):
+        # O disparo de 01h23 UTC com 97 minutos de atraso entra às 03h.
+        for shift in p.SHIFTS[2:4]:
+            first = shift-7*H
+            self.assertIsNone(p.plan(self.folder, first-timedelta(seconds=1), '51'))
+            path = p.plan(self.folder, first, '52')
+            self.assertEqual(path.name, p.name(shift)+'.json')
+            for lag in (73, 223):
+                self.assertIsNone(p.plan(self.folder, first+timedelta(minutes=lag), '53'))
         self.google.assert_not_called()
         self.wn.assert_not_called()
 
