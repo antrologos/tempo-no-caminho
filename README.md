@@ -1,6 +1,6 @@
 # Chuva em 12 horas · Google Weather API e WeatherNext 3
 
-Atualizado em 25/12/2026 às 11h20 de Brasília (25/12/2026 às 14h20 UTC). O teste compara o volume de chuva em cinco locais nos turnos das 7h às 19h e das 19h às 7h, no horário de Brasília. Inícios de 21/12/2026 a 19/01/2027.
+Atualizado em 25/12/2026 às 18h17 de Brasília (25/12/2026 às 21h17 UTC). O teste compara o volume de chuva em cinco locais nos turnos das 7h às 19h e das 19h às 7h, no horário de Brasília. Inícios de 21/12/2026 a 19/01/2027.
 
 Conta como chuva um volume de pelo menos **0,2 mm nas 12 horas**, tanto na previsão quanto na medição. Este teste não avalia probabilidades, a hora exata da chuva ou os avisos sonoros dos aplicativos.
 
@@ -50,8 +50,8 @@ As coletas pontuadas terminaram com **42 a 307 minutos** de antecedência. É o 
 - Turnos já iniciados sem registro de coleta · 2. Último início em 23/12/2026 às 07h00 de Brasília (23/12/2026 às 10h00 UTC). Sem registro, não é possível avaliar a disponibilidade dos produtos.
 - Próxima conferência a partir de 25/12/2026 às 21h00 de Brasília (26/12/2026 às 00h00 UTC). É preciso concluir antes de 26/12/2026 às 01h50min04s de Brasília (26/12/2026 às 04h50min04s UTC).
 - Último resultado registrado em 25/12/2026 às 09h36 de Brasília (25/12/2026 às 12h36 UTC).
-- Consultas registradas à API do Google nos turnos do teste · 35.
-- Turno mais recente com registro · início em 25/12/2026 às 07h00 de Brasília (25/12/2026 às 10h00 UTC), aguardando medições. Previsões disponíveis em 5/5 locais para o Google e 5/5 para o WeatherNext 3.
+- Consultas registradas à API do Google nos turnos do teste · 40.
+- Turno mais recente com registro · início em 25/12/2026 às 19h00 de Brasília (25/12/2026 às 22h00 UTC), aguardando medições. Previsões disponíveis em 5/5 locais para o Google e 5/5 para o WeatherNext 3.
 
 **Checagem de acesso, fora do teste.** Google em 5/5 locais e WeatherNext 3 em 5/5. Locais em comum · 5/5. Consultas à API do Google · 5. Nenhum resultado dessa checagem entra nas comparações.
 
