@@ -1,1 +1,1 @@
-{"began":"2026-12-25T05:50:04Z","common":5,"created":"2026-12-25T05:50:00Z","failures":{},"frozen":"2026-12-25T05:50:06Z","google":5,"measured":0,"n":0,"requests":5,"run":"51734729232","smoke":false,"start":"2026-12-25T10:00:00Z","state":"waiting","wn3":5}
+{"began":"2026-12-25T05:50:04Z","checked":"2026-12-26T05:44:10Z","common":5,"created":"2026-12-25T05:50:00Z","failures":{},"frozen":"2026-12-25T05:50:06Z","google":5,"measured":0,"n":0,"requests":5,"run":"51734729232","smoke":false,"start":"2026-12-25T10:00:00Z","state":"expired","wn3":5}

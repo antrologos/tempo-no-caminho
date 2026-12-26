@@ -1,6 +1,6 @@
 # Chuva em 12 horas · Google Weather API e WeatherNext 3
 
-Atualizado em 25/12/2026 às 18h17 de Brasília (25/12/2026 às 21h17 UTC). O teste compara o volume de chuva em cinco locais nos turnos das 7h às 19h e das 19h às 7h, no horário de Brasília. Inícios de 21/12/2026 a 19/01/2027.
+Atualizado em 26/12/2026 às 02h44 de Brasília (26/12/2026 às 05h44 UTC). O teste compara o volume de chuva em cinco locais nos turnos das 7h às 19h e das 19h às 7h, no horário de Brasília. Inícios de 21/12/2026 a 19/01/2027.
 
 Conta como chuva um volume de pelo menos **0,2 mm nas 12 horas**, tanto na previsão quanto na medição. Este teste não avalia probabilidades, a hora exata da chuva ou os avisos sonoros dos aplicativos.
 
@@ -30,14 +30,14 @@ A verificação pode começar duas horas após o fim do turno. O horário de pub
 
 | Horário de Brasília | Turnos previstos | Sem registro | Falhas de coleta | Pares avaliados / previstos | Chuvas nos pares |
 |---|---:|---:|---:|---:|---:|
-| 07h às 19h | 4 | 2 | 1 | 0 / 20 | — |
+| 07h às 19h | 5 | 2 | 1 | 0 / 25 | — |
 | 19h às 07h | 4 | 0 | 0 | 20 / 20 | 1 |
 
 Entram apenas os turnos que já podem ser conferidos. O traço indica ausência de dados. Um turno sem registro não indica falha do fornecedor. A última coluna conta a chuva medida nos pares avaliados.
 
 **Conferências fora do prazo**
 
-- 07h às 19h · 1 turno · 5 casos com as duas previsões.
+- 07h às 19h · 2 turnos · 10 casos com as duas previsões.
 
 Os dois produtos responderam nesses locais. O prazo de comparação venceu. Esses casos ficam fora dos erros, dos acertos e das perdas.
 
@@ -45,13 +45,13 @@ Os dois produtos responderam nesses locais. O prazo de comparação venceu. Esse
 
 As coletas pontuadas terminaram com **42 a 307 minutos** de antecedência. É o tempo até o início do turno. A hora de emissão pelo fornecedor pode ser anterior.
 
-- Último turno com prazo de conferência atingido · início em 24/12/2026 às 19h00 de Brasília (24/12/2026 às 22h00 UTC) · comparação concluída.
-- Dos 40 casos previstos até esse turno, 25 tinham as duas previsões, 20 tinham medição registrada e 20 entraram na comparação. Dados ausentes não contam como tempo seco.
+- Último turno com prazo de conferência atingido · início em 25/12/2026 às 07h00 de Brasília (25/12/2026 às 10h00 UTC) · prazo expirado.
+- Dos 45 casos previstos até esse turno, 30 tinham as duas previsões, 20 tinham medição registrada e 20 entraram na comparação. Dados ausentes não contam como tempo seco.
 - Turnos já iniciados sem registro de coleta · 2. Último início em 23/12/2026 às 07h00 de Brasília (23/12/2026 às 10h00 UTC). Sem registro, não é possível avaliar a disponibilidade dos produtos.
-- Próxima conferência a partir de 25/12/2026 às 21h00 de Brasília (26/12/2026 às 00h00 UTC). É preciso concluir antes de 26/12/2026 às 01h50min04s de Brasília (26/12/2026 às 04h50min04s UTC).
+- Próxima conferência a partir de 26/12/2026 às 09h00 de Brasília (26/12/2026 às 12h00 UTC). É preciso concluir antes de 26/12/2026 às 17h17min39s de Brasília (26/12/2026 às 20h17min39s UTC).
 - Último resultado registrado em 25/12/2026 às 09h36 de Brasília (25/12/2026 às 12h36 UTC).
-- Consultas registradas à API do Google nos turnos do teste · 40.
-- Turno mais recente com registro · início em 25/12/2026 às 19h00 de Brasília (25/12/2026 às 22h00 UTC), aguardando medições. Previsões disponíveis em 5/5 locais para o Google e 5/5 para o WeatherNext 3.
+- Consultas registradas à API do Google nos turnos do teste · 45.
+- Turno mais recente com registro · início em 26/12/2026 às 07h00 de Brasília (26/12/2026 às 10h00 UTC), aguardando medições. Previsões disponíveis em 5/5 locais para o Google e 5/5 para o WeatherNext 3.
 
 **Checagem de acesso, fora do teste.** Google em 5/5 locais e WeatherNext 3 em 5/5. Locais em comum · 5/5. Consultas à API do Google · 5. Nenhum resultado dessa checagem entra nas comparações.
 
