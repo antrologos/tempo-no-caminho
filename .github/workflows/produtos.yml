@@ -4,6 +4,14 @@ on:
     branches: [main]
     paths: ['.github/workflows/produtos.yml']
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      cemaden:
+        required: true
+        type: string
+    secrets:
+      LAB_GOOGLE_WEATHER_KEY:
+        required: true
   schedule:
     # Oito horários UTC. Atrasos do executor não ampliam a janela de coleta.
     # Duas oportunidades de conferência, inclusive para o prazo mínimo de 2 h.
@@ -35,6 +43,16 @@ jobs:
           echo "DATA=$RUNNER_TEMP/placar" >> "$GITHUB_ENV"
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
         if: steps.ready.outputs.enabled == 'true'
+      - name: Abrir somente o lote de medições que motivou a conferência
+        if: steps.ready.outputs.enabled == 'true' && inputs.cemaden != ''
+        env:
+          SOURCE: ${{ inputs.cemaden }}
+        run: |
+          [[ "$SOURCE" =~ ^[0-9a-f]{40}:data/20[0-9]{2}/[0-9]{2}/[0-9]{2}/cemaden-[0-9]{2}\.json$ ]]
+          git fetch --depth=1 origin "${SOURCE%%:*}"
+          git show "$SOURCE" > "$RUNNER_TEMP/cemaden.json"
+          git show "${SOURCE%.json}.jsonl.gz" > "$RUNNER_TEMP/cemaden.jsonl.gz"
+          echo "LAB_CEMADEN_BATCH=$RUNNER_TEMP/cemaden.json" >> "$GITHUB_ENV"
       - name: Abrir somente as contagens do ensaio
         if: steps.ready.outputs.enabled == 'true'
         id: plan
@@ -49,7 +67,7 @@ jobs:
           fi
           python3 -m lab.product_check due "$DATA" > "$RUNNER_TEMP/due"
           # Publicações, execuções manuais e repetições só conferem turnos anteriores.
-          if [[ "$GITHUB_EVENT_NAME" == schedule && "$GITHUB_RUN_ATTEMPT" == 1 ]]; then
+          if [[ -z "${LAB_CEMADEN_BATCH:-}" && "$GITHUB_EVENT_NAME" == schedule && "$GITHUB_RUN_ATTEMPT" == 1 ]]; then
             reservation=$(python3 -m lab.product_check plan "$DATA")
             echo "reservation=$reservation" >> "$GITHUB_OUTPUT"
           fi
@@ -72,7 +90,7 @@ jobs:
             git push origin HEAD:refs/heads/lab-google
           fi
       - name: Consultar os dois produtos uma vez por turno
-        if: steps.plan.outputs.reservation != ''
+        if: inputs.cemaden == '' && steps.plan.outputs.reservation != ''
         env:
           RESERVATION: ${{ steps.plan.outputs.reservation }}
           LAB_GOOGLE_WEATHER_KEY: ${{ secrets.LAB_GOOGLE_WEATHER_KEY }}
@@ -106,7 +124,7 @@ jobs:
             rm -f "$RUNNER_TEMP/verificar/turno.bin"
           done < "$RUNNER_TEMP/due"
       - name: Publicar apenas o placar e as contagens
-        if: steps.plan.outcome == 'success'
+        if: steps.plan.outcome == 'success' && (inputs.cemaden == '' || steps.plan.outputs.work == 'true')
         run: |
           python3 -m lab.product_check report "$DATA"
           cd "$DATA"

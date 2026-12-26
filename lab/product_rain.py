@@ -1,10 +1,13 @@
 """Volumes de 12 h de dois produtos prontos e dos pluviômetros. Sem ajuste ou mistura."""
+from collections import Counter
 from datetime import datetime, timedelta
 from http.client import HTTPException
+import json
 from math import fsum, isfinite
 from urllib.parse import urlencode
 
 from . import cemaden, sources as s
+from .science.archive import hour_matches, read_batch, utc
 
 IDS = ("CM3321", "CM3064", "CM3886", "CM9091", "CM2997")
 HOUR = timedelta(hours=1)
@@ -102,6 +105,46 @@ def fetch_wn(sites, start):
     return result
 
 
+def _complete(rows, times):
+    """Aplicar o mesmo critério às duas formas de receber as leituras."""
+    if ([row["valid_at"] for row in rows] == times
+            and all(row["quality"] == "ok" for row in rows)):
+        amounts = [row["values"].get("precipitation_mm") for row in rows]
+        if all(_millimeters(mm) and mm <= 500 for mm in amounts):
+            return fsum(amounts)
+
+
+def from_batch(path, start, now):
+    """Apenas o lote do coletor de medições. Não completar com outras revisões."""
+    info = json.loads(path.read_bytes())
+    decision = utc(info["decision_at"])
+    ends = _ends(start)
+    ready = ends[-1] + cemaden.DELAY
+    if not ready <= decision <= now:
+        return None
+    if (info.get("schema") != 1 or info["data_type"] != "cemaden" or info["panel_file"] != cemaden.PANEL.name
+            or info["panel_sha256"] != s.digest(cemaden.PANEL.read_bytes())):
+        raise ValueError("Lote do Cemaden incompatível")
+    sites = {p["point_id"]: p for p in panel()}
+    rows = {pid: [] for pid in sites}
+    batch = decision, path.with_suffix(".jsonl.gz"), info
+    for row in read_batch(batch, Counter()):
+        pid, end = row["point_id"], utc(row["valid_at"])
+        if pid not in sites or end not in ends:
+            continue
+        p = sites[pid]
+        if (any(row[k] != p[k] for k in ("station_id", "latitude", "longitude", "uf", "region"))
+                or row["station_lat"] != p["latitude"] or row["station_lon"] != p["longitude"]
+                or not hour_matches(row, end, required=True) or utc(row["observed_at"]) != end):
+            raise ValueError("Estação ou intervalo incompatível")
+        if utc(row["retrieved_at"]) < ready:
+            return None  # O lote atravessou o início da janela.
+        rows[pid].append(row)
+    times = [s.iso(t) for t in ends]
+    totals = {pid: _complete(series, times) for pid, series in rows.items()}
+    return {pid: mm for pid, mm in totals.items() if mm is not None}, info["sha256"]
+
+
 def observations(sites, start, now):
     """Somar apenas 12 leituras completas, após a espera de estabilização do Cemaden."""
     ends = _ends(start)
@@ -115,9 +158,9 @@ def observations(sites, start, now):
             payload, _, received = s.get(f"{cemaden.BASE}/{pid[2:]}/95")
             rows = [row for row in cemaden.parse(payload, p, received)
                     if times[0] <= row["valid_at"] <= times[-1]]
-            if ([row["valid_at"] for row in rows] == times
-                    and all(row["quality"] == "ok" for row in rows)):
-                result[pid] = fsum(row["values"]["precipitation_mm"] for row in rows)
+            amount = _complete(rows, times)
+            if amount is not None:
+                result[pid] = amount
         except UNAVAILABLE:
             continue
     return result

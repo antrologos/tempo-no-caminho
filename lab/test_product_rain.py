@@ -1,12 +1,14 @@
 """Contratos das três fontes, sem rede e sem chaves."""
 from copy import deepcopy
 from datetime import datetime, timedelta
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
-from . import product_rain as rain, sources as s
+from . import cemaden, collect, product_rain as rain, sources as s
 from .test_cemaden import FIRST, NOW, sample
 
 START = datetime(2026, 12, 21, 10, tzinfo=s.UTC)
@@ -110,6 +112,40 @@ class Products(TestCase):
         for start in (START.replace(tzinfo=None), START + timedelta(minutes=1)):
             with self.assertRaises(ValueError):
                 rain.fetch_wn(self.sites, start)
+
+    @patch.object(s, "get")
+    def test_same_readings_live_and_from_single_published_batch(self, get):
+        start = NOW-14*rain.HOUR
+        payloads = [sample(site) for site in self.sites]
+        # A última leitura elegível termina duas horas antes da consulta.
+        payloads[0]["acumulados"][-1][93] = .2
+        payloads[1]["acumulados"][-1][93] = None
+        get.side_effect = [(payload, "unused", NOW) for payload in payloads]
+        live = rain.observations(self.sites, start, NOW)
+        self.assertEqual(live, {rain.IDS[0]:.2, **dict.fromkeys(rain.IDS[2:], 0.)})
+        rows = [row for p, data in zip(self.sites, payloads)
+                for row in cemaden.parse(data, p, NOW)]
+        root = Path(self.enterContext(TemporaryDirectory()))
+
+        def save(name, records):
+            path = root / (name+'.json')
+            collect.save(path, 'cemaden', records, [], [], NOW, panel=cemaden.PANEL)
+            return path
+
+        path = save('original', rows)
+        self.assertIsNone(rain.from_batch(path, start, NOW-timedelta(seconds=1)))
+        self.assertEqual(rain.from_batch(path, start, NOW)[0], live)
+        path.with_suffix('.jsonl.gz').write_bytes(b'corrupted')
+        with self.assertRaises(ValueError):
+            rain.from_batch(path, start, NOW)
+        rows[-1]['quality_flags'] = {'rain': True}
+        self.assertNotIn(rain.IDS[-1], rain.from_batch(save('flag', rows), start, NOW)[0])
+        rows[-1]['retrieved_at'] = s.iso(NOW-timedelta(seconds=1))
+        self.assertIsNone(rain.from_batch(save('early', rows), start, NOW))
+        rows[-1]['station_id'] = 'errado'
+        with self.assertRaisesRegex(ValueError, 'Estação'):
+            rain.from_batch(save('site', rows), start, NOW)
+        self.assertEqual(get.call_count, 5)
 
     @patch.object(s, "get")
     def test_observed_complete_windows_only(self, get):

@@ -52,6 +52,16 @@ O placar recusa registros com horário posterior ao corte, turnos pontuados fora
 
 ## Limites e proteção
 
+### Conferência a partir das medições publicadas
+
+Os turnos diurnos de 24 e 25/12 expiraram. Nos dois casos, a rotina de [medições](../.github/workflows/medicoes.yml) publicou um lote do Cemaden dentro do prazo, com as doze horas nos cinco locais. É possível verificar as leituras nos lotes de [25/12 às 01h UTC](https://github.com/antrologos/tempo-no-caminho/blob/b4631ae/data/2026/12/25/cemaden-01.json) e [26/12 às 03h UTC](https://github.com/antrologos/tempo-no-caminho/blob/2d84abc/data/2026/12/26/cemaden-03.json). Os dois turnos continuam excluídos. Nenhuma previsão vencida é recuperada.
+
+Desde 26/12, a publicação de um novo lote regular do Cemaden pode chamar o [mesmo verificador](../.github/workflows/produtos.yml) para um turno pendente dentro do prazo. Os oito horários diários continuam iguais. Um lote elegível pode gerar uma execução auxiliar de até nove minutos. Ela disputa a mesma fila da rotina principal e relê o estado da reserva antes de prosseguir. O GitHub pode atrasar ambas. A chamada auxiliar não reserva turnos, não consulta provedores e não prorroga o prazo.
+
+O verificador usa um único lote do commit publicado pela rotina. Confere a assinatura do arquivo, painel, estação, posição, carimbos e qualidade. Os dois caminhos usam a mesma soma de doze horas completas. O lote auxiliar precisa fornecer ao menos dois locais com medição e as duas previsões para fechar a comparação. Caso contrário, o turno continua disponível à rotina normal enquanto válido. O campo `cemaden_sha256` identifica o lote público usado nessa conferência. Revisões posteriores dos sensores podem divergir e não substituem os resultados já apurados.
+
+### Prazos e consultas
+
 Se o GitHub falhar ao baixar o pacote de um turno, o fluxo apaga o arquivo parcial. Enquanto houver tempo, o turno continua pendente para a próxima execução normal. O prazo não se estende. Se nenhuma execução conseguir recuperar o pacote a tempo, o turno expira. Um pacote recuperado com conteúdo inválido continua fora do placar. Uma falha de transferência não autoriza nova consulta aos produtos.
 
 Em 23/12/2026, depois de duas manhãs sem execução na janela de coleta, os disparos de reserva de 09h13 e 21h13 UTC passaram para 05h43 e 17h43 UTC. Os outros seis horários permanecem iguais. A última oportunidade programada passa a ter 2h27 de margem até o limite de consulta, em vez de 27 minutos. A entrega pelo GitHub pode atrasar ou faltar. A primeira tentativa elegível continua valendo para os dois produtos. Mantivemos os mesmos limites de antecedência, datas, locais e critérios. A conferência de cada turno usa o horário real da consulta para calcular o vencimento.

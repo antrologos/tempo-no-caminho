@@ -12,7 +12,7 @@ from textwrap import dedent
 from unittest import TestCase
 from unittest.mock import patch
 
-from . import product_check as p
+from . import collect, product_check as p
 
 T = p.FIRST
 H = p.HOUR
@@ -119,6 +119,66 @@ class Checks(TestCase):
         self.obs.assert_called_once()
         self.assertEqual(self.google.call_count, 5)
         self.wn.assert_called_once()
+
+    def test_measurement_workflow_cannot_reserve_or_query_even_if_scheduled(self):
+        base = 'owner/repo/.github/workflows/'
+        for env in (dict(LAB_CEMADEN_BATCH='fresh.json'),
+                    dict(GITHUB_WORKFLOW_REF=base+'medicoes.yml@refs/heads/main')):
+            self.assertEqual(self.cli('plan', AT, 'schedule', **env), '')
+            with self.assertRaisesRegex(ValueError, 'agendamento'):
+                self.cli('issue', AT, 'schedule', **env)
+        self.assertFalse((self.folder/'turnos').exists())
+        self.google.assert_not_called()
+        self.wn.assert_not_called()
+        self.assertEqual(self.cli('plan', AT, 'schedule',
+                                  GITHUB_WORKFLOW_REF=base+'produtos.yml@refs/heads/main'),
+                         p.name(T)+'.json')
+
+    def test_measurements_must_match_two_common_forecasts_before_closing(self):
+        self.wn.return_value = dict.fromkeys(SITES[:2], .5)
+        entry, token = p.issue(self.plan(), KEY, lambda:AT)
+        with patch.object(p.rain, 'from_batch', return_value=(dict.fromkeys(SITES[2:], 0.), 'test')):
+            self.assertEqual(p.close(entry, token, KEY, lambda:T+p.LAG, batch='test'), entry)
+        self.obs.assert_not_called()
+
+    def test_measurement_workflow_closes_same_reservation_once(self):
+        name = self.cli('plan', AT, 'schedule')
+        self.cli('issue', AT, 'schedule', RESERVATION=name)
+        self.google.reset_mock()
+        self.wn.reset_mock()
+        folder = self.folder/'verificar'
+        folder.mkdir()
+        (self.folder/'turno.bin').rename(folder/'turno.bin')
+        path = self.folder/'turnos'/name
+        at = T+p.LAG+H
+        batch = self.folder/'cemaden.json'
+        env = dict(LAB_CEMADEN_BATCH=str(batch))
+        rows = []
+        for i, site in enumerate(p.rain.panel()):
+            for end in p.rain._ends(T):
+                item = p.s.station_record(site, 'CEMADEN', site['station_id'], site['latitude'],
+                                          site['longitude'], None, end, at)
+                item.update(model='pluviometro', duration_minutes=60, interval_start=p.s.iso(end-H),
+                            quality='ok', values={'precipitation_mm': 0. if i else .1})
+                rows.append(item)
+        rows.pop()  # o quinto local tem só onze horas
+        info = collect.save(batch, 'cemaden', rows, [], [], at, panel=p.rain.cemaden.PANEL)
+        self.assertEqual(self.cli('due', at-H, 'schedule', **env), '')
+        self.assertEqual(self.cli('due', AT+p.TTL, 'schedule', **env), '')
+        self.assertEqual(self.cli('due', at, 'schedule', **env),
+                         f'{name} 52 {int((AT+p.TTL).timestamp())}')
+        self.cli('close', at, 'schedule', DUE=name, **env)
+        result = json.loads(path.read_bytes())
+        self.assertEqual(result['cemaden_sha256'], info['sha256'])
+        self.assertEqual((result['state'], result['measured'], result['n']), ('scored', 4, 4))
+        self.assertAlmostEqual(result['observed_total_mm'], 1.2)
+        self.assertEqual(result['scores']['google']['hit'], 1)
+        self.assertEqual(result['scores']['wn3']['false'], 3)
+        self.assertEqual(self.cli('due', at, 'schedule', **env), '')
+        self.assertEqual(self.cli('due', at, 'schedule'), '')
+        self.obs.assert_not_called()
+        self.google.assert_not_called()
+        self.wn.assert_not_called()
 
     def test_due_uses_request_expiry_and_never_reads_an_expired_cache(self):
         name = self.cli('plan', AT, 'schedule')

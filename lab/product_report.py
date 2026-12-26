@@ -44,6 +44,8 @@ def _check_score(row, start):
     if (not all(type(row[k]) is int and 0 <= row[k] <= SITES
                 for k in ('n', 'measured', 'common', 'google', 'wn3'))
             or not 2 <= n <= min(row['measured'], row['common'])
+            or n < row['measured'] + row['common'] - SITES
+            or row['common'] < row['google'] + row['wn3'] - SITES
             or row['common'] > min(row['google'], row['wn3'])):
         raise ValueError('Número de pares incompatível com a cobertura')
     total = row.get('observed_total_mm', 0)

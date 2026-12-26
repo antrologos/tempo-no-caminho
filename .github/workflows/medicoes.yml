@@ -15,6 +15,8 @@ jobs:
     if: github.ref_name == 'main' && vars.LAB_DISABLED != 'true' && vars.MEDICOES_DISABLED != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 28
+    outputs:
+      cemaden: ${{ steps.pending.outputs.cemaden }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
       - name: Preparar leitores de medições e conferir o extrato
@@ -32,11 +34,40 @@ jobs:
           python3 -m lab.medicoes --data "$DATABASE/data"
           python3 -m lab.point_obs --data "$DATABASE/data" --output "$DATABASE/reports/point-observations.json"
       - name: Publicar medições sem substituir contribuições concorrentes
+        id: publish
         run: |
           cd "$DATABASE"
           git add -- reports/point-observations.json 'data/20??/??/??/*.json*'
           if [ -d aeroportos ]; then git add -- aeroportos; fi
           if ! git diff --cached --quiet; then
+            batch=$(git diff --cached --name-only --diff-filter=A -- 'data/20??/??/??/cemaden-??.json')
             git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Medições para o Tempo no Ponto $(date -u +%FT%TZ)"
             git push origin HEAD:refs/heads/lab-open-data
+            if [[ "$batch" =~ ^data/20[0-9]{2}/[0-9]{2}/[0-9]{2}/cemaden-[0-9]{2}\.json$ ]]; then
+              echo "batch=$batch" >> "$GITHUB_OUTPUT"
+            fi
           fi
+      - name: Verificar se o lote recém-publicado atende a um turno em aberto
+        if: github.event_name == 'schedule' && github.run_attempt == 1 && vars.LAB_GOOGLE_DISABLED != 'true' && steps.publish.outputs.batch != ''
+        id: pending
+        env:
+          BATCH: ${{ steps.publish.outputs.batch }}
+        run: |
+          if [[ $(date -u +%Y%m%d) -gt 20270120 ]]; then exit 0; fi
+          git fetch --depth=1 origin refs/heads/lab-google
+          git worktree add --detach "$RUNNER_TEMP/turnos" FETCH_HEAD
+          LAB_CEMADEN_BATCH="$DATABASE/$BATCH" python3 -m lab.product_check due "$RUNNER_TEMP/turnos" > "$RUNNER_TEMP/due"
+          if [[ -s "$RUNNER_TEMP/due" ]]; then
+            echo "cemaden=$(git -C "$DATABASE" rev-parse HEAD):$BATCH" >> "$GITHUB_OUTPUT"
+          fi
+  conferir:
+    needs: observar
+    if: needs.observar.outputs.cemaden != ''
+    permissions:
+      actions: read
+      contents: write
+    uses: ./.github/workflows/produtos.yml
+    with:
+      cemaden: ${{ needs.observar.outputs.cemaden }}
+    secrets:
+      LAB_GOOGLE_WEATHER_KEY: ${{ secrets.LAB_GOOGLE_WEATHER_KEY }}

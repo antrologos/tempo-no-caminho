@@ -115,6 +115,17 @@ class ProductReportTests(TestCase):
         with self.assertRaises(ValueError):
             markdown([original], at)
 
+    def test_minimum_overlap_in_the_fixed_panel(self):
+        zero = {'a': 0., 'b': 0.}
+        at = trial.FIRST + trial.LAG
+        # Em cinco locais, duas fontes com quatro respostas coincidem em pelo
+        # menos três. Com quatro medições, sobram pelo menos dois pares.
+        valid = row(google=4, wn3=4, common=3, measured=4, **trial.score(zero, zero, zero))
+        self.assertIn('2 casos comparáveis', markdown([valid], at))
+        for change in (dict(common=2), dict(measured=5)):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, 'Número de pares'):
+                markdown([dict(valid, **change)], at)
+
     def test_stored_seconds_use_same_boundary_as_close(self):
         zero = {'a': 0., 'b': 0.}
         original = row(**trial.score(zero, zero, zero))

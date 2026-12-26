@@ -128,7 +128,7 @@ def valid_capture(start, began, frozen):
             and frozen-began <= MAX_GAP)
 
 
-def close(entry, token, secret, clock=now):
+def close(entry, token, secret, clock=now, *, batch=None):
     """Só aceitar o pacote do próprio turno. Nunca recuperar valores vencidos."""
     from cryptography.fernet import InvalidToken
     at, start = clock(), utc(entry['start'])
@@ -148,7 +148,14 @@ def close(entry, token, secret, clock=now):
     if (any(data[k] != entry[k] for k in ('start', 'run', 'frozen'))
             or len(data['google'].keys() & data['wn3'].keys()) != entry['common']):
         return dict(entry, state='missing')
-    obs = rain.observations(rain.panel(), start, at)
+    if batch is None:
+        obs = rain.observations(rain.panel(), start, at)
+    else:
+        readings = rain.from_batch(batch, start, at)
+        if readings is None or len(data['google'].keys() & data['wn3'].keys() & readings[0].keys()) < 2:
+            return entry
+        obs, digest = readings
+        entry = dict(entry, cemaden_sha256=digest)
     checked = clock()
     if checked < at:
         return dict(entry, state='missing', checked=s.iso(at))
@@ -198,8 +205,12 @@ def main():
     folder = root/'turnos'
     records = sorted(folder.glob('*.json'))
     key = os.environ.pop('LAB_GOOGLE_WEATHER_KEY', '').strip()
+    # O workflow reutilizado herda o evento schedule da rotina de medições.
+    batch = os.environ.get('LAB_CEMADEN_BATCH')
+    workflow = os.environ.get('GITHUB_WORKFLOW_REF')
     if args.step in ('plan', 'issue') and (
-            os.environ.get('GITHUB_EVENT_NAME') != 'schedule'
+            batch or (workflow and not workflow.endswith('/.github/workflows/produtos.yml@refs/heads/main'))
+            or os.environ.get('GITHUB_EVENT_NAME') != 'schedule'
             or os.environ.get('GITHUB_RUN_ATTEMPT') != '1'):
         if args.step == 'plan':
             return
@@ -222,6 +233,12 @@ def main():
         for path in records:
             entry = json.loads(path.read_bytes())
             if entry['state']=='waiting' and at >= utc(entry['start'])+LAG:
+                if batch:
+                    if at >= expires(entry):
+                        continue
+                    readings = rain.from_batch(Path(batch), utc(entry['start']), at)
+                    if readings is None or len(readings[0]) < 2:
+                        continue
                 print(path.name, int(entry['run']), int(expires(entry).timestamp()))
     elif args.step == 'close':
         path = folder/os.environ['DUE']
@@ -231,7 +248,7 @@ def main():
         if (entry['state'] == 'waiting' and utc(entry['start'])+LAG <= at < expires(entry)
                 and cache.is_file()):
             token = cache.read_bytes()
-        row = close(entry, token, key, clock=now)
+        row = close(entry, token, key, clock=now, batch=Path(batch) if batch else None)
         atomic(path, encode(row))
     else:
         from .product_report import markdown
