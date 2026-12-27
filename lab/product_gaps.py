@@ -1,4 +1,4 @@
-"""Chuva medida em turnos de 12 h excluídos. Auditoria local sem escores.
+"""Chuva medida dentro e fora do placar de 12 h. Auditoria local sem escores.
 
 Use as raízes das cópias públicas de lab-open-data e lab-google no mesmo corte.
 As medições provisórias podem ter chegado depois da conferência original.
@@ -12,7 +12,7 @@ from pathlib import Path
 
 from . import cemaden, product_check as trial, product_rain as rain, sources
 from .coverage import _rain
-from .product_report import STATUS
+from .product_report import STATUS, _check_score
 from .science.archive import batches, hour_matches, read_batch, utc
 
 
@@ -33,8 +33,10 @@ def _calendar(folder, cutoff):
                 or state not in STATUS or state == 'readiness'):
             raise ValueError('Calendário ou corte incompatível')
         trial.check_expiry(row, cutoff)
-        if state == 'scored' and row['n'] < len(rain.IDS):
-            state = 'scored_partial'
+        if state == 'scored':
+            _check_score(row, start)
+            if row['n'] < len(rain.IDS):
+                state = 'scored_partial'
         yield start, state
 
 
@@ -75,22 +77,49 @@ def _measurements(root, cutoff, ends):
 
 
 def _empty():
-    return dict(casos_excluidos=0, horas_validas=0, completos=0, chuva_12h=0,
+    return Counter(casos=0, horas_validas=0, completos=0, soma_mm=0., chuva_12h=0,
                 horas_fortes_em_completos=0, completos_com_hora_forte=0)
 
 
-def _count(group, obs, start):
+def _counts(obs, start):
+    group = _empty()
     for site in rain.IDS:
         hours = [obs.get((site, end)) for end in rain._ends(start)]
-        group['casos_excluidos'] += 1
+        group['casos'] += 1
         group['horas_validas'] += sum(x is not None for x in hours)
         if None in hours:
             continue
         group['completos'] += 1
-        group['chuva_12h'] += int(round(fsum(hours), 6) >= trial.RAIN)
+        mm = round(fsum(hours), 6)
+        group['soma_mm'] += mm
+        group['chuva_12h'] += int(mm >= trial.RAIN)
         strong = sum(x >= 6 for x in hours)
         group['horas_fortes_em_completos'] += strong
         group['completos_com_hora_forte'] += int(strong > 0)
+    return group
+
+
+def _summary(counts, *, legacy=False):
+    group = dict(counts)
+    group['soma_mm'] = round(group['soma_mm'], 6)
+    if not group['completos']:
+        group.update(chuva_12h=None, horas_fortes_em_completos=None,
+                     completos_com_hora_forte=None, soma_mm=None)
+    if legacy:
+        group['casos_excluidos'] = group.pop('casos')
+        del group['soma_mm']
+    return group
+
+
+def _selection(included, excluded, unclassified):
+    """Apenas medições públicas completas do mesmo corte nos dois grupos."""
+    fraction = None
+    if included['completos'] and excluded['completos']:
+        total = included['soma_mm'] + excluded['soma_mm']
+        if total > 0:
+            fraction = round(excluded['soma_mm'] / total, 6)
+    return dict(incluidos=included, excluidos=excluded, casos_sem_classificacao=unclassified,
+                fracao_mm_excluida_nos_completos=fraction)
 
 
 def audit(snapshot, products, cutoff):
@@ -98,23 +127,33 @@ def audit(snapshot, products, cutoff):
         raise ValueError('Corte futuro')
     shifts = list(_calendar(products / 'turnos', cutoff))
     excluded = {'sem_registro', 'failed', 'expired'}
-    ends = {end for t, state in shifts if state in excluded for end in rain._ends(t)}
+    ends = {end for t, state in shifts if state in excluded or state == 'scored'
+            for end in rain._ends(t)}
     obs = _measurements(snapshot / 'data', cutoff, ends)
-    totals = {k: dict(estados=Counter(), **_empty()) for k in ('dia', 'noite')}
+    totals = {k: _empty() for k in ('dia', 'noite')}
     expired = {k: _empty() for k in totals}
+    states = {k: Counter() for k in totals}
+    inside, outside = _empty(), _empty()
+    unclassified = 0
     for start, state in shifts:
         period = 'dia' if start.hour == trial.FIRST.hour else 'noite'
-        totals[period]['estados'][state] += 1
-        if state in excluded:
-            # O indicador original continua restrito à falta ou falha de coleta.
+        states[period][state] += 1
+        if state == 'scored':
+            inside.update(_counts(obs, start))
+        elif state in excluded:
+            counts = _counts(obs, start)
+            outside.update(counts)
             group = expired[period] if state == 'expired' else totals[period]
-            _count(group, obs, start)
-    for group in (*totals.values(), *expired.values()):
-        if not group['completos']:
-            group.update(chuva_12h=None, horas_fortes_em_completos=None, completos_com_hora_forte=None)
+            group.update(counts)
+        else:
+            # Em turnos parciais não se sabe quais locais foram pontuados.
+            unclassified += len(rain.IDS)
+    totals = {p: dict(estados=states[p], **_summary(group, legacy=True)) for p, group in totals.items()}
+    expired = {p: _summary(group, legacy=True) for p, group in expired.items()}
     return dict(corte=sources.iso(cutoff), origem='Cemaden/MCTI, dados provisórios',
                 criterio='Sem registro e falhas de coleta. Expirados em separado, nos cinco locais '
                          'do painel. Chuva ≥0,2 mm/12h. Hora forte ≥6 mm/h.',
+                selecao_v1=_selection(_summary(inside), _summary(outside), unclassified),
                 expirados=expired, **totals)
 
 

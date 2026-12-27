@@ -50,6 +50,23 @@ Uma expiração exige que o prazo de 23 horas tenha terminado no corte. Para os 
 
 O placar recusa registros com horário posterior ao corte, turnos pontuados fora da janela permitida ou contagens incompatíveis. Para reconstruir um dia passado, use a revisão histórica do ramo correspondente.
 
+### Quanto da chuva medida ficou fora da comparação?
+
+A partir de 27/12, o diagnóstico local `selecao_v1` lê a mesma revisão pública do Cemaden para os dois grupos. Ele não usa previsões, não reabre turnos e não altera a série original.
+
+- `incluidos` reúne os turnos com cinco pares pontuados. `excluidos` reúne os turnos sem registro, com falha de coleta ou com prazo expirado.
+- `casos_sem_classificacao` conta os cinco locais de cada turno parcial, reservado, pendente, sem dados ou com dados insuficientes. Esses turnos ficam fora dos dois grupos. O calendário só inclui turnos que já chegaram ao horário de conferência.
+- `casos` conta locais por turno. `completos` exige 12 medições válidas no arquivo público para aquele local. O arquivo pode demorar mais que a conferência original ou trazer revisões. Uma lacuna aqui não apaga um par do placar.
+- `soma_mm` soma os acumulados dos casos completos, inclusive valores abaixo de 0,2 mm. A fração `fracao_mm_excluida_nos_completos` divide a soma dos excluídos pela soma dos dois grupos. Fica nula quando um dos grupos não tem casos completos ou quando o total é zero. A fração descreve a amostra dos pluviômetros. Não estima a chuva de uma região nem o desempenho dos produtos nos casos ausentes.
+
+Para reproduzir o corte de 27/12 às 11h35 de Brasília, use [39522f7](https://github.com/antrologos/tempo-no-caminho/tree/39522f799500cdbc9d4296753922498629b6c483) para as medições e [d64a9b7](https://github.com/antrologos/tempo-no-caminho/tree/d64a9b77a8f299ec05c928382c5db32d454fab29) para os turnos.
+
+```sh
+python3 -B -m lab.product_gaps ../39522f7 ../d64a9b7 --corte 2026-12-27T14:35:23Z
+```
+
+Havia 12 horas válidas em 30 dos 35 casos pontuados e em todos os 25 excluídos. Nesses 55 casos, os acumulados somaram 0,80 mm dentro do placar e 18,55 mm fora dele. Assim, 95,9% da soma ficou fora. Os cinco casos restantes já tinham sido avaliados, mas o último lote público ainda não cobria o fim da noite.
+
 ## Limites e proteção
 
 ### Conferência a partir das medições publicadas

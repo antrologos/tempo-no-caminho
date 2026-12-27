@@ -24,6 +24,11 @@ class Gaps(TestCase):
         start = trial.SHIFTS[i]
         row = dict(start=sources.iso(start), smoke=False, state=state,
                    created=sources.iso(start-3*H), n=n, **extra)
+        if state == 'scored':
+            dry = dict.fromkeys(rain.IDS[:n], 0.)
+            row.update(trial.score(dry, dry, dry), began=row['created'], frozen=row['created'],
+                       common=5, google=5, wn3=5, measured=n)
+            row.setdefault('checked', sources.iso(start+trial.LAG))
         (self.root/'turnos'/(trial.name(start)+'.json')).write_text(json.dumps(row))
 
     def save(self, hour, data, **extra):
@@ -87,6 +92,8 @@ class Gaps(TestCase):
         for i, state in enumerate(('scored','waiting','reserved','missing','insufficient')):
             self.shift(i, state, 3 if i == 0 else 0)
         r = self.result(63)
+        self.assertEqual(r['selecao_v1']['casos_sem_classificacao'], 25)
+        self.assertIsNone(r['selecao_v1']['fracao_mm_excluida_nos_completos'])
         self.assertEqual(r['dia']['estados']['scored_partial'], 1)
         self.assertEqual(r['noite']['estados']['waiting'], 1)
         self.assertEqual(r['dia']['casos_excluidos']+r['noite']['casos_excluidos'], 0)
@@ -129,6 +136,46 @@ class Gaps(TestCase):
         self.shift(0, 'scored', 5, checked=sources.iso(T+16*H))
         with self.assertRaises(ValueError):
             self.result()
+
+    def test_selection_same_archive_in_both_groups_and_late_revisions(self):
+        self.shift(0, 'scored', 5)  # O resultado original usou apenas medições secas.
+        self.shift(1, 'failed')
+        self.save(14, [(i, 2 if i == 2 else 0) for i in range(1, 13)])
+        self.save(26, [(i, 6 if i == 24 else 0) for i in range(13, 25)])
+        original = self.result(26)['selecao_v1']
+        self.assertEqual(original['incluidos']['soma_mm'], 2)
+        self.assertEqual(original['excluidos']['soma_mm'], 6)
+        self.assertEqual(original['excluidos']['completos_com_hora_forte'], 1)
+        self.assertEqual(original['incluidos']['casos'], 5)
+        self.assertEqual(original['incluidos']['completos'], 1)
+        self.assertEqual(original['fracao_mm_excluida_nos_completos'], .75)
+        self.save(27, [(2, None), (24, 3)])
+        revised = self.result(27)['selecao_v1']
+        self.assertIsNone(revised['incluidos']['soma_mm'])
+        self.assertEqual(revised['excluidos']['soma_mm'], 3)
+        self.assertIsNone(revised['fracao_mm_excluida_nos_completos'])
+        self.assertEqual(self.result(26)['selecao_v1'], original)
+
+    def test_selection_zero_denominator_and_expiration(self):
+        self.shift(0, 'scored', 5)
+        began = sources.iso(T+9*H)
+        self.shift(1, 'expired', checked=sources.iso(T+32*H), began=began,
+                   frozen=began, common=5, google=5, wn3=5)
+        self.save(26, [(i, 0) for i in range(1, 25)])
+        dry = self.result(32)['selecao_v1']
+        self.assertEqual(dry['incluidos']['soma_mm'], 0)
+        self.assertEqual(dry['excluidos']['soma_mm'], 0)
+        self.assertIsNone(dry['fracao_mm_excluida_nos_completos'])
+        self.save(33, [(24, .1)])
+        wet = self.result(33)['selecao_v1']
+        self.assertEqual(wet['excluidos']['chuva_12h'], 0)
+        self.assertEqual(wet['excluidos']['soma_mm'], .1)
+        self.assertEqual(wet['fracao_mm_excluida_nos_completos'], 1)
+
+    def test_scored_group_requires_a_valid_check(self):
+        self.shift(0, 'scored', 5, checked=sources.iso(T+20*H))
+        with self.assertRaisesRegex(ValueError, 'fora da janela'):
+            self.result(21)
 
     def test_future_and_tampering(self):
         with self.assertRaises(ValueError):
