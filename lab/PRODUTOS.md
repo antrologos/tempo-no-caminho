@@ -67,6 +67,21 @@ python3 -B -m lab.product_gaps ../39522f7 ../d64a9b7 --corte 2026-12-27T14:35:23
 
 Havia 12 horas válidas em 30 dos 35 casos pontuados e em todos os 25 excluídos. Nesses 55 casos, os acumulados somaram 0,80 mm dentro do placar e 18,55 mm fora dele. Assim, 95,9% da soma ficou fora. Os cinco casos restantes já tinham sido avaliados, mas o último lote público ainda não cobria o fim da noite.
 
+### Em quais regiões as chuvas ficaram fora do placar?
+
+O campo `selecao_regional_v1` detalha a cobertura por macrorregião a partir de 28/12. A mesma auditoria local separa as medições públicas dos pluviômetros por região e aplica as regras de `selecao_v1` em cada grupo. Cada local pertence a uma única região. Nas regiões sem instrumentos, as contagens de casos são zero e os indicadores de chuva são nulos. Nenhum turno parcial é atribuído a locais específicos.
+
+O placar publica erros agregados para o conjunto de locais. O novo diagnóstico permite localizar as lacunas nas medições e na amostra de comparação. Ele não permite atribuir acertos ou erros de um produto a determinada região.
+
+Para reproduzir a primeira semana, use as [medições de efc73d2](https://github.com/antrologos/tempo-no-caminho/tree/efc73d2f5cd5a839a7ef4b3433db889af4c032ca) e os [turnos de 62646d0](https://github.com/antrologos/tempo-no-caminho/tree/62646d082006f47c70c06af0338d50812c6cebae).
+
+```sh
+python3 -B -m lab.product_gaps ../efc73d2 ../62646d0 --corte 2026-12-28T14:25:24Z
+python3 -B -m unittest lab.test_product_gaps
+```
+
+Dos 70 casos com 12 medições completas, o placar incluiu 45. A frequência de chuva pareceu semelhante dentro (7/45) e fora do placar (4/25). Em Belém, único local do painel no Norte, entraram apenas uma das quatro chuvas e 0,20 dos 15,20 mm acumulados. Os cinco turnos ausentes foram diurnos em todos os locais. O recorte ajuda a identificar viés, sem extrapolar o resultado de um pluviômetro para uma região.
+
 ## Limites e proteção
 
 ### Conferência a partir das medições publicadas

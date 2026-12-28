@@ -15,6 +15,8 @@ from .coverage import _rain
 from .product_report import STATUS, _check_score
 from .science.archive import batches, hour_matches, read_batch, utc
 
+EXCLUDED = {'sem_registro', 'failed', 'expired'}
+
 
 def _calendar(folder, cutoff):
     if not any(folder.glob('*.json')):
@@ -81,9 +83,9 @@ def _empty():
                 horas_fortes_em_completos=0, completos_com_hora_forte=0)
 
 
-def _counts(obs, start):
+def _counts(obs, start, sites):
     group = _empty()
-    for site in rain.IDS:
+    for site in sites:
         hours = [obs.get((site, end)) for end in rain._ends(start)]
         group['casos'] += 1
         group['horas_validas'] += sum(x is not None for x in hours)
@@ -122,14 +124,8 @@ def _selection(included, excluded, unclassified):
                 fracao_mm_excluida_nos_completos=fraction)
 
 
-def audit(snapshot, products, cutoff):
-    if cutoff > trial.now():
-        raise ValueError('Corte futuro')
-    shifts = list(_calendar(products / 'turnos', cutoff))
-    excluded = {'sem_registro', 'failed', 'expired'}
-    ends = {end for t, state in shifts if state in excluded or state == 'scored'
-            for end in rain._ends(t)}
-    obs = _measurements(snapshot / 'data', cutoff, ends)
+def _breakdown(shifts, obs, sites):
+    """Mesmas regras de inclusão e de medição em qualquer recorte do painel."""
     totals = {k: _empty() for k in ('dia', 'noite')}
     expired = {k: _empty() for k in totals}
     states = {k: Counter() for k in totals}
@@ -139,22 +135,39 @@ def audit(snapshot, products, cutoff):
         period = 'dia' if start.hour == trial.FIRST.hour else 'noite'
         states[period][state] += 1
         if state == 'scored':
-            inside.update(_counts(obs, start))
-        elif state in excluded:
-            counts = _counts(obs, start)
+            inside.update(_counts(obs, start, sites))
+        elif state in EXCLUDED:
+            counts = _counts(obs, start, sites)
             outside.update(counts)
             group = expired[period] if state == 'expired' else totals[period]
             group.update(counts)
         else:
             # Em turnos parciais não se sabe quais locais foram pontuados.
-            unclassified += len(rain.IDS)
+            unclassified += len(sites)
     totals = {p: dict(estados=states[p], **_summary(group, legacy=True)) for p, group in totals.items()}
     expired = {p: _summary(group, legacy=True) for p, group in expired.items()}
+    return dict(selecao_v1=_selection(_summary(inside), _summary(outside), unclassified),
+                expirados=expired, **totals)
+
+
+def audit(snapshot, products, cutoff):
+    if cutoff > trial.now():
+        raise ValueError('Corte futuro')
+    shifts = list(_calendar(products / 'turnos', cutoff))
+    ends = {end for t, state in shifts if state in EXCLUDED or state == 'scored'
+            for end in rain._ends(t)}
+    obs = _measurements(snapshot / 'data', cutoff, ends)
+    regions = {name: [] for name in cemaden.COUNTS}
+    for site in rain.panel():
+        regions[site['region']].append(site['point_id'])
+    regional = {}
+    for region, ids in regions.items():
+        selection = _breakdown(shifts, obs, ids)['selecao_v1']
+        regional[region] = dict(instrumentos=len(ids), **selection)
     return dict(corte=sources.iso(cutoff), origem='Cemaden/MCTI, dados provisórios',
                 criterio='Sem registro e falhas de coleta. Expirados em separado, nos cinco locais '
                          'do painel. Chuva ≥0,2 mm/12h. Hora forte ≥6 mm/h.',
-                selecao_v1=_selection(_summary(inside), _summary(outside), unclassified),
-                expirados=expired, **totals)
+                selecao_regional_v1=regional, **_breakdown(shifts, obs, rain.IDS))
 
 
 if __name__ == '__main__':

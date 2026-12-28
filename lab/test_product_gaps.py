@@ -172,6 +172,43 @@ class Gaps(TestCase):
         self.assertEqual(wet['excluidos']['soma_mm'], .1)
         self.assertEqual(wet['fracao_mm_excluida_nos_completos'], 1)
 
+    def test_regions_partition_the_same_public_measurements(self):
+        self.shift(0, 'scored', 5)
+        self.shift(1, 'failed')
+        self.shift(2, 'scored', 3)  # Nenhum local pode ser identificado neste turno.
+        self.save(26, [(i, .2 if i == 1 else 0) for i in range(1, 25)])
+        self.site = next(p for p in rain.panel() if p['region'] == 'Norte')
+        self.save(27, [(i, 7 if i == 13 else 0) for i in range(1, 25)])
+        report = self.result(39)
+        regions = report['selecao_regional_v1']
+        self.assertEqual(set(regions), set(cemaden.COUNTS))
+        self.assertEqual(regions['Sudeste']['instrumentos'], 3)
+        self.assertEqual(regions['Sudeste']['incluidos']['soma_mm'], .2)
+        self.assertEqual(regions['Norte']['excluidos']['completos_com_hora_forte'], 1)
+        self.assertEqual(regions['Norte']['fracao_mm_excluida_nos_completos'], 1)
+        self.assertEqual(regions['Sudeste']['fracao_mm_excluida_nos_completos'], 0)
+        self.assertEqual(regions['Sudeste']['casos_sem_classificacao'], 3)
+        self.assertNotIn(self.site['point_id'], json.dumps(regions))
+        for group in ('incluidos', 'excluidos'):
+            for key, value in report['selecao_v1'][group].items():
+                self.assertAlmostEqual(sum(r[group][key] or 0 for r in regions.values()), value)
+        self.save(40, [(13, None)])
+        north = self.result(40)['selecao_regional_v1']['Norte']
+        self.assertIsNone(north['excluidos']['soma_mm'])
+        self.assertIsNone(north['fracao_mm_excluida_nos_completos'])
+        self.assertEqual(self.result(39), report)
+
+    def test_region_without_sites_or_readings_is_not_dry(self):
+        self.shift(0, 'failed')
+        regions = self.result()['selecao_regional_v1']
+        for name, count in [('Centro-Oeste', 0), ('Sul', 0), ('Nordeste', 1)]:
+            with self.subTest(name=name):
+                self.assertEqual(regions[name]['instrumentos'], count)
+                self.assertEqual(regions[name]['excluidos']['casos'], count)
+                self.assertIsNone(regions[name]['excluidos']['chuva_12h'])
+                self.assertIsNone(regions[name]['excluidos']['soma_mm'])
+                self.assertIsNone(regions[name]['fracao_mm_excluida_nos_completos'])
+
     def test_scored_group_requires_a_valid_check(self):
         self.shift(0, 'scored', 5, checked=sources.iso(T+20*H))
         with self.assertRaisesRegex(ValueError, 'fora da janela'):
