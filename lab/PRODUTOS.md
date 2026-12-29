@@ -31,6 +31,16 @@ Um turno iniciado sem registro indica uma lacuna de coleta. A disponibilidade do
 
 A referência de chuva zero usa exatamente os pares pontuados. Seu erro absoluto médio é o total medido nesses pares dividido pelo número de pares, inclusive quando a medição fica abaixo de 0,2 mm. O relatório guarda apenas a soma por turno elegível. Se faltar a soma em algum turno pontuado, o erro da referência fica indisponível. A contagem de perdas continua verificável pelas ocorrências observadas. Essa referência não participa da contagem de vitórias dos dois produtos.
 
+### Como interpretar o excesso e o déficit de chuva
+
+Um produto pode acertar a ocorrência de chuva e subestimar o volume. Também é possível que erros em sentidos opostos produzam um viés próximo de zero. Desde 29/12, o placar exibe as duas partes do erro médio absoluto dos mesmos pares. A decomposição usa somente as somas agregadas que já estavam disponíveis e mantém a pontuação original.
+
+Para cada produto, chamamos de `A` a soma dos erros absolutos e de `B` a soma das diferenças entre previsão e medição. Se `N` for o número de casos pontuados, o excesso médio é `(A + B) / (2 × N)` e o déficit médio é `(A − B) / (2 × N)`. As duas contribuições são positivas ou nulas e usam todos os casos, inclusive os sem erro. O arredondamento ocorre apenas na exibição. Sem pares, o quadro fica ausente.
+
+Por exemplo, se o volume foi superestimado em 4 mm num caso e subestimado em 4 mm em outro, o viés é zero. O erro médio absoluto de 4 mm resulta de 2 mm de excesso e 2 mm de déficit por caso. Isso não indica quantos falsos sinais ocorreram nem permite identificar o erro de um local ou de uma hora específica.
+
+Como as previsões são não negativas, a soma dos déficits não pode superar o total observado no turno. O verificador testa essa condição quando há total arquivado. Também rejeita valores lógicos como erros numéricos. Para reproduzir os controles sem rede, execute `python3 -B -m unittest lab.test_product_report`.
+
 ## Auditoria local das lacunas
 
 Use uma cópia de `lab-open-data` com a pasta `data` e uma cópia de `lab-google` com a pasta `turnos`, ambas nas últimas revisões disponíveis até o corte desejado. Para reproduzir o corte de 24/12, use [002d83b](https://github.com/antrologos/tempo-no-caminho/tree/002d83b) e [72e7f91](https://github.com/antrologos/tempo-no-caminho/tree/72e7f91), respectivamente. A partir da raiz do código, execute sem rede ou credenciais.

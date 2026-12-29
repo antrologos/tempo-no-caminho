@@ -181,6 +181,47 @@ class ProductReportTests(TestCase):
                       markdown(rows, trial.FIRST+trial.LAG+timedelta(hours=12)))
         self.assertNotIn('never-print-me', text)
 
+    def test_volume_components_do_not_cancel_when_bias_is_zero(self):
+        obs = {'a': 2, 'b': 4}
+        score = trial.score({'a': 4, 'b': 2}, obs, obs)
+        text = markdown([row(**score)], trial.FIRST + trial.LAG)
+        self.assertIn('| Google Weather API | 2 | 0 | 0 | 0 |', text)
+        self.assertIn('| Google Weather API | 2,00 | 0,00 | 0 |', text)
+        self.assertIn('| Google Weather API | 1,00 | 1,00 |', text)
+        self.assertIn('| WeatherNext 3 | 0,00 | 0,00 |', text)
+
+    def test_volume_components_use_all_pairs_before_rounding(self):
+        # Dois e três pares. O turno sem chuva não deve receber o mesmo peso
+        # do outro turno. Nenhum registro pendente ou de conexão entra no cálculo.
+        dry = {'a': 0., 'b': 0.}
+        wet = {'a': 1., 'b': 1., 'c': 1.}
+        a = row(**trial.score({'a': 2., 'b': 0.}, dry, dry))
+        b = row(1, **trial.score({'a': 0., 'b': 1., 'c': 1.},
+                                 {'a': .985, 'b': 1., 'c': 1.024}, wet))
+        text = markdown([a, b, row(2), dict(a, smoke=True)], trial.SHIFTS[2] + trial.LAG)
+        self.assertIn('| Google Weather API | 0,40 | 0,20 |', text)
+        self.assertIn('| WeatherNext 3 | 0,00 | 0,00 |', text)
+        self.assertIn('pelos mesmos 5 casos', text)
+
+    def test_invalid_error_parts_and_old_totals(self):
+        at = trial.FIRST + trial.LAG
+        dry = {'a': 0., 'b': 0.}
+        for change in (dict(absolute=True), dict(bias=False), dict(absolute='0'),
+                       dict(absolute=.2, bias=-.2)):
+            record = row(**trial.score(dry, dry, dry))
+            record['scores']['google'].update(change)
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                markdown([record], at)
+        record = row(**trial.score(dry, dry, {'a': .1, 'b': .2}))
+        record['observed_total_mm'] = .3
+        self.assertIn('| Google Weather API | 0,00 | 0,15 |', markdown([record], at))
+        del record['observed_total_mm']
+        self.assertIn('| Google Weather API | 0,00 | 0,15 |', markdown([record], at))
+
+    def test_volume_components_are_absent_without_scored_pairs(self):
+        text = markdown([row(state='insufficient', n=1, measured=1)], trial.FIRST + trial.LAG)
+        self.assertNotIn('Déficit médio', text)
+
     def test_reference_uses_paired_gauges_only_and_keeps_cut(self):
         a = trial.score({'a': .2, 'b': 1}, {'a': 0, 'b': .1},
                         {'a': .19999999, 'b': .1, 'unmatched': 99})

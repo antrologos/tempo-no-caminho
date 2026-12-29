@@ -57,8 +57,14 @@ def _check_score(row, start):
         s = row['scores'][key]
         counts.append([s[k] for k in ('hit', 'false', 'miss', 'dry')])
         events.add(s['hit'] + s['miss'])
-        if not (isfinite(s['absolute']) and isfinite(s['bias']) and abs(s['bias']) <= s['absolute']):
+        absolute, bias = s['absolute'], s['bias']
+        if (not all(type(v) in (int, float) and isfinite(v) for v in (absolute, bias))
+                or abs(bias) > absolute):
             raise ValueError('Erros de volume incompatíveis')
+        # Uma previsão não negativa limita o déficit ao volume medido. A folga
+        # cobre resíduos de soma e é menor que a precisão de 0,000001 mm.
+        if 'observed_total_mm' in row and (absolute - bias) / 2 > total + 1e-8:
+            raise ValueError('Déficit maior que o volume medido')
     if len(events) != 1 or any(not all(type(v) is int and v >= 0 for v in group)
                               or sum(group) != n for group in counts):
         raise ValueError('Contagens incompatíveis nos pares avaliados')
@@ -85,12 +91,18 @@ def _scores(scored, n):
              'completa do mesmo local nas mesmas 12 horas.', '',
              '| Fonte | Erro médio absoluto (mm) | Viés médio (mm) | Menor erro |',
              '|---|---:|---:|---:|']
+    amounts = ['### Chuva prevista a mais e a menos', '',
+               '| Fonte | Excesso médio (mm) | Déficit médio (mm) |',
+               '|---|---:|---:|']
     decisions = ['| Fonte | Chuva detectada | Falso aviso | Chuva perdida | Tempo seco correto |',
                  '|---|---:|---:|---:|---:|']
     for key, label in MODELS.items():
         values = [r['scores'][key] for r in scored]
         mae = fsum(v['absolute'] for v in values) / n
         bias = fsum(v['bias'] for v in values) / n
+        # Partes positiva e negativa do mesmo erro, no conjunto inteiro de pares.
+        excess, deficit = (mae + bias) / 2, (mae - bias) / 2
+        amounts.append(f'| {label} | {_mm(excess)} | {_mm(deficit)} |')
         wins = sum(r['wins'][key] for r in scored)
         lines.append(f'| {label} | {_mm(mae)} | {_mm(bias)} | {wins} |')
         counts = [sum(v[name] for v in values) for name in ('hit', 'false', 'miss', 'dry')]
@@ -103,7 +115,11 @@ def _scores(scored, n):
                     f'{ties_text}', '', *decisions, '',
                     'Um falso aviso ocorre quando a previsão atinge o limite e a medição fica abaixo. '
                     'Uma perda é o inverso. Os resultados são descritivos e podem mudar com novas chuvas.', '',
-                    _dry_reference(scored, n), '']
+                    _dry_reference(scored, n), '', *amounts, '',
+                    'Uma previsão pode acertar que vai chover e errar muito o volume. '
+                    'O excesso soma o que foi previsto a mais e o déficit soma o que foi previsto a menos. '
+                    f'Dividimos cada soma pelos mesmos {n} casos. Antes do arredondamento, as duas '
+                    'médias somadas dão o erro médio absoluto.', '']
 
 
 def _schedule(trials, now):
