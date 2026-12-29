@@ -1,1 +1,1 @@
-{"common":0,"created":"2026-12-29T06:58:10Z","google":0,"measured":0,"n":0,"requests":0,"run":"52468685639","smoke":false,"start":"2026-12-29T10:00:00Z","state":"reserved","wn3":0}
+{"began":"2026-12-29T06:58:16Z","common":5,"created":"2026-12-29T06:58:10Z","failures":{},"frozen":"2026-12-29T06:58:17Z","google":5,"measured":0,"n":0,"requests":5,"run":"52468685639","smoke":false,"start":"2026-12-29T10:00:00Z","state":"waiting","wn3":5}
