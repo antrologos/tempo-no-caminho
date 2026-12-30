@@ -115,6 +115,29 @@ class ProductReportTests(TestCase):
         with self.assertRaises(ValueError):
             markdown([original], at)
 
+    def test_observed_sum_respects_the_number_of_rain_events(self):
+        at = trial.FIRST + trial.LAG
+        for values, impossible in [([.2, .2], 0), ([.2, .2, 0], .399999),
+                                   ([0, 0], .4), ([.199999, .199999], .399999)]:
+            obs = dict(enumerate(values))
+            entry = row(**trial.score(obs, obs, obs))
+            with self.subTest(values=values):
+                markdown([entry], at)
+                with self.assertRaisesRegex(ValueError, 'ocorrências de chuva'):
+                    markdown([dict(entry, observed_total_mm=impossible)], at)
+
+    def test_observed_sum_handles_rounding_mixed_events_and_legacy(self):
+        at = trial.FIRST + trial.LAG
+        for values in ([.2, .2, .2], [.1999994, .1999994], [.1999999, 0],
+                       [0, .199999, 80.4], [0, 0]):
+            obs = dict(enumerate(values))
+            entry = row(**trial.score(obs, obs, obs))
+            with self.subTest(values=values):
+                entry['observed_total_mm'] = round(entry['observed_total_mm'], 6)
+                markdown([entry], at)
+                del entry['observed_total_mm']
+                self.assertIn('indisponível por falta de totais antigos', markdown([entry], at))
+
     def test_minimum_overlap_in_the_fixed_panel(self):
         zero = {'a': 0., 'b': 0.}
         at = trial.FIRST + trial.LAG

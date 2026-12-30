@@ -39,7 +39,7 @@ Para cada produto, chamamos de `A` a soma dos erros absolutos e de `B` a soma da
 
 Por exemplo, se o volume foi superestimado em 4 mm num caso e subestimado em 4 mm em outro, o viés é zero. O erro médio absoluto de 4 mm resulta de 2 mm de excesso e 2 mm de déficit por caso. Isso não indica quantos falsos sinais ocorreram nem permite identificar o erro de um local ou de uma hora específica.
 
-Como as previsões são não negativas, a soma dos déficits não pode superar o total observado no turno. O verificador testa essa condição quando há total arquivado. Também rejeita valores lógicos como erros numéricos. Para reproduzir os controles sem rede, execute `python3 -B -m unittest lab.test_product_report`.
+Como as previsões são não negativas, a soma dos déficits não pode superar o total observado no turno. O verificador testa essa condição quando há total arquivado. Também rejeita valores lógicos como erros numéricos. Se houver total medido, cada ocorrência exige pelo menos 0,2 mm. Num turno inteiramente seco, cada leitura de 12 horas pode chegar no máximo a 0,199999 mm após o arredondamento a seis casas. O teste desses limites não atribui valores a totais antigos ausentes. Para reproduzir os controles sem rede, execute `python3 -B -m unittest lab.test_product_report`.
 
 ## Auditoria local das lacunas
 
@@ -92,6 +92,21 @@ python3 -B -m unittest lab.test_product_gaps
 
 Dos 70 casos com 12 medições completas, o placar incluiu 45. A frequência de chuva pareceu semelhante dentro (7/45) e fora do placar (4/25). Em Belém, único local do painel no Norte, entraram apenas uma das quatro chuvas e 0,20 dos 15,20 mm acumulados. Os cinco turnos ausentes foram diurnos em todos os locais. O recorte ajuda a identificar viés, sem extrapolar o resultado de um pluviômetro para uma região.
 
+### Como comparar dia e noite nas mesmas datas?
+
+O diagnóstico local [dias-completos-v1](product_days.py) usa somente os agregados públicos. O placar principal segue contando todos os pares possíveis. Neste recorte exploratório, `dias_elegiveis` conta as datas em que os dois turnos já alcançaram o horário de conferência. A noite pertence à data de início, às 19h de Brasília. Uma data entra em `dias_completos` somente com os cinco locais pontuados nos dois turnos. A escolha independe da chuva e do erro.
+
+Quando falta uma das duas conferências ou há um turno parcial, a data inteira fica fora das duas tabelas deste diagnóstico. Sem datas completas os resultados ficam nulos. A faixa de antecedência, em minutos inteiros, começa no fim da coleta e termina no início do turno. A hora de emissão original pode ser anterior.
+
+Para reproduzir a análise de 30/12 com a pasta `turnos` da [revisão 9536985](https://github.com/antrologos/tempo-no-caminho/tree/9536985b540523345abe4fc62095e13bd62afd00), execute localmente os dois comandos.
+
+```sh
+python3 -B -m lab.product_days ../9536985 --corte 2026-12-30T14:23:11Z
+python3 -B -m unittest lab.test_product_report lab.test_product_days
+```
+
+Naquele corte, quatro das nove datas tinham os dois turnos completos. A antecedência variou de 181 a 265 minutos de dia e de 239 a 392 à noite. Usar as mesmas datas reduz a diferença de calendário. As condições meteorológicas e as antecedências ainda podem diferir. A análise não estabelece que o horário cause um erro nem seleciona uma fonte por turno.
+
 ## Limites e proteção
 
 ### Conferência a partir das medições publicadas
@@ -121,6 +136,8 @@ Usamos só os valores do dia do início do turno e uma janela operacional de no 
 ## Decisão sobre uma próxima série
 
 Antes de 19/01/2027, avaliar se a cobertura diurna e noturna, a distribuição das antecedências e a quantidade de chuvas independentes permitem interpretar a série. Se a amostra continuar concentrada, o resultado fica limitado aos períodos e locais observados. Um sucessor precisaria de identificação e datas próprias, com mínimos de dias e de eventos por turno, representação regional e análise de incerteza por blocos de tempo definidos antes das novas observações. Essa proposta não inicia outra coleta, não estende a série atual e não modifica a confirmação reservada.
+
+Em 30/12, a cobertura desigual e as faixas diferentes de antecedência justificam preparar um sucessor. Para testar diferenças entre turnos, a proposta é manter o mesmo painel em ambos e buscar antecedências comparáveis. A análise deve contar quantos dias têm os dois turnos completos e mostrar também o resultado com todos os pares disponíveis. Definir antes do início o tamanho da amostra a partir da diferença de interesse e da dependência entre dias, com limites de custo e retenção verificados. Se faltarem eventos independentes, o resultado permanece descritivo.
 
 [Condições do Google Maps Platform, seção 3.2.4](https://cloud.google.com/maps-platform/terms) · [Restrições e retenção, seção 22](https://cloud.google.com/maps-platform/terms/maps-service-terms) · [Protocolo de coleta](product_rain.py) · [Agenda e verificações](../.github/workflows/produtos.yml)
 

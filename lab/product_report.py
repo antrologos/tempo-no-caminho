@@ -2,11 +2,13 @@
 from datetime import timedelta, timezone
 from math import fsum, isfinite
 
-from .product_check import LAG as CHECK, MARGIN, SHIFTS as STARTS, check_expiry, expires, valid_capture
+from .product_check import (LAG as CHECK, MARGIN, RAIN, SHIFTS as STARTS, check_expiry,
+                            expires, valid_capture)
 from .science.archive import utc
 
 BRASILIA = timezone(timedelta(hours=-3))
 SITES = 5
+SUM_TOLERANCE = 1e-8  # A soma usa leituras arredondadas a seis casas.
 MODELS = {'google': 'Google Weather API', 'wn3': 'WeatherNext 3'}
 STATUS = {'reserved': 'coleta reservada', 'waiting': 'aguardando medições',
           'scored': 'comparação concluída', 'expired': 'prazo expirado',
@@ -61,13 +63,18 @@ def _check_score(row, start):
         if (not all(type(v) in (int, float) and isfinite(v) for v in (absolute, bias))
                 or abs(bias) > absolute):
             raise ValueError('Erros de volume incompatíveis')
-        # Uma previsão não negativa limita o déficit ao volume medido. A folga
-        # cobre resíduos de soma e é menor que a precisão de 0,000001 mm.
-        if 'observed_total_mm' in row and (absolute - bias) / 2 > total + 1e-8:
+        if 'observed_total_mm' in row and (absolute - bias) / 2 > total + SUM_TOLERANCE:
             raise ValueError('Déficit maior que o volume medido')
     if len(events) != 1 or any(not all(type(v) is int and v >= 0 for v in group)
                               or sum(group) != n for group in counts):
         raise ValueError('Contagens incompatíveis nos pares avaliados')
+    if 'observed_total_mm' in row:
+        wet = next(iter(events))
+        # Cada ocorrência contribui ao menos RAIN. Sem nenhuma ocorrência,
+        # o maior volume por local é uma unidade de precisão abaixo do corte.
+        if (total + SUM_TOLERANCE < wet * RAIN
+                or (wet == 0 and total > n * (RAIN - 1e-6) + SUM_TOLERANCE)):
+            raise ValueError('Total medido incompatível com as ocorrências de chuva')
 
 
 def _dry_reference(scored, n):
@@ -196,7 +203,8 @@ def _coverage(due, trials):
     return lines
 
 
-def markdown(rows, now):
+def validated_rows(rows, now):
+    """Validar o mesmo arquivo público para o placar e a análise local de cobertura."""
     if now.utcoffset() is None:
         raise ValueError('Corte sem fuso horário')
     now = now.astimezone(timezone.utc)
@@ -216,7 +224,12 @@ def markdown(rows, now):
         if r['state'] == 'scored':
             _check_score(r, start)
         trials[start] = r
+    return trials, checks
 
+
+def markdown(rows, now):
+    trials, checks = validated_rows(rows, now)
+    now = now.astimezone(timezone.utc)
     due = [t for t in STARTS if t+CHECK <= now]
     closed = [trials[t] for t in due if t in trials]
     scored = [r for r in closed if r['state'] == 'scored']
