@@ -1,35 +1,35 @@
 # Chuva em 12 horas · Google Weather API e WeatherNext 3
 
-Atualizado em 30/12/2026 às 03h07 de Brasília (30/12/2026 às 06h07 UTC). O teste compara o volume de chuva em cinco locais nos turnos das 7h às 19h e das 19h às 7h, no horário de Brasília. Inícios de 21/12/2026 a 19/01/2027.
+Atualizado em 30/12/2026 às 10h08 de Brasília (30/12/2026 às 13h08 UTC). O teste compara o volume de chuva em cinco locais nos turnos das 7h às 19h e das 19h às 7h, no horário de Brasília. Inícios de 21/12/2026 a 19/01/2027.
 
 Conta como chuva um volume de pelo menos **0,2 mm nas 12 horas**, tanto na previsão quanto na medição. Este teste não avalia probabilidades, a hora exata da chuva ou os avisos sonoros dos aplicativos.
 
-**60 casos comparáveis.** Cada caso reúne as duas previsões e a medição completa do mesmo local nas mesmas 12 horas.
+**65 casos comparáveis.** Cada caso reúne as duas previsões e a medição completa do mesmo local nas mesmas 12 horas.
 
 | Fonte | Erro médio absoluto (mm) | Viés médio (mm) | Menor erro |
 |---|---:|---:|---:|
-| Google Weather API | 0,87 | -0,10 | 20 |
-| WeatherNext 3 | 1,00 | 0,07 | 21 |
+| Google Weather API | 0,81 | -0,09 | 22 |
+| WeatherNext 3 | 0,94 | 0,07 | 22 |
 
-Quanto menor o erro médio absoluto (MAE), mais perto ficou o volume previsto do medido. Viés positivo indica excesso de chuva prevista e negativo, falta. A última coluna conta os casos em que cada fonte ficou mais perto. Houve 19 empates.
+Quanto menor o erro médio absoluto (MAE), mais perto ficou o volume previsto do medido. Viés positivo indica excesso de chuva prevista e negativo, falta. A última coluna conta os casos em que cada fonte ficou mais perto. Houve 21 empates.
 
 | Fonte | Chuva detectada | Falso aviso | Chuva perdida | Tempo seco correto |
 |---|---:|---:|---:|---:|
-| Google Weather API | 7 | 15 | 4 | 34 |
-| WeatherNext 3 | 8 | 19 | 3 | 30 |
+| Google Weather API | 8 | 16 | 4 | 37 |
+| WeatherNext 3 | 9 | 21 | 3 | 32 |
 
 Um falso aviso ocorre quando a previsão atinge o limite e a medição fica abaixo. Uma perda é o inverso. Os resultados são descritivos e podem mudar com novas chuvas.
 
-Prever sempre zero deixaria passar todas as ocorrências de chuva (11) e não geraria falsos sinais. O erro médio absoluto dessa referência seria 0,64 mm.
+Prever sempre zero deixaria passar todas as ocorrências de chuva (12) e não geraria falsos sinais. O erro médio absoluto dessa referência seria 0,60 mm.
 
 ### Chuva prevista a mais e a menos
 
 | Fonte | Excesso médio (mm) | Déficit médio (mm) |
 |---|---:|---:|
-| Google Weather API | 0,39 | 0,49 |
-| WeatherNext 3 | 0,53 | 0,47 |
+| Google Weather API | 0,36 | 0,45 |
+| WeatherNext 3 | 0,50 | 0,43 |
 
-Uma previsão pode acertar que vai chover e errar muito o volume. O excesso soma o que foi previsto a mais e o déficit soma o que foi previsto a menos. Dividimos cada soma pelos mesmos 60 casos. Antes do arredondamento, as duas médias somadas dão o erro médio absoluto.
+Uma previsão pode acertar que vai chover e errar muito o volume. O excesso soma o que foi previsto a mais e o déficit soma o que foi previsto a menos. Dividimos cada soma pelos mesmos 65 casos. Antes do arredondamento, as duas médias somadas dão o erro médio absoluto.
 
 ## Cobertura e horários
 
@@ -40,7 +40,7 @@ A verificação pode começar duas horas após o fim do turno. O horário de pub
 | Horário de Brasília | Turnos previstos | Sem registro | Falhas de coleta | Pares avaliados / previstos | Chuvas nos pares |
 |---|---:|---:|---:|---:|---:|
 | 07h às 19h | 9 | 2 | 1 | 20 / 45 | 5 |
-| 19h às 07h | 8 | 0 | 0 | 40 / 40 | 6 |
+| 19h às 07h | 9 | 0 | 0 | 45 / 45 | 7 |
 
 Entram apenas os turnos que já podem ser conferidos. O traço indica ausência de dados. Um turno sem registro não indica falha do fornecedor. A última coluna conta a chuva medida nos pares avaliados.
 
@@ -54,18 +54,18 @@ Os dois produtos responderam nesses locais. O prazo de comparação venceu. Esse
 |---|---|---:|---:|---:|
 | 07h às 19h | Google Weather API | 2,04 | 8 / 15 | 0 / 5 |
 | 07h às 19h | WeatherNext 3 | 2,34 | 6 / 15 | 0 / 5 |
-| 19h às 07h | Google Weather API | 0,29 | 7 / 34 | 4 / 6 |
-| 19h às 07h | WeatherNext 3 | 0,33 | 13 / 34 | 3 / 6 |
+| 19h às 07h | Google Weather API | 0,27 | 8 / 38 | 4 / 7 |
+| 19h às 07h | WeatherNext 3 | 0,31 | 15 / 38 | 3 / 7 |
 
 Cada período usa os mesmos pares para os dois produtos. Sem casos secos ou sem chuva, a respectiva fração fica indisponível.
 
-As coletas pontuadas terminaram com **42 a 307 minutos** de antecedência. É o tempo até o início do turno. A hora de emissão pelo fornecedor pode ser anterior.
+As coletas pontuadas terminaram com **42 a 392 minutos** de antecedência. É o tempo até o início do turno. A hora de emissão pelo fornecedor pode ser anterior.
 
-- Último turno com prazo de conferência atingido · início em 29/12/2026 às 07h00 de Brasília (29/12/2026 às 10h00 UTC) · comparação concluída.
-- Dos 85 casos previstos até esse turno, 70 tinham as duas previsões, 60 tinham medição registrada e 60 entraram na comparação. Dados ausentes não contam como tempo seco.
+- Último turno com prazo de conferência atingido · início em 29/12/2026 às 19h00 de Brasília (29/12/2026 às 22h00 UTC) · comparação concluída.
+- Dos 90 casos previstos até esse turno, 75 tinham as duas previsões, 65 tinham medição registrada e 65 entraram na comparação. Dados ausentes não contam como tempo seco.
 - Turnos já iniciados sem registro de coleta · 2. Último início em 23/12/2026 às 07h00 de Brasília (23/12/2026 às 10h00 UTC). Sem registro, não é possível avaliar a disponibilidade dos produtos.
-- Próxima conferência a partir de 30/12/2026 às 09h00 de Brasília (30/12/2026 às 12h00 UTC). É preciso concluir antes de 30/12/2026 às 11h27min36s de Brasília (30/12/2026 às 14h27min36s UTC).
-- Último resultado registrado em 30/12/2026 às 00h44 de Brasília (30/12/2026 às 03h44 UTC).
+- Próxima conferência a partir de 30/12/2026 às 21h00 de Brasília (31/12/2026 às 00h00 UTC). É preciso concluir antes de 31/12/2026 às 02h07min18s de Brasília (31/12/2026 às 05h07min18s UTC).
+- Último resultado registrado em 30/12/2026 às 10h08 de Brasília (30/12/2026 às 13h08 UTC).
 - Consultas registradas à API do Google nos turnos do teste · 85.
 - Turno mais recente com registro · início em 30/12/2026 às 07h00 de Brasília (30/12/2026 às 10h00 UTC), aguardando medições. Previsões disponíveis em 5/5 locais para o Google e 5/5 para o WeatherNext 3.
 
