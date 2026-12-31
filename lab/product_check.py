@@ -19,6 +19,7 @@ LAG = 14*HOUR
 MAX_GAP = timedelta(minutes=3)
 MARGIN = timedelta(minutes=20)
 RAIN = .2
+DECIMALS = 6
 PRODUCTS = ('google', 'wn3')
 
 
@@ -106,19 +107,20 @@ def score(google, wn3, obs):
     scores = {k:dict(absolute=0., bias=0., hit=0, false=0, miss=0, dry=0) for k in PRODUCTS}
     wins = dict(google=0, wn3=0, ties=0)
     for pid in matched:
-        a, b, y = (round(d[pid], 6) for d in (google, wn3, obs))
-        if not all(math.isfinite(x) and x >= 0 for x in (a,b,y)):
+        raw = google[pid], wn3[pid], obs[pid]
+        if not all(map(rain._millimeters, raw)):
             raise ValueError('Acumulado inválido')
+        a, b, y = (round(x, DECIMALS) for x in raw)
         for product, x in zip(PRODUCTS, (a, b)):
             out = scores[product]
             out['absolute'] += abs(x-y)
             out['bias'] += x-y
             mode = ('hit' if y >= RAIN else 'false') if x >= RAIN else ('miss' if y >= RAIN else 'dry')
             out[mode] += 1
-        diff = round(abs(a-y)-abs(b-y), 6)
+        diff = round(abs(a-y)-abs(b-y), DECIMALS)
         wins['google' if diff < 0 else 'wn3' if diff > 0 else 'ties'] += 1
     # Referência prevista no protocolo. Apenas o total medido dos mesmos pares.
-    observed = math.fsum(round(obs[pid], 6) for pid in matched)
+    observed = math.fsum(round(obs[pid], DECIMALS) for pid in matched)
     return dict(state='scored', n=n, scores=scores, wins=wins, observed_total_mm=observed)
 
 

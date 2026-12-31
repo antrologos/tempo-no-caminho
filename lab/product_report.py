@@ -2,12 +2,13 @@
 from datetime import timedelta, timezone
 from math import fsum, isfinite
 
-from .product_check import (LAG as CHECK, MARGIN, RAIN, SHIFTS as STARTS, check_expiry,
+from .product_check import (DECIMALS, LAG as CHECK, MARGIN, RAIN, SHIFTS as STARTS, check_expiry,
                             expires, valid_capture)
 from .science.archive import utc
 
 BRASILIA = timezone(timedelta(hours=-3))
 SITES = 5
+STEP = 10 ** -DECIMALS
 SUM_TOLERANCE = 1e-8  # A soma usa leituras arredondadas a seis casas.
 MODELS = {'google': 'Google Weather API', 'wn3': 'WeatherNext 3'}
 STATUS = {'reserved': 'coleta reservada', 'waiting': 'aguardando medições',
@@ -32,6 +33,12 @@ def _stamp(t, *, seconds=False):
 
 def _mm(value):
     return f'{round(value, 2) or 0:.2f}'.replace('.', ',')
+
+
+def _compatible(total, wet, n):
+    """Cada ocorrência exige ao menos RAIN e cada caso seco admite até RAIN - STEP."""
+    return (total + SUM_TOLERANCE >= wet * RAIN
+            and (wet > 0 or total <= n * (RAIN - STEP) + SUM_TOLERANCE))
 
 
 def _check_score(row, start):
@@ -68,13 +75,18 @@ def _check_score(row, start):
     if len(events) != 1 or any(not all(type(v) is int and v >= 0 for v in group)
                               or sum(group) != n for group in counts):
         raise ValueError('Contagens incompatíveis nos pares avaliados')
-    if 'observed_total_mm' in row:
-        wet = next(iter(events))
-        # Cada ocorrência contribui ao menos RAIN. Sem nenhuma ocorrência,
-        # o maior volume por local é uma unidade de precisão abaixo do corte.
-        if (total + SUM_TOLERANCE < wet * RAIN
-                or (wet == 0 and total > n * (RAIN - 1e-6) + SUM_TOLERANCE)):
-            raise ValueError('Total medido incompatível com as ocorrências de chuva')
+    if 'observed_total_mm' in row and not _compatible(total, next(iter(events)), n):
+        raise ValueError('Total medido incompatível com as ocorrências de chuva')
+    for key in MODELS:
+        s = row['scores'][key]
+        # Um falso exige excesso, uma perda exige déficit. Mesmo sem total
+        # medido, cada cruzamento do limite custa pelo menos um passo.
+        if ((s['absolute'] + s['bias']) / 2 + SUM_TOLERANCE < s['false'] * STEP
+                or (s['absolute'] - s['bias']) / 2 + SUM_TOLERANCE < s['miss'] * STEP):
+            raise ValueError('Erros incompatíveis com falsos sinais ou perdas')
+        if ('observed_total_mm' in row
+                and not _compatible(total + s['bias'], s['hit'] + s['false'], n)):
+            raise ValueError('Viés incompatível com a quantidade de sinais')
 
 
 def _dry_reference(scored, n):

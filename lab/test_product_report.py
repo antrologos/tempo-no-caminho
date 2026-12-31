@@ -138,6 +138,32 @@ class ProductReportTests(TestCase):
                 del entry['observed_total_mm']
                 self.assertIn('indisponível por falta de totais antigos', markdown([entry], at))
 
+    def test_signal_count_bounds_bias_for_each_source(self):
+        for key in trial.PRODUCTS:
+            for value, measured, invalid in ((.2, 0., .399999), (.199999, 1., -1.600001)):
+                with self.subTest(key=key, value=value):
+                    forecast = dict(a=value, b=value)
+                    entry = row(**trial.score(forecast, forecast, dict(a=measured, b=measured)))
+                    markdown([entry], trial.FIRST + trial.LAG)
+                    entry['scores'][key].update(absolute=abs(invalid), bias=invalid)
+                    with self.assertRaisesRegex(ValueError, 'Viés incompatível'):
+                        markdown([entry], trial.FIRST + trial.LAG)
+
+    def test_each_false_or_miss_requires_a_distinct_step_even_without_total(self):
+        for key in trial.PRODUCTS:
+            for value, measured in ((.2, .199999), (.199999, .2)):
+                for legacy in (True, False):
+                    with self.subTest(key=key, value=value, legacy=legacy):
+                        forecast = dict(a=value, b=value)
+                        entry = row(**trial.score(forecast, forecast, dict(a=measured, b=measured)))
+                        if legacy:
+                            del entry['observed_total_mm']
+                        markdown([entry], trial.FIRST + trial.LAG)
+                        for delta in (0., value - measured, 2 * (measured - value)):
+                            entry['scores'][key].update(absolute=abs(delta), bias=delta)
+                            with self.assertRaisesRegex(ValueError, 'falsos sinais ou perdas'):
+                                markdown([entry], trial.FIRST + trial.LAG)
+
     def test_minimum_overlap_in_the_fixed_panel(self):
         zero = {'a': 0., 'b': 0.}
         at = trial.FIRST + trial.LAG

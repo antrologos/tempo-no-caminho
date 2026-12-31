@@ -49,7 +49,38 @@ def _rain(values):
     return mm if mm is not None and mm <= 500 else None
 
 
-def readings(root, points, end, cutoff, counts):
+def _cemaden_summary(manifests, cutoff):
+    """Contar consultas das últimas 24 h, separadas das horas medidas."""
+    groups = {key: dict(batches=0, responses=0, no_recent_measurement=0,
+                        transport_errors=0, other_errors=0, interrupted=0, pending=0,
+                        without_response=0, last_without_response=None) for key in GROUP_NAMES}
+    for decision, group, info in manifests:
+        if not cutoff-24*HOUR < decision <= cutoff:
+            continue
+        g = groups[group]
+        g["batches"] += 1
+        g["responses"] += len(info["requests"])
+        errors = Counter(e["reason"] for e in info["errors"])
+        # O coletor salva uma resposta mesmo quando o sensor não tem leituras recentes.
+        g["no_recent_measurement"] += errors.pop("sem medição recente", 0)
+        if errors.pop("coleta interrompida", 0):
+            g["interrupted"] += 1
+            g["pending"] += sum(e["pending"] for e in info["errors"]
+                                if e["reason"] == "coleta interrompida")
+        transport = sum(errors.pop(reason, 0) for reason in (
+            "URLError", "TimeoutError", "ConnectionError", "ConnectionResetError",
+            "ConnectionRefusedError", "ConnectionAbortedError", "BrokenPipeError"))
+        other = sum(errors.values())
+        g["transport_errors"] += transport
+        g["other_errors"] += other
+        if not info["requests"] and (transport or other):
+            g["without_response"] += 1
+            # Os lotes vêm em ordem de decisão, inclusive os que não têm linhas.
+            g["last_without_response"] = s.iso(decision)
+    return groups
+
+
+def readings(root, points, end, cutoff, counts, *, cemaden_manifests=None):
     """Última revisão conhecida no corte. Prioridade do instrumento sobre a retransmissão."""
     begin = end - 720*HOUR
     files, names = batches(root, begin, cutoff + timedelta(microseconds=1), counts)
@@ -63,6 +94,8 @@ def readings(root, points, end, cutoff, counts):
             extra = kind == "cemaden" and batch[1].name.startswith("cemaden-extra-")
             if names[batch[2]["panel_sha256"]] != (s.EXTRA if extra else csv).name:
                 raise ValueError("painel incorreto para a fonte")
+            if kind == "cemaden" and cemaden_manifests is not None:
+                cemaden_manifests.append((batch[0], "extra" if extra else "original", batch[2]))
             delayed = _recovery_requests(batch[2], begin, end, counts) if kind == "inmet" else set()
             for row in read_batch(batch, counts):
                 site = points.get(row["point_id"])
@@ -159,8 +192,10 @@ def report(root, now, end=None, *, start=None):
     if end > now-2*HOUR or end.minute or end.second or end.microsecond:
         raise ValueError("fim inválido ou recente demais")
     points, counts = panel(), Counter()
-    data = readings(root, points, end, now, counts)
+    manifests = []
+    data = readings(root, points, end, now, counts, cemaden_manifests=manifests)
     result = {"cutoff": s.iso(now), "end": s.iso(end), "checks": counts}
+    result["cemaden_collection"] = _cemaden_summary(manifests, now)
     if start is not None:
         result["start"] = s.iso(start)
     result["hourly"] = []
@@ -233,6 +268,22 @@ def markdown(result):
                 "| Fim UTC | Rede | Sem medida |", "|---|---|---:|"]
         out += [f'| {a["end"]} | {a["network"]} | {a["missing"]}/{a["expected"]} |' for a in outages]
         out.append("")
+    if "cemaden_collection" in result:
+        out += ["## Coleta do Cemaden por painel", "",
+                "Lotes encerrados nas 24 h até o corte do relatório (UTC). Cada resposta processada "
+                "corresponde a uma consulta de estação e pode incluir muitas horas. As respostas sem "
+                "medição recente já estão no total de respostas. As contagens podem repetir estações entre lotes.", "",
+                "| Painel | Lotes | Respostas | Sem medição recente | Erros de transporte | Outros erros | Lotes interrompidos | Consultas pendentes | Lotes sem resposta processada | Último desses lotes (UTC) |",
+                "|---|---:|---:|---:|---:|---:|---:|---:|---:|---|"]
+        for key, name in GROUP_NAMES.items():
+            g = result["cemaden_collection"][key]
+            out.append(f'| {name} | {g["batches"]} | {g["responses"]} | '
+                       f'{g["no_recent_measurement"]} | {g["transport_errors"]} | {g["other_errors"]} | '
+                       f'{g["interrupted"]} | {g["pending"]} | {g["without_response"]} | '
+                       f'{g["last_without_response"] or "—"} |')
+        out += ["", "Interrupções e pendências exigem registro explícito. Um lote sem resposta processada "
+                "teve erro em consultas e nenhuma resposta utilizável. Erros HTTP e de interpretação ficam "
+                "em outros erros. Os registros não identificam a causa da interrupção.", ""]
     n = day["network"]["INMET"]
     f = n["fields"]
     out += ["## Outros sensores do INMET", "",

@@ -41,6 +41,8 @@ As análises não alteram os pesos das previsões dos aplicativos. Os relatório
 
 [Cobertura de chuva por região, UF e estação](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/coverage.md) · [Última avaliação](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/latest.json) · [Por que Castanhal concentrou o primeiro lote](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/AUDITORIA.md)
 
+Com o laboratório original sob demanda, o relatório de cobertura publicado pode ser anterior às últimas medições. Para conferir uma [cópia pública](https://github.com/antrologos/tempo-no-caminho/tree/lab-open-data) local, execute `python3 -B -m lab.coverage --data "$DATABASE/data" --output "$SAIDA"` com uma pasta de saída separada. O campo `cemaden_collection` distingue os lotes do painel original e da ampliação nas últimas 24 horas até a geração. As consultas interrompidas ficam separadas das respostas sem leitura recente. Somente um zero medido conta como tempo seco com volume zero.
+
 [Placar sazonal e critérios mínimos](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/seasonal.md) · [Seleção e ampliação da rede](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/REDE.md)
 
 [24 percursos simulados nas cinco regiões](https://github.com/antrologos/tempo-no-caminho/blob/lab-open-data/reports/routes.md) · [Como interpretá-los](https://github.com/antrologos/tempo-no-caminho/blob/main/lab/ROTA.md)

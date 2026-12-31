@@ -5,7 +5,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from . import product_check as trial
-from .product_days import report
+from .product_days import report, sensitivity
 from .test_product_report import row
 
 
@@ -55,3 +55,36 @@ class ProductDaysTests(TestCase):
         for records in ([], [scored(1), scored(1)], [dict(scored(0), observed_total_mm=5)]):
             with self.assertRaises(ValueError):
                 report(records, self.cut)
+
+    def test_sensitivity_removes_whole_dates_and_retains_pair_weights(self):
+        first = scored(0, wet=True)
+        first['ignored'] = 'never-print-me'
+        records = [scored(3, 2), scored(1), first, dict(first, smoke=True)]
+        result = sensitivity(records, self.cut)
+        self.assertNotIn('never-print-me', json.dumps(result))
+        self.assertEqual(result['serie'], 'sensibilidade-por-data-v1')
+        all_pairs = result['todos_os_pares']
+        self.assertEqual(all_pairs['conjunto']['casos'], 12)
+        self.assertEqual(all_pairs['conjunto']['erro_medio_sempre_zero_mm'], .083333)
+        self.assertEqual(all_pairs['conjunto']['WeatherNext 3']['erro_absoluto_medio_mm'], .116667)
+        omitted = all_pairs['sem_a_data']
+        self.assertEqual(set(omitted), {'2026-12-21', '2026-12-22'})
+        self.assertEqual(omitted['2026-12-21']['casos'], 2)
+        self.assertEqual(omitted['2026-12-21']['Google Weather API']['perdas'], 0)
+        self.assertEqual(omitted['2026-12-22']['casos'], 10)
+        self.assertEqual(omitted['2026-12-22']['WeatherNext 3']['falsos'], 5)
+        self.assertEqual(result['dias_completos']['conjunto'], omitted['2026-12-22'])
+        self.assertEqual(result['dias_completos']['sem_a_data'], {})
+
+    def test_sensitivity_no_gaps_as_zero_and_no_future_or_duplicate_scores(self):
+        result = sensitivity([row(), row(1, state='failed')], self.cut)
+        self.assertIsNone(result['todos_os_pares']['conjunto'])
+        old = scored(1)
+        del old['observed_total_mm']
+        result = sensitivity([old, scored(3)], self.cut)['todos_os_pares']
+        self.assertNotIn('erro_medio_sempre_zero_mm', result['conjunto'])
+        self.assertEqual(result['sem_a_data']['2026-12-21']['erro_medio_sempre_zero_mm'], 0)
+        for rows, cut in [([old, old], self.cut), ([scored(3)], self.cut-timedelta(seconds=1)),
+                          ([old], self.cut + trial.HOUR), ([], self.cut)]:
+            with self.assertRaises(ValueError):
+                sensitivity(rows, cut)

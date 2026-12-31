@@ -107,6 +107,22 @@ python3 -B -m unittest lab.test_product_report lab.test_product_days
 
 Naquele corte, quatro das nove datas tinham os dois turnos completos. A antecedência variou de 181 a 265 minutos de dia e de 239 a 392 à noite. Usar as mesmas datas reduz a diferença de calendário. As condições meteorológicas e as antecedências ainda podem diferir. A análise não estabelece que o horário cause um erro nem seleciona uma fonte por turno.
 
+### Quanto pesa cada data no resultado?
+
+O diagnóstico exploratório `sensibilidade-por-data-v1` recalcula o resultado sem cada data de início, uma de cada vez, no horário de Brasília. Retira juntos todos os locais e turnos daquela data. O campo `todos_os_pares` inclui turnos parciais pontuados, com o mesmo peso por par do placar. Em `dias_completos` entram só datas com dez pares. Ambos mostram o resultado integral e todas as omissões possíveis quando há pelo menos duas datas. A referência de volume sempre zero só aparece se houver totais medidos para todos os turnos daquele recorte.
+
+Para repetir o corte de 31/12, use os [turnos de 970496c](https://github.com/antrologos/tempo-no-caminho/tree/970496cf45815eb8edb08849bed783826b019b2c) e os [dados públicos de cfc6092](https://github.com/antrologos/tempo-no-caminho/tree/cfc6092f09f6746c9932ffb1df1ff4baae088f59) em diretórios separados. Os comandos usam apenas arquivos locais.
+
+```sh
+python3 -B -m lab.product_days ../970496c --sensibilidade --corte 2026-12-31T14:21:12Z
+python3 -B -m lab.product_gaps ../cfc6092 ../970496c --corte 2026-12-31T14:21:12Z
+python3 -B -m unittest lab.test_product_days lab.test_product_check lab.test_product_report lab.test_product_gaps
+```
+
+O erro absoluto médio do Google Weather ficou 0,072 mm abaixo do WeatherNext 3 nos 75 pares. A diferença variou de 0,003 a 0,121 mm nas dez omissões. Sem 27/12, as duas fontes perderam três chuvas. O placar conserva 27/12 e as demais datas. Esse diagnóstico mede a influência das observações disponíveis. Ele não fornece intervalo de confiança nem resolve as lacunas de cobertura. Uma tempestade pode atravessar datas.
+
+O validador confere se os totais medidos e o viés de cada fonte são compatíveis com as respectivas contagens de chuva. Após o arredondamento a seis casas, cada falso sinal exige pelo menos um passo de excesso e cada perda, um passo de déficit. Essa última verificação também se aplica aos registros antigos sem total medido. O relatório permanece agregado.
+
 ## Limites e proteção
 
 ### Conferência a partir das medições publicadas
@@ -138,6 +154,8 @@ Usamos só os valores do dia do início do turno e uma janela operacional de no 
 Antes de 19/01/2027, avaliar se a cobertura diurna e noturna, a distribuição das antecedências e a quantidade de chuvas independentes permitem interpretar a série. Se a amostra continuar concentrada, o resultado fica limitado aos períodos e locais observados. Um sucessor precisaria de identificação e datas próprias, com mínimos de dias e de eventos por turno, representação regional e análise de incerteza por blocos de tempo definidos antes das novas observações. Essa proposta não inicia outra coleta, não estende a série atual e não modifica a confirmação reservada.
 
 Em 30/12, a cobertura desigual e as faixas diferentes de antecedência justificam preparar um sucessor. Para testar diferenças entre turnos, a proposta é manter o mesmo painel em ambos e buscar antecedências comparáveis. A análise deve contar quantos dias têm os dois turnos completos e mostrar também o resultado com todos os pares disponíveis. Definir antes do início o tamanho da amostra a partir da diferença de interesse e da dependência entre dias, com limites de custo e retenção verificados. Se faltarem eventos independentes, o resultado permanece descritivo.
+
+Para a próxima série, decidir previamente como avaliar o volume e a ocorrência. Com muitos turnos secos, o erro absoluto médio pode favorecer uma previsão sempre seca. Se o objetivo incluir a média do volume, considerar também o erro quadrático médio, sensível às chuvas intensas. Seu cálculo exigiria agregar os quadrados dos erros durante a conferência. Os totais desta série não permitem recuperá-los. Manter separadas as contagens de falsos sinais e perdas.
 
 [Condições do Google Maps Platform, seção 3.2.4](https://cloud.google.com/maps-platform/terms) · [Restrições e retenção, seção 22](https://cloud.google.com/maps-platform/terms/maps-service-terms) · [Protocolo de coleta](product_rain.py) · [Agenda e verificações](../.github/workflows/produtos.yml)
 

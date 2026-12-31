@@ -315,6 +315,14 @@ class Checks(TestCase):
         timer=iter([AT]*6+[AT+timedelta(minutes=4)])
         self.assertIsNone(p.issue(plan,KEY,lambda:next(timer))[1])
 
+    def test_reject_invalid_volumes_before_rounding(self):
+        for i in range(3):
+            for value in (True, False, -1e-8, float('inf'), float('nan'), None, '0'):
+                with self.subTest(source=i, value=value), self.assertRaises(ValueError):
+                    series = [dict(a=0., b=0.) for _ in range(3)]
+                    series[i]['a'] = value
+                    p.score(*series)
+
     def test_same_intersection_all_decisions_and_bias(self):
         row = p.score(dict(a=.2,b=0.,c=.1,d=.2,e=5.),dict(a=.1,b=.2,c=.2,d=0.,f=5.),
                       dict(a=.19999999999999998,b=0.,c=.3,d=0.,e=5.,f=0.))
