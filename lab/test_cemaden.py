@@ -201,18 +201,26 @@ class Cemaden(unittest.TestCase):
         self.assertEqual(m["errors"][-1]["pending"], len(cm.points()))
         self.assertEqual(m["points"], 0)
 
-    def test_stop_if_limited(self):
-        calls = []
+    def test_http_stop_records_only_unattempted_sites(self):
+        for extra, sites in ((False, cm._order(cm.points())), (True, cm.extra_points())):
+            for status, index in ((401, 0), (403, 1), (429, 0), (429, len(sites)-1)):
+                with self.subTest(extra=extra, status=status, index=index), tempfile.TemporaryDirectory() as root:
+                    calls, pauses = [], []
 
-        def fetch(url):
-            calls.append(url)
-            raise HTTPError(url, 429, "limite", {}, None)
+                    def fetch(url):
+                        calls.append(url)
+                        if len(calls) == index + 1:
+                            raise HTTPError(url, status, "bloqueio", {}, None)
+                        return sample(sites[len(calls)-1]), "sha", NOW
 
-        with tempfile.TemporaryDirectory() as root:
-            m = cm.capture(Path(root), fetch, lambda: NOW)
-            self.assertEqual(len(calls), 1)
-            self.assertEqual(m["records"], 0)
-            self.assertEqual(m["errors"][0]["reason"], "HTTP 429")
+                    m = cm.capture(Path(root), fetch, lambda: NOW, pause=pauses.append, extra=extra)
+                    self.assertEqual(len(calls), index + 1)
+                    self.assertEqual(pauses, [])
+                    self.assertEqual(m["records"], index * 94)
+                    expected = [{"station_id": sites[index]["station_id"], "reason": f"HTTP {status}"}]
+                    if index < len(sites) - 1:
+                        expected.append({"reason": "coleta interrompida", "pending": len(sites) - index - 1})
+                    self.assertEqual(m["errors"], expected)
 
 
 if __name__ == "__main__":

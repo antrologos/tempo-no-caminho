@@ -1,11 +1,12 @@
 """Dias completos e limites temporais, somente com dados simulados."""
 from datetime import timedelta
+from itertools import product
 import json
 from unittest import TestCase
 from unittest.mock import patch
 
 from . import product_check as trial
-from .product_days import report, sensitivity
+from .product_days import overlap, report, sensitivity
 from .test_product_report import row
 
 
@@ -88,3 +89,55 @@ class ProductDaysTests(TestCase):
                           ([old], self.cut + trial.HOUR), ([], self.cut)]:
             with self.assertRaises(ValueError):
                 sensitivity(rows, cut)
+
+    def test_overlap_sums_bounds_per_shift_and_separates_partial_dates(self):
+        dry = dict.fromkeys(range(5), 0.)
+        wet = dict.fromkeys(range(5), .2)
+        rows = [row(0, **trial.score(wet, dry, dry)), row(1, **trial.score(dry, wet, dry)),
+                row(2, **trial.score(dry, dry, wet)), scored(3, 2, wet=True)]
+        result = overlap(rows, self.cut)
+        self.assertEqual(result['ultima_data'], '2026-12-21')
+        full = result['dias_completos']
+        self.assertEqual(full, result['ultima_data_completa'])
+        self.assertEqual(full['falsos'], dict(casos=10, google=5, wn3=5, em_comum=[0, 0]))
+        self.assertIsNone(full['perdas'])
+        self.assertEqual(result['todos_os_pares']['perdas'],
+                         dict(casos=7, google=7, wn3=5, em_comum=[5, 5]))
+
+    def test_tighter_bound_requires_explicit_zero_not_just_no_rain(self):
+        same = dict(a=.2, b=0.)
+        entry = row(**trial.score(same, same, dict(a=0., b=0.)))
+        def bounds(record):
+            return overlap([record], self.cut)['todos_os_pares']['falsos']['em_comum']
+        self.assertEqual(bounds(entry), [1, 1])
+        del entry['observed_total_mm']
+        self.assertEqual(bounds(entry), [0, 1])
+        # Com traço, até um falso exclusivo pode empatar no erro absoluto.
+        trace = row(**trial.score(same, dict(a=0., b=.2), dict(a=.1, b=.1)))
+        self.assertEqual(bounds(trace), [0, 1])
+
+    def test_overlap_never_excludes_actual_coincidences_on_threshold_grid(self):
+        values = [0., .199999, .2, .4]
+        for amounts in product(values, repeat=6):
+            g, w, y = [dict(enumerate(amounts[i:i+2])) for i in (0, 2, 4)]
+            entry = row(**trial.score(g, w, y))
+            result = overlap([entry], self.cut)['todos_os_pares']
+            for key, wet in [('falsos', False), ('perdas', True)]:
+                ids = [i for i in y if (y[i] >= .2) == wet]
+                if not ids:
+                    self.assertIsNone(result[key])
+                    continue
+                actual = sum((g[i] >= .2) != wet and (w[i] >= .2) != wet for i in ids)
+                low, high = result[key]['em_comum']
+                self.assertTrue(low <= actual <= high, (key, amounts))
+
+    def test_overlap_rejects_incompatible_wins_and_ignores_unscored(self):
+        empty = overlap([row(), row(1, state='failed')], self.cut)
+        self.assertIsNone(empty['todos_os_pares'])
+        self.assertIsNone(empty['ultima_data_completa'])
+        bad = scored(0)
+        bad['wins'] = dict(google=0, wn3=0, ties=5)
+        with self.assertRaises(ValueError):
+            overlap([bad], self.cut)
+        with self.assertRaises(ValueError):
+            overlap([scored(3)], self.cut - timedelta(seconds=1))

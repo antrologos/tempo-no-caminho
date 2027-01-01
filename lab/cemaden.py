@@ -186,5 +186,8 @@ def capture(root, fetch=s.get, clock=s.now, *, pause=sleep, extra=False):
                 failures = 0
             errors.append({"station_id": p["station_id"], "reason": f"HTTP {status}" if status else type(exc).__name__})
             if status in (401, 403, 429):
+                pending = len(sites) - i - 1
+                if pending:
+                    errors.append({"reason": "coleta interrompida", "pending": pending})
                 break
     return save(path, "cemaden", rows, requests, errors, clock(), panel=s.EXTRA if extra else PANEL)

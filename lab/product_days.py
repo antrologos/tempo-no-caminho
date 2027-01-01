@@ -79,13 +79,55 @@ def sensitivity(rows, cutoff):
                 dias_completos=_omit_dates({d: scored[d] for d in calendar if _complete(calendar[d])}))
 
 
+def _overlap(rows, error, correct):
+    """Limites conservadores por turno, sem reconstituir resultados por local."""
+    n = google = wn3 = lower = upper = 0
+    for r in rows:
+        g, w = r['scores']['google'], r['scores']['wn3']
+        size = g[error] + g[correct]
+        a, b = g[error], w[error]
+        low, high = max(0, a + b - size), min(a, b)
+        # Apenas com total medido exatamente zero, um falso exclusivo
+        # garante erro absoluto menor para o outro produto no mesmo par.
+        if error == 'false' and r.get('observed_total_mm') == 0:
+            low = max(low, a - r['wins']['wn3'], b - r['wins']['google'])
+        if low > high:
+            raise ValueError('Contagens de sinais e de menores erros incompatíveis')
+        n += size
+        google += a
+        wn3 += b
+        lower += low
+        upper += high
+    return dict(casos=n, google=google, wn3=wn3, em_comum=[lower, upper]) if n else None
+
+
+def overlap(rows, cutoff):
+    """Separar falsos nos pares secos de perdas nos pares com chuva."""
+    calendar = _calendar(rows, cutoff)
+    complete = [d for d, day in calendar.items() if _complete(day)]
+
+    def bounds(dates):
+        scored = [r for d in dates for r in calendar[d].values() if r and r['state'] == 'scored']
+        return dict(casos=sum(r['n'] for r in scored),
+                    falsos=_overlap(scored, 'false', 'dry'),
+                    perdas=_overlap(scored, 'miss', 'hit')) if scored else None
+
+    return dict(serie='coincidencias-v1', corte=trial.s.iso(cutoff),
+                todos_os_pares=bounds(calendar), dias_completos=bounds(complete),
+                ultima_data=complete[-1].isoformat() if complete else None,
+                ultima_data_completa=bounds(complete[-1:]))
+
+
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('produtos', type=Path)
     cli.add_argument('--corte', type=utc, required=True)
-    cli.add_argument('--sensibilidade', action='store_true',
-                     help='Recalcular retirando uma data de cada vez, somente com agregados.')
+    mode = cli.add_mutually_exclusive_group()
+    mode.add_argument('--sensibilidade', dest='analyze', action='store_const', const=sensitivity,
+                      help='Recalcular retirando uma data de cada vez, somente com agregados.')
+    mode.add_argument('--coincidencias', dest='analyze', action='store_const', const=overlap,
+                      help='Limites para erros em comum nos pares já pontuados.')
+    cli.set_defaults(analyze=report)
     args = cli.parse_args()
     rows = [json.loads(p.read_bytes()) for p in sorted((args.produtos/'turnos').glob('*.json'))]
-    analyze = sensitivity if args.sensibilidade else report
-    print(json.dumps(analyze(rows, args.corte), ensure_ascii=False, indent=2))
+    print(json.dumps(args.analyze(rows, args.corte), ensure_ascii=False, indent=2))

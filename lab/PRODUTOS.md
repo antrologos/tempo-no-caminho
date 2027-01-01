@@ -123,6 +123,23 @@ O erro absoluto médio do Google Weather ficou 0,072 mm abaixo do WeatherNext 3 
 
 O validador confere se os totais medidos e o viés de cada fonte são compatíveis com as respectivas contagens de chuva. Após o arredondamento a seis casas, cada falso sinal exige pelo menos um passo de excesso e cada perda, um passo de déficit. Essa última verificação também se aplica aos registros antigos sem total medido. O relatório permanece agregado.
 
+### As fontes erraram nos mesmos casos?
+
+A análise local `coincidencias-v1` usa só os agregados de turnos já pontuados. Os falsos sinais têm como denominador os pares secos e as perdas, os pares com chuva. Sem casos no denominador, o campo é nulo. Os limites de `em_comum` são contagens conservadoras. Não identificam os locais nem representam um intervalo de confiança.
+
+Em cada turno, se ocorreram `a` erros de uma fonte e `b` da outra em `n` casos do mesmo tipo, entre `max(0, a + b − n)` e `min(a, b)` erros podem coincidir. Somamos os limites por turno para impedir coincidências entre horários distintos.
+
+Quando a soma medida dos pares é exatamente zero, todos os acumulados medidos são zero na precisão do teste. Se apenas uma fonte deu falso sinal em um par, a outra teve erro absoluto menor. Assim, a quantidade de falsos exclusivos de cada fonte não pode ultrapassar o número de vitórias da outra por menor erro. Esse limite adicional não vale para uma soma positiva, mesmo que só haja traços de chuva, nem para arquivos sem total medido.
+
+Para repetir com os [turnos de 929d249](https://github.com/antrologos/tempo-no-caminho/tree/929d2496f36f3bbec7ef7a27a15a2dc9968a9ccc), execute na raiz do código.
+
+```sh
+python3 -B -m lab.product_days ../929d249 --coincidencias --corte 2027-01-01T14:24:25Z
+python3 -B -m unittest lab.test_product_days
+```
+
+Em 31/12, última data com os dez pares, cada fonte deu cinco falsos sinais. Entre três e cinco coincidiram. Nos 85 pares acumulados, houve entre 11 e 22 falsos em comum nos 72 casos secos e entre duas e três perdas em comum nas 13 chuvas. As margens publicadas não informam o número exato.
+
 ## Limites e proteção
 
 ### Conferência a partir das medições publicadas
@@ -155,7 +172,7 @@ Antes de 19/01/2027, avaliar se a cobertura diurna e noturna, a distribuição d
 
 Em 30/12, a cobertura desigual e as faixas diferentes de antecedência justificam preparar um sucessor. Para testar diferenças entre turnos, a proposta é manter o mesmo painel em ambos e buscar antecedências comparáveis. A análise deve contar quantos dias têm os dois turnos completos e mostrar também o resultado com todos os pares disponíveis. Definir antes do início o tamanho da amostra a partir da diferença de interesse e da dependência entre dias, com limites de custo e retenção verificados. Se faltarem eventos independentes, o resultado permanece descritivo.
 
-Para a próxima série, decidir previamente como avaliar o volume e a ocorrência. Com muitos turnos secos, o erro absoluto médio pode favorecer uma previsão sempre seca. Se o objetivo incluir a média do volume, considerar também o erro quadrático médio, sensível às chuvas intensas. Seu cálculo exigiria agregar os quadrados dos erros durante a conferência. Os totais desta série não permitem recuperá-los. Manter separadas as contagens de falsos sinais e perdas.
+Para a próxima série, decidir previamente como avaliar o volume e a ocorrência. Com muitos turnos secos, o erro absoluto médio pode favorecer uma previsão sempre seca. Se o objetivo incluir a média do volume, considerar também o erro quadrático médio, sensível às chuvas intensas. Seu cálculo exigiria agregar os quadrados dos erros durante a conferência. Os totais desta série não permitem recuperá-los. Para conhecer as coincidências exatas, prever contagens conjuntas de erros na conferência, separando os casos secos dos chuvosos e respeitando os limites de publicação e retenção. Nenhuma dessas propostas altera o ensaio vigente.
 
 [Condições do Google Maps Platform, seção 3.2.4](https://cloud.google.com/maps-platform/terms) · [Restrições e retenção, seção 22](https://cloud.google.com/maps-platform/terms/maps-service-terms) · [Protocolo de coleta](product_rain.py) · [Agenda e verificações](../.github/workflows/produtos.yml)
 
