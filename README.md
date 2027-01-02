@@ -1,0 +1,1 @@
+Observações experimentais NOAA GOES-19 GLM e NOAA Aviation Weather Center. Horários UTC. Ausência de dados não indica segurança. Cache automático descartável. Não editar. https://github.com/antrologos/tempo-no-caminho/tree/main/lab
